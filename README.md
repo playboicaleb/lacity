@@ -29,3 +29,18 @@ Para guardar datos en Studio: Game Settings > Security > Enable Studio Access to
 - Los precios se cambian en `Config`, nunca dentro del gameplay.
 - Nada de assets, nombres o capturas de GTA u otros juegos. Referencias: fotos y mapas del LA real.
 - Antes de cada pull request: `stylua src` y `selene src`.
+
+## Mapa con calles reales (OpenStreetMap)
+
+El mapa se genera con datos reales de Los Ángeles de OpenStreetMap. Solo se usa la forma de las calles y los edificios, no sus nombres.
+
+```
+python tools/osm_to_roblox.py --area santa-monica --out src/server/MapData/SantaMonica.luau
+```
+
+- Zonas listas: `santa-monica`, `downtown`, `hollywood-hills`. Para otra zona usa `--bbox sur,oeste,norte,este`.
+- `--scale` es la cantidad de studs por metro (1.5 por defecto).
+- Al darle a Play, `MapService` construye `Workspace.City` con suelo, calles y edificios, agrupados en celdas de 512 studs para el streaming.
+- `src/server/MapData/Muestra.luau` es una cuadrícula de prueba. Bórrala cuando generes una zona real.
+- Créditos obligatorios en el juego: "Datos de mapa © colaboradores de OpenStreetMap (ODbL)".
+- Nunca uses mapas, modelos o capturas de GTA u otros juegos como base.

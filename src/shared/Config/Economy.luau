@@ -3,7 +3,7 @@
 -- Cambia precios y pagos aquí, nunca dentro del código de gameplay.
 
 local Economy = {
-	CurrencyName = "$" -- nombre provisional: elígelo tú,
+	CurrencyName = "$", -- nombre provisional: elígelo tú
 	StartingMoney = 500,
 	MaxMoney = 1_000_000_000,
 
