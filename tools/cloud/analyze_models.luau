@@ -29,6 +29,14 @@ local function ground(pos: Vector3): (number?, string?)
 		end
 		local name = h.Instance.Name
 		if h.Instance:IsA("Terrain") or name == "Road" or name == "Sidewalk" or name == "Bridge" then
+			if name == "Road" then
+				local inst = h.Instance :: BasePart
+				return h.Position.Y,
+					("Road#%s%s"):format(
+						tostring(inst:GetAttribute("Road")),
+						if inst.Shape == Enum.PartType.Cylinder then "(cruce)" else ""
+					)
+			end
 			return h.Position.Y, if h.Instance:IsA("Terrain") then "Terrain" else name
 		end
 		table.insert(ex, h.Instance)
@@ -43,6 +51,7 @@ for i = 1, #roads, stride do
 	local half = r.Size.Z / 2
 	for _, lane in { -0.25, 0, 0.25 } do
 		local prev: number? = nil
+		local prevWhat: string? = nil
 		for z = -half - 10, half + 10, 2 do
 			local p = (r.CFrame * CFrame.new(lane * r.Size.X, r.Size.Y / 2, z)).Position
 			local y, what = ground(p)
@@ -57,14 +66,25 @@ for i = 1, #roads, stride do
 				end
 				if dy > 1.5 then
 					big += 1
-					if #examples < 12 then
-						table.insert(examples, ("%s dy=%.1f at %d,%d"):format(what or "?", y - prev, p.X, p.Z))
+					if #examples < 40 then
+						table.insert(
+							examples,
+							("de #%s: %s -> %s dy=%.1f en %d,%d %s"):format(
+								tostring(r:GetAttribute("Road")),
+								tostring(prevWhat),
+								tostring(what),
+								y - prev,
+								p.X,
+								p.Z,
+								if math.abs(z) > half then "FUERA" else "dentro"
+							)
+						)
 					end
 				elseif dy > 0.6 then
 					small += 1
 				end
 			end
-			prev = y
+			prev, prevWhat = y, what
 		end
 	end
 	if i % (stride * 50) == 1 then

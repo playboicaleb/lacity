@@ -320,7 +320,7 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 		end
 	end
 	local worst = 0
-	for pass = 1, GRADE_PASSES do
+	for _ = 1, GRADE_PASSES do
 		worst = 0
 		for _, e in edges do
 			local a, b, allowed = e[1], e[2], e[3]
@@ -411,7 +411,7 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 
 	local groups = 0
 	local biggest = 0
-	for g, c in gcnt do
+	for _, c in gcnt do
 		if c > 1 then
 			groups += 1
 			biggest = math.max(biggest, c)
