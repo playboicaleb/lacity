@@ -1,6 +1,7 @@
 --!strict
 -- Puntos de destino de prueba para los trabajos.
--- Cuando exista el mapa de Malecón Coral, reemplázalos por Parts marcadas con el tag "TaxiStop".
+-- Solo cuenta la posición X/Z (la altura la pone el relieve). Para paradas reales,
+-- coloca Parts con el tag "TaxiStop" en el mapa y estas se ignoran.
 
 return {
 	TaxiStops = {

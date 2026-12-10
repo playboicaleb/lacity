@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Convierte calles y edificios reales de OpenStreetMap en datos para Roblox.
 
-Uso (en tu PC, con Python 3.9+ y sin dependencias extra):
+Uso (Python 3.9+, sin dependencias extra):
     python tools/osm_to_roblox.py --area santa-monica
-    python tools/osm_to_roblox.py --bbox 34.005,-118.505,34.025,-118.480 --out src/server/MapData/Zona.luau
+    python tools/osm_to_roblox.py --area santa-monica --input santa-monica.json   (JSON bajado a mano)
+
+Crea src/server/MapData/<Zona>/Streets.luau, alineado con el relieve de terrain_to_roblox.py.
 
 Genera un ModuleScript que devuelve un JSON con:
   - roads: polilíneas con ancho y tipo
@@ -22,14 +24,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+from areas import AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
 
-AREAS = {
-    # sur, oeste, norte, este
-    "santa-monica": (34.005, -118.505, 34.025, -118.480),
-    "downtown": (34.040, -118.262, 34.056, -118.240),
-    "hollywood-hills": (34.100, -118.345, 34.120, -118.320),
-}
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 # Ancho de calle en metros por tipo de vía. Las vías que no están aquí se ignoran.
 ROAD_WIDTH_M = {
@@ -53,34 +50,17 @@ DEFAULT_BUILDING_HEIGHT_M = 8.0
 MIN_BUILDING_SIDE_M = 3.0
 
 
-def fetch_osm(bbox: tuple[float, float, float, float]) -> dict:
+def overpass_query(bbox: tuple[float, float, float, float]) -> str:
     s, w, n, e = bbox
-    query = f"""
-    [out:json][timeout:120];
-    (
-      way["highway"]({s},{w},{n},{e});
-      way["building"]({s},{w},{n},{e});
-    );
-    out geom;
-    """
-    data = urllib.parse.urlencode({"data": query}).encode()
+    b = f"{s},{w},{n},{e}"
+    return f'[out:json][timeout:180];(way["highway"]({b});way["building"]({b}););out geom;'
+
+
+def fetch_osm(bbox: tuple[float, float, float, float]) -> dict:
+    data = urllib.parse.urlencode({"data": overpass_query(bbox)}).encode()
     req = urllib.request.Request(OVERPASS_URL, data=data, headers={"User-Agent": "lacity-map-tool/1.0"})
     with urllib.request.urlopen(req, timeout=180) as resp:
         return json.load(resp)
-
-
-class Projector:
-    """Proyección plana alrededor del centro del área. Norte = -Z, Este = +X (como en Roblox)."""
-
-    def __init__(self, bbox: tuple[float, float, float, float], scale: float):
-        s, w, n, e = bbox
-        self.lat0 = (s + n) / 2
-        self.lon0 = (w + e) / 2
-        self.kx = 111_320 * math.cos(math.radians(self.lat0)) * scale
-        self.kz = 110_540 * scale
-
-    def __call__(self, lat: float, lon: float) -> tuple[float, float]:
-        return (lon - self.lon0) * self.kx, -(lat - self.lat0) * self.kz
 
 
 def convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -146,9 +126,14 @@ def convert(osm: dict, bbox, scale: float) -> dict:
         tags = el.get("tags", {})
         pts = [project(g["lat"], g["lon"]) for g in el["geometry"]]
         kind = tags.get("highway")
+        if tags.get("tunnel") in ("yes", "building_passage"):
+            continue  # los túneles quedan para más adelante
         if kind in ROAD_WIDTH_M and len(pts) >= 2:
             flat = [round(v, 1) for p in pts for v in p]
-            roads.append({"k": kind, "w": round(ROAD_WIDTH_M[kind] * scale, 1), "p": flat})
+            road = {"k": kind, "w": round(ROAD_WIDTH_M[kind] * scale, 1), "p": flat}
+            if tags.get("bridge") == "yes":
+                road["b"] = 1
+            roads.append(road)
         elif "building" in tags:
             rect = min_area_rect(pts)
             if not rect:
@@ -184,18 +169,27 @@ def write_module(result: dict, out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--area", choices=sorted(AREAS), help="zona predefinida")
-    parser.add_argument("--bbox", help="sur,oeste,norte,este en grados")
-    parser.add_argument("--scale", type=float, default=1.5, help="studs por metro (1.5 por defecto)")
+    parser.add_argument("--bbox", help="sur,oeste,norte,este en grados (requiere --name)")
+    parser.add_argument("--name", help="nombre de la carpeta para --bbox, p. ej. Venice")
+    parser.add_argument("--scale", type=float, default=DEFAULT_SCALE, help="studs por metro")
     parser.add_argument("--input", type=Path, help="JSON de Overpass ya descargado (sin internet)")
-    parser.add_argument("--out", type=Path, default=Path("src/server/MapData/Zona.luau"))
+    parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
+    parser.add_argument("--print-url", action="store_true", help="solo muestra el enlace para bajar el JSON")
     args = parser.parse_args()
 
     if args.bbox:
-        bbox = tuple(float(v) for v in args.bbox.split(","))
+        if not args.name:
+            parser.error("--bbox necesita --name")
+        bbox, name = parse_bbox(args.bbox), args.name
     elif args.area:
-        bbox = AREAS[args.area]
+        bbox, name = AREAS[args.area], module_name(args.area)
     else:
         parser.error("indica --area o --bbox")
+
+    if args.print_url:
+        print(OVERPASS_URL + "?" + urllib.parse.urlencode({"data": overpass_query(bbox)}))
+        return
+    args.out = args.out_dir / name / "Streets.luau"
 
     osm = json.loads(args.input.read_text()) if args.input else fetch_osm(bbox)
     result = convert(osm, bbox, args.scale)

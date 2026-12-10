@@ -85,7 +85,8 @@ function HudController.start()
 		if not target or not root then
 			return
 		end
-		local distance = (root.Position - target).Magnitude
+		local offset = root.Position - target
+		local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
 		status.Text = ("Destino a %d m · %d %s"):format(math.floor(distance), reward, Economy.CurrencyName)
 		if distance < 20 and os.clock() - lastArrive > 1 then
 			lastArrive = os.clock()

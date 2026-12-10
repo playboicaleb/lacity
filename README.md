@@ -30,17 +30,17 @@ Para guardar datos en Studio: Game Settings > Security > Enable Studio Access to
 - Nada de assets, nombres o capturas de GTA u otros juegos. Referencias: fotos y mapas del LA real.
 - Antes de cada pull request: `stylua src` y `selene src`.
 
-## Mapa con calles reales (OpenStreetMap)
+## Mapa del Los Ángeles real (relieve + calles)
 
-El mapa se genera con datos reales de Los Ángeles de OpenStreetMap. Solo se usa la forma de las calles y los edificios, no sus nombres.
+El mapa se genera con datos públicos del Los Ángeles real. Solo se usa la forma del terreno, las calles y los edificios, nunca nombres ni material de otros juegos.
 
-```
-python tools/osm_to_roblox.py --area santa-monica --out src/server/MapData/SantaMonica.luau
-```
+1. **Relieve** (colinas, playa, mar): `python tools/terrain_to_roblox.py --area santa-monica` (necesita `pip install pillow`).
+2. **Calles y edificios**: `python tools/osm_to_roblox.py --area santa-monica`. Si no puedes descargar directo, `--print-url` te da el enlace; bájalo en el navegador y usa `--input archivo.json`.
+3. **Construir en Studio**: abre el lugar con Rojo conectado y escribe en la barra de comandos:
+   `require(game.ServerScriptService.Server.Services.MapService).build()`
+   Luego guarda el lugar. Al jugar ya no se reconstruye.
 
-- Zonas listas: `santa-monica`, `downtown`, `hollywood-hills`. Para otra zona usa `--bbox sur,oeste,norte,este`.
-- `--scale` es la cantidad de studs por metro (1.5 por defecto).
-- Al darle a Play, `MapService` construye `Workspace.City` con suelo, calles y edificios, agrupados en celdas de 512 studs para el streaming.
-- `src/server/MapData/Muestra.luau` es una cuadrícula de prueba. Bórrala cuando generes una zona real.
-- Créditos obligatorios en el juego: "Datos de mapa © colaboradores de OpenStreetMap (ODbL)".
-- Nunca uses mapas, modelos o capturas de GTA u otros juegos como base.
+- Zonas listas: `santa-monica`, `downtown`, `hollywood-hills`. Otra zona: `--bbox sur,oeste,norte,este --name Venice`.
+- `--scale` = studs por metro (1.5). `--vertical 1.3` exagera las colinas.
+- Todo queda en `src/server/MapData/<Zona>/`. El relieve se esculpe con Terrain (hierba, roca en pendientes, arena en la playa, agua en el mar); las calles se pintan de asfalto sobre el terreno.
+- Créditos obligatorios en el juego: "Datos de mapa © colaboradores de OpenStreetMap (ODbL)" y "Elevación: AWS Terrain Tiles / USGS".

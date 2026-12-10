@@ -1,23 +1,41 @@
 --!strict
--- Construye la ciudad a partir de los datos generados por tools/osm_to_roblox.py.
--- Si ya existe Workspace.City (porque la guardaste en el lugar), no hace nada.
+-- Construye la ciudad a partir de los datos de src/server/MapData/<Zona>/:
+--   TerrainInfo + Heights_N  (tools/terrain_to_roblox.py) -> relieve real con Terrain: colinas, playa y mar
+--   Streets                  (tools/osm_to_roblox.py)     -> calles pintadas en el terreno y edificios
 --
--- Para guardar el mapa en el lugar: Play en Studio, copia Workspace.City,
--- para el juego, pega en Workspace y guarda. Así no se construye en cada servidor.
+-- Lo ideal es construirlo UNA vez en Studio (modo edición) y guardar el lugar. En la barra de comandos:
+--   require(game.ServerScriptService.Server.Services.MapService).build()
+-- Si el lugar ya tiene el mapa (atributo MapBuilt en Workspace), al jugar no se vuelve a construir.
+-- Si no, se construye al arrancar el servidor, que sirve para probar pero tarda más.
 
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 
-local MapData = script.Parent.Parent:FindFirstChild("MapData")
+local VOXEL = 4 -- resolución del Terrain de Roblox
+local CHUNK = 64 -- columnas de voxels por bloque de escritura
+local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
+local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
+local ROAD_THICKNESS = 3
+local SEA_LEVEL = 0
 
-local CELL_SIZE = 512 -- cada celda es un Model, para que el streaming cargue por zonas
-local MAX_PART = 2048 -- tamaño máximo de una Part en Roblox
-local ROAD_HEIGHT = 0.6
-local GROUND_TOP = 0
+local MapService = {}
+
+type Grid = {
+	originX: number,
+	originZ: number,
+	cell: number,
+	nx: number,
+	nz: number,
+	heights: { number },
+}
+
+type Streets = {
+	roads: { { k: string, w: number, p: { number }, b: number? } },
+	buildings: { { number } },
+}
 
 local COLORS = {
-	ground = Color3.fromRGB(196, 186, 160),
-	road = Color3.fromRGB(52, 52, 56),
-	motorway = Color3.fromRGB(70, 70, 76),
+	bridge = Color3.fromRGB(150, 150, 155),
 	building = {
 		Color3.fromRGB(232, 222, 205),
 		Color3.fromRGB(214, 196, 170),
@@ -27,14 +45,137 @@ local COLORS = {
 	},
 }
 
-type Data = {
-	attribution: string,
-	size: { number },
-	roads: { { k: string, w: number, p: { number } } },
-	buildings: { { number } },
-}
+local function maybeYield()
+	if RunService:IsRunning() then
+		task.wait()
+	end
+end
 
-local MapService = {}
+local function decodeJson(module: Instance): any
+	return HttpService:JSONDecode(require(module :: ModuleScript) :: any)
+end
+
+local function loadGrid(folder: Instance): Grid?
+	local infoModule = folder:FindFirstChild("TerrainInfo")
+	if not infoModule then
+		return nil
+	end
+	local info = decodeJson(infoModule)
+	local chunks = {}
+	for n = 1, info.parts do
+		table.insert(chunks, require(folder:FindFirstChild("Heights_" .. n) :: ModuleScript) :: any)
+	end
+	local text: string = table.concat(chunks)
+
+	local lookup = {}
+	for i = 1, #info.alphabet do
+		lookup[string.byte(info.alphabet, i)] = i - 1
+	end
+	local heights = table.create(info.nx * info.nz)
+	for k = 1, info.nx * info.nz do
+		local hi = lookup[string.byte(text, 2 * k - 1)]
+		local lo = lookup[string.byte(text, 2 * k)]
+		heights[k] = (hi * 64 + lo) * info.quantum + info.offset
+	end
+	return {
+		originX = info.originX,
+		originZ = info.originZ,
+		cell = info.cell,
+		nx = info.nx,
+		nz = info.nz,
+		heights = heights,
+	}
+end
+
+-- Altura del suelo (studs) en cualquier punto, con interpolación bilineal.
+local function heightAt(grid: Grid?, x: number, z: number): number
+	if not grid then
+		return 0
+	end
+	local fx = math.clamp((x - grid.originX) / grid.cell, 0, grid.nx - 1.001)
+	local fz = math.clamp((z - grid.originZ) / grid.cell, 0, grid.nz - 1.001)
+	local i, k = math.floor(fx), math.floor(fz)
+	local u, v = fx - i, fz - k
+	local h = grid.heights
+	local row = k * grid.nx + i + 1
+	local a = h[row] * (1 - u) + h[row + 1] * u
+	local b = h[row + grid.nx] * (1 - u) + h[row + grid.nx + 1] * u
+	return a * (1 - v) + b * v
+end
+
+local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
+	if h < 6 then
+		return Enum.Material.Sand
+	end
+	local dx = heightAt(grid, x + VOXEL, z) - heightAt(grid, x - VOXEL, z)
+	local dz = heightAt(grid, x, z + VOXEL) - heightAt(grid, x, z - VOXEL)
+	local slope = math.sqrt(dx * dx + dz * dz) / (2 * VOXEL)
+	if slope > 1.0 then
+		return Enum.Material.Rock
+	elseif slope > 0.55 then
+		return Enum.Material.Ground
+	end
+	return Enum.Material.Grass
+end
+
+local function buildTerrain(grid: Grid)
+	local terrain = workspace.Terrain
+	local x0 = math.ceil(grid.originX / VOXEL) * VOXEL
+	local z0 = math.ceil(grid.originZ / VOXEL) * VOXEL
+	local x1 = math.floor((grid.originX + (grid.nx - 1) * grid.cell) / VOXEL) * VOXEL
+	local z1 = math.floor((grid.originZ + (grid.nz - 1) * grid.cell) / VOXEL) * VOXEL
+
+	for cz = z0, z1 - 1, CHUNK * VOXEL do
+		for cx = x0, x1 - 1, CHUNK * VOXEL do
+			local w = math.min(CHUNK, (x1 - cx) // VOXEL)
+			local d = math.min(CHUNK, (z1 - cz) // VOXEL)
+
+			local tops, mats = table.create(w), table.create(w)
+			local lo, hi = math.huge, -math.huge
+			for i = 1, w do
+				tops[i], mats[i] = table.create(d), table.create(d)
+				local x = cx + (i - 0.5) * VOXEL
+				for k = 1, d do
+					local z = cz + (k - 0.5) * VOXEL
+					local h = heightAt(grid, x, z)
+					tops[i][k] = h
+					mats[i][k] = surfaceMaterial(grid, x, z, h)
+					lo, hi = math.min(lo, h), math.max(hi, h)
+				end
+			end
+
+			local y0 = math.floor((lo - SKIN) / VOXEL) * VOXEL
+			local y1 = math.ceil(math.max(hi, SEA_LEVEL) / VOXEL) * VOXEL + VOXEL
+			local layers = (y1 - y0) // VOXEL
+
+			local materials, occupancy = table.create(w), table.create(w)
+			for i = 1, w do
+				local mx, ox = table.create(layers), table.create(layers)
+				materials[i], occupancy[i] = mx, ox
+				for l = 1, layers do
+					local bottom = y0 + (l - 1) * VOXEL
+					local my, oy = table.create(d), table.create(d)
+					mx[l], ox[l] = my, oy
+					for k = 1, d do
+						local ground = math.clamp((tops[i][k] - bottom) / VOXEL, 0, 1)
+						if ground > 0 then
+							my[k], oy[k] = mats[i][k], ground
+						elseif bottom < SEA_LEVEL then
+							my[k], oy[k] = Enum.Material.Water, math.clamp((SEA_LEVEL - bottom) / VOXEL, 0, 1)
+						else
+							my[k], oy[k] = Enum.Material.Air, 0
+						end
+					end
+				end
+			end
+
+			local region =
+				Region3.new(Vector3.new(cx, y0, cz), Vector3.new(cx + w * VOXEL, y1, cz + d * VOXEL))
+			terrain:WriteVoxels(region, VOXEL, materials, occupancy)
+			maybeYield()
+		end
+	end
+end
 
 local function cellFor(city: Model, x: number, z: number): Model
 	local name = ("Cell_%d_%d"):format(x // CELL_SIZE, z // CELL_SIZE)
@@ -60,107 +201,187 @@ local function makePart(props: { [string]: any }): Part
 	return part
 end
 
-local function buildGround(city: Model, data: Data)
-	local sizeX, sizeZ = data.size[1] + 400, data.size[2] + 400
-	local ground = Instance.new("Model")
-	ground.Name = "Ground"
-	ground.Parent = city
-	local x0, z0 = -sizeX / 2, -sizeZ / 2
-	local x = x0
-	while x < x0 + sizeX do
-		local w = math.min(MAX_PART, x0 + sizeX - x)
-		local z = z0
-		while z < z0 + sizeZ do
-			local d = math.min(MAX_PART, z0 + sizeZ - z)
-			makePart({
-				Name = "Ground",
-				Size = Vector3.new(w, 4, d),
-				CFrame = CFrame.new(x + w / 2, GROUND_TOP - 2, z + d / 2),
-				Color = COLORS.ground,
-				Material = Enum.Material.Concrete,
-				Parent = ground,
-			})
-			z += d
-		end
-		x += w
+-- Tablero de puente o calle sobre el agua: una Part entre dos puntos.
+local function deck(city: Model, a: Vector3, b: Vector3, width: number)
+	local length = (b - a).Magnitude
+	if length < 0.1 then
+		return
 	end
+	local mid = (a + b) / 2
+	makePart({
+		Name = "Bridge",
+		Size = Vector3.new(width, 2, length + width * 0.5),
+		CFrame = CFrame.lookAt(mid, b) * CFrame.new(0, -1, 0),
+		Color = COLORS.bridge,
+		Material = Enum.Material.Concrete,
+		Parent = cellFor(city, mid.X, mid.Z),
+	})
 end
 
-local function buildRoads(city: Model, data: Data)
-	for _, road in data.roads do
+local function buildRoads(city: Model, grid: Grid?, streets: Streets)
+	local terrain = workspace.Terrain
+	for n, road in streets.roads do
 		local p = road.p
-		local color = if road.k == "motorway" or road.k == "trunk" then COLORS.motorway else COLORS.road
-		local y = GROUND_TOP + ROAD_HEIGHT / 2
-		for i = 1, #p - 3, 2 do
-			local a = Vector3.new(p[i], y, p[i + 1])
-			local b = Vector3.new(p[i + 2], y, p[i + 3])
-			local length = (b - a).Magnitude
-			if length > 0.1 then
-				local mid = (a + b) / 2
-				makePart({
-					Name = "Road",
-					Size = Vector3.new(road.w, ROAD_HEIGHT, length),
-					CFrame = CFrame.lookAt(mid, b),
-					Color = color,
-					Material = Enum.Material.Asphalt,
-					Parent = cellFor(city, mid.X, mid.Z),
-				})
+		local count = #p // 2
+		local points = table.create(count)
+		for j = 1, count do
+			local x, z = p[2 * j - 1], p[2 * j]
+			points[j] = Vector3.new(x, heightAt(grid, x, z), z)
+		end
+
+		if road.b then
+			-- puente: línea recta en altura entre sus dos extremos, sin tocar el suelo de debajo
+			local total = 0
+			for j = 2, count do
+				total += (points[j] - points[j - 1]).Magnitude
 			end
-			-- relleno en cada vértice para que no queden huecos en las curvas
-			makePart({
-				Name = "RoadJoint",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(ROAD_HEIGHT, road.w, road.w),
-				CFrame = CFrame.new(b) * CFrame.Angles(0, 0, math.rad(90)),
-				Color = color,
-				Material = Enum.Material.Asphalt,
-				Parent = cellFor(city, b.X, b.Z),
-			})
+			local ya, yb = points[1].Y, points[count].Y
+			local run = 0
+			local prev = points[1]
+			for j = 2, count do
+				run += (points[j] - points[j - 1]).Magnitude
+				local t = if total > 0 then run / total else 0
+				local cur = Vector3.new(points[j].X, ya + (yb - ya) * t + 0.3, points[j].Z)
+				deck(city, prev, cur, road.w)
+				prev = cur
+			end
+		else
+			for j = 2, count do
+				local a, b = points[j - 1], points[j]
+				if math.min(a.Y, b.Y) < 1 then
+					-- sobre el agua (muelles): tablero a 2 studs sobre el mar
+					deck(
+						city,
+						Vector3.new(a.X, math.max(a.Y, 2), a.Z),
+						Vector3.new(b.X, math.max(b.Y, 2), b.Z),
+						road.w
+					)
+				else
+					local length = (b - a).Magnitude
+					if length > 0.1 then
+						local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 0.3 - ROAD_THICKNESS / 2, 0)
+						terrain:FillBlock(
+							cf,
+							Vector3.new(road.w, ROAD_THICKNESS, length),
+							Enum.Material.Asphalt
+						)
+					end
+					terrain:FillCylinder(
+						CFrame.new(b) * CFrame.new(0, 0.3 - ROAD_THICKNESS / 2, 0),
+						ROAD_THICKNESS,
+						road.w / 2,
+						Enum.Material.Asphalt
+					)
+				end
+			end
+		end
+		if n % 200 == 0 then
+			maybeYield()
 		end
 	end
 end
 
-local function buildBuildings(city: Model, data: Data)
+local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 	local rng = Random.new(1234)
-	for _, b in data.buildings do
+	for n, b in streets.buildings do
 		local cx, cz, sx, sz, rot, h = b[1], b[2], b[3], b[4], b[5], b[6]
+		local angle = math.rad(-rot)
+		local c, s = math.cos(angle), math.sin(angle)
+		local low, high = math.huge, -math.huge
+		for _, corner in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 }, { 0, 0 } } do
+			local lx, lz = corner[1] * sx / 2, corner[2] * sz / 2
+			local g = heightAt(grid, cx + lx * c + lz * s, cz - lx * s + lz * c)
+			low, high = math.min(low, g), math.max(high, g)
+		end
+		local bottom = low - 2 -- se hunde un poco para que no flote en cuestas
+		local top = high + h
 		makePart({
 			Name = "Building",
-			Size = Vector3.new(sx, h, sz),
+			Size = Vector3.new(sx, top - bottom, sz),
 			-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
-			CFrame = CFrame.new(cx, GROUND_TOP + h / 2, cz) * CFrame.Angles(0, math.rad(-rot), 0),
+			CFrame = CFrame.new(cx, (top + bottom) / 2, cz) * CFrame.Angles(0, angle, 0),
 			Color = COLORS.building[rng:NextInteger(1, #COLORS.building)],
 			Material = Enum.Material.SmoothPlastic,
 			Parent = cellFor(city, cx, cz),
 		})
+		if n % 500 == 0 then
+			maybeYield()
+		end
 	end
 end
 
-function MapService.start()
-	if workspace:FindFirstChild("City") then
+local function ensureSpawn(grid: Grid?)
+	if workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
 		return
 	end
-	local modules = if MapData then MapData:GetChildren() else {}
-	if #modules == 0 then
-		warn("[MapService] No hay datos de mapa. Ejecuta tools/osm_to_roblox.py.")
-		return
+	-- busca tierra firme cerca del centro, avanzando hacia el este (tierra adentro)
+	local x = 0
+	while heightAt(grid, x, 0) < 8 and x < 2000 do
+		x += 16
 	end
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(12, 1, 12)
+	spawn.Position = Vector3.new(x, heightAt(grid, x, 0) + 1, 0)
+	spawn.Parent = workspace
+end
 
+function MapService.build()
+	local mapData = script.Parent.Parent:FindFirstChild("MapData")
+	if not mapData then
+		warn("[MapService] No hay MapData. Ejecuta tools/terrain_to_roblox.py y tools/osm_to_roblox.py.")
+		return
+	end
+	local started = os.clock()
+	workspace.Terrain:Clear()
+	local old = workspace:FindFirstChild("City")
+	if old then
+		old:Destroy()
+	end
 	local city = Instance.new("Model")
 	city.Name = "City"
-	for _, module in modules do
-		if module:IsA("ModuleScript") then
-			local data = HttpService:JSONDecode(require(module) :: any) :: Data
-			buildGround(city, data)
-			buildRoads(city, data)
-			buildBuildings(city, data)
-			city:SetAttribute("Attribution", data.attribution)
-			print(
-				("[MapService] %s: %d calles, %d edificios"):format(module.Name, #data.roads, #data.buildings)
+	city.Parent = workspace
+
+	local credits = {}
+	local firstGrid: Grid? = nil
+	for _, zone in mapData:GetChildren() do
+		if not zone:IsA("Folder") then
+			continue
+		end
+		local grid = loadGrid(zone)
+		if grid then
+			firstGrid = firstGrid or grid
+			buildTerrain(grid)
+			table.insert(credits, decodeJson(zone:FindFirstChild("TerrainInfo") :: Instance).attribution)
+		else
+			-- zona sin relieve: suelo plano para que las calles tengan dónde apoyarse
+			workspace.Terrain:FillBlock(
+				CFrame.new(0, -6, 0),
+				Vector3.new(8192, 12, 8192),
+				Enum.Material.Grass
 			)
 		end
+		local streetsModule = zone:FindFirstChild("Streets")
+		if streetsModule then
+			local streets = decodeJson(streetsModule) :: any
+			buildRoads(city, grid, streets)
+			buildBuildings(city, grid, streets)
+			table.insert(credits, streets.attribution)
+		end
+		print(("[MapService] Zona %s lista"):format(zone.Name))
 	end
-	city.Parent = workspace
+
+	ensureSpawn(firstGrid)
+	city:SetAttribute("Credits", table.concat(credits, " · "))
+	workspace:SetAttribute("MapBuilt", true)
+	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))
+end
+
+function MapService.start()
+	if workspace:GetAttribute("MapBuilt") then
+		return
+	end
+	MapService.build()
 end
 
 return MapService
