@@ -8,6 +8,8 @@
 --   cf: centro de la base, a nivel del suelo, ya girado. La fachada principal mira a -Z local.
 --   area: "santamonica" | "venice" | "marina" (cambia colores y mezcla de estilos)
 
+local LibraryService = require(script.Parent.LibraryService)
+
 local Architecture = {}
 
 local FLOOR = 10 -- altura de un piso en studs
@@ -78,6 +80,9 @@ local function part(
 	p.CFrame = ctx.cf * offset
 	p.Color = color
 	p.Material = material
+	if material == Enum.Material.Glass then
+		p.Reflectance = 0.25
+	end
 	if detail then
 		-- los detalles pequeños no hacen sombra ni colisión: ahorra rendimiento en el móvil
 		p.CastShadow = false
@@ -128,6 +133,12 @@ local function windowRow(ctx: Ctx, sx: number, sz: number, face: string, y: numb
 end
 
 local function palm(ctx: Ctx, x: number, z: number, height: number)
+	local real = LibraryService.palm(height, ctx.rng)
+	if real then
+		real:PivotTo(ctx.cf * CFrame.new(x, 0, z) * CFrame.Angles(0, ctx.rng:NextNumber(0, math.pi * 2), 0))
+		real.Parent = ctx.model
+		return
+	end
 	local trunk = part(
 		ctx,
 		Vector3.new(height, 1.6, 1.6),

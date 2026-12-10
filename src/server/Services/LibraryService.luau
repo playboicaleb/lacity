@@ -28,7 +28,14 @@ local GALLERY_HEIGHT = 900
 local function sanitize(model: Model): number
 	local parts = 0
 	for _, d in model:GetDescendants() do
-		if d:IsA("LuaSourceContainer") then
+		if
+			d:IsA("LuaSourceContainer")
+			or d:IsA("ScreenGui")
+			or d:IsA("Sound")
+			or d:IsA("Camera")
+			or d:IsA("Humanoid")
+			or d:IsA("ProximityPrompt")
+		then
 			d:Destroy()
 		elseif d:IsA("BasePart") then
 			d.Anchored = true
@@ -85,6 +92,9 @@ function LibraryService.load()
 			-- "shader" de la tienda: se usan sus efectos (cielo, atmósfera, bloom, color...) en Lighting
 			local Lighting = game:GetService("Lighting")
 			for _, d in (result :: Instance):GetDescendants() do
+				if d:IsA("BlurEffect") or d:IsA("DepthOfFieldEffect") then
+					continue -- desenfocan toda la pantalla
+				end
 				if d:IsA("Sky") or d:IsA("Atmosphere") or d:IsA("PostEffect") then
 					for _, old in Lighting:GetChildren() do
 						if old.ClassName == d.ClassName then
@@ -97,7 +107,50 @@ function LibraryService.load()
 			end
 			continue
 		end
-		for j, model in unpack(result :: Model) do
+		if entry.kind == "materials" then
+			-- materiales PBR: van a MaterialService y sustituyen a los de Roblox en todo el mapa
+			local MaterialService = game:GetService("MaterialService")
+			local n = 0
+			for _, d in (result :: Instance):GetDescendants() do
+				if d:IsA("MaterialVariant") then
+					d.Parent = MaterialService
+					n += 1
+				end
+			end
+			for material, variant in entry.overrides or {} do
+				local ok2, err = pcall(function()
+					MaterialService:SetBaseMaterialOverride((Enum.Material :: any)[material], variant)
+				end)
+				if not ok2 then
+					warn(("[Library] material %s: %s"):format(material, tostring(err)))
+				end
+			end
+			print(("[Library] #%d: %d materiales PBR"):format(i, n))
+			continue
+		end
+		local root: Instance = result :: Instance
+		if entry.path then
+			for _, name in string.split(entry.path, "/") do
+				local nextInst = root:FindFirstChild(name, true)
+				if not nextInst then
+					warn(("[Library] #%d: no encuentro '%s'"):format(i, name))
+					break
+				end
+				root = nextInst
+			end
+		end
+		local list = if entry.path
+			then (function()
+				local out = {}
+				for _, c in root:GetChildren() do
+					if c:IsA("Model") then
+						table.insert(out, c)
+					end
+				end
+				return out
+			end)()
+			else unpack(root)
+		for j, model in list do
 			local parts = sanitize(model)
 			local _, size = model:GetBoundingBox()
 			model.Parent = nil
@@ -129,7 +182,7 @@ end
 function LibraryService.pick(kind: string, area: string, sx: number, sz: number, rng: Random): Model?
 	local options = {}
 	for _, t in templates do
-		if t.kind == kind and (t.area == nil or t.area == area) then
+		if table.find(string.split(t.kind, ","), kind) and (t.area == nil or t.area == area) then
 			table.insert(options, t)
 		end
 	end
@@ -239,6 +292,23 @@ function LibraryService.buildGallery(spawnAt: Vector3)
 	pad(base + Vector3.new(-20, 0.5, -55), "VOLVER", Color3.fromRGB(60, 160, 255), function()
 		return spawnAt
 	end, folder)
+end
+
+-- Palmera de la tienda escalada a una altura (nil si no hay)
+function LibraryService.palm(height: number, rng: Random): Model?
+	local options = {}
+	for _, t in templates do
+		if t.kind == "palm" then
+			table.insert(options, t)
+		end
+	end
+	if #options == 0 then
+		return nil
+	end
+	local t = options[rng:NextInteger(1, #options)]
+	local clone = t.model:Clone()
+	clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
+	return clone
 end
 
 function LibraryService.count(): number

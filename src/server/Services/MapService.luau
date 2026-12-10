@@ -567,7 +567,23 @@ local function showLoading(player: Player): ScreenGui
 	return gui
 end
 
+-- Pasto 3D en el terreno y agua con reflejos (se aplica siempre, también con el mapa ya guardado)
+local function terrainLook()
+	local terrain = workspace.Terrain
+	pcall(function()
+		terrain.Decoration = true
+	end)
+	terrain.WaterReflectance = 1
+	terrain.WaterTransparency = 0.7
+	terrain.WaterWaveSize = 0.2
+	terrain.WaterWaveSpeed = 8
+	terrain.WaterColor = Color3.fromRGB(20, 95, 120)
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(95, 125, 60))
+	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 70, 72))
+end
+
 function MapService.start()
+	terrainLook()
 	if workspace:GetAttribute("MapBuilt") then
 		return
 	end
