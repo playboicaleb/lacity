@@ -15,10 +15,12 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import sys
 import math
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
 
 TILE_URL = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"
@@ -85,7 +87,27 @@ class Elevation:
         return a * (1 - v) + b * v
 
 
-def clean_coast(heights: list[float], nx: int, nz: int, scale: float, sea_m: float = 0.5) -> int:
+def coast_barrier(osm: dict, project, x_min: float, z_min: float, cell: float, nx: int, nz: int) -> list[bool]:
+    """Marca las celdas que cruza la línea de costa de OSM. El mar no puede atravesarlas al inundar."""
+    barrier = [False] * (nx * nz)
+    for el in osm.get("elements", []):
+        if el.get("tags", {}).get("natural") != "coastline" or "geometry" not in el:
+            continue
+        pts = [project(g["lat"], g["lon"]) for g in el["geometry"]]
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            steps = max(1, int(math.hypot(bx - ax, bz - az) / (cell * 0.25)))
+            for t in range(steps + 1):
+                x = ax + (bx - ax) * t / steps
+                z = az + (bz - az) * t / steps
+                i, j = round((x - x_min) / cell), round((z - z_min) / cell)
+                if 0 <= i < nx and 0 <= j < nz:
+                    barrier[j * nx + i] = True
+    return barrier
+
+
+def clean_coast(
+    heights: list[float], nx: int, nz: int, scale: float, sea_m: float = 0.5, barrier: list[bool] | None = None
+) -> int:
     """Arregla la costa: los datos públicos ponen el mar a ~0 m y dejan charcos falsos en la playa.
 
     - Mar = celdas a <= 0.5 m conectadas con el borde del mapa. Se les da una pendiente
@@ -98,27 +120,36 @@ def clean_coast(heights: list[float], nx: int, nz: int, scale: float, sea_m: flo
     low = sea_m * scale
     ocean = [False] * (nx * nz)
     queue: deque[int] = deque()
-    for k in range(nx * nz):
-        i, j = k % nx, k // nx
-        if (i in (0, nx - 1) or j in (0, nz - 1)) and heights[k] <= low:
-            ocean[k] = True
-            queue.append(k)
+    if barrier:
+        # con costa de OSM basta una semilla segura: el punto más bajo del mapa (fondo del mar)
+        seed = min(range(nx * nz), key=lambda k: heights[k])
+        ocean[seed] = True
+        queue.append(seed)
+    else:
+        for k in range(nx * nz):
+            i, j = k % nx, k // nx
+            if (i in (0, nx - 1) or j in (0, nz - 1)) and heights[k] <= low:
+                ocean[k] = True
+                queue.append(k)
+    # Con la costa de OSM el mar se extiende hasta la línea de costa (puertos incluidos), sin mirar alturas.
+    limit = math.inf if barrier else low
     while queue:
         k = queue.popleft()
         i, j = k % nx, k // nx
         for ni, nj in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
             if 0 <= ni < nx and 0 <= nj < nz:
                 nk = nj * nx + ni
-                if not ocean[nk] and heights[nk] <= low:
+                if not ocean[nk] and heights[nk] <= limit and not (barrier and barrier[nk]):
                     ocean[nk] = True
                     queue.append(nk)
 
     # Agua interior (puertos deportivos, lagunas): los datos de elevación dejan su superficie
     # perfectamente plana y baja. Zonas grandes y planas por debajo de 3 m se convierten en agua.
+    # Con costa de OSM no hace falta (y daría falsos positivos en barrios llanos).
     flat = [False] * (nx * nz)
     for k in range(nx * nz):
         i, j = k % nx, k // nx
-        if ocean[k] or heights[k] > 3.0 * scale or i in (0, nx - 1) or j in (0, nz - 1):
+        if barrier or ocean[k] or heights[k] > 3.0 * scale or i in (0, nx - 1) or j in (0, nz - 1):
             continue
         around = [heights[(j + dj) * nx + i + di] for di in (-1, 0, 1) for dj in (-1, 0, 1)]
         flat[k] = max(around) - min(around) < 0.08 * scale
@@ -222,6 +253,7 @@ def main() -> None:
     parser.add_argument("--vertical", type=float, default=None, help="exagerar el relieve (por defecto 1.3 si hay compresión)")
     parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
     parser.add_argument("--sea-m", type=float, default=1.2, help="altura (m) por debajo de la cual una zona unida al mar es agua")
+    parser.add_argument("--osm", type=Path, help="extracto OSM de la zona: su línea de costa marca el mar y los puertos")
     parser.add_argument("--cache", type=Path, default=Path(".cache/elevation"))
     parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
     args = parser.parse_args()
@@ -255,7 +287,13 @@ def main() -> None:
             x = x_min + i * args.cell
             lat, lon = project.inverse(x, z)
             heights.append(elev.at(lat, lon) * args.scale * vertical)
-    sea = clean_coast(heights, nx, nz, args.scale * vertical, args.sea_m)
+    barrier = None
+    if args.osm:
+        from osm_to_roblox import load_input
+
+        barrier = coast_barrier(load_input(args.osm), project, x_min, z_min, args.cell, nx, nz)
+        print(f"Costa de OSM: {sum(barrier)} celdas de orilla")
+    sea = clean_coast(heights, nx, nz, args.scale * vertical, args.sea_m, barrier)
     lo, hi = min(heights), max(heights)
     text = "".join(encode(h) for h in heights)
     out = args.out_dir / name

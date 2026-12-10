@@ -19,11 +19,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import math
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -80,39 +82,53 @@ def load_input(path: Path) -> dict:
     """Lee JSON de Overpass, GeoJSON de overpass-turbo u OSM XML (.osm o .osm.gz, p. ej. de extract.bbbike.org)."""
     import gzip
 
-    raw = path.read_bytes()
-    if raw[:2] == b"\x1f\x8b":
-        raw = gzip.decompress(raw)
-    text = raw.decode("utf-8", errors="replace").lstrip()
-    if text.startswith("<"):
-        return osm_xml_to_overpass(text)
-    return json.loads(text)
+    with open(path, "rb") as f:
+        head = f.read(2)
+    opener = gzip.open if head == b"\x1f\x8b" else open
+    with opener(path, "rb") as f:
+        start = f.read(64).lstrip()
+    if start.startswith(b"<"):
+        with opener(path, "rb") as f:
+            return osm_xml_to_overpass(f)
+    with opener(path, "rb") as f:
+        return json.loads(f.read().decode("utf-8"))
 
 
-def osm_xml_to_overpass(text: str) -> dict:
+WANTED_RELATION = {"natural": "water"}
+
+
+def osm_xml_to_overpass(stream) -> dict:
+    """Lee OSM XML en streaming (los extractos pesan cientos de MB) y guarda solo lo que usamos."""
     import xml.etree.ElementTree as ET
 
-    root = ET.fromstring(text)
-    nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.iter("node")}
-    ways_geom = {}
+    nodes: dict[str, tuple[float, float]] = {}
+    ways_geom: dict[str, list] = {}
     elements = []
-    for w in root.iter("way"):
-        pts = [nodes[nd.get("ref")] for nd in w.iter("nd") if nd.get("ref") in nodes]
-        geom = [{"lat": a, "lon": b} for a, b in pts]
-        ways_geom[w.get("id")] = geom
-        tags = {t.get("k"): t.get("v") for t in w.iter("tag")}
-        if tags and len(geom) >= 2:
-            elements.append({"type": "way", "tags": tags, "geometry": geom})
-    for r in root.iter("relation"):
-        tags = {t.get("k"): t.get("v") for t in r.iter("tag")}
-        if tags.get("natural") != "water":
-            continue
-        members = [
-            {"role": m.get("role"), "geometry": ways_geom[m.get("ref")]}
-            for m in r.iter("member")
-            if m.get("type") == "way" and m.get("ref") in ways_geom
-        ]
-        elements.append({"type": "relation", "tags": tags, "members": members})
+    for _, el in ET.iterparse(stream, events=("end",)):
+        tag = el.tag
+        if tag == "node":
+            nodes[el.get("id")] = (float(el.get("lat")), float(el.get("lon")))
+            el.clear()
+        elif tag == "way":
+            tags = {t.get("k"): t.get("v") for t in el.iter("tag")}
+            pts = [nodes[nd.get("ref")] for nd in el.iter("nd") if nd.get("ref") in nodes]
+            geom = [{"lat": a, "lon": b} for a, b in pts]
+            useful = "highway" in tags or "building" in tags or tags.get("leisure") == "marina"
+            if tags.get("natural") == "water" or not tags:
+                ways_geom[el.get("id")] = geom  # puede ser parte de un lago o puerto (relación)
+            if (useful or tags.get("natural") in ("water", "coastline")) and len(geom) >= 2:
+                elements.append({"type": "way", "tags": tags, "geometry": geom})
+            el.clear()
+        elif tag == "relation":
+            tags = {t.get("k"): t.get("v") for t in el.iter("tag")}
+            if tags.get("natural") == "water":
+                members = [
+                    {"role": m.get("role"), "geometry": ways_geom[m.get("ref")]}
+                    for m in el.iter("member")
+                    if m.get("type") == "way" and m.get("ref") in ways_geom
+                ]
+                elements.append({"type": "relation", "tags": tags, "members": members})
+            el.clear()
     return {"elements": elements}
 
 
@@ -200,6 +216,10 @@ def simplify_line(pts: list[tuple[float, float]], tol: float) -> list[tuple[floa
     """Douglas-Peucker: quita vértices que no cambian la forma más de `tol` studs."""
     if len(pts) < 3:
         return pts
+    if pts[0] == pts[-1]:
+        # anillo cerrado: se simplifica en dos mitades para no colapsarlo
+        mid = len(pts) // 2
+        return simplify_line(pts[: mid + 1], tol)[:-1] + simplify_line(pts[mid:], tol)
     ax, az = pts[0]
     bx, bz = pts[-1]
     dx, dz = bx - ax, bz - az

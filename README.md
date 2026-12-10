@@ -35,7 +35,8 @@ Para guardar datos en Studio: Game Settings > Security > Enable Studio Access to
 El mapa se genera con datos públicos del Los Ángeles real. Solo se usa la forma del terreno, las calles y los edificios, nunca nombres ni material de otros juegos.
 
 1. **Relieve** (colinas, playa, mar): `python tools/terrain_to_roblox.py --area westside` (necesita `pip install pillow`).
-2. **Calles y edificios**: `python tools/osm_to_roblox.py --area westside`. Si no puedes descargar directo, `--print-url` te da el enlace; bájalo en el navegador y usa `--input archivo.json`.
+2. **Calles y edificios**: `python tools/osm_to_roblox.py --area westside`. Si la descarga directa falla, pide el extracto en [extract.bbbike.org](https://extract.bbbike.org) (formato OSM XML gzip) y usa `--input archivo.osm.gz`. También acepta el JSON de Overpass y el GeoJSON de overpass-turbo.
+   Con ese mismo archivo, `terrain_to_roblox.py --osm archivo.osm.gz` usa la línea de costa real para el mar y el puerto.
 3. **Construir en Studio**: abre el lugar con Rojo conectado y escribe en la barra de comandos:
    `require(game.ServerScriptService.Server.Services.MapService).build()`
    Luego guarda el lugar. Al jugar ya no se reconstruye.
