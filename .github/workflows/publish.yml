@@ -1,0 +1,45 @@
+name: Publicar en Roblox
+# Construye el juego con Rojo y lo publica con Open Cloud.
+# Necesita el secreto ROBLOX_API_KEY (permiso universe-places: Write)
+# y las variables ROBLOX_UNIVERSE_ID y ROBLOX_PLACE_ID.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar configuración
+        id: cfg
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          PLACE: ${{ vars.ROBLOX_PLACE_ID }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$UNIVERSE" ] || [ -z "$PLACE" ]; then
+            echo "Falta ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID o ROBLOX_PLACE_ID; no se publica."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: CompeyDev/setup-rokit@v0.1.2
+        if: steps.cfg.outputs.ready == 'true'
+      - name: Construir
+        if: steps.cfg.outputs.ready == 'true'
+        run: rojo build -o build.rbxl
+      - name: Publicar
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          PLACE: ${{ vars.ROBLOX_PLACE_ID }}
+        run: |
+          code=$(curl -sS -o resp.json -w '%{http_code}' -X POST \
+            "https://apis.roblox.com/universes/v1/$UNIVERSE/places/$PLACE/versions?versionType=Published" \
+            -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" \
+            --data-binary @build.rbxl)
+          cat resp.json; echo
+          test "$code" = 200
