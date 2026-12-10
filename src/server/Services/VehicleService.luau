@@ -1,0 +1,255 @@
+--!strict
+-- Coches: cada jugador aparece con su coche al lado. El coche es una caja física sin fricción
+-- que se mueve con restricciones (LinearVelocity + AlignOrientation); el cliente del conductor
+-- las controla (ver client/Controllers/VehicleController). Sin ruedas físicas: más estable
+-- en el relieve y fácil de ajustar.
+
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").Shared
+
+local Cars = require(Shared.Config.Cars)
+
+local VehicleService = {}
+
+local folder: Folder
+local owned: { [Player]: Model } = {}
+
+local function weld(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = a
+end
+
+local function visual(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material?
+)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.CanCollide = false
+	p.CanQuery = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Construye el coche con el frente hacia -Z (LookVector), centrado en `cf`.
+function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Model
+	local spec = Cars.MODELS[modelId] or Cars.MODELS[Cars.STARTER]
+	local size = spec.size
+	local model = Instance.new("Model")
+	model.Name = spec.name
+	model:SetAttribute("CarModel", modelId)
+	if owner then
+		model:SetAttribute("OwnerUserId", owner.UserId)
+	end
+
+	-- chasis: la única pieza que choca. Sin fricción para que deslice sobre el terreno.
+	local bodyHeight = size.Y * 0.45
+	local chassis = Instance.new("Part")
+	chassis.Name = "Chassis"
+	chassis.Size = Vector3.new(size.X, bodyHeight, size.Z)
+	chassis.CFrame = cf
+	chassis.Color = spec.color
+	chassis.Material = Enum.Material.SmoothPlastic
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0, 0, 100, 100)
+	chassis.TopSurface = Enum.SurfaceType.Smooth
+	chassis.BottomSurface = Enum.SurfaceType.Smooth
+	chassis.Parent = model
+	model.PrimaryPart = chassis
+
+	-- cabina y cristales
+	local cabinH = size.Y - bodyHeight
+	local cabin = visual(
+		model,
+		"Cabin",
+		Vector3.new(size.X * 0.86, cabinH, size.Z * 0.5),
+		cf * CFrame.new(0, (bodyHeight + cabinH) / 2, size.Z * 0.05),
+		Color3.fromRGB(30, 36, 48),
+		Enum.Material.Glass
+	)
+	cabin.Transparency = 0.15
+	weld(chassis, cabin)
+	local roof = visual(
+		model,
+		"Roof",
+		Vector3.new(size.X * 0.88, 0.3, size.Z * 0.46),
+		cf * CFrame.new(0, bodyHeight / 2 + cabinH, size.Z * 0.05),
+		spec.color
+	)
+	weld(chassis, roof)
+
+	-- ruedas (solo visuales)
+	local wheelD = math.min(3.2, bodyHeight * 1.6)
+	for _, offset in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		local wheel = visual(
+			model,
+			"Wheel",
+			Vector3.new(1.2, wheelD, wheelD),
+			cf * CFrame.new(offset[1] * (size.X / 2 - 0.4), -bodyHeight / 2 + 0.2, offset[2] * size.Z * 0.32),
+			Color3.fromRGB(25, 25, 28)
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+		weld(chassis, wheel)
+	end
+	-- faros
+	for _, side in { -1, 1 } do
+		local light = visual(
+			model,
+			"Headlight",
+			Vector3.new(1.4, 0.6, 0.2),
+			cf * CFrame.new(side * size.X * 0.32, 0, -size.Z / 2),
+			Color3.fromRGB(255, 245, 200),
+			Enum.Material.Neon
+		)
+		weld(chassis, light)
+	end
+
+	-- asiento del conductor (el control táctil de Roblox ya maneja VehicleSeat)
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriveSeat"
+	seat.Size = Vector3.new(2, 0.4, 2)
+	seat.CFrame = cf * CFrame.new(-size.X * 0.2, bodyHeight / 2 + 0.2, size.Z * 0.08)
+	seat.Transparency = 1
+	seat.CanCollide = false
+	seat.Massless = true
+	seat.MaxSpeed = 0
+	seat.Torque = 0
+	seat.HeadsUpDisplay = false
+	seat.Parent = model
+	weld(chassis, seat)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Manejar"
+	prompt.ObjectText = spec.name
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = chassis
+	prompt.Triggered:Connect(function(player)
+		if seat.Occupant then
+			return
+		end
+		local ownerId = model:GetAttribute("OwnerUserId")
+		if ownerId and ownerId ~= player.UserId then
+			return -- por ahora cada uno maneja solo su coche
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			seat:Sit(humanoid)
+		end
+	end)
+
+	-- restricciones de movimiento
+	local attach = Instance.new("Attachment")
+	attach.Name = "Drive"
+	attach.Parent = chassis
+
+	local move = Instance.new("LinearVelocity")
+	move.Name = "Move"
+	move.Attachment0 = attach
+	move.RelativeTo = Enum.ActuatorRelativeTo.World
+	move.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	move.PrimaryTangentAxis = Vector3.xAxis
+	move.SecondaryTangentAxis = Vector3.zAxis
+	move.PlaneVelocity = Vector2.zero
+	move.MaxForce = 4e5
+	move.Parent = chassis
+
+	local align = Instance.new("AlignOrientation")
+	align.Name = "Upright"
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = attach
+	align.CFrame = cf.Rotation
+	align.Responsiveness = 25
+	align.MaxTorque = 4e6
+	align.Parent = chassis
+
+	-- quien se sienta toma el control físico del coche
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local occupant = seat.Occupant
+		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+		if chassis:CanSetNetworkOwnership() then
+			chassis:SetNetworkOwner(player)
+		end
+		if not player then
+			move.PlaneVelocity = Vector2.zero
+			local look = chassis.CFrame.LookVector
+			align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+		end
+	end)
+
+	model.Parent = folder
+	return model
+end
+
+-- Busca el suelo debajo de un punto, ignorando personajes y coches.
+local function groundBelow(position: Vector3, ignore: { Instance }): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -400, 0), params)
+	return hit and hit.Position
+end
+
+local function spawnFor(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if not root then
+		return
+	end
+	local old = owned[player]
+	if old then
+		old:Destroy()
+	end
+	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flat.Magnitude < 0.1 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	flat = flat.Unit
+	local right = flat:Cross(Vector3.yAxis)
+	local spot = root.Position + right * 12
+	local ground = groundBelow(spot, { character, folder }) or (spot - Vector3.new(0, 3, 0))
+	local spec = Cars.MODELS[Cars.STARTER]
+	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, spec.size.Y * 0.45 / 2 + 1.5, 0)
+	owned[player] = VehicleService.makeCar(Cars.STARTER, cf, player)
+end
+
+function VehicleService.start()
+	folder = Instance.new("Folder")
+	folder.Name = "Vehicles"
+	folder.Parent = workspace
+
+	local function track(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			spawnFor(player, character)
+		end)
+		if player.Character then
+			task.spawn(spawnFor, player, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(track)
+	for _, player in Players:GetPlayers() do
+		track(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		local car = owned[player]
+		if car then
+			car:Destroy()
+		end
+		owned[player] = nil
+	end)
+end
+
+return VehicleService

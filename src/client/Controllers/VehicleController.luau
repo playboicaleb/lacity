@@ -1,0 +1,99 @@
+--!strict
+-- Manejo arcade del coche cuando vas en su asiento (DriveSeat). El VehicleSeat ya traduce el
+-- joystick del móvil, el teclado y el mando a ThrottleFloat/SteerFloat; aquí se convierten en
+-- velocidad (LinearVelocity) y orientación pegada al suelo (AlignOrientation).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+
+local Cars = require(Shared.Config.Cars)
+
+local player = Players.LocalPlayer
+
+local VehicleController = {}
+
+local BRAKE = 160 -- frenada (studs/s²)
+local ROLL = 14 -- pérdida de velocidad sin acelerar
+local REVERSE_TOP = 35
+
+local function drive(seat: VehicleSeat)
+	local model = seat.Parent :: Model
+	local chassis = model:FindFirstChild("Chassis") :: BasePart
+	local move = chassis:FindFirstChild("Move") :: LinearVelocity
+	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
+	local spec = Cars.MODELS[model:GetAttribute("CarModel") :: string] or Cars.MODELS[Cars.STARTER]
+
+	local look = chassis.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local speed = 0
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { model, player.Character :: Instance }
+
+	local connection
+	connection = RunService.Heartbeat:Connect(function(dt)
+		if seat.Occupant == nil or not model.Parent then
+			connection:Disconnect()
+			return
+		end
+		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+
+		-- velocidad real hacia delante: si chocamos con algo, se pierde
+		local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+		local actual = chassis.AssemblyLinearVelocity:Dot(forward)
+		if math.abs(actual) < math.abs(speed) - 25 then
+			speed = actual
+		end
+
+		if throttle > 0 then
+			if speed < 0 then
+				speed = math.min(0, speed + BRAKE * dt)
+			else
+				speed = math.min(spec.top, speed + spec.acc * throttle * dt * (1 - speed / (spec.top * 1.15)))
+			end
+		elseif throttle < 0 then
+			if speed > 0 then
+				speed = math.max(0, speed - BRAKE * dt)
+			else
+				speed = math.max(-REVERSE_TOP, speed - spec.acc * 0.6 * dt)
+			end
+		else
+			speed -= math.sign(speed) * math.min(math.abs(speed), ROLL * dt)
+		end
+
+		-- giro: más suave a alta velocidad, invertido marcha atrás
+		local grip = math.clamp(math.abs(speed) / 25, 0, 1)
+			* (1 - 0.35 * math.clamp(math.abs(speed) / spec.top, 0, 1))
+		yaw -= steer * spec.turn * grip * math.sign(speed) * dt
+		forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+		move.PlaneVelocity = Vector2.new(forward.X * speed, forward.Z * speed)
+
+		-- orientación: sigue la pendiente del suelo
+		local up = Vector3.yAxis
+		local hit = workspace:Raycast(chassis.Position, Vector3.new(0, -12, 0), params)
+		if hit then
+			up = hit.Normal
+		end
+		local f = (forward - up * forward:Dot(up)).Unit
+		local right = f:Cross(up)
+		align.CFrame = CFrame.fromMatrix(Vector3.zero, right, up)
+	end)
+end
+
+function VehicleController.start()
+	local function watch(character: Model)
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.Seated:Connect(function(active, seatPart)
+			if active and seatPart and seatPart:IsA("VehicleSeat") and seatPart.Name == "DriveSeat" then
+				drive(seatPart)
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(watch)
+	if player.Character then
+		task.spawn(watch, player.Character)
+	end
+end
+
+return VehicleController

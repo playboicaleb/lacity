@@ -8,6 +8,7 @@ local order = {
 	"DataService",
 	"EconomyService",
 	"JobService",
+	"VehicleService",
 }
 
 require(game:GetService("ReplicatedStorage").Shared.Net) -- crea los RemoteEvents antes que nada
