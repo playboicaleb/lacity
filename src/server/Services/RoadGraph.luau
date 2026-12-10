@@ -459,7 +459,13 @@ function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> numbe
 			target[idx] = math.min(target[idx], y)
 		end
 	end
-	local function area(x0: number, z0: number, x1: number, z1: number, fn: (number, number, number, number) -> ())
+	local function area(
+		x0: number,
+		z0: number,
+		x1: number,
+		z1: number,
+		fn: (number, number, number, number) -> ()
+	)
 		local i0 = math.max(0, math.floor((x0 - grid.originX) / cell))
 		local i1 = math.min(nxg - 1, math.ceil((x1 - grid.originX) / cell))
 		local k0 = math.max(0, math.floor((z0 - grid.originZ) / cell))
@@ -494,7 +500,9 @@ function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> numbe
 				math.max(s.ax, s.bx) + reach,
 				math.max(s.az, s.bz) + reach,
 				function(i, k, x, z)
-					local t = if len2 > 0 then math.clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1) else 0
+					local t = if len2 > 0
+						then math.clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1)
+						else 0
 					local d = math.sqrt((x - s.ax - dx * t) ^ 2 + (z - s.az - dz * t) ^ 2)
 					local wgt = weightFor(d, core)
 					if wgt > 0 then

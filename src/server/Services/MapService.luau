@@ -740,6 +740,31 @@ local function paint(parent: Instance, cf: CFrame, sx: number, sz: number, color
 	})
 end
 
+local GUTTER = Color3.fromRGB(150, 147, 140)
+local PATCH = Color3.fromRGB(40, 40, 43)
+
+-- capa fina sobre el asfalto con material propio (cuneta, parches)
+local function detail(
+	parent: Instance,
+	cf: CFrame,
+	sx: number,
+	sz: number,
+	color: Color3,
+	material: Enum.Material
+)
+	makePart({
+		Name = "Detail",
+		Size = Vector3.new(sx, 0.06, sz),
+		CFrame = cf * CFrame.new(0, 0.03, 0),
+		Color = color,
+		Material = material,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+end
+
 local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets: Streets)
 	local terrain = workspace.Terrain
 	local rng = Random.new(77)
@@ -778,7 +803,9 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 			local dir = Vector3.new(s.bx - s.ax, 0, s.bz - s.az).Unit
 			local right = Vector3.new(-dir.Z, 0, dir.X)
 			local function at(t: number, side: number, up: number): Vector3
-				return Vector3.new(s.ax, RoadGraph.heightAlong(s, t) + ROAD_TOP + up, s.az) + dir * t + right * side
+				return Vector3.new(s.ax, RoadGraph.heightAlong(s, t) + ROAD_TOP + up, s.az)
+					+ dir * t
+					+ right * side
 			end
 			-- giro con el tramo anterior y el siguiente: se alarga la pieza para tapar la esquina
 			local function turnExt(other: RoadGraph.Seg?): number
@@ -791,6 +818,10 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 				end
 				local ang = math.acos(math.clamp(o.Unit:Dot(dir), -1, 1))
 				return 0.3 + w / 2 * math.tan(math.min(ang, math.rad(25)) / 2)
+			end
+			-- dirección de la calzada (con su pendiente) en t
+			local function slope(t: number): Vector3
+				return (at(math.min(t + 1, length), 0, 0) - at(math.max(t - 1, 0), 0, 0)).Unit
 			end
 			local extStart, extEnd = turnExt(list[j - 1]), turnExt(list[j + 1])
 			local cell = cellFor(city, (s.ax + s.bx) / 2, (s.az + s.bz) / 2)
@@ -852,6 +883,57 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 						nextDash = d
 					end
 				end
+				if not inside then
+					local plen = (b - a).Magnitude
+					-- cuneta de hormigón junto al bordillo (como en las calles de LA)
+					if sidewalks then
+						for _, side in { -1, 1 } do
+							detail(
+								cell,
+								cf * CFrame.new(side * (w / 2 - 1.2), 0, 0),
+								2.4,
+								plen,
+								GUTTER,
+								Enum.Material.Concrete
+							)
+						end
+					elseif road.k == "motorway" or road.k == "trunk" then
+						for _, side in { -1, 1 } do
+							paint(cell, cf * CFrame.new(side * (w / 2 - 2), 0, 0), 0.6, plen, WHITE)
+						end
+					end
+					-- parches de asfalto más oscuro y tapas de alcantarilla, al azar
+					if rng:NextNumber() < plen / 260 then
+						local pl = rng:NextNumber(8, math.min(30, plen))
+						local px = rng:NextNumber(-w / 2 + 6, w / 2 - 6)
+						local pz = rng:NextNumber(-(plen - pl) / 2, (plen - pl) / 2)
+						detail(
+							cell,
+							cf * CFrame.new(px, 0, pz),
+							rng:NextNumber(5, 12),
+							pl,
+							PATCH,
+							Enum.Material.Asphalt
+						)
+					end
+					if rng:NextNumber() < plen / 180 then
+						local pz = rng:NextNumber(-plen / 2 + 3, plen / 2 - 3)
+						makePart({
+							Name = "Manhole",
+							Shape = Enum.PartType.Cylinder,
+							Size = Vector3.new(0.12, 4.2, 4.2),
+							CFrame = cf
+								* CFrame.new(rng:NextNumber(-w / 4, w / 4), 0.03, pz)
+								* CFrame.Angles(0, 0, math.pi / 2),
+							Color = Color3.fromRGB(58, 56, 52),
+							Material = Enum.Material.DiamondPlate,
+							CanCollide = false,
+							CanQuery = false,
+							CastShadow = false,
+							Parent = cell,
+						})
+					end
+				end
 				-- aceras (con bordillo de 0.8) recortadas en los cruces
 				local w0, w1 = math.max(p0, t0), math.min(p1, length - t1)
 				if sidewalks and w1 - w0 > 2 then
@@ -893,12 +975,23 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 				for _, d in { edge + 1, edge + 8 } do
 					local t = tEnd + sign * d
 					local c = at(t, 0, 0)
-					paint(cell, CFrame.lookAt(c, c + along), w, 1, WHITE)
+					paint(cell, CFrame.lookAt(c, c + slope(t)), w, 1, WHITE)
 				end
+				-- rejilla de desagüe en la cuneta, junto al paso de peatones
+				local tg = tEnd + sign * (edge + 14)
+				local g = at(tg, sign * -(w / 2 - 1.2), 0)
+				detail(
+					cell,
+					CFrame.lookAt(g, g + slope(tg)),
+					2.2,
+					4,
+					Color3.fromRGB(35, 35, 35),
+					Enum.Material.DiamondPlate
+				)
 				-- línea de detención solo en el carril que llega al cruce
 				local t = tEnd + sign * (edge + 12)
 				local c = at(t, sign * -w / 4, 0)
-				paint(cell, CFrame.lookAt(c, c + along), w / 2 - 1, 1.2, WHITE)
+				paint(cell, CFrame.lookAt(c, c + slope(t)), w / 2 - 1, 1.2, WHITE)
 			end
 			-- semáforo (avenidas) o señal (resto) en la esquina del final del tramo, si es un cruce
 			if sidewalks and isCross(s.nb) and not signalDone[s.nb] and length > t1 + 4 then
