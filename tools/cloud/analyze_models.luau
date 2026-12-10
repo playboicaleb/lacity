@@ -1,25 +1,33 @@
--- Resumen de cada modelo: tamaño, piezas, mallas, PBR, scripts y grupos principales.
-local InsertService = game:GetService("InsertService")
-local IDS = { __IDS__ }
-for _, id in IDS do
-	local ok, res = pcall(InsertService.LoadAsset, InsertService, id)
-	if not ok then print(("ID %d ERROR"):format(id)); continue end
-	local parts, mesh, sa, scripts, lights = 0, 0, 0, 0, 0
-	for _, d in res:GetDescendants() do
-		if d:IsA("BasePart") then parts += 1; if d:IsA("MeshPart") then mesh += 1 end
-		elseif d:IsA("SurfaceAppearance") then sa += 1
-		elseif d:IsA("LuaSourceContainer") then scripts += 1
-		elseif d:IsA("Light") then lights += 1 end
+-- Verifica el mapa publicado: lo construye en un servidor real y cuenta lo que hay.
+local LogService = game:GetService("LogService")
+local _ = { __IDS__ }
+local warnings = {}
+LogService.MessageOut:Connect(function(msg, kind)
+	if kind == Enum.MessageType.MessageWarning or kind == Enum.MessageType.MessageError then
+		table.insert(warnings, msg:sub(1, 160))
 	end
-	local _, size = res:GetBoundingBox()
-	local kids = {}
-	local root = res
-	while #root:GetChildren() == 1 and (root:GetChildren()[1]:IsA("Model") or root:GetChildren()[1]:IsA("Folder")) do root = root:GetChildren()[1] end
-	for i, c in root:GetChildren() do
-		if i > 10 then table.insert(kids, "+" .. (#root:GetChildren() - 10)); break end
-		table.insert(kids, c.Name:sub(1, 24))
+end)
+local t = os.clock()
+local ok, err = pcall(function()
+	require(game.ServerScriptService.Server.Services.MapService).build()
+end)
+print("BUILD", ok, err, ("%.1fs"):format(os.clock() - t))
+local city = workspace:FindFirstChild("City")
+local parts, byName = 0, {}
+if city then
+	for _, d in city:GetDescendants() do
+		if d:IsA("BasePart") then parts += 1 end
+		if d:IsA("BasePart") or d:IsA("Model") then
+			if d.Parent and d.Parent.Name:sub(1, 5) == "Cell_" then byName[d.Name] = (byName[d.Name] or 0) + 1 end
+		end
 	end
-	print(("ID %d %.0fx%.0fx%.0f parts=%d mesh=%d pbr=%d scripts=%d lights=%d | %s"):format(id, size.X, size.Y, size.Z, parts, mesh, sa, scripts, lights, table.concat(kids, ", ")))
-	res:Destroy()
+	for _, c in city:GetChildren() do
+		if c:GetAttribute("Special") then print("SPECIAL", c.Name, tostring(c:GetPivot().Position)) end
+	end
 end
--- run 1796939254
+local list = {}
+for k, v in byName do table.insert(list, k .. "=" .. v) end
+table.sort(list)
+print("PARTS", parts)
+print("TOP", table.concat(list, " "):sub(1, 1500))
+for i, w in warnings do if i <= 25 then print("WARN", w) end end
