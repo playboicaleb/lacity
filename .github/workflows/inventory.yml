@@ -1,0 +1,24 @@
+name: Inventario
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/inventory.yml"]
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Modelos del inventario público
+        run: |
+          OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"],"excludeBannedUsers":false}' | jq -r '.data[0].id')
+          echo "usuario: $OWNER"
+          for T in 10; do
+            echo "== tipo $T"
+            CUR=""
+            for i in 1; do
+              R=$(curl -s "https://inventory.roblox.com/v2/users/$OWNER/inventory/$T?limit=50&sortOrder=Desc&cursor=$CUR")
+              echo "$R" | jq -r '.data[]? | "\(.assetId)\t\(.created)\t\(.assetName)"'
+              echo "$R" | jq -c '.errors? // empty'
+              CUR=$(echo "$R" | jq -r '.nextPageCursor // empty')
+              [ -z "$CUR" ] && break
+            done
+          done
