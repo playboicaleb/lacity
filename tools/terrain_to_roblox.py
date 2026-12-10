@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
+from areas import AREAS, DEFAULT_SCALE, Projector, compress_for, module_name, parse_bbox
 
 TILE_URL = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"
 ZOOM = 14  # ~8 m por píxel en Los Ángeles
@@ -252,6 +252,7 @@ def main() -> None:
     parser.add_argument("--cell", type=float, default=12.0, help="separación de la malla de alturas en studs")
     parser.add_argument("--vertical", type=float, default=None, help="exagerar el relieve (por defecto 1.3 si hay compresión)")
     parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
+    parser.add_argument("--falloff", type=float, default=None, help="metros: más compresión lejos del centro")
     parser.add_argument("--sea-m", type=float, default=1.2, help="altura (m) por debajo de la cual una zona unida al mar es agua")
     parser.add_argument("--osm", type=Path, help="extracto OSM de la zona: su línea de costa marca el mar y los puertos")
     parser.add_argument("--cache", type=Path, default=Path(".cache/elevation"))
@@ -267,25 +268,24 @@ def main() -> None:
     else:
         parser.error("indica --area o --bbox")
 
-    compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
+    compress, falloff = compress_for(args.area, args.compress, args.falloff)
     vertical = args.vertical if args.vertical is not None else (1.3 if compress < 1 else 1.0)
-    project = Projector(bbox, args.scale, compress)
-    sw = project(bbox[0], bbox[1])
-    ne = project(bbox[2], bbox[3])
-    x_min, x_max = sw[0], ne[0]
-    z_min, z_max = ne[1], sw[1]
+    project = Projector(bbox, args.scale, compress, falloff)
+    x_min, z_min, x_max, z_max = project.bounds()
     nx = int((x_max - x_min) // args.cell) + 1
     nz = int((z_max - z_min) // args.cell) + 1
 
-    print(f"Descargando relieve de {name} (compresión {compress}, relieve x{vertical})...")
+    print(f"Descargando relieve de {name} (compresión {compress}, caída {falloff} m, relieve x{vertical})...")
     elev = Elevation(bbox, args.cache)
 
-    heights = []
+    heights, outside = [], []
+    s_, w_, n_, e_ = bbox
     for k in range(nz):
         z = z_min + k * args.cell
         for i in range(nx):
             x = x_min + i * args.cell
             lat, lon = project.inverse(x, z)
+            outside.append(not (s_ <= lat <= n_ and w_ <= lon <= e_))
             heights.append(elev.at(lat, lon) * args.scale * vertical)
     barrier = None
     if args.osm:
@@ -293,7 +293,13 @@ def main() -> None:
 
         barrier = coast_barrier(load_input(args.osm), project, x_min, z_min, args.cell, nx, nz)
         print(f"Costa de OSM: {sum(barrier)} celdas de orilla")
+        # fuera de la zona no hay línea de costa: esas celdas no dejan pasar la inundación
+        barrier = [b or o for b, o in zip(barrier, outside)]
     sea = clean_coast(heights, nx, nz, args.scale * vertical, args.sea_m, barrier)
+    for k, out_of_area in enumerate(outside):
+        # esquinas fuera de la zona real: mar si están bajas, si no se quedan como tierra
+        if out_of_area and heights[k] <= 2.0 * args.scale * vertical:
+            heights[k] = -15.0 * args.scale
     lo, hi = min(heights), max(heights)
     text = "".join(encode(h) for h in heights)
     out = args.out_dir / name
@@ -321,6 +327,7 @@ def main() -> None:
         "seaLevel": 0,
         "scale": args.scale,
         "compress": compress,
+        "falloff": falloff,
         "vertical": vertical,
     }
     (out / "TerrainInfo.luau").write_text(

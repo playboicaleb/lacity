@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
+from areas import AREAS, DEFAULT_SCALE, Projector, compress_for, module_name, parse_bbox
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
@@ -52,8 +52,11 @@ DROP_BY_DETAIL = {
     "alto": set(),
     "medio": {"service", "living_street", "unclassified"},
     "bajo": {"service", "living_street", "unclassified", "residential"},
+    # "juego": como hacen las ciudades de mundo abierto, avenidas principales y solo las calles
+    # residenciales largas (las que estructuran el barrio); el resto de la trama desaparece.
+    "juego": {"service", "living_street", "unclassified"},
 }
-MIN_RESIDENTIAL_M = 200  # en detalle medio, calles residenciales más cortas se quitan (callejones sin salida)
+MIN_RESIDENTIAL_BY_DETAIL = {"medio": 200, "juego": 700}  # metros reales
 SIDEWALK_STUDS = 3  # espacio libre entre calle y edificio
 BUILDING_SHRINK_MIN = 0.75  # los edificios se encogen como mucho a este factor aunque las distancias se compriman más
 
@@ -268,8 +271,8 @@ class SegmentIndex:
         return best
 
 
-def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = "alto") -> dict:
-    project = Projector(bbox, scale, compress)
+def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = "alto", falloff: float | None = None) -> dict:
+    project = Projector(bbox, scale, compress, falloff)
     real = Projector(bbox, scale)  # sin comprimir, para medir tamaños reales de edificios
     drop = DROP_BY_DETAIL[detail]
     roads, buildings, candidates = [], [], []
@@ -301,8 +304,11 @@ def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = 
         if kind in ROAD_WIDTH_M and len(pts) >= 2:
             if kind in drop:
                 continue
-            if detail == "medio" and kind == "residential" and line_length(pts) / (scale * compress) < MIN_RESIDENTIAL_M:
-                continue
+            min_len = MIN_RESIDENTIAL_BY_DETAIL.get(detail)
+            if min_len and kind == "residential":
+                real_len = line_length([real(g["lat"], g["lon"]) for g in el["geometry"]]) / scale
+                if real_len < min_len:
+                    continue
             pts = simplify_line(pts, 1.5)
             width = ROAD_WIDTH_M[kind] * scale
             flat = [round(v, 1) for p in pts for v in p]
@@ -348,14 +354,14 @@ def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = 
             occupied.setdefault(c, []).append(box)
         buildings.append([round(cx, 1), round(cz, 1), round(sx, 1), round(sz, 1), round(rot, 1), round(h, 1)])
 
-    sw = project(bbox[0], bbox[1])
-    ne = project(bbox[2], bbox[3])
+    x0, z0, x1, z1 = project.bounds()
     return {
         "attribution": "Datos de mapa (c) colaboradores de OpenStreetMap, ODbL",
         "scale": scale,
         "compress": compress,
+        "falloff": falloff,
         "detail": detail,
-        "size": [round(abs(ne[0] - sw[0]), 1), round(abs(ne[1] - sw[1]), 1)],
+        "size": [round(x1 - x0, 1), round(z1 - z0, 1)],
         "roads": roads,
         "buildings": buildings,
         "water": water,
@@ -381,7 +387,8 @@ def main() -> None:
     parser.add_argument("--scale", type=float, default=DEFAULT_SCALE, help="studs por metro")
     parser.add_argument("--input", type=Path, help="JSON de Overpass ya descargado (sin internet)")
     parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
-    parser.add_argument("--detail", choices=sorted(DROP_BY_DETAIL), default=None, help="calles: alto, medio o bajo")
+    parser.add_argument("--falloff", type=float, default=None, help="metros: más compresión lejos del centro")
+    parser.add_argument("--detail", choices=sorted(DROP_BY_DETAIL), default=None, help="calles: alto, medio, juego o bajo")
     parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
     parser.add_argument("--print-url", action="store_true", help="solo muestra el enlace para bajar el JSON")
     args = parser.parse_args()
@@ -403,9 +410,9 @@ def main() -> None:
     osm = load_input(args.input) if args.input else fetch_osm(bbox)
     if osm.get("type") == "FeatureCollection":
         osm = geojson_to_overpass(osm)
-    compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
-    detail = args.detail or ("medio" if compress < 1 else "alto")
-    result = convert(osm, bbox, args.scale, compress, detail)
+    compress, falloff = compress_for(args.area, args.compress, args.falloff)
+    detail = args.detail or ("juego" if compress < 1 else "alto")
+    result = convert(osm, bbox, args.scale, compress, detail, falloff)
     write_module(result, args.out)
     print(f"{len(result['roads'])} calles, {len(result['buildings'])} edificios y {len(result['water'])} zonas de agua -> {args.out}")
     print(f"Tamaño del área: {result['size'][0]:.0f} x {result['size'][1]:.0f} studs")
