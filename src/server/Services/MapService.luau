@@ -512,11 +512,59 @@ function MapService.build()
 	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))
 end
 
+-- Mensaje en pantalla mientras se construye la ciudad (sin personaje todavía).
+local function showLoading(player: Player): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "MapLoading"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(20, 30, 45)
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = false
+	label.TextSize = 26
+	label.Font = Enum.Font.GothamBold
+	label.Text = "Construyendo la ciudad..."
+	label.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return gui
+end
+
 function MapService.start()
 	if workspace:GetAttribute("MapBuilt") then
 		return
 	end
-	MapService.build()
+	-- Nadie aparece hasta que el terreno y el punto de aparición existen; si no, se cae al vacío.
+	local Players = game:GetService("Players")
+	Players.CharacterAutoLoads = false
+	local waiting: { [Player]: ScreenGui } = {}
+	local function hold(player: Player)
+		task.spawn(function()
+			waiting[player] = showLoading(player)
+		end)
+	end
+	local joined = Players.PlayerAdded:Connect(hold)
+	for _, player in Players:GetPlayers() do
+		hold(player)
+	end
+	task.spawn(function()
+		local ok, err = pcall(MapService.build)
+		if not ok then
+			warn("[MapService] Error al construir el mapa: " .. tostring(err))
+		end
+		joined:Disconnect()
+		Players.CharacterAutoLoads = true
+		for _, player in Players:GetPlayers() do
+			local gui = waiting[player]
+			if gui then
+				gui:Destroy()
+			end
+			if player.Parent and not player.Character then
+				player:LoadCharacter()
+			end
+		end
+	end)
 end
 
 return MapService
