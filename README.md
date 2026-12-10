@@ -42,6 +42,6 @@ El mapa se genera con datos públicos del Los Ángeles real. Solo se usa la form
    Luego guarda el lugar. Al jugar ya no se reconstruye.
 
 - Zona principal: `westside` (Santa Mónica, Venice y Marina del Rey). Compresión radial `d_juego = 0.6·d / (1 + d/6000)`: el centro casi a escala y las orillas más apretadas (unas 10:1 en área en total), colinas x1.3 y solo avenidas y calles largas (`--detail juego`). Zonas de densidad, torres y puntos de interés en `AREA_DESIGN` de `tools/areas.py` (desactivar con `--no-design`). Otras: `santa-monica`, `downtown`, `hollywood-hills`. Otra zona: `--bbox sur,oeste,norte,este --name Venice`.
-- `--scale` = studs por metro (1.5). `--vertical 1.3` exagera las colinas.
+- `--scale` = studs por metro (1.5). MapService multiplica todo por `MAP_SCALE` (2) al construir, para que el mapa quede a escala de avatar (~3 studs por metro). `--vertical 1.3` exagera las colinas.
 - Todo queda en `src/server/MapData/<Zona>/`. El relieve se esculpe con Terrain (hierba, roca en pendientes, arena en la playa, agua en el mar); las calles se pintan de asfalto sobre el terreno.
 - Créditos obligatorios en el juego: "Datos de mapa © colaboradores de OpenStreetMap (ODbL)" y "Elevación: AWS Terrain Tiles / USGS".
