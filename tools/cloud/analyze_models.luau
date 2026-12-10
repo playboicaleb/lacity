@@ -22,3 +22,4 @@ for _, id in IDS do
 	print(("ID %d %.0fx%.0fx%.0f parts=%d mesh=%d pbr=%d scripts=%d lights=%d | %s"):format(id, size.X, size.Y, size.Z, parts, mesh, sa, scripts, lights, table.concat(kids, ", ")))
 	res:Destroy()
 end
+# 1796939230
