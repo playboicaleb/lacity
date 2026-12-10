@@ -76,6 +76,32 @@ def fetch_osm(bbox: tuple[float, float, float, float]) -> dict:
         return json.load(resp)
 
 
+def geojson_to_overpass(fc: dict) -> dict:
+    """Convierte el GeoJSON que exporta overpass-turbo al formato de Overpass que usa convert()."""
+
+    def geom(coords):
+        return [{"lat": c[1], "lon": c[0]} for c in coords]
+
+    elements = []
+    for f in fc.get("features", []):
+        g = f.get("geometry") or {}
+        props = f.get("properties") or {}
+        tags = props.get("tags") if isinstance(props.get("tags"), dict) else props
+        tags = {k: v for k, v in tags.items() if not k.startswith("@") and isinstance(v, str)}
+        kind, coords = g.get("type"), g.get("coordinates")
+        if kind == "LineString":
+            elements.append({"type": "way", "tags": tags, "geometry": geom(coords)})
+        elif kind == "MultiLineString":
+            for line in coords:
+                elements.append({"type": "way", "tags": tags, "geometry": geom(line)})
+        elif kind == "Polygon":
+            elements.append({"type": "way", "tags": tags, "geometry": geom(coords[0])})
+        elif kind == "MultiPolygon":
+            for poly in coords:
+                elements.append({"type": "way", "tags": tags, "geometry": geom(poly[0])})
+    return {"elements": elements}
+
+
 def convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
     pts = sorted(set(points))
     if len(pts) <= 2:
@@ -314,7 +340,9 @@ def main() -> None:
         return
     args.out = args.out_dir / name / "Streets.luau"
 
-    osm = json.loads(args.input.read_text()) if args.input else fetch_osm(bbox)
+    osm = json.loads(args.input.read_text(encoding="utf-8")) if args.input else fetch_osm(bbox)
+    if osm.get("type") == "FeatureCollection":
+        osm = geojson_to_overpass(osm)
     compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
     detail = args.detail or ("medio" if compress < 1 else "alto")
     result = convert(osm, bbox, args.scale, compress, detail)
