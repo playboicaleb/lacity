@@ -45,6 +45,18 @@ function HudController.start()
 	taxi.TextScaled = true
 	taxi.Parent = gui
 
+	local carButton = Instance.new("TextButton")
+	carButton.Name = "CarButton"
+	carButton.Position = UDim2.new(1, -230, 0, 120)
+	carButton.Size = UDim2.fromOffset(210, 40)
+	carButton.Text = "Pedir coche"
+	carButton.Font = Enum.Font.GothamBold
+	carButton.TextScaled = true
+	carButton.Parent = gui
+	carButton.Activated:Connect(function()
+		Net.get("CarSpawn"):FireServer()
+	end)
+
 	local function refreshMoney()
 		local value = player:GetAttribute("Money")
 		money.Text = if typeof(value) == "number"

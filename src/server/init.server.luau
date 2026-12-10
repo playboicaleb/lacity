@@ -14,8 +14,14 @@ local order = {
 require(game:GetService("ReplicatedStorage").Shared.Net) -- crea los RemoteEvents antes que nada
 
 for _, name in order do
-	local service = require(Services:FindFirstChild(name) :: ModuleScript) :: any
-	service.start()
+	-- un servicio que falla no impide que arranquen los demás
+	local ok, err = pcall(function()
+		local service = require(Services:FindFirstChild(name) :: ModuleScript) :: any
+		service.start()
+	end)
+	if not ok then
+		warn(("[LaCity] %s no arrancó: %s"):format(name, tostring(err)))
+	end
 end
 
 print("[LaCity] Servidor listo")

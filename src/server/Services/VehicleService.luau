@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Cars = require(Shared.Config.Cars)
+local Net = require(Shared.Net)
 
 local VehicleService = {}
 
@@ -242,6 +243,14 @@ local function spawnFor(player: Player, character: Model)
 	if not root then
 		return
 	end
+	-- espera a que el personaje esté colocado en su punto de aparición
+	while not character:IsDescendantOf(workspace) do
+		task.wait(0.1)
+	end
+	task.wait(1)
+	if player.Character ~= character then
+		return
+	end
 	for _, old in owned[player] or {} do
 		old:Destroy()
 	end
@@ -274,11 +283,11 @@ function VehicleService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Vehicles"
 	folder.Parent = workspace
-	loadLibraryCar()
+	task.spawn(loadLibraryCar)
 
 	local function track(player: Player)
 		player.CharacterAdded:Connect(function(character)
-			spawnFor(player, character)
+			task.spawn(spawnFor, player, character)
 		end)
 		if player.Character then
 			task.spawn(spawnFor, player, player.Character)
@@ -288,6 +297,19 @@ function VehicleService.start()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
+	local lastRequest: { [Player]: number } = {}
+	Net.get("CarSpawn").OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if now - (lastRequest[player] or 0) < 3 then
+			return
+		end
+		lastRequest[player] = now
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if character and humanoid and humanoid.Health > 0 and not humanoid.SeatPart then
+			task.spawn(spawnFor, player, character)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		for _, car in owned[player] or {} do
 			car:Destroy()

@@ -10,6 +10,7 @@ local EVENT_NAMES = {
 	"JobArrive", -- cliente -> servidor: ()
 	"JobUpdate", -- servidor -> cliente: (state: { active: boolean, target: Vector3?, reward: number? })
 	"Notify", -- servidor -> cliente: (message: string)
+	"CarSpawn", -- cliente -> servidor: () pide su coche al lado
 }
 
 local Net = {}
