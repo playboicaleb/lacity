@@ -19,6 +19,9 @@ local CHUNK = 64 -- columnas de voxels por bloque de escritura
 local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
 local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 local ROAD_THICKNESS = 3
+-- el asfalto de vóxeles queda por debajo de la calzada lisa: los vóxeles redondean hacia arriba
+-- y, sin hundirlos, asomaban 1-2 studs por encima de la calle (medido en un servidor)
+local ROAD_SINK = 3
 local ROAD_CLEARANCE = 16 -- altura despejada sobre cada calle
 local SEA_LEVEL = 0
 -- Los datos salen de Python a 1.5 studs por metro, pero un avatar de Roblox mide ~5 studs
@@ -340,7 +343,8 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 				else
 					local length = (b - a).Magnitude
 					if length > 0.1 then
-						local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 0.3 - ROAD_THICKNESS / 2, 0)
+						local cf = CFrame.lookAt((a + b) / 2, b)
+							* CFrame.new(0, 0.3 - ROAD_SINK - ROAD_THICKNESS / 2, 0)
 						-- despeja el terreno que quede por encima del asfalto (ninguna loma tapa la calle)
 						terrain:FillBlock(
 							cf * CFrame.new(0, ROAD_THICKNESS / 2 + ROAD_CLEARANCE / 2, 0),
@@ -354,7 +358,7 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 						)
 					end
 					terrain:FillCylinder(
-						CFrame.new(b) * CFrame.new(0, 0.3 - ROAD_THICKNESS / 2, 0),
+						CFrame.new(b) * CFrame.new(0, 0.3 - ROAD_SINK - ROAD_THICKNESS / 2, 0),
 						ROAD_THICKNESS,
 						road.w / 2,
 						Enum.Material.Asphalt
