@@ -70,6 +70,11 @@ local function maybeYield()
 	end
 end
 
+-- avance de la construcción (0-1) para la barra de la pantalla de carga
+local function progress(p: number)
+	workspace:SetAttribute("MapProgress", math.clamp(p, 0, 1))
+end
+
 local function decodeJson(module: Instance): any
 	return HttpService:JSONDecode(require(module :: ModuleScript) :: any)
 end
@@ -150,6 +155,35 @@ local function heightAt(grid: Grid?, x: number, z: number): number
 end
 
 -- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
+-- Parte los tramos largos de calle donde el relieve se curva, para que la calzada siga el suelo
+-- y dos calles que se cruzan queden a la misma altura (antes un tramo recto de ~90 studs
+-- quedaba hasta 10 studs por encima o por debajo de la calle que lo cruzaba).
+local function densifyRoads(grid: Grid, streets: Streets)
+	local function split(out: { number }, ax: number, az: number, bx: number, bz: number, depth: number)
+		local mx, mz = (ax + bx) / 2, (az + bz) / 2
+		local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+		local bend = math.abs(heightAt(grid, mx, mz) - (heightAt(grid, ax, az) + heightAt(grid, bx, bz)) / 2)
+		if depth < 4 and len > 14 and bend > 0.4 then
+			split(out, ax, az, mx, mz, depth + 1)
+			split(out, mx, mz, bx, bz, depth + 1)
+		else
+			table.insert(out, bx)
+			table.insert(out, bz)
+		end
+	end
+	for _, road in streets.roads do
+		if road.b then
+			continue
+		end
+		local p = road.p
+		local out = { p[1], p[2] }
+		for j = 3, #p - 1, 2 do
+			split(out, p[j - 2], p[j - 1], p[j], p[j + 1], 0)
+		end
+		road.p = out
+	end
+end
+
 local function carveWater(grid: Grid, polygons: { { number } })
 	for _, poly in polygons do
 		local n = #poly // 2
@@ -209,6 +243,7 @@ local function buildTerrain(grid: Grid)
 	local z1 = math.floor((grid.originZ + (grid.nz - 1) * grid.cell) / VOXEL) * VOXEL
 
 	for cz = z0, z1 - 1, CHUNK * VOXEL do
+		progress(0.1 + 0.5 * (cz - z0) / math.max(1, z1 - z0))
 		for cx = x0, x1 - 1, CHUNK * VOXEL do
 			maybeYield()
 			local w = math.min(CHUNK, (x1 - cx) // VOXEL)
@@ -430,9 +465,9 @@ end
 
 -- distancia de un punto al borde de la calzada más cercana (negativa = dentro de la calle).
 -- Solo mira hasta ~1 celda de distancia; más lejos devuelve INDEX_CELL.
-local function roadClearance(streets: Streets, x: number, z: number, ignoreRoad: number?): number
+local function roadClearance(streets: Streets, x: number, z: number, ignoreRoad: number?): (number, number?)
 	local index = roadIndex(streets)
-	local best = INDEX_CELL
+	local best, bestRoad = INDEX_CELL, nil
 	local gx, gz = x // INDEX_CELL, z // INDEX_CELL
 	for cx = gx - 1, gx + 1 do
 		for cz = gz - 1, gz + 1 do
@@ -444,11 +479,13 @@ local function roadClearance(streets: Streets, x: number, z: number, ignoreRoad:
 				local len2 = dx * dx + dz * dz
 				local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
 				local d = math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2) - seg[5]
-				best = math.min(best, d)
+				if d < best then
+					best, bestRoad = d, seg[6]
+				end
 			end
 		end
 	end
-	return best
+	return best, bestRoad
 end
 
 local function findSites(grid: Grid?, streets: Streets): { Site }
@@ -507,22 +544,39 @@ local function findSites(grid: Grid?, streets: Streets): { Site }
 	return sites
 end
 
-local function buildSpecials(city: Model, sites: { Site })
+local function buildSpecials(city: Model, grid: Grid?, sites: { Site })
 	for _, site in sites do
 		local model = LibraryService.get(site.kind)
 		if not model then
 			continue
 		end
-		-- explanada de acera debajo, por si el suelo no es del todo llano
+		model:PivotTo(CFrame.new(site.pos) * CFrame.Angles(0, site.yaw, 0))
+		-- el pivote de algunos modelos no está en la base: se apoya por su caja real
+		local cf, size = model:GetBoundingBox()
+		local ground = site.pos.Y
+		for _, o in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 }, { 0, 0 } } do
+			local x, z = cf.X + o[1] * size.X / 2, cf.Z + o[2] * size.Z / 2
+			ground = math.max(ground, heightAt(grid, x, z))
+		end
+		local floor = ground + 1
+		model:PivotTo(model:GetPivot() + Vector3.new(0, floor - (cf.Y - size.Y / 2), 0))
+		cf, size = model:GetBoundingBox()
+		-- sin césped ni lomas dentro: se vacía el terreno de la caja y se pone una explanada debajo
+		local flat = CFrame.new(cf.X, floor, cf.Z) * (cf - cf.Position)
+		workspace.Terrain:FillBlock(
+			flat * CFrame.new(0, size.Y / 2 + 2, 0),
+			Vector3.new(size.X + 8, size.Y + 4, size.Z + 8),
+			Enum.Material.Air
+		)
+		local depth = floor - site.pos.Y + 14
 		makePart({
 			Name = "Plaza",
-			Size = Vector3.new(site.radius * 1.6, 14, site.radius * 1.6),
-			CFrame = CFrame.new(site.pos + Vector3.new(0, -6.6, 0)),
+			Size = Vector3.new(size.X + 12, depth, size.Z + 12),
+			CFrame = flat * CFrame.new(0, -depth / 2 + 0.01, 0),
 			Color = Color3.fromRGB(180, 176, 168),
 			Material = Enum.Material.Pavement,
-			Parent = cellFor(city, site.pos.X, site.pos.Z),
+			Parent = cellFor(city, cf.X, cf.Z),
 		})
-		model:PivotTo(CFrame.new(site.pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, site.yaw, 0))
 		model.Name = site.kind:sub(9)
 		model:SetAttribute("Special", site.kind:sub(9))
 		CollectionService:AddTag(model, "Special")
@@ -531,7 +585,7 @@ local function buildSpecials(city: Model, sites: { Site })
 end
 
 -- Playa: sombrillas y torres de salvavidas en la arena cerca del paseo y el muelle
-local function buildMarina(city: Model, grid: Grid?, streets: Streets)
+local function buildMarina(city: Model, grid: Grid?, streets: Streets, sites: { Site })
 	local center = poiPos(streets, "marina")
 	if not grid or not center or not LibraryService.size("yacht") then
 		return
@@ -554,6 +608,11 @@ local function buildMarina(city: Model, grid: Grid?, streets: Streets)
 			local pos = Vector3.new(x, SEA_LEVEL - 2, z)
 			for _, q in placed do
 				if (q - pos).Magnitude < 90 then
+					deep = false
+				end
+			end
+			for _, site in sites do
+				if (Vector3.new(site.pos.X, pos.Y, site.pos.Z) - pos).Magnitude < site.radius + 60 then
 					deep = false
 				end
 			end
@@ -745,16 +804,29 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 			end
 			local cell = cellFor(city, (ax + bx) / 2, (az + bz) / 2)
 			local cf = CFrame.lookAt((a + b) / 2, b)
+			-- tramo metido dentro de otra calle (calles paralelas juntas tras comprimir el mapa):
+			-- no se pone su calzada, para que no queden dos asfaltos a distinta altura
+			local midClear, other = roadClearance(streets, (ax + bx) / 2, (az + bz) / 2, n)
+			local otherW = if other then streets.roads[other].w else 0
+			local inside = midClear < -w * 0.25
+				and (otherW > w or (otherW == w and (other :: number) < n))
+				and roadClearance(streets, ax, az, n) < 0
+				and roadClearance(streets, bx, bz, n) < 0
 			-- calzada lisa (el terreno debajo es de vóxeles y queda irregular)
-			makePart({
-				Name = "Road",
-				Size = Vector3.new(w, 1.2, length + w * 0.5),
-				CFrame = cf,
-				Color = Color3.fromRGB(62, 62, 64),
-				Material = Enum.Material.Asphalt,
-				Parent = cell,
-			})
-			if LINED[road.k] then
+			local deckPart = if inside
+				then nil
+				else makePart({
+					Name = "Road",
+					Size = Vector3.new(w, 1.2, length + w * 0.5),
+					CFrame = cf,
+					Color = Color3.fromRGB(62, 62, 64),
+					Material = Enum.Material.Asphalt,
+					Parent = cell,
+				})
+			if deckPart then
+				deckPart:SetAttribute("Road", n)
+			end
+			if LINED[road.k] and not inside then
 				makePart({
 					Name = "Line",
 					Size = Vector3.new(0.7, 0.1, length),
@@ -944,7 +1016,9 @@ function MapService.build()
 		return
 	end
 	local started = os.clock()
+	progress(0)
 	LibraryService.load()
+	progress(0.1)
 	workspace.Terrain:Clear()
 	local old = workspace:FindFirstChild("City")
 	if old then
@@ -970,6 +1044,9 @@ function MapService.build()
 				carveWater(grid, streets.water)
 			end
 			buildTerrain(grid)
+			if streets then
+				densifyRoads(grid, streets)
+			end
 			table.insert(credits, decodeJson(zone:FindFirstChild("TerrainInfo") :: Instance).attribution)
 		else
 			-- zona sin relieve: suelo plano para que las calles tengan dónde apoyarse
@@ -987,16 +1064,20 @@ function MapService.build()
 			end
 			buildRoads(city, grid, streets)
 			stage("calles")
+			progress(0.68)
 			buildStreetDetail(city, grid, streets)
 			stage("aceras")
+			progress(0.78)
 			local sites = findSites(grid, streets)
 			stage("sitios")
 			buildBuildings(city, grid, streets, sites)
 			stage("edificios")
-			buildSpecials(city, sites)
+			progress(0.93)
+			buildSpecials(city, grid, sites)
 			buildBeach(city, grid, streets)
-			buildMarina(city, grid, streets)
+			buildMarina(city, grid, streets, sites)
 			stage("especiales")
+			progress(0.98)
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
 			table.insert(credits, streets.attribution)
@@ -1006,6 +1087,7 @@ function MapService.build()
 
 	ensureSpawn(firstGrid, spawnAt)
 	city:SetAttribute("Credits", table.concat(credits, " · "))
+	progress(1)
 	workspace:SetAttribute("MapBuilt", true)
 	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))
 end
@@ -1016,15 +1098,45 @@ local function showLoading(player: Player): ScreenGui
 	gui.Name = "MapLoading"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(20, 30, 45)
+	bg.BorderSizePixel = 0
+	bg.Parent = gui
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(20, 30, 45)
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.fromScale(0.5, 0.47)
+	label.Size = UDim2.new(0.8, 0, 0, 40)
+	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = false
 	label.TextSize = 26
 	label.Font = Enum.Font.GothamBold
 	label.Text = "Construyendo la ciudad..."
-	label.Parent = gui
+	label.Parent = bg
+	local track = Instance.new("Frame")
+	track.AnchorPoint = Vector2.new(0.5, 0)
+	track.Position = UDim2.fromScale(0.5, 0.52)
+	track.Size = UDim2.new(0.6, 0, 0, 14)
+	track.BackgroundColor3 = Color3.fromRGB(45, 58, 78)
+	track.BorderSizePixel = 0
+	track.Parent = bg
+	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(255, 205, 110)
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+	local function update()
+		local p = workspace:GetAttribute("MapProgress") or 0
+		fill.Size = UDim2.fromScale(p, 1)
+		label.Text = ("Construyendo la ciudad... %d %%"):format(math.floor(p * 100))
+	end
+	update()
+	local conn = workspace:GetAttributeChangedSignal("MapProgress"):Connect(update)
+	gui.Destroying:Connect(function()
+		conn:Disconnect()
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return gui
 end
