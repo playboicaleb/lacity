@@ -7,17 +7,15 @@ jobs:
   list:
     runs-on: ubuntu-latest
     steps:
-      - name: Modelos del dueño del juego
+      - name: Modelos del inventario público
         run: |
-          set -e
-          C=$(curl -s "https://games.roblox.com/v1/games?universeIds=8161362986")
-          echo "$C" | jq -c '.data[0].creator'
-          UID=$(echo "$C" | jq -r '.data[0].creator.id')
+          OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"],"excludeBannedUsers":false}' | jq -r '.data[0].id')
+          echo "usuario: $OWNER"
           for T in 10 13 40; do
             echo "== tipo $T"
             CUR=""
             for i in 1 2 3 4 5; do
-              R=$(curl -s "https://inventory.roblox.com/v2/users/$UID/inventory/$T?limit=100&sortOrder=Desc&cursor=$CUR")
+              R=$(curl -s "https://inventory.roblox.com/v2/users/$OWNER/inventory/$T?limit=100&sortOrder=Desc&cursor=$CUR")
               echo "$R" | jq -r '.data[]? | "\(.assetId)\t\(.created)\t\(.assetName)"'
               echo "$R" | jq -c '.errors? // empty'
               CUR=$(echo "$R" | jq -r '.nextPageCursor // empty')
