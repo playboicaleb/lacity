@@ -388,18 +388,58 @@ local function poiPos(streets: Streets, id: string): Vector3?
 	return nil
 end
 
--- distancia al cuadrado de un punto a la calle más cercana (en planta), menos su medio ancho
-local function roadClearance(streets: Streets, x: number, z: number): number
-	local best = math.huge
-	for _, road in streets.roads do
+-- Índice espacial de tramos de calle para saber rápido si algo pisa una calzada.
+local INDEX_CELL = 128
+type RoadIndex = { [string]: { { number } } } -- celda -> { ax, az, bx, bz, halfWidth, roadId }
+local roadIndexCache: { [Streets]: RoadIndex } = {}
+
+local function roadIndex(streets: Streets): RoadIndex
+	local cached = roadIndexCache[streets]
+	if cached then
+		return cached
+	end
+	local index: RoadIndex = {}
+	for id, road in streets.roads do
 		local p = road.p
 		for j = 2, #p // 2 do
 			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
-			local dx, dz = bx - ax, bz - az
-			local len2 = dx * dx + dz * dz
-			local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
-			local d = math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2) - road.w / 2
-			best = math.min(best, d)
+			local seg = { ax, az, bx, bz, road.w / 2, id }
+			local pad = road.w / 2
+			for cx = (math.min(ax, bx) - pad) // INDEX_CELL, (math.max(ax, bx) + pad) // INDEX_CELL do
+				for cz = (math.min(az, bz) - pad) // INDEX_CELL, (math.max(az, bz) + pad) // INDEX_CELL do
+					local k = cx .. "_" .. cz
+					local list = index[k]
+					if not list then
+						list = {}
+						index[k] = list
+					end
+					table.insert(list, seg)
+				end
+			end
+		end
+	end
+	roadIndexCache[streets] = index
+	return index
+end
+
+-- distancia de un punto al borde de la calzada más cercana (negativa = dentro de la calle).
+-- Solo mira hasta ~1 celda de distancia; más lejos devuelve INDEX_CELL.
+local function roadClearance(streets: Streets, x: number, z: number, ignoreRoad: number?): number
+	local index = roadIndex(streets)
+	local best = INDEX_CELL
+	local gx, gz = x // INDEX_CELL, z // INDEX_CELL
+	for cx = gx - 1, gx + 1 do
+		for cz = gz - 1, gz + 1 do
+			for _, seg in index[cx .. "_" .. cz] or {} do
+				if seg[6] == ignoreRoad then
+					continue
+				end
+				local ax, az, dx, dz = seg[1], seg[2], seg[3] - seg[1], seg[4] - seg[2]
+				local len2 = dx * dx + dz * dz
+				local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
+				local d = math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2) - seg[5]
+				best = math.min(best, d)
+			end
 		end
 	end
 	return best
@@ -429,7 +469,7 @@ local function findSites(grid: Grid?, streets: Streets): { Site }
 						flat = false
 					end
 				end
-				local free = flat and roadClearance(streets, x, z) > radius * 0.75
+				local free = flat and roadClearance(streets, x, z) > math.min(radius * 0.75, INDEX_CELL - 1)
 				for _, other in sites do
 					if
 						(Vector3.new(x, 0, z) - Vector3.new(other.pos.X, 0, other.pos.Z)).Magnitude
@@ -470,7 +510,7 @@ local function buildSpecials(city: Model, sites: { Site })
 		-- explanada de acera debajo, por si el suelo no es del todo llano
 		makePart({
 			Name = "Plaza",
-			Size = Vector3.new(site.radius * 2, 14, site.radius * 2),
+			Size = Vector3.new(site.radius * 1.6, 14, site.radius * 1.6),
 			CFrame = CFrame.new(site.pos + Vector3.new(0, -6.6, 0)),
 			Color = Color3.fromRGB(180, 176, 168),
 			Material = Enum.Material.Pavement,
@@ -586,7 +626,8 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 				taken = true
 			end
 		end
-		if taken then
+		-- tras comprimir el mapa, algunos solares pisan la calzada: esos no se construyen
+		if taken or roadClearance(streets, cx, cz) < math.min(sx, sz) / 2 then
 			continue
 		end
 		local angle = math.rad(-rot)
@@ -726,6 +767,19 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 			if sidewalks and walk > 2 then
 				local mid = (t0 - t1) / 2 -- desplaza el tramo hacia el lado que no se recorta
 				for _, side in { -1, 1 } do
+					-- la acera no se pone si algún punto suyo cae sobre otra calle
+					local sideCf = cf * CFrame.new(side * (w / 2 + SIDEWALK / 2), 0, -mid)
+					local clash = false
+					for f = -0.5, 0.5, 0.25 do
+						local q = (sideCf * CFrame.new(0, 0, f * walk)).Position
+						if roadClearance(streets, q.X, q.Z, n) < SIDEWALK / 2 then
+							clash = true
+							break
+						end
+					end
+					if clash then
+						continue
+					end
 					makePart({
 						Name = "Sidewalk",
 						Size = Vector3.new(SIDEWALK, 3, walk),
