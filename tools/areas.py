@@ -111,6 +111,10 @@ def parse_bbox(text: str) -> tuple[float, float, float, float]:
 AREA_DESIGN = {
     "westside": {
         "base_density": 0.35,
+        # ciudad continua hasta ~coast_studs[0] del mar; desde ahí baja hasta "inland" en coast_studs[1]
+        "coast_studs": (350, 2200),
+        "inland": 0.2,
+        "edge_m": 900,
         "zones": [
             {"name": "centro", "lat": 34.0165, "lon": -118.4950, "radius": 700, "density": 1.0, "towers": 5.0},
             {"name": "muelle", "lat": 34.0092, "lon": -118.4970, "radius": 500, "density": 0.8, "towers": 1.0},
@@ -123,7 +127,7 @@ AREA_DESIGN = {
             {"id": "centro", "label": "Centro", "lat": 34.0165, "lon": -118.4950},
             {"id": "paseo", "label": "Paseo de la playa", "lat": 33.9870, "lon": -118.4745},
             {"id": "marina", "label": "Marina", "lat": 33.9790, "lon": -118.4480},
-            {"id": "mirador", "label": "Mirador", "lat": 34.0370, "lon": -118.5160},
+            {"id": "mirador", "label": "Mirador", "lat": 34.0370, "lon": -118.5160, "road": True},
         ],
     },
 }

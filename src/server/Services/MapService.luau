@@ -17,6 +17,7 @@ local CHUNK = 64 -- columnas de voxels por bloque de escritura
 local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
 local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 local ROAD_THICKNESS = 3
+local ROAD_CLEARANCE = 16 -- altura despejada sobre cada calle
 local SEA_LEVEL = 0
 
 local MapService = {}
@@ -302,6 +303,12 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 					local length = (b - a).Magnitude
 					if length > 0.1 then
 						local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 0.3 - ROAD_THICKNESS / 2, 0)
+						-- despeja el terreno que quede por encima del asfalto (ninguna loma tapa la calle)
+						terrain:FillBlock(
+							cf * CFrame.new(0, ROAD_THICKNESS / 2 + ROAD_CLEARANCE / 2, 0),
+							Vector3.new(road.w, ROAD_CLEARANCE, length),
+							Enum.Material.Air
+						)
 						terrain:FillBlock(
 							cf,
 							Vector3.new(road.w, ROAD_THICKNESS, length),

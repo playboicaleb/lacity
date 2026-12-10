@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from terrain_grid import Grid, densify
 from areas import AREA_DESIGN, AREAS, DEFAULT_SCALE, design_at, Projector, compress_for, module_name, parse_bbox
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -70,9 +71,14 @@ ROAD_WIDTH_GAME_M = {
     "primary_link": 10,
     "secondary_link": 9,
 }
-BLOCK_STUDS = 400  # tamaño de un barrio: se queda entero (calles y casas) o vacío
+BLOCK_STUDS = 64  # celda de planificación: cada una es ciudad (calles y casas) o campo
+URBAN_THRESHOLD = 0.5
+URBAN_NOISE = 0.25  # irregularidad de los bordes de la ciudad (que no salgan cuadrados)
+NOISE_STUDS = 320
+MIN_DISTRICT_BLOCKS = 10  # trozos de ciudad más pequeños que esto se quitan (islas sueltas)
 BLOCK_FILTERED_ROADS = {"residential", "tertiary"}
-MIN_PIECE_STUDS = 80  # las avenidas se quedan siempre; las calles de barrio, solo si hay barrio
+MIN_PIECE_STUDS = 80
+MIN_RESIDENTIAL_DESIGN_M = 300  # las avenidas se quedan siempre; las calles de barrio, solo si hay barrio
 MAX_GAP_TO_ROAD_STUDS = 20  # con diseño de juego, todo edificio tiene una calle a la vista
 TOWER_MIN_FOOTPRINT_M2 = 300  # solo los edificios grandes se convierten en torres
 TOWER_MAX_HEIGHT_M = 140
@@ -309,6 +315,83 @@ def clip_to_blocks(pts, inside, step: float = 16.0):
     return [p for p in pieces if len(p) >= 2]
 
 
+def _noise(x: float, z: float) -> float:
+    """Ruido suave entre -1 y 1 (interpolación de valores al azar en una rejilla)."""
+    fx, fz = x / NOISE_STUDS, z / NOISE_STUDS
+    i, k = math.floor(fx), math.floor(fz)
+    u, v = fx - i, fz - k
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    r = lambda a, b: _rand(f"ruido{a},{b}") * 2 - 1  # noqa: E731
+    return (r(i, k) * (1 - u) + r(i + 1, k) * u) * (1 - v) + (r(i, k + 1) * (1 - u) + r(i + 1, k + 1) * u) * v
+
+
+def urban_level(design: dict, project, grid, x: float, z: float) -> float:
+    """Cuánto de ciudad hay en un punto (0 = campo, 1 = ciudad), por diseño:
+    la ciudad se pega a la costa y al centro, se abre hacia el interior, las colinas y los bordes."""
+    s, w, n, e = project.bbox
+    lat, lon = project.inverse(x, z)
+    if not (s < lat < n and w < lon < e):
+        return 0.0
+    edge_m = min((lat - s) * project.mz, (n - lat) * project.mz, (lon - w) * project.mx, (e - lon) * project.mx)
+    level = min(1.0, edge_m / design.get("edge_m", 900))
+    if grid is not None:
+        h = grid.at(x, z)
+        if h <= 0.5:
+            return 0.0
+        coast = grid.sea_distance(x, z)
+        near, far = design.get("coast_studs", (500, 3000))
+        inland = design.get("inland", 0.35)
+        level *= 1.0 if coast < near else max(inland, 1 - (1 - inland) * (coast - near) / (far - near))
+        level *= min(1.0, max(0.0, 1 - (h - 60) / 60))  # por encima de ~60 studs, colinas sin casas
+    for zone in design["zones"]:
+        d = math.hypot((lon - zone["lon"]) * project.mx, (lat - zone["lat"]) * project.mz)
+        wgt = min(1.0, max(0.0, (1 - d / zone["radius"]) * 2))
+        if wgt <= 0:
+            continue
+        if zone["density"] <= 0:
+            level *= 1 - wgt
+        else:
+            level = max(level, zone["density"] * wgt + level * (1 - wgt))
+    return level + _noise(x, z) * URBAN_NOISE
+
+
+def plan_blocks(osm: dict, project, design: dict, grid, drop) -> set[tuple[int, int]]:
+    """Celdas que son ciudad. Las islas de ciudad sin avenida que llegue se quitan."""
+    x0, z0, x1, z1 = project.bounds()
+    cells = set()
+    for a in range(int(x0 // BLOCK_STUDS), int(x1 // BLOCK_STUDS) + 1):
+        for b in range(int(z0 // BLOCK_STUDS), int(z1 // BLOCK_STUDS) + 1):
+            if urban_level(design, project, grid, (a + 0.5) * BLOCK_STUDS, (b + 0.5) * BLOCK_STUDS) > URBAN_THRESHOLD:
+                cells.add((a, b))
+    avenue_cells = set()
+    for el in osm.get("elements", []):
+        kind = el.get("tags", {}).get("highway")
+        if el.get("type") != "way" or "geometry" not in el or kind not in ROAD_WIDTH_M:
+            continue
+        if kind in drop or kind in BLOCK_FILTERED_ROADS:
+            continue
+        for g in el["geometry"]:
+            x, z = project(g["lat"], g["lon"])
+            avenue_cells.add((int(x // BLOCK_STUDS), int(z // BLOCK_STUDS)))
+    kept, seen = set(), set()
+    for start in cells:
+        if start in seen:
+            continue
+        part, todo = [], [start]
+        seen.add(start)
+        while todo:
+            c = todo.pop()
+            part.append(c)
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (c[0] + d[0], c[1] + d[1])
+                if q in cells and q not in seen:
+                    seen.add(q)
+                    todo.append(q)
+        if len(part) >= MIN_DISTRICT_BLOCKS and any(c in avenue_cells for c in part):
+            kept.update(part)
+    return kept
+
+
 def _rand(key: str) -> float:
     """Número estable entre 0 y 1 por elemento (el mapa sale igual en cada ejecución)."""
     return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
@@ -322,20 +405,15 @@ def convert(
     detail: str = "alto",
     falloff: float | None = None,
     design: dict | None = None,
+    grid=None,
 ) -> dict:
     project = Projector(bbox, scale, compress, falloff)
     real = Projector(bbox, scale)  # sin comprimir, para medir tamaños reales de edificios
     drop = DROP_BY_DETAIL[detail]
-    blocks: dict[tuple[int, int], bool] = {}
+    kept_blocks = plan_blocks(osm, project, design, grid, drop) if design else None
 
     def block_kept(x: float, z: float) -> bool:
-        """Cada barrio (bloque de BLOCK_STUDS) se queda entero o vacío, según la densidad de su zona."""
-        cell = (int(x // BLOCK_STUDS), int(z // BLOCK_STUDS))
-        if cell not in blocks:
-            lat, lon = project.inverse((cell[0] + 0.5) * BLOCK_STUDS, (cell[1] + 0.5) * BLOCK_STUDS)
-            density = design_at(design, lat, lon, project.mx)[0] if design else 1.0
-            blocks[cell] = _rand(f"bloque{cell}") < density
-        return blocks[cell]
+        return kept_blocks is None or (int(x // BLOCK_STUDS), int(z // BLOCK_STUDS)) in kept_blocks
 
     roads, buildings, candidates = [], [], []
     index = SegmentIndex()
@@ -367,7 +445,9 @@ def convert(
             if kind in drop:
                 continue
             min_len = MIN_RESIDENTIAL_BY_DETAIL.get(detail)
-            if min_len and kind == "residential" and not design:  # con diseño, los bloques deciden
+            if design:
+                min_len = MIN_RESIDENTIAL_DESIGN_M  # con diseño, los barrios deciden; solo se quitan los callejones
+            if min_len and kind == "residential":
                 real_len = line_length([real(g["lat"], g["lon"]) for g in el["geometry"]]) / scale
                 if real_len < min_len:
                     continue
@@ -403,6 +483,35 @@ def convert(
                     tower = towers * (0.5 + _rand(key + "h")) * 12
                     h = min(max(h, tower * scale), TOWER_MAX_HEIGHT_M * scale)
             candidates.append((rect, real_rect, h))
+
+    # Carreteras de montaña hasta los puntos de interés que piden una (el mirador): se trazan por el
+    # relieve buscando poca pendiente, así que salen con curvas en lugar de subir en línea recta.
+    if design and grid is not None:
+        avenues = [r for r in roads if r["k"] not in BLOCK_FILTERED_ROADS and not r.get("b")]
+        for poi in design.get("pois", []):
+            if not poi.get("road"):
+                continue
+            goal = project(poi["lat"], poi["lon"])
+            start = min(
+                ((r["p"][j], r["p"][j + 1]) for r in avenues for j in range(0, len(r["p"]), 2)),
+                key=lambda q: math.dist(q, goal),
+                default=None,
+            )
+            path = grid.route(start, goal) if start else None
+            if not path:
+                print(f"Aviso: no se pudo trazar la carretera a {poi['label']}")
+                continue
+            path = simplify_line([start] + path[1:-1] + [goal], 4.0)
+            width = ROAD_WIDTH_GAME_M["tertiary"] * scale
+            roads.append({"k": "mountain", "w": round(width, 1), "p": [round(v, 1) for q in path for v in q]})
+            for i in range(1, len(path)):
+                index.add(path[i - 1], path[i], width / 2)
+
+    if grid is not None:
+        # puntos cada 40 studs como mucho: el asfalto sigue el terreno aplanado sin cortar cuestas
+        for r in roads:
+            q = [(r["p"][j], r["p"][j + 1]) for j in range(0, len(r["p"]), 2)]
+            r["p"] = [round(v, 1) for pt in densify(q, 40.0) for v in pt]
 
     # Edificios: posición comprimida, pero tamaño cercano al real (escala humana).
     # Se encogen lo justo para no invadir la calle y se descartan si chocan con otro.
@@ -499,7 +608,15 @@ def main() -> None:
     compress, falloff = compress_for(args.area, args.compress, args.falloff)
     detail = args.detail or ("juego" if compress < 1 else "alto")
     design = None if args.no_design else AREA_DESIGN.get(args.area or "")
-    result = convert(osm, bbox, args.scale, compress, detail, falloff, design)
+    grid = Grid.load(args.out_dir / name) if design else None
+    if design and grid is None:
+        print("Aviso: sin relieve generado (terrain_to_roblox.py) la ciudad no sabe dónde está la costa")
+    result = convert(osm, bbox, args.scale, compress, detail, falloff, design, grid)
+    if grid is not None:
+        changed = grid.grade_roads(result["roads"])
+        grid.grade_roads(result["roads"])  # segunda pasada: empalma mejor los cruces
+        grid.save()
+        print(f"Terreno aplanado bajo las calles: {changed} celdas")
     write_module(result, args.out)
     print(f"{len(result['roads'])} calles, {len(result['buildings'])} edificios y {len(result['water'])} zonas de agua -> {args.out}")
     print(f"{len(result['pois'])} puntos de interés")

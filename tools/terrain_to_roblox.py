@@ -237,6 +237,32 @@ def clean_coast(
     return sum(ocean)
 
 
+def remove_bumps(heights: list[float], nx: int, nz: int, scale: float, radius: int = 3) -> int:
+    """Quita bultos estrechos del modelo de elevación (terraplenes de autopista, pasos elevados,
+    errores del DEM) que en el juego salen como "colinas de la nada". Un bulto es una celda que
+    sobresale de la mediana de alrededor y que casi no tiene vecinas a su altura; los acantilados
+    y las colinas de verdad tienen muchas vecinas a la misma altura y no se tocan."""
+    limit = 2.0 * scale
+    fixed = 0
+    for _ in range(2):
+        src = heights[:]
+        for k in range(radius, nz - radius):
+            for i in range(radius, nx - radius):
+                v = src[k * nx + i]
+                if v <= 0:
+                    continue
+                nb = [src[(k + b) * nx + i + a] for a in range(-radius, radius + 1) for b in range(-radius, radius + 1)]
+                nb.sort()
+                med = nb[len(nb) // 2]
+                if v - med <= limit:
+                    continue
+                same = sum(1 for w in nb if abs(w - v) <= limit)
+                if same <= len(nb) // 4:
+                    heights[k * nx + i] = med
+                    fixed += 1
+    return fixed
+
+
 def encode(height: float) -> str:
     code = round((height - OFFSET) / QUANTUM)
     code = max(0, min(MAX_CODE, code))
@@ -300,6 +326,8 @@ def main() -> None:
         # esquinas fuera de la zona real: mar si están bajas, si no se quedan como tierra
         if out_of_area and heights[k] <= 2.0 * args.scale * vertical:
             heights[k] = -15.0 * args.scale
+    bumps = remove_bumps(heights, nx, nz, args.scale * vertical)
+    print(f"Bultos del relieve quitados: {bumps} celdas")
     lo, hi = min(heights), max(heights)
     text = "".join(encode(h) for h in heights)
     out = args.out_dir / name
