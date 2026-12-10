@@ -43,9 +43,11 @@ local Models: { Entry } = {
 		},
 	},
 	-- 11 edificios completos con mallas y texturas PBR (City building kit)
-	{ id = 15823512019, kind = "midrise,tower", path = "Folder", chance = 0.8 },
+	{ id = 15823512019, kind = "shop,midrise,tower", path = "Folder", chance = 1 },
 	-- Palmera realista de una sola malla (ligera para el móvil)
 	{ id = 471214939, kind = "palm" },
+	-- Farol de calle de una malla (sin luz para no gastar rendimiento de día)
+	{ id = 8916801819, kind = "lamp" },
 }
 
 return Models

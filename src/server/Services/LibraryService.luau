@@ -35,6 +35,8 @@ local function sanitize(model: Model): number
 			or d:IsA("Camera")
 			or d:IsA("Humanoid")
 			or d:IsA("ProximityPrompt")
+			or d:IsA("Light")
+			or d:IsA("Beam")
 		then
 			d:Destroy()
 		elseif d:IsA("BasePart") then
@@ -178,11 +180,54 @@ function LibraryService.load()
 	end
 end
 
--- Devuelve un clon escalado para un solar de sx x sz (o nil para usar el edificio por código).
-function LibraryService.pick(kind: string, area: string, sx: number, sz: number, rng: Random): Model?
+-- Devuelve un clon escalado para un solar de sx x sz con altura h (o nil para usar el
+-- edificio por código). Elige la plantilla que mejor encaja en forma y altura, girándola
+-- 90° si así cabe mejor.
+function LibraryService.pick(
+	kind: string,
+	area: string,
+	sx: number,
+	sz: number,
+	rng: Random,
+	h: number?
+): Model?
+	local best, bestScore, bestScale, bestTurn = nil, math.huge, 1, false
+	for _, t in templates do
+		if not table.find(string.split(t.kind, ","), kind) or (t.area ~= nil and t.area ~= area) then
+			continue
+		end
+		for _, turn in { false, true } do
+			local w, d = if turn then t.size.Z else t.size.X, if turn then t.size.X else t.size.Z
+			local scale = math.min(sx / w, sz / d)
+			if scale < 0.25 or scale > 3 then
+				continue
+			end
+			local fill = (w * scale * d * scale) / (sx * sz) -- cuánto del solar ocupa
+			local score = (1 - fill) * 2 + rng:NextNumber() * 0.6
+			if h then
+				score += math.abs(math.log((t.size.Y * scale) / math.max(h, 10)))
+			end
+			if score < bestScore then
+				best, bestScore, bestScale, bestTurn = t, score, scale, turn
+			end
+		end
+	end
+	if not best or rng:NextNumber() > best.chance then
+		return nil
+	end
+	local clone = best.model:Clone()
+	clone:ScaleTo(clone:GetScale() * bestScale)
+	if bestTurn then
+		clone.WorldPivot = clone.WorldPivot * CFrame.Angles(0, math.pi / 2, 0)
+	end
+	return clone
+end
+
+-- Una copia de un objeto de la tienda (farol, palmera...) escalada a una altura (nil si no hay)
+function LibraryService.prop(kind: string, height: number, rng: Random): Model?
 	local options = {}
 	for _, t in templates do
-		if table.find(string.split(t.kind, ","), kind) and (t.area == nil or t.area == area) then
+		if t.kind == kind then
 			table.insert(options, t)
 		end
 	end
@@ -190,15 +235,8 @@ function LibraryService.pick(kind: string, area: string, sx: number, sz: number,
 		return nil
 	end
 	local t = options[rng:NextInteger(1, #options)]
-	if rng:NextNumber() > t.chance then
-		return nil
-	end
-	local scale = math.min(sx / t.size.X, sz / t.size.Z)
-	if scale < 0.4 or scale > 2.5 then
-		return nil -- no cabe sin deformarse demasiado
-	end
 	local clone = t.model:Clone()
-	clone:ScaleTo(clone:GetScale() * scale)
+	clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
 	return clone
 end
 
@@ -294,21 +332,8 @@ function LibraryService.buildGallery(spawnAt: Vector3)
 	end, folder)
 end
 
--- Palmera de la tienda escalada a una altura (nil si no hay)
 function LibraryService.palm(height: number, rng: Random): Model?
-	local options = {}
-	for _, t in templates do
-		if t.kind == "palm" then
-			table.insert(options, t)
-		end
-	end
-	if #options == 0 then
-		return nil
-	end
-	local t = options[rng:NextInteger(1, #options)]
-	local clone = t.model:Clone()
-	clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
-	return clone
+	return LibraryService.prop("palm", height, rng)
 end
 
 function LibraryService.count(): number

@@ -391,29 +391,155 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 		local parent = cellFor(city, cx, cz)
 		-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
 		local base = CFrame.new(cx, high, cz) * CFrame.Angles(0, angle, 0)
-		if high - bottom > 0.5 then
-			-- zócalo de hormigón que tapa el desnivel en cuestas
-			makePart({
-				Name = "Foundation",
-				Size = Vector3.new(sx, high - bottom, sz),
-				CFrame = base * CFrame.new(0, -(high - bottom) / 2, 0),
-				Color = COLORS.bridge,
-				Material = Enum.Material.Concrete,
-				Parent = parent,
-			})
-		end
+		-- zócalo de acera (tapa el desnivel en cuestas y hace de plaza alrededor)
+		makePart({
+			Name = "Foundation",
+			Size = Vector3.new(sx, high - bottom + 0.6, sz),
+			CFrame = base * CFrame.new(0, -(high - bottom) / 2 + 0.3, 0),
+			Color = Color3.fromRGB(175, 172, 165),
+			Material = Enum.Material.Pavement,
+			Parent = parent,
+		})
 		local area = areaAt(cx, cz)
 		local kind = if h <= 22 and math.min(sx, sz) < 40
 			then "house"
 			elseif h <= 45 then "shop"
 			elseif h <= 100 then "midrise"
 			else "tower"
-		local fromStore = LibraryService.pick(kind, area, sx, sz, Random.new(n))
+		local rng = Random.new(n)
+		-- edificios de la tienda: todos los altos y unas pocas tiendas (pesan ~350 piezas cada uno)
+		local tryStore = kind ~= "shop" or rng:NextNumber() < 0.15
+		local fromStore = if tryStore then LibraryService.pick(kind, area, sx, sz, rng, h) else nil
+		local onTop = base * CFrame.new(0, 0.6, 0)
 		if fromStore then
-			fromStore:PivotTo(base)
+			fromStore:PivotTo(onTop)
 			fromStore.Parent = parent
 		else
-			Architecture.build(parent, base, sx, h, sz, area, n)
+			Architecture.build(parent, onTop, sx, h, sz, area, n)
+		end
+		if n % 100 == 0 then
+			maybeYield()
+		end
+	end
+end
+
+-- Detalle de calle sobre el asfalto del terreno: calzada lisa, aceras con bordillo que se cortan
+-- en los cruces, línea amarilla central en las avenidas y faroles de la tienda.
+local SIDEWALK = 8
+local LINED = { primary = true, secondary = true, tertiary = true, trunk = true }
+local NO_SIDEWALK = { motorway = true, motorway_link = true, trunk_link = true, mountain = true }
+local LAMP_EVERY = { primary = 130, secondary = 130, tertiary = 150, residential = 190, trunk = 150 }
+
+local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
+	-- cruces: puntos que comparten dos o más calles, con el ancho de la más ancha
+	local junctions: { [string]: { roads: { [number]: boolean }, count: number, width: number } } = {}
+	local function key(x: number, z: number): string
+		return ("%d_%d"):format(math.round(x / 3), math.round(z / 3))
+	end
+	for i, road in streets.roads do
+		if road.b then
+			continue
+		end
+		for j = 1, #road.p // 2 do
+			local k = key(road.p[2 * j - 1], road.p[2 * j])
+			local jn = junctions[k]
+			if not jn then
+				jn = { roads = {}, count = 0, width = 0 }
+				junctions[k] = jn
+			end
+			if not jn.roads[i] then
+				jn.roads[i] = true
+				jn.count += 1
+			end
+			jn.width = math.max(jn.width, road.w)
+		end
+	end
+	local function trimAt(x: number, z: number): number
+		local jn = junctions[key(x, z)]
+		if jn and jn.count >= 2 then
+			return jn.width / 2 + SIDEWALK
+		end
+		return 0
+	end
+
+	local rng = Random.new(77)
+	local lampSide = 1
+	for n, road in streets.roads do
+		if road.b then
+			continue
+		end
+		local p = road.p
+		local count = #p // 2
+		local w = road.w
+		local sidewalks = not NO_SIDEWALK[road.k]
+		local lampEvery = LAMP_EVERY[road.k]
+		local nextLamp = if lampEvery then lampEvery / 2 else math.huge
+		local run = 0
+		for j = 2, count do
+			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+			local a = Vector3.new(ax, heightAt(grid, ax, az), az)
+			local b = Vector3.new(bx, heightAt(grid, bx, bz), bz)
+			local length = (b - a).Magnitude
+			if length < 1 or math.min(a.Y, b.Y) < 1 then
+				run += length
+				continue
+			end
+			local cell = cellFor(city, (ax + bx) / 2, (az + bz) / 2)
+			local cf = CFrame.lookAt((a + b) / 2, b)
+			-- calzada lisa (el terreno debajo es de vóxeles y queda irregular)
+			makePart({
+				Name = "Road",
+				Size = Vector3.new(w, 1.2, length + w * 0.5),
+				CFrame = cf,
+				Color = Color3.fromRGB(62, 62, 64),
+				Material = Enum.Material.Asphalt,
+				Parent = cell,
+			})
+			if LINED[road.k] then
+				makePart({
+					Name = "Line",
+					Size = Vector3.new(0.7, 0.1, length),
+					CFrame = cf * CFrame.new(0, 0.65, 0),
+					Color = Color3.fromRGB(235, 190, 40),
+					Material = Enum.Material.SmoothPlastic,
+					CanCollide = false,
+					CastShadow = false,
+					Parent = cell,
+				})
+			end
+			local t0, t1 = trimAt(ax, az), trimAt(bx, bz)
+			local walk = length - t0 - t1
+			if sidewalks and walk > 2 then
+				local mid = (t0 - t1) / 2 -- desplaza el tramo hacia el lado que no se recorta
+				for _, side in { -1, 1 } do
+					makePart({
+						Name = "Sidewalk",
+						Size = Vector3.new(SIDEWALK, 3, walk),
+						CFrame = cf * CFrame.new(side * (w / 2 + SIDEWALK / 2), -0.1, -mid),
+						Color = Color3.fromRGB(190, 186, 178),
+						Material = Enum.Material.Pavement,
+						Parent = cell,
+					})
+				end
+			end
+			-- faroles cada cierto trecho, alternando lado, mirando a la calzada
+			while sidewalks and run + length >= nextLamp do
+				local along = nextLamp - run
+				nextLamp += lampEvery or math.huge
+				if along < t0 or along > length - t1 then
+					continue -- no en medio de un cruce
+				end
+				local lamp = LibraryService.prop("lamp", 22, rng)
+				if not lamp then
+					break
+				end
+				local right = cf.RightVector * lampSide
+				local pos = a + (b - a).Unit * along + right * (w / 2 + 2) + Vector3.new(0, 1.4, 0)
+				lamp:PivotTo(CFrame.fromMatrix(pos, -right, Vector3.yAxis))
+				lamp.Parent = cell
+				lampSide = -lampSide
+			end
+			run += length
 		end
 		if n % 100 == 0 then
 			maybeYield()
@@ -530,6 +656,7 @@ function MapService.build()
 		end
 		if streets then
 			buildRoads(city, grid, streets)
+			buildStreetDetail(city, grid, streets)
 			buildBuildings(city, grid, streets)
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
