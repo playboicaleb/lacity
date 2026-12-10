@@ -741,7 +741,16 @@ end
 -- Aplana el relieve (la rejilla de alturas) bajo las calles: debajo de la calzada y las aceras
 -- queda justo por debajo del asfalto y, en un margen alrededor, se funde con el terreno original.
 -- No toca el mar ni los puertos (muelles y puentes quedan sobre el agua).
-function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> number, sidewalk: number)
+-- Bajo el asfalto el terreno queda 1.5 studs por debajo; fuera de la calzada (aceras y alrededor)
+-- queda a la altura de la acera (edgeLevel), para que la acera no parezca un muro sobre el césped.
+-- Lo que sobresale por encima del asfalto lo quita después el despeje de MapService.
+function RoadGraph.flatten(
+	grid: any,
+	graded: Graded,
+	widthOf: (number) -> number,
+	sidewalk: number,
+	edgeLevel: (number) -> number
+)
 	local SHOULDER = 40
 	local nxg, cell = grid.nx, grid.cell
 	local orig = table.clone(grid.heights)
@@ -806,7 +815,8 @@ function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> numbe
 					local d = math.sqrt((x - s.ax - dx * t) ^ 2 + (z - s.az - dz * t) ^ 2)
 					local wgt = weightFor(d, core)
 					if wgt > 0 then
-						stamp(i, k, wgt, RoadGraph.heightAlong(s, t * s.len) - 1.5)
+						local y = RoadGraph.heightAlong(s, t * s.len)
+						stamp(i, k, wgt, if d <= w / 2 - 1 then y - 1.5 else y + edgeLevel(road))
 					end
 				end
 			)
@@ -816,9 +826,10 @@ function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> numbe
 		local core = pl.r + sidewalk + cell * 0.75
 		local reach = core + SHOULDER
 		area(pl.x - reach, pl.z - reach, pl.x + reach, pl.z + reach, function(i, k, x, z)
-			local wgt = weightFor(math.sqrt((x - pl.x) ^ 2 + (z - pl.z) ^ 2), core)
+			local d = math.sqrt((x - pl.x) ^ 2 + (z - pl.z) ^ 2)
+			local wgt = weightFor(d, core)
 			if wgt > 0 then
-				stamp(i, k, wgt, pl.h - 1.5)
+				stamp(i, k, wgt, if d <= pl.r - 1 then pl.h - 1.5 else pl.h + edgeLevel(0))
 			end
 		end)
 	end

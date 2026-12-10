@@ -954,7 +954,7 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 								Size = Vector3.new(SIDEWALK, 3, (sb - sa).Magnitude + 0.2),
 								CFrame = CFrame.lookAt(mid, sb) * CFrame.new(0, CURB - 1.5, 0),
 								Color = Color3.fromRGB(196, 192, 184),
-								Material = Enum.Material.Pavement,
+								Material = Enum.Material.Concrete,
 								Parent = cell,
 							})
 						end
@@ -1184,9 +1184,22 @@ function MapService.build()
 				end)
 				graded = g
 				-- el terreno se aplana bajo las calles ANTES de esculpirlo
-				RoadGraph.flatten(grid, g, function(i)
-					return streets.roads[i].w
-				end, SIDEWALK)
+				RoadGraph.flatten(
+					grid,
+					g,
+					function(i)
+						return streets.roads[i].w
+					end,
+					SIDEWALK,
+					function(i)
+						-- a ras de la acera (o del asfalto si la calle no tiene)
+						local road = streets.roads[i]
+						if road and NO_SIDEWALK[road.k] then
+							return ROAD_TOP - 0.3
+						end
+						return ROAD_TOP + CURB - 0.3
+					end
+				)
 				local st = {}
 				for k, v in g.stats do
 					table.insert(st, ("%s=%.2f"):format(k, v))
