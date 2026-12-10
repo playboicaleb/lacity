@@ -1,24 +1,28 @@
-name: Inventario
+name: Analizar modelos
 on:
   push:
     branches: ["claude/**"]
-    paths: [".github/workflows/inventory.yml"]
+    paths: ["tools/cloud/**", ".github/workflows/inventory.yml"]
 jobs:
-  list:
+  analyze:
     runs-on: ubuntu-latest
     steps:
-      - name: Modelos del inventario público
+      - uses: actions/checkout@v4
+      - name: Ejecutar análisis en un servidor de Roblox
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
-          OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"],"excludeBannedUsers":false}' | jq -r '.data[0].id')
-          echo "usuario: $OWNER"
-          for T in 10; do
-            echo "== tipo $T"
-            CUR=""
-            for i in 1; do
-              R=$(curl -s "https://inventory.roblox.com/v2/users/$OWNER/inventory/$T?limit=50&sortOrder=Desc&cursor=$CUR")
-              echo "$R" | jq -r '.data[]? | "\(.assetId)\t\(.created)\t\(.assetName)"'
-              echo "$R" | jq -c '.errors? // empty'
-              CUR=$(echo "$R" | jq -r '.nextPageCursor // empty')
-              [ -z "$CUR" ] && break
-            done
+          IDS=$(cat tools/cloud/ids.txt | tr '\n' ',' )
+          SCRIPT=$(sed "s/__IDS__/$IDS/" tools/cloud/analyze_models.luau)
+          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"290s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          echo "$R" | jq -c 'del(.script)'
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 60); do
+            sleep 5
+            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
+            ST=$(echo "$S" | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
           done
+          echo "$S" | jq -c '{state, error}'
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
