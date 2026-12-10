@@ -35,9 +35,10 @@ jobs:
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
-          PLACE=$(curl -sS "https://games.roblox.com/v1/games?universeIds=$UNIVERSE" | jq -r '.data[0].rootPlaceId')
+          INFO=$(curl -sS "https://develop.roblox.com/v1/universes/$UNIVERSE"); echo "$INFO"
+          PLACE=$(echo "$INFO" | jq -r '.rootPlaceId // empty')
           echo "Lugar inicial: $PLACE"
-          test -n "$PLACE" && test "$PLACE" != null
+          test -n "$PLACE" && test "$PLACE" != 0
           code=$(curl -sS -o resp.json -w '%{http_code}' -X POST \
             "https://apis.roblox.com/universes/v1/$UNIVERSE/places/$PLACE/versions?versionType=Published" \
             -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" \
