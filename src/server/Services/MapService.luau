@@ -12,16 +12,19 @@ local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 
 local Architecture = require(script.Parent.Architecture)
+local RoadGraph = require(script.Parent.RoadGraph)
 local LibraryService = require(script.Parent.LibraryService)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
 local CHUNK = 64 -- columnas de voxels por bloque de escritura
 local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
 local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
-local ROAD_THICKNESS = 3
--- el asfalto de vóxeles queda por debajo de la calzada lisa: los vóxeles redondean hacia arriba
--- y, sin hundirlos, asomaban 1-2 studs por encima de la calle (medido en un servidor)
-local ROAD_SINK = 3
+-- La calzada son piezas lisas que siguen la rasante de RoadGraph (no el terreno punto a punto).
+local ROAD_THICKNESS = 4
+local ROAD_TOP = 0.6 -- la superficie del asfalto queda a rasante + ROAD_TOP
+local CURB = 0.8 -- altura del bordillo sobre el asfalto
+local SIDEWALK = 8
+local ASPHALT = Color3.fromRGB(52, 52, 55)
 local ROAD_CLEARANCE = 16 -- altura despejada sobre cada calle
 local SEA_LEVEL = 0
 -- Los datos salen de Python a 1.5 studs por metro, pero un avatar de Roblox mide ~5 studs
@@ -337,70 +340,45 @@ local function deck(city: Model, a: Vector3, b: Vector3, width: number)
 	})
 end
 
-local function buildRoads(city: Model, grid: Grid?, streets: Streets)
+-- Puentes (tablero recto entre sus dos extremos, a la altura de la rasante) y plazas de los
+-- cruces: un disco de asfalto plano a la misma altura que todas las calles que llegan.
+local function buildRoads(city: Model, graded: RoadGraph.Graded, streets: Streets)
 	local terrain = workspace.Terrain
-	for _, road in streets.roads do
+	for i, ends in graded.bridges do
+		local road = streets.roads[i]
 		local p = road.p
 		local count = #p // 2
-		local points = table.create(count)
-		for j = 1, count do
-			local x, z = p[2 * j - 1], p[2 * j]
-			points[j] = Vector3.new(x, heightAt(grid, x, z), z)
+		local total = 0
+		for j = 2, count do
+			total += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
 		end
-
-		if road.b then
-			-- puente: línea recta en altura entre sus dos extremos, sin tocar el suelo de debajo
-			local total = 0
-			for j = 2, count do
-				total += (points[j] - points[j - 1]).Magnitude
-			end
-			local ya, yb = points[1].Y, points[count].Y
-			local run = 0
-			local prev = points[1]
-			for j = 2, count do
-				run += (points[j] - points[j - 1]).Magnitude
-				local t = if total > 0 then run / total else 0
-				local cur = Vector3.new(points[j].X, ya + (yb - ya) * t + 0.3, points[j].Z)
-				deck(city, prev, cur, road.w)
-				prev = cur
-			end
-		else
-			for j = 2, count do
-				local a, b = points[j - 1], points[j]
-				if math.min(a.Y, b.Y) < 1 then
-					-- sobre el agua (muelles): tablero a 2 studs sobre el mar
-					deck(
-						city,
-						Vector3.new(a.X, math.max(a.Y, 2), a.Z),
-						Vector3.new(b.X, math.max(b.Y, 2), b.Z),
-						road.w
-					)
-				else
-					local length = (b - a).Magnitude
-					if length > 0.1 then
-						local cf = CFrame.lookAt((a + b) / 2, b)
-							* CFrame.new(0, 0.3 - ROAD_SINK - ROAD_THICKNESS / 2, 0)
-						-- despeja el terreno que quede por encima del asfalto (ninguna loma tapa la calle)
-						terrain:FillBlock(
-							cf * CFrame.new(0, ROAD_THICKNESS / 2 + ROAD_CLEARANCE / 2, 0),
-							Vector3.new(road.w, ROAD_CLEARANCE, length),
-							Enum.Material.Air
-						)
-						terrain:FillBlock(
-							cf,
-							Vector3.new(road.w, ROAD_THICKNESS, length),
-							Enum.Material.Asphalt
-						)
-					end
-					terrain:FillCylinder(
-						CFrame.new(b) * CFrame.new(0, 0.3 - ROAD_SINK - ROAD_THICKNESS / 2, 0),
-						ROAD_THICKNESS,
-						road.w / 2,
-						Enum.Material.Asphalt
-					)
-				end
-			end
+		local run = 0
+		local prev = Vector3.new(p[1], ends[1] + ROAD_TOP, p[2])
+		for j = 2, count do
+			run += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+			local t = if total > 0 then run / total else 0
+			local cur = Vector3.new(p[2 * j - 1], ends[1] + (ends[2] - ends[1]) * t + ROAD_TOP, p[2 * j])
+			deck(city, prev, cur, road.w)
+			prev = cur
 		end
+	end
+	for _, pl in graded.plates do
+		local top = pl.h + ROAD_TOP
+		makePart({
+			Name = "Road",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(ROAD_THICKNESS, pl.r * 2, pl.r * 2),
+			CFrame = CFrame.new(pl.x, top - ROAD_THICKNESS / 2, pl.z) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = ASPHALT,
+			Material = Enum.Material.Asphalt,
+			Parent = cellFor(city, pl.x, pl.z),
+		})
+		terrain:FillCylinder(
+			CFrame.new(pl.x, top + ROAD_CLEARANCE / 2, pl.z),
+			ROAD_CLEARANCE,
+			pl.r + SIDEWALK,
+			Enum.Material.Air
+		)
 		maybeYield()
 	end
 end
@@ -738,138 +716,286 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 	end
 end
 
--- Detalle de calle sobre el asfalto del terreno: calzada lisa, aceras con bordillo que se cortan
--- en los cruces, línea amarilla central en las avenidas y faroles de la tienda.
-local SIDEWALK = 8
+-- Calles: calzada lisa que sigue la rasante (RoadGraph), aceras con bordillo que se cortan en los
+-- cruces, líneas (doble amarilla en el centro, discontinuas blancas entre carriles), pasos de
+-- peatones y línea de detención en los cruces, y faroles, palmeras y semáforos de la tienda.
 local LINED = { primary = true, secondary = true, tertiary = true, trunk = true }
 local NO_SIDEWALK = { motorway = true, motorway_link = true, trunk_link = true, mountain = true }
 local LAMP_EVERY = { primary = 130, secondary = 130, tertiary = 150, residential = 190, trunk = 150 }
+local WHITE = Color3.fromRGB(232, 232, 226)
+local YELLOW = Color3.fromRGB(232, 184, 36)
 
-local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
-	-- cruces: puntos que comparten dos o más calles, con el ancho de la más ancha
-	local junctions: { [string]: { roads: { [number]: boolean }, count: number, width: number, signal: boolean? } } =
-		{}
-	local function key(x: number, z: number): string
-		return ("%d_%d"):format(math.round(x / 3), math.round(z / 3))
+-- pinta una franja plana sobre el asfalto (no choca ni hace sombra)
+local function paint(parent: Instance, cf: CFrame, sx: number, sz: number, color: Color3)
+	makePart({
+		Name = "Paint",
+		Size = Vector3.new(sx, 0.1, sz),
+		CFrame = cf * CFrame.new(0, 0.05, 0),
+		Color = color,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+end
+
+local GUTTER = Color3.fromRGB(150, 147, 140)
+local PATCH = Color3.fromRGB(40, 40, 43)
+
+-- capa fina sobre el asfalto con material propio (cuneta, parches)
+local function detail(
+	parent: Instance,
+	cf: CFrame,
+	sx: number,
+	sz: number,
+	color: Color3,
+	material: Enum.Material
+)
+	makePart({
+		Name = "Detail",
+		Size = Vector3.new(sx, 0.06, sz),
+		CFrame = cf * CFrame.new(0, 0.03, 0),
+		Color = color,
+		Material = material,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+end
+
+local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets: Streets)
+	local terrain = workspace.Terrain
+	local rng = Random.new(77)
+	local lampSide = 1
+	local signals = 0
+	local signalDone: { [number]: boolean } = {}
+	local function isCross(node: number): boolean
+		return graded.plateAt[node] ~= nil and graded.degree[node] >= 3
 	end
-	for i, road in streets.roads do
-		if road.b then
-			continue
-		end
-		for j = 1, #road.p // 2 do
-			local k = key(road.p[2 * j - 1], road.p[2 * j])
-			local jn = junctions[k]
-			if not jn then
-				jn = { roads = {}, count = 0, width = 0 }
-				junctions[k] = jn
-			end
-			if not jn.roads[i] then
-				jn.roads[i] = true
-				jn.count += 1
-			end
-			jn.width = math.max(jn.width, road.w)
-		end
-	end
-	local function trimAt(x: number, z: number): number
-		local jn = junctions[key(x, z)]
-		if jn and jn.count >= 2 then
-			return jn.width / 2 + SIDEWALK
+	-- recorte de la acera en un cruce: la mitad de la calle más ancha y su acera
+	local function trimAt(node: number): number
+		local pl = graded.plateAt[node]
+		if pl and graded.degree[node] >= 3 then
+			return pl.width / 2 + SIDEWALK
 		end
 		return 0
 	end
 
-	local rng = Random.new(77)
-	local lampSide = 1
-	local signals = 0
 	for n, road in streets.roads do
-		if road.b then
+		local list = graded.segs[n]
+		if not list then
 			continue
 		end
-		local p = road.p
-		local count = #p // 2
 		local w = road.w
 		local sidewalks = not NO_SIDEWALK[road.k]
 		local lampEvery = LAMP_EVERY[road.k]
 		local nextLamp = if lampEvery then lampEvery / 2 else math.huge
 		local nextTree = 20
+		local nextDash = 10
 		local run = 0
-		for j = 2, count do
-			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
-			local a = Vector3.new(ax, heightAt(grid, ax, az), az)
-			local b = Vector3.new(bx, heightAt(grid, bx, bz), bz)
-			local length = (b - a).Magnitude
-			if length < 1 or math.min(a.Y, b.Y) < 1 then
-				run += length
+		for j, s in list do
+			local length = s.len
+			if length < 0.5 then
 				continue
 			end
-			local cell = cellFor(city, (ax + bx) / 2, (az + bz) / 2)
-			local cf = CFrame.lookAt((a + b) / 2, b)
+			local dir = Vector3.new(s.bx - s.ax, 0, s.bz - s.az).Unit
+			local right = Vector3.new(-dir.Z, 0, dir.X)
+			local function at(t: number, side: number, up: number): Vector3
+				return Vector3.new(s.ax, RoadGraph.heightAlong(s, t) + ROAD_TOP + up, s.az)
+					+ dir * t
+					+ right * side
+			end
+			-- giro con el tramo anterior y el siguiente: se alarga la pieza para tapar la esquina
+			local function turnExt(other: RoadGraph.Seg?): number
+				if not other then
+					return 0.3
+				end
+				local o = Vector3.new(other.bx - other.ax, 0, other.bz - other.az)
+				if o.Magnitude < 0.01 then
+					return 0.3
+				end
+				local ang = math.acos(math.clamp(o.Unit:Dot(dir), -1, 1))
+				return 0.3 + w / 2 * math.tan(math.min(ang, math.rad(25)) / 2)
+			end
+			-- dirección de la calzada (con su pendiente) en t
+			local function slope(t: number): Vector3
+				return (at(math.min(t + 1, length), 0, 0) - at(math.max(t - 1, 0), 0, 0)).Unit
+			end
+			local extStart, extEnd = turnExt(list[j - 1]), turnExt(list[j + 1])
+			local cell = cellFor(city, (s.ax + s.bx) / 2, (s.az + s.bz) / 2)
 			-- tramo metido dentro de otra calle (calles paralelas juntas tras comprimir el mapa):
 			-- no se pone su calzada, para que no queden dos asfaltos a distinta altura
-			local midClear, other = roadClearance(streets, (ax + bx) / 2, (az + bz) / 2, n)
+			local midClear, other = roadClearance(streets, (s.ax + s.bx) / 2, (s.az + s.bz) / 2, n)
 			local otherW = if other then streets.roads[other].w else 0
 			local inside = midClear < -w * 0.25
 				and (otherW > w or (otherW == w and (other :: number) < n))
-				and roadClearance(streets, ax, az, n) < 0
-				and roadClearance(streets, bx, bz, n) < 0
-			-- calzada lisa (el terreno debajo es de vóxeles y queda irregular)
-			local deckPart = if inside
-				then nil
-				else makePart({
-					Name = "Road",
-					Size = Vector3.new(w, 1.2, length + w * 0.5),
-					CFrame = cf,
-					Color = Color3.fromRGB(62, 62, 64),
-					Material = Enum.Material.Asphalt,
-					Parent = cell,
-				})
-			if deckPart then
-				deckPart:SetAttribute("Road", n)
-			end
-			if LINED[road.k] and not inside then
-				makePart({
-					Name = "Line",
-					Size = Vector3.new(0.7, 0.1, length),
-					CFrame = cf * CFrame.new(0, 0.65, 0),
-					Color = Color3.fromRGB(235, 190, 40),
-					Material = Enum.Material.SmoothPlastic,
-					CanCollide = false,
-					CastShadow = false,
-					Parent = cell,
-				})
-			end
-			local t0, t1 = trimAt(ax, az), trimAt(bx, bz)
-			local walk = length - t0 - t1
-			if sidewalks and walk > 2 then
-				local mid = (t0 - t1) / 2 -- desplaza el tramo hacia el lado que no se recorta
-				for _, side in { -1, 1 } do
-					-- la acera no se pone si algún punto suyo cae sobre otra calle
-					local sideCf = cf * CFrame.new(side * (w / 2 + SIDEWALK / 2), 0, -mid)
-					local clash = false
-					for f = -0.4, 0.4, 0.4 do
-						local q = (sideCf * CFrame.new(0, 0, f * walk)).Position
-						if roadClearance(streets, q.X, q.Z, n) < SIDEWALK / 2 then
-							clash = true
-							break
-						end
-					end
-					if clash then
-						continue
-					end
-					makePart({
-						Name = "Sidewalk",
-						Size = Vector3.new(SIDEWALK, 3, walk),
-						CFrame = cf * CFrame.new(side * (w / 2 + SIDEWALK / 2), -0.1, -mid),
-						Color = Color3.fromRGB(190, 186, 178),
-						Material = Enum.Material.Pavement,
+				and roadClearance(streets, s.ax, s.az, n) < 0
+				and roadClearance(streets, s.bx, s.bz, n) < 0
+			local t0, t1 = trimAt(s.na), trimAt(s.nb)
+			for _, piece in RoadGraph.pieces(s) do
+				local p0, p1 = piece[1], piece[2]
+				local a, b = at(p0, 0, 0), at(p1, 0, 0)
+				local along = (b - a).Unit
+				local cf = CFrame.lookAt((a + b) / 2, b)
+				local e0 = if p0 <= 0.01 then extStart else 0.3
+				local e1 = if p1 >= length - 0.01 then extEnd else 0.3
+				if not inside then
+					local plen = (b - a).Magnitude
+					local deckPart = makePart({
+						Name = "Road",
+						Size = Vector3.new(w, ROAD_THICKNESS, plen + e0 + e1),
+						CFrame = cf * CFrame.new(0, -ROAD_THICKNESS / 2, -(e1 - e0) / 2),
+						Color = ASPHALT,
+						Material = Enum.Material.Asphalt,
 						Parent = cell,
 					})
+					deckPart:SetAttribute("Road", n)
+					-- ninguna loma tapa la calle ni sus aceras
+					terrain:FillBlock(
+						cf * CFrame.new(0, ROAD_CLEARANCE / 2 + 0.05, 0),
+						Vector3.new(w + 2 * SIDEWALK, ROAD_CLEARANCE, plen),
+						Enum.Material.Air
+					)
+				end
+				-- líneas: solo fuera de los cruces
+				local l0, l1 = math.max(p0, t0 - SIDEWALK + 10), math.min(p1, length - t1 + SIDEWALK - 10)
+				if not inside and l1 - l0 > 1 then
+					local la, lb = at(l0, 0, 0), at(l1, 0, 0)
+					local lcf = CFrame.lookAt((la + lb) / 2, lb)
+					local llen = (lb - la).Magnitude
+					if LINED[road.k] then
+						paint(cell, lcf * CFrame.new(-0.7, 0, 0), 0.5, llen, YELLOW)
+						paint(cell, lcf * CFrame.new(0.7, 0, 0), 0.5, llen, YELLOW)
+					end
+					-- dos carriles por sentido en las calles anchas: discontinuas blancas
+					if w >= 56 then
+						local d = math.max(nextDash, run + l0)
+						while d + 10 <= run + l1 do
+							local mid = at(d - run + 5, 0, 0)
+							local dcf = CFrame.lookAt(mid, mid + along)
+							for _, side in { -1, 1 } do
+								paint(cell, dcf * CFrame.new(side * w / 4, 0, 0), 0.5, 10, WHITE)
+							end
+							d += 30
+						end
+						nextDash = d
+					end
+				end
+				if not inside then
+					local plen = (b - a).Magnitude
+					-- cuneta de hormigón junto al bordillo (como en las calles de LA)
+					if sidewalks then
+						for _, side in { -1, 1 } do
+							detail(
+								cell,
+								cf * CFrame.new(side * (w / 2 - 1.2), 0, 0),
+								2.4,
+								plen,
+								GUTTER,
+								Enum.Material.Concrete
+							)
+						end
+					elseif road.k == "motorway" or road.k == "trunk" then
+						for _, side in { -1, 1 } do
+							paint(cell, cf * CFrame.new(side * (w / 2 - 2), 0, 0), 0.6, plen, WHITE)
+						end
+					end
+					-- parches de asfalto más oscuro y tapas de alcantarilla, al azar
+					if rng:NextNumber() < plen / 260 then
+						local pl = rng:NextNumber(8, math.min(30, plen))
+						local px = rng:NextNumber(-w / 2 + 6, w / 2 - 6)
+						local pz = rng:NextNumber(-(plen - pl) / 2, (plen - pl) / 2)
+						detail(
+							cell,
+							cf * CFrame.new(px, 0, pz),
+							rng:NextNumber(5, 12),
+							pl,
+							PATCH,
+							Enum.Material.Asphalt
+						)
+					end
+					if rng:NextNumber() < plen / 180 then
+						local pz = rng:NextNumber(-plen / 2 + 3, plen / 2 - 3)
+						makePart({
+							Name = "Manhole",
+							Shape = Enum.PartType.Cylinder,
+							Size = Vector3.new(0.12, 4.2, 4.2),
+							CFrame = cf
+								* CFrame.new(rng:NextNumber(-w / 4, w / 4), 0.03, pz)
+								* CFrame.Angles(0, 0, math.pi / 2),
+							Color = Color3.fromRGB(58, 56, 52),
+							Material = Enum.Material.DiamondPlate,
+							CanCollide = false,
+							CanQuery = false,
+							CastShadow = false,
+							Parent = cell,
+						})
+					end
+				end
+				-- aceras (con bordillo de 0.8) recortadas en los cruces
+				local w0, w1 = math.max(p0, t0), math.min(p1, length - t1)
+				if sidewalks and w1 - w0 > 2 then
+					for _, side in { -1, 1 } do
+						local off = side * (w / 2 + SIDEWALK / 2)
+						local sa, sb = at(w0, off, 0), at(w1, off, 0)
+						local mid = (sa + sb) / 2
+						local clash = false
+						for _, q in { sa:Lerp(sb, 0.1), mid, sa:Lerp(sb, 0.9) } do
+							if roadClearance(streets, q.X, q.Z, n) < SIDEWALK / 2 then
+								clash = true
+								break
+							end
+						end
+						if not clash then
+							makePart({
+								Name = "Sidewalk",
+								Size = Vector3.new(SIDEWALK, 3, (sb - sa).Magnitude + 0.2),
+								CFrame = CFrame.lookAt(mid, sb) * CFrame.new(0, CURB - 1.5, 0),
+								Color = Color3.fromRGB(196, 192, 184),
+								Material = Enum.Material.Pavement,
+								Parent = cell,
+							})
+						end
+					end
 				end
 			end
+			if inside then
+				run += length
+				continue
+			end
+			-- pasos de peatones y línea de detención al llegar a un cruce
+			for _, endInfo in { { s.na, 0, 1 }, { s.nb, length, -1 } } do
+				local node, tEnd, sign = endInfo[1], endInfo[2], endInfo[3]
+				if not sidewalks or not isCross(node) or length < trimAt(node) + 12 then
+					continue
+				end
+				local edge = trimAt(node) - SIDEWALK
+				for _, d in { edge + 1, edge + 8 } do
+					local t = tEnd + sign * d
+					local c = at(t, 0, 0)
+					paint(cell, CFrame.lookAt(c, c + slope(t)), w, 1, WHITE)
+				end
+				-- rejilla de desagüe en la cuneta, junto al paso de peatones
+				local tg = tEnd + sign * (edge + 14)
+				local g = at(tg, sign * -(w / 2 - 1.2), 0)
+				detail(
+					cell,
+					CFrame.lookAt(g, g + slope(tg)),
+					2.2,
+					4,
+					Color3.fromRGB(35, 35, 35),
+					Enum.Material.DiamondPlate
+				)
+				-- línea de detención solo en el carril que llega al cruce
+				local t = tEnd + sign * (edge + 12)
+				local c = at(t, sign * -w / 4, 0)
+				paint(cell, CFrame.lookAt(c, c + slope(t)), w / 2 - 1, 1.2, WHITE)
+			end
 			-- semáforo (avenidas) o señal (resto) en la esquina del final del tramo, si es un cruce
-			local jn = junctions[key(bx, bz)]
-			if sidewalks and jn and jn.count >= 2 and not jn.signal and t1 > 0 then
-				jn.signal = true
+			if sidewalks and isCross(s.nb) and not signalDone[s.nb] and length > t1 + 4 then
+				signalDone[s.nb] = true
 				local kindAt = if LINED[road.k] and signals < 120 then "traffic" else "sign"
 				local post = if kindAt == "sign" and rng:NextNumber() > 0.25
 					then nil
@@ -878,9 +1004,8 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 					if kindAt == "traffic" then
 						signals += 1
 					end
-					local right = cf.RightVector
-					local ppos = b - (b - a).Unit * (t1 - 2) + right * (w / 2 + 3) + Vector3.new(0, 1.4, 0)
-					post:PivotTo(CFrame.lookAt(ppos, ppos - (b - a).Unit))
+					local ppos = at(length - t1 + 2, w / 2 + 3, CURB)
+					post:PivotTo(CFrame.lookAt(ppos, ppos - dir))
 					post.Parent = cell
 				end
 			end
@@ -897,10 +1022,7 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 					break
 				end
 				local side = if rng:NextNumber() < 0.5 then -1 else 1
-				local tpos = a
-					+ (b - a).Unit * along
-					+ cf.RightVector * side * (w / 2 + SIDEWALK - 2.5)
-					+ Vector3.new(0, 1.4, 0)
+				local tpos = at(along, side * (w / 2 + SIDEWALK - 2.5), CURB)
 				tree:PivotTo(CFrame.new(tpos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 				tree.Parent = cell
 			end
@@ -915,23 +1037,23 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 				if not lamp then
 					break
 				end
-				local right = cf.RightVector * lampSide
-				local pos = a + (b - a).Unit * along + right * (w / 2 + 2) + Vector3.new(0, 1.4, 0)
-				lamp:PivotTo(CFrame.fromMatrix(pos, -right, Vector3.yAxis))
+				local side = right * lampSide
+				local pos = at(along, lampSide * (w / 2 + 2), CURB)
+				lamp:PivotTo(CFrame.fromMatrix(pos, -side, Vector3.yAxis))
 				lamp.Parent = cell
 				-- banca o basurero junto al farol, mirando a la calle
 				local extra = LibraryService.prop("furniture", rng:NextNumber(4, 7), rng)
-				if extra and rng:NextNumber() < 0.6 then
-					local fpos = pos + (b - a).Unit * 8 + right * 2
-					extra:PivotTo(CFrame.lookAt(fpos, fpos - right))
+				if extra and rng:NextNumber() < 0.6 and along + 8 < length - t1 then
+					local fpos = at(along + 8, lampSide * (w / 2 + 4), CURB)
+					extra:PivotTo(CFrame.lookAt(fpos, fpos - side))
 					extra.Parent = cell
 				end
 				-- parada de bus en las avenidas, cada varias farolas
-				if road.k == "primary" and rng:NextNumber() < 0.15 then
+				if road.k == "primary" and rng:NextNumber() < 0.15 and along + 25 < length - t1 then
 					local stop = LibraryService.prop("busstop", 12, rng)
 					if stop then
-						local spos = pos + (b - a).Unit * 25 + right * 2.5
-						stop:PivotTo(CFrame.lookAt(spos, spos - right))
+						local spos = at(along + 25, lampSide * (w / 2 + 4.5), CURB)
+						stop:PivotTo(CFrame.lookAt(spos, spos - side))
 						stop.Parent = cell
 					end
 				end
@@ -1038,15 +1160,34 @@ function MapService.build()
 		local grid = loadGrid(zone)
 		local streetsModule = zone:FindFirstChild("Streets")
 		local streets = if streetsModule then scaleStreets(decodeJson(streetsModule)) else nil
+		local graded: RoadGraph.Graded? = nil
+		if streets then
+			-- calles que se cruzan sin punto común: se les da uno, para que compartan altura
+			RoadGraph.connectCrossings(streets)
+		end
 		if grid then
 			firstGrid = firstGrid or grid
 			if streets and streets.water then
 				carveWater(grid, streets.water)
 			end
-			buildTerrain(grid)
 			if streets then
 				densifyRoads(grid, streets)
+				local g = RoadGraph.grade(streets, function(x, z)
+					return heightAt(grid, x, z)
+				end)
+				graded = g
+				-- el terreno se aplana bajo las calles ANTES de esculpirlo
+				RoadGraph.flatten(grid, g, function(i)
+					return streets.roads[i].w
+				end, SIDEWALK)
+				local st = {}
+				for k, v in g.stats do
+					table.insert(st, ("%s=%.2f"):format(k, v))
+				end
+				print("[MapService] rasante " .. table.concat(st, " "))
 			end
+			maybeYield()
+			buildTerrain(grid)
 			table.insert(credits, decodeJson(zone:FindFirstChild("TerrainInfo") :: Instance).attribution)
 		else
 			-- zona sin relieve: suelo plano para que las calles tengan dónde apoyarse
@@ -1055,17 +1196,22 @@ function MapService.build()
 				Vector3.new(8192, 12, 8192),
 				Enum.Material.Grass
 			)
+			if streets then
+				graded = RoadGraph.grade(streets, function()
+					return 0
+				end)
+			end
 		end
-		if streets then
+		if streets and graded then
 			local t = os.clock()
 			local function stage(name: string)
 				print(("[MapService] %s %.1f s"):format(name, os.clock() - t))
 				t = os.clock()
 			end
-			buildRoads(city, grid, streets)
+			buildRoads(city, graded, streets)
 			stage("calles")
 			progress(0.68)
-			buildStreetDetail(city, grid, streets)
+			buildStreetDetail(city, graded, streets)
 			stage("aceras")
 			progress(0.78)
 			local sites = findSites(grid, streets)
