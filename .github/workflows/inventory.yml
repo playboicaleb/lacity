@@ -12,7 +12,10 @@ jobs:
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
-          IDS=$(cat tools/cloud/ids.txt | tr '\n' ',' )
+          OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"]}' | jq -r '.data[0].id')
+          INV=$(curl -s "https://inventory.roblox.com/v2/users/$OWNER/inventory/10?limit=100&sortOrder=Desc")
+          echo "$INV" | jq -r --arg since "$(cat tools/cloud/since.txt)" '.data[] | select(.created > $since) | "INV \(.assetId)\t\(.assetName)"'
+          IDS=$(echo "$INV" | jq -r --arg since "$(cat tools/cloud/since.txt)" '[.data[] | select(.created > $since) | .assetId] | join(",")')
           SCRIPT=$(sed "s/__IDS__/$IDS/" tools/cloud/analyze_models.luau)
           BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
           R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"290s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
