@@ -32,7 +32,10 @@ type Grid = {
 type Streets = {
 	roads: { { k: string, w: number, p: { number }, b: number? } },
 	buildings: { { number } },
+	water: { { number } }?,
 }
+
+local WATER_DEPTH = 6
 
 local COLORS = {
 	bridge = Color3.fromRGB(150, 150, 155),
@@ -101,6 +104,43 @@ local function heightAt(grid: Grid?, x: number, z: number): number
 	local a = h[row] * (1 - u) + h[row + 1] * u
 	local b = h[row + grid.nx] * (1 - u) + h[row + grid.nx + 1] * u
 	return a * (1 - v) + b * v
+end
+
+-- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
+local function carveWater(grid: Grid, polygons: { { number } })
+	for _, poly in polygons do
+		local n = #poly // 2
+		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for j = 1, n do
+			local x, z = poly[2 * j - 1], poly[2 * j]
+			minX, maxX = math.min(minX, x), math.max(maxX, x)
+			minZ, maxZ = math.min(minZ, z), math.max(maxZ, z)
+		end
+		local i0 = math.max(0, math.floor((minX - grid.originX) / grid.cell))
+		local i1 = math.min(grid.nx - 1, math.ceil((maxX - grid.originX) / grid.cell))
+		local k0 = math.max(0, math.floor((minZ - grid.originZ) / grid.cell))
+		local k1 = math.min(grid.nz - 1, math.ceil((maxZ - grid.originZ) / grid.cell))
+		for k = k0, k1 do
+			local z = grid.originZ + k * grid.cell
+			for i = i0, i1 do
+				local x = grid.originX + i * grid.cell
+				-- punto dentro del polígono (regla par-impar)
+				local inside = false
+				local px, pz = poly[2 * n - 1], poly[2 * n]
+				for j = 1, n do
+					local qx, qz = poly[2 * j - 1], poly[2 * j]
+					if (qz > z) ~= (pz > z) and x < (px - qx) * (z - qz) / (pz - qz) + qx then
+						inside = not inside
+					end
+					px, pz = qx, qz
+				end
+				if inside then
+					local index = k * grid.nx + i + 1
+					grid.heights[index] = math.min(grid.heights[index], -WATER_DEPTH)
+				end
+			end
+		end
+	end
 end
 
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
@@ -349,8 +389,13 @@ function MapService.build()
 			continue
 		end
 		local grid = loadGrid(zone)
+		local streetsModule = zone:FindFirstChild("Streets")
+		local streets = if streetsModule then decodeJson(streetsModule) :: any else nil
 		if grid then
 			firstGrid = firstGrid or grid
+			if streets and streets.water then
+				carveWater(grid, streets.water)
+			end
 			buildTerrain(grid)
 			table.insert(credits, decodeJson(zone:FindFirstChild("TerrainInfo") :: Instance).attribution)
 		else
@@ -361,9 +406,7 @@ function MapService.build()
 				Enum.Material.Grass
 			)
 		end
-		local streetsModule = zone:FindFirstChild("Streets")
-		if streetsModule then
-			local streets = decodeJson(streetsModule) :: any
+		if streets then
 			buildRoads(city, grid, streets)
 			buildBuildings(city, grid, streets)
 			table.insert(credits, streets.attribution)

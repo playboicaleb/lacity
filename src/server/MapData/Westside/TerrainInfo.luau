@@ -1,0 +1,2 @@
+-- Generado por tools/terrain_to_roblox.py. No editar a mano.
+return [==[{"attribution":"Elevaci\u00f3n: AWS Terrain Tiles (USGS 3DEP, SRTM, GMTED y otros)","originX":-3114.7,"originZ":-3233.29,"cell":12.0,"nx":520,"nz":539,"parts":4,"quantum":0.25,"offset":-64.0,"alphabet":"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/","seaLevel":0,"scale":1.5,"compress":0.5,"vertical":1.3}]==]

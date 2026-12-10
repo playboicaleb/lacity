@@ -34,13 +34,13 @@ Para guardar datos en Studio: Game Settings > Security > Enable Studio Access to
 
 El mapa se genera con datos públicos del Los Ángeles real. Solo se usa la forma del terreno, las calles y los edificios, nunca nombres ni material de otros juegos.
 
-1. **Relieve** (colinas, playa, mar): `python tools/terrain_to_roblox.py --area santa-monica` (necesita `pip install pillow`).
-2. **Calles y edificios**: `python tools/osm_to_roblox.py --area santa-monica`. Si no puedes descargar directo, `--print-url` te da el enlace; bájalo en el navegador y usa `--input archivo.json`.
+1. **Relieve** (colinas, playa, mar): `python tools/terrain_to_roblox.py --area westside` (necesita `pip install pillow`).
+2. **Calles y edificios**: `python tools/osm_to_roblox.py --area westside`. Si no puedes descargar directo, `--print-url` te da el enlace; bájalo en el navegador y usa `--input archivo.json`.
 3. **Construir en Studio**: abre el lugar con Rojo conectado y escribe en la barra de comandos:
    `require(game.ServerScriptService.Server.Services.MapService).build()`
    Luego guarda el lugar. Al jugar ya no se reconstruye.
 
-- Zonas listas: `santa-monica`, `downtown`, `hollywood-hills`. Otra zona: `--bbox sur,oeste,norte,este --name Venice`.
+- Zona principal: `westside` (Santa Mónica, Venice y Marina del Rey), con distancias comprimidas a la mitad (`--compress 0.5`), colinas x1.3 y calles menores quitadas (`--detail medio`). Otras: `santa-monica`, `downtown`, `hollywood-hills`. Otra zona: `--bbox sur,oeste,norte,este --name Venice`.
 - `--scale` = studs por metro (1.5). `--vertical 1.3` exagera las colinas.
 - Todo queda en `src/server/MapData/<Zona>/`. El relieve se esculpe con Terrain (hierba, roca en pendientes, arena en la playa, agua en el mar); las calles se pintan de asfalto sobre el terreno.
 - Créditos obligatorios en el juego: "Datos de mapa © colaboradores de OpenStreetMap (ODbL)" y "Elevación: AWS Terrain Tiles / USGS".

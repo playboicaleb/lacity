@@ -19,7 +19,7 @@ import math
 import urllib.request
 from pathlib import Path
 
-from areas import AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
+from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
 
 TILE_URL = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"
 ZOOM = 14  # ~8 m por píxel en Los Ángeles
@@ -85,7 +85,7 @@ class Elevation:
         return a * (1 - v) + b * v
 
 
-def clean_coast(heights: list[float], nx: int, nz: int, scale: float) -> int:
+def clean_coast(heights: list[float], nx: int, nz: int, scale: float, sea_m: float = 0.5) -> int:
     """Arregla la costa: los datos públicos ponen el mar a ~0 m y dejan charcos falsos en la playa.
 
     - Mar = celdas a <= 0.5 m conectadas con el borde del mapa. Se les da una pendiente
@@ -95,7 +95,7 @@ def clean_coast(heights: list[float], nx: int, nz: int, scale: float) -> int:
     """
     from collections import deque
 
-    low = 0.5 * scale
+    low = sea_m * scale
     ocean = [False] * (nx * nz)
     queue: deque[int] = deque()
     for k in range(nx * nz):
@@ -112,6 +112,42 @@ def clean_coast(heights: list[float], nx: int, nz: int, scale: float) -> int:
                 if not ocean[nk] and heights[nk] <= low:
                     ocean[nk] = True
                     queue.append(nk)
+
+    # Agua interior (puertos deportivos, lagunas): los datos de elevación dejan su superficie
+    # perfectamente plana y baja. Zonas grandes y planas por debajo de 3 m se convierten en agua.
+    flat = [False] * (nx * nz)
+    for k in range(nx * nz):
+        i, j = k % nx, k // nx
+        if ocean[k] or heights[k] > 3.0 * scale or i in (0, nx - 1) or j in (0, nz - 1):
+            continue
+        around = [heights[(j + dj) * nx + i + di] for di in (-1, 0, 1) for dj in (-1, 0, 1)]
+        flat[k] = max(around) - min(around) < 0.08 * scale
+    seen = [False] * (nx * nz)
+    for start in range(nx * nz):
+        if not flat[start] or seen[start]:
+            continue
+        comp = [start]
+        seen[start] = True
+        queue.append(start)
+        while queue:
+            k = queue.popleft()
+            i, j = k % nx, k // nx
+            for ni, nj in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                nk = nj * nx + ni
+                if 0 <= ni < nx and 0 <= nj < nz and flat[nk] and not seen[nk]:
+                    seen[nk] = True
+                    comp.append(nk)
+                    queue.append(nk)
+        if len(comp) >= 60:
+            for k in comp:
+                ocean[k] = True
+            # incluye el borde de un píxel alrededor, que la prueba de planitud deja fuera
+            for k in comp:
+                i, j = k % nx, k // nx
+                for ni, nj in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    nk = nj * nx + ni
+                    if 0 <= ni < nx and 0 <= nj < nz and heights[nk] <= heights[k] + 0.1 * scale:
+                        ocean[nk] = True
 
     # Islas falsas: toda tierra que no esté unida a la masa de tierra principal pasa a ser mar.
     label = [0] * (nx * nz)
@@ -164,7 +200,7 @@ def clean_coast(heights: list[float], nx: int, nz: int, scale: float) -> int:
     for k in range(nx * nz):
         if ocean[k]:
             d = dist[k] if dist[k] >= 0 else 999
-            heights[k] = -min(20.0, 1.0 + 0.6 * d) * scale
+            heights[k] = -min(15.0, 1.0 + 0.6 * d) * scale
         elif heights[k] < 1.0 * scale:
             heights[k] = 1.0 * scale
     return sum(ocean)
@@ -183,7 +219,9 @@ def main() -> None:
     parser.add_argument("--name", help="nombre de la carpeta para --bbox, p. ej. Venice")
     parser.add_argument("--scale", type=float, default=DEFAULT_SCALE, help="studs por metro (horizontal y vertical)")
     parser.add_argument("--cell", type=float, default=12.0, help="separación de la malla de alturas en studs")
-    parser.add_argument("--vertical", type=float, default=1.0, help="exagerar el relieve (1 = real)")
+    parser.add_argument("--vertical", type=float, default=None, help="exagerar el relieve (por defecto 1.3 si hay compresión)")
+    parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
+    parser.add_argument("--sea-m", type=float, default=1.2, help="altura (m) por debajo de la cual una zona unida al mar es agua")
     parser.add_argument("--cache", type=Path, default=Path(".cache/elevation"))
     parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
     args = parser.parse_args()
@@ -197,7 +235,9 @@ def main() -> None:
     else:
         parser.error("indica --area o --bbox")
 
-    project = Projector(bbox, args.scale)
+    compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
+    vertical = args.vertical if args.vertical is not None else (1.3 if compress < 1 else 1.0)
+    project = Projector(bbox, args.scale, compress)
     sw = project(bbox[0], bbox[1])
     ne = project(bbox[2], bbox[3])
     x_min, x_max = sw[0], ne[0]
@@ -205,7 +245,7 @@ def main() -> None:
     nx = int((x_max - x_min) // args.cell) + 1
     nz = int((z_max - z_min) // args.cell) + 1
 
-    print(f"Descargando relieve de {name}...")
+    print(f"Descargando relieve de {name} (compresión {compress}, relieve x{vertical})...")
     elev = Elevation(bbox, args.cache)
 
     heights = []
@@ -214,8 +254,8 @@ def main() -> None:
         for i in range(nx):
             x = x_min + i * args.cell
             lat, lon = project.inverse(x, z)
-            heights.append(elev.at(lat, lon) * args.scale * args.vertical)
-    sea = clean_coast(heights, nx, nz, args.scale)
+            heights.append(elev.at(lat, lon) * args.scale * vertical)
+    sea = clean_coast(heights, nx, nz, args.scale * vertical, args.sea_m)
     lo, hi = min(heights), max(heights)
     text = "".join(encode(h) for h in heights)
     out = args.out_dir / name
@@ -242,6 +282,8 @@ def main() -> None:
         "alphabet": ALPHABET,
         "seaLevel": 0,
         "scale": args.scale,
+        "compress": compress,
+        "vertical": vertical,
     }
     (out / "TerrainInfo.luau").write_text(
         "-- Generado por tools/terrain_to_roblox.py. No editar a mano.\n"

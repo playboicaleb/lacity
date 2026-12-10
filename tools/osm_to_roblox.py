@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from areas import AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
+from areas import AREA_COMPRESS, AREAS, DEFAULT_SCALE, Projector, module_name, parse_bbox
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
@@ -45,6 +45,16 @@ ROAD_WIDTH_M = {
     "service": 5,
 }
 
+# Niveles de detalle de calles. Con compresión, quitar calles menores evita manzanas diminutas.
+DROP_BY_DETAIL = {
+    "alto": set(),
+    "medio": {"service", "living_street", "unclassified"},
+    "bajo": {"service", "living_street", "unclassified", "residential"},
+}
+MIN_RESIDENTIAL_M = 200  # en detalle medio, calles residenciales más cortas se quitan (callejones sin salida)
+SIDEWALK_STUDS = 3  # espacio libre entre calle y edificio
+BUILDING_SHRINK_MIN = 0.75  # los edificios se encogen como mucho a este factor aunque las distancias se compriman más
+
 LEVEL_HEIGHT_M = 3.5
 DEFAULT_BUILDING_HEIGHT_M = 8.0
 MIN_BUILDING_SIDE_M = 3.0
@@ -53,7 +63,10 @@ MIN_BUILDING_SIDE_M = 3.0
 def overpass_query(bbox: tuple[float, float, float, float]) -> str:
     s, w, n, e = bbox
     b = f"{s},{w},{n},{e}"
-    return f'[out:json][timeout:180];(way["highway"]({b});way["building"]({b}););out geom;'
+    return (
+        f'[out:json][timeout:180];(way["highway"]({b});way["building"]({b});'
+        f'way["natural"="water"]({b});relation["natural"="water"]({b});way["leisure"="marina"]({b}););out geom;'
+    )
 
 
 def fetch_osm(bbox: tuple[float, float, float, float]) -> dict:
@@ -117,10 +130,81 @@ def building_height_m(tags: dict) -> float:
     return DEFAULT_BUILDING_HEIGHT_M
 
 
-def convert(osm: dict, bbox, scale: float) -> dict:
-    project = Projector(bbox, scale)
-    roads, buildings = [], []
+def simplify_line(pts: list[tuple[float, float]], tol: float) -> list[tuple[float, float]]:
+    """Douglas-Peucker: quita vértices que no cambian la forma más de `tol` studs."""
+    if len(pts) < 3:
+        return pts
+    ax, az = pts[0]
+    bx, bz = pts[-1]
+    dx, dz = bx - ax, bz - az
+    length = math.hypot(dx, dz) or 1e-9
+    best, index = -1.0, 0
+    for i in range(1, len(pts) - 1):
+        px, pz = pts[i]
+        d = abs(dz * (px - ax) - dx * (pz - az)) / length
+        if d > best:
+            best, index = d, i
+    if best <= tol:
+        return [pts[0], pts[-1]]
+    return simplify_line(pts[: index + 1], tol)[:-1] + simplify_line(pts[index:], tol)
+
+
+def line_length(pts: list[tuple[float, float]]) -> float:
+    return sum(math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(1, len(pts)))
+
+
+class SegmentIndex:
+    """Rejilla para buscar rápido las calles cercanas a un punto."""
+
+    def __init__(self, cell: float = 64.0):
+        self.cell = cell
+        self.grid: dict[tuple[int, int], list[tuple[float, float, float, float, float]]] = {}
+
+    def add(self, a, b, half_width: float) -> None:
+        x0, x1 = sorted((a[0], b[0]))
+        z0, z1 = sorted((a[1], b[1]))
+        for gx in range(int(x0 // self.cell) - 1, int(x1 // self.cell) + 2):
+            for gz in range(int(z0 // self.cell) - 1, int(z1 // self.cell) + 2):
+                self.grid.setdefault((gx, gz), []).append((a[0], a[1], b[0], b[1], half_width))
+
+    def clearance(self, x: float, z: float) -> float:
+        """Distancia desde (x, z) al borde de la calle más cercana (negativa si está encima)."""
+        best = math.inf
+        for seg in self.grid.get((int(x // self.cell), int(z // self.cell)), ()):
+            ax, az, bx, bz, hw = seg
+            dx, dz = bx - ax, bz - az
+            t = 0.0
+            denom = dx * dx + dz * dz
+            if denom > 0:
+                t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / denom))
+            d = math.hypot(x - (ax + t * dx), z - (az + t * dz)) - hw
+            best = min(best, d)
+        return best
+
+
+def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = "alto") -> dict:
+    project = Projector(bbox, scale, compress)
+    real = Projector(bbox, scale)  # sin comprimir, para medir tamaños reales de edificios
+    drop = DROP_BY_DETAIL[detail]
+    roads, buildings, candidates = [], [], []
+    index = SegmentIndex()
+    water = []
     for el in osm.get("elements", []):
+        tags = el.get("tags", {})
+        if tags.get("natural") == "water" or tags.get("leisure") == "marina":
+            # agua interior (puertos deportivos, lagos): polígonos que MapService rellena de agua
+            if el.get("type") == "way" and "geometry" in el:
+                rings = [el["geometry"]]
+            else:
+                outer = [m["geometry"] for m in el.get("members", []) if m.get("role") == "outer" and "geometry" in m]
+                closed = [g for g in outer if g[0] == g[-1]]
+                rest = [pt for g in outer if g[0] != g[-1] for pt in g]
+                rings = closed + ([rest] if len(rest) >= 3 else [])
+            for ring in rings:
+                pts = simplify_line([project(g["lat"], g["lon"]) for g in ring], 2.0)
+                if len(pts) >= 3:
+                    water.append([round(v, 1) for p in pts for v in p])
+            continue
         if el.get("type") != "way" or "geometry" not in el:
             continue
         tags = el.get("tags", {})
@@ -129,29 +213,66 @@ def convert(osm: dict, bbox, scale: float) -> dict:
         if tags.get("tunnel") in ("yes", "building_passage"):
             continue  # los túneles quedan para más adelante
         if kind in ROAD_WIDTH_M and len(pts) >= 2:
+            if kind in drop:
+                continue
+            if detail == "medio" and kind == "residential" and line_length(pts) / (scale * compress) < MIN_RESIDENTIAL_M:
+                continue
+            pts = simplify_line(pts, 1.5)
+            width = ROAD_WIDTH_M[kind] * scale
             flat = [round(v, 1) for p in pts for v in p]
-            road = {"k": kind, "w": round(ROAD_WIDTH_M[kind] * scale, 1), "p": flat}
+            road = {"k": kind, "w": round(width, 1), "p": flat}
             if tags.get("bridge") == "yes":
                 road["b"] = 1
             roads.append(road)
+            for i in range(1, len(pts)):
+                index.add(pts[i - 1], pts[i], width / 2)
         elif "building" in tags:
             rect = min_area_rect(pts)
-            if not rect:
+            real_rect = min_area_rect([real(g["lat"], g["lon"]) for g in el["geometry"]])
+            if not rect or not real_rect:
                 continue
-            cx, cz, sx, sz, rot = rect
-            if min(sx, sz) < MIN_BUILDING_SIDE_M * scale:
-                continue
-            h = building_height_m(tags) * scale
-            buildings.append([round(cx, 1), round(cz, 1), round(sx, 1), round(sz, 1), round(rot, 1), round(h, 1)])
+            candidates.append((rect, real_rect, building_height_m(tags) * scale))
+
+    # Edificios: posición comprimida, pero tamaño cercano al real (escala humana).
+    # Se encogen lo justo para no invadir la calle y se descartan si chocan con otro.
+    factor = max(compress, BUILDING_SHRINK_MIN)
+    occupied: dict[tuple[int, int], list[tuple[float, float, float, float]]] = {}
+    for rect, real_rect, h in sorted(candidates, key=lambda c: -c[1][2] * c[1][3]):
+        cx, cz, _, _, rot = rect
+        sx, sz = real_rect[2] * factor, real_rect[3] * factor
+        room = index.clearance(cx, cz) - SIDEWALK_STUDS
+        if room <= 0:
+            continue
+        # la media diagonal no puede pasar del espacio libre hasta la calle
+        half_diag = math.hypot(sx, sz) / 2
+        if half_diag > room:
+            k = room / half_diag
+            sx, sz = sx * k, sz * k
+        if min(sx, sz) < MIN_BUILDING_SIDE_M * scale:
+            continue
+        r = math.hypot(sx, sz) / 2
+        box = (cx - r * 0.8, cz - r * 0.8, cx + r * 0.8, cz + r * 0.8)
+        cells = [(gx, gz) for gx in range(int(box[0] // 64), int(box[2] // 64) + 1) for gz in range(int(box[1] // 64), int(box[3] // 64) + 1)]
+        hit = any(
+            o[0] < box[2] and box[0] < o[2] and o[1] < box[3] and box[1] < o[3] for c in cells for o in occupied.get(c, ())
+        )
+        if hit:
+            continue
+        for c in cells:
+            occupied.setdefault(c, []).append(box)
+        buildings.append([round(cx, 1), round(cz, 1), round(sx, 1), round(sz, 1), round(rot, 1), round(h, 1)])
 
     sw = project(bbox[0], bbox[1])
     ne = project(bbox[2], bbox[3])
     return {
         "attribution": "Datos de mapa (c) colaboradores de OpenStreetMap, ODbL",
         "scale": scale,
+        "compress": compress,
+        "detail": detail,
         "size": [round(abs(ne[0] - sw[0]), 1), round(abs(ne[1] - sw[1]), 1)],
         "roads": roads,
         "buildings": buildings,
+        "water": water,
     }
 
 
@@ -173,6 +294,8 @@ def main() -> None:
     parser.add_argument("--name", help="nombre de la carpeta para --bbox, p. ej. Venice")
     parser.add_argument("--scale", type=float, default=DEFAULT_SCALE, help="studs por metro")
     parser.add_argument("--input", type=Path, help="JSON de Overpass ya descargado (sin internet)")
+    parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
+    parser.add_argument("--detail", choices=sorted(DROP_BY_DETAIL), default=None, help="calles: alto, medio o bajo")
     parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
     parser.add_argument("--print-url", action="store_true", help="solo muestra el enlace para bajar el JSON")
     args = parser.parse_args()
@@ -192,9 +315,11 @@ def main() -> None:
     args.out = args.out_dir / name / "Streets.luau"
 
     osm = json.loads(args.input.read_text()) if args.input else fetch_osm(bbox)
-    result = convert(osm, bbox, args.scale)
+    compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
+    detail = args.detail or ("medio" if compress < 1 else "alto")
+    result = convert(osm, bbox, args.scale, compress, detail)
     write_module(result, args.out)
-    print(f"{len(result['roads'])} calles y {len(result['buildings'])} edificios -> {args.out}")
+    print(f"{len(result['roads'])} calles, {len(result['buildings'])} edificios y {len(result['water'])} zonas de agua -> {args.out}")
     print(f"Tamaño del área: {result['size'][0]:.0f} x {result['size'][1]:.0f} studs")
 
 
