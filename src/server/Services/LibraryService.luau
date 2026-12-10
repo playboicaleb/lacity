@@ -1,0 +1,248 @@
+--!strict
+-- Modelos de la tienda (ver shared/Config/Models): los carga, les quita los scripts, los ancla
+-- y los deja como plantillas para el mapa. También monta una GALERÍA en el cielo para verlos
+-- todos a tamaño original, con su número y cuántas piezas tienen: pisa el letrero "GALERÍA"
+-- junto al punto de aparición para ir, y el de "VOLVER" para regresar.
+
+local InsertService = game:GetService("InsertService")
+local Models = require(game:GetService("ReplicatedStorage").Shared.Config.Models)
+
+local LibraryService = {}
+
+export type Template = {
+	model: Model,
+	label: string,
+	kind: string,
+	area: string?,
+	chance: number,
+	size: Vector3,
+	parts: number,
+}
+
+local templates: { Template } = {}
+local loaded = false
+
+local GALLERY_HEIGHT = 900
+
+-- Quita scripts (posibles virus), ancla todo y pone el pivote en el centro de la base.
+local function sanitize(model: Model): number
+	local parts = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			parts += 1
+		end
+	end
+	model.PrimaryPart = nil
+	local cf, size = model:GetBoundingBox()
+	model.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, size.Y / 2, 0))
+	return parts
+end
+
+-- Un paquete puede traer un solo edificio o varios: cada Model (o pieza suelta) es una plantilla.
+local function unpack(container: Instance): { Model }
+	local out = {}
+	local children = container:GetChildren()
+	if #children == 1 and children[1]:IsA("Model") then
+		local inner = children[1]
+		local sub = 0
+		for _, c in inner:GetChildren() do
+			if c:IsA("Model") then
+				sub += 1
+			end
+		end
+		if sub >= 2 and sub >= #inner:GetChildren() / 2 then
+			children = inner:GetChildren() -- es un pack: cada hijo es un modelo
+		end
+	end
+	for _, c in children do
+		if c:IsA("Model") then
+			table.insert(out, c)
+		elseif c:IsA("BasePart") then
+			local m = Instance.new("Model")
+			m.Name = c.Name
+			c.Parent = m
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
+function LibraryService.load()
+	if loaded then
+		return
+	end
+	loaded = true
+	for i, entry in Models do
+		local ok, result = pcall(InsertService.LoadAsset, InsertService, entry.id)
+		if not ok then
+			warn(("[Library] #%d (%d) no se pudo cargar: %s"):format(i, entry.id, tostring(result)))
+			continue
+		end
+		if entry.kind == "lighting" then
+			-- "shader" de la tienda: se usan sus efectos (cielo, atmósfera, bloom, color...) en Lighting
+			local Lighting = game:GetService("Lighting")
+			for _, d in (result :: Instance):GetDescendants() do
+				if d:IsA("Sky") or d:IsA("Atmosphere") or d:IsA("PostEffect") then
+					for _, old in Lighting:GetChildren() do
+						if old.ClassName == d.ClassName then
+							old:Destroy()
+						end
+					end
+					d.Parent = Lighting
+					print(("[Library] #%d efecto %s aplicado"):format(i, d.ClassName))
+				end
+			end
+			continue
+		end
+		for j, model in unpack(result :: Model) do
+			local parts = sanitize(model)
+			local _, size = model:GetBoundingBox()
+			model.Parent = nil
+			table.insert(templates, {
+				model = model,
+				label = ("%d.%d %s"):format(i, j, model.Name),
+				kind = entry.kind,
+				area = entry.area,
+				chance = entry.chance or 0.7,
+				size = size,
+				parts = parts,
+			})
+			print(
+				("[Library] %d.%d %s: %d piezas, %.0fx%.0fx%.0f"):format(
+					i,
+					j,
+					model.Name,
+					parts,
+					size.X,
+					size.Y,
+					size.Z
+				)
+			)
+		end
+	end
+end
+
+-- Devuelve un clon escalado para un solar de sx x sz (o nil para usar el edificio por código).
+function LibraryService.pick(kind: string, area: string, sx: number, sz: number, rng: Random): Model?
+	local options = {}
+	for _, t in templates do
+		if t.kind == kind and (t.area == nil or t.area == area) then
+			table.insert(options, t)
+		end
+	end
+	if #options == 0 then
+		return nil
+	end
+	local t = options[rng:NextInteger(1, #options)]
+	if rng:NextNumber() > t.chance then
+		return nil
+	end
+	local scale = math.min(sx / t.size.X, sz / t.size.Z)
+	if scale < 0.4 or scale > 2.5 then
+		return nil -- no cabe sin deformarse demasiado
+	end
+	local clone = t.model:Clone()
+	clone:ScaleTo(clone:GetScale() * scale)
+	return clone
+end
+
+local function label(part: BasePart, text: string, offset: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(260, 50)
+	gui.StudsOffset = Vector3.new(0, offset, 0)
+	gui.MaxDistance = 400
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 0.3
+	t.BackgroundColor3 = Color3.new(0, 0, 0)
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextScaled = true
+	t.Font = Enum.Font.GothamBold
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = part
+end
+
+local function pad(position: Vector3, text: string, color: Color3, target: () -> Vector3, parent: Instance)
+	local p = Instance.new("Part")
+	p.Name = "Pad_" .. text
+	p.Anchored = true
+	p.Size = Vector3.new(10, 1, 10)
+	p.Position = position
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.Parent = parent
+	label(p, text, 6)
+	local busy: { [Model]: boolean } = {}
+	p.Touched:Connect(function(hit)
+		local char = hit.Parent
+		if not char or not char:IsA("Model") or busy[char] then
+			return
+		end
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and char:FindFirstChildOfClass("Humanoid") then
+			busy[char] = true
+			char:PivotTo(CFrame.new(target() + Vector3.new(0, 5, 0)))
+			task.delay(2, function()
+				busy[char] = nil
+			end)
+		end
+	end)
+end
+
+-- Galería en el cielo sobre el punto de aparición: todos los modelos en fila, a tamaño original.
+function LibraryService.buildGallery(spawnAt: Vector3)
+	if #templates == 0 then
+		return
+	end
+	local folder = Instance.new("Model")
+	folder.Name = "Gallery"
+	folder.Parent = workspace
+	local base = Vector3.new(spawnAt.X, GALLERY_HEIGHT, spawnAt.Z)
+	local x, rowZ, rowDepth, totalW = 0, 0, 0, 0
+	local ROW_WIDTH = 1200
+	for _, t in templates do
+		if x > 0 and x + t.size.X > ROW_WIDTH then
+			x, rowZ, rowDepth = 0, rowZ + rowDepth + 40, 0
+		end
+		local clone = t.model:Clone()
+		local at = base + Vector3.new(x + t.size.X / 2, 0, rowZ + t.size.Z / 2)
+		clone:PivotTo(CFrame.new(at))
+		clone.Parent = folder
+		local marker = Instance.new("Part")
+		marker.Anchored = true
+		marker.Transparency = 1
+		marker.CanCollide = false
+		marker.Size = Vector3.one
+		marker.Position = at + Vector3.new(0, 2, -t.size.Z / 2 - 6)
+		marker.Parent = folder
+		label(marker, ("%s · %d piezas"):format(t.label, t.parts), 4)
+		x += t.size.X + 30
+		totalW = math.max(totalW, x)
+		rowDepth = math.max(rowDepth, t.size.Z)
+	end
+	local floor = Instance.new("Part")
+	floor.Name = "GalleryFloor"
+	floor.Anchored = true
+	floor.Size = Vector3.new(totalW + 80, 2, rowZ + rowDepth + 100)
+	floor.Position = base + Vector3.new(totalW / 2, -1, (rowZ + rowDepth) / 2 - 20)
+	floor.Color = Color3.fromRGB(200, 200, 205)
+	floor.Material = Enum.Material.Concrete
+	floor.Parent = folder
+	local entry = base + Vector3.new(-20, 1, -40)
+	pad(spawnAt + Vector3.new(14, 1, 0), "GALERÍA", Color3.fromRGB(255, 170, 40), function()
+		return entry
+	end, workspace)
+	pad(base + Vector3.new(-20, 0.5, -55), "VOLVER", Color3.fromRGB(60, 160, 255), function()
+		return spawnAt
+	end, folder)
+end
+
+function LibraryService.count(): number
+	return #templates
+end
+
+return LibraryService

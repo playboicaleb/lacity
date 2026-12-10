@@ -13,6 +13,7 @@ local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
 local Architecture = require(script.Parent.Architecture)
+local LibraryService = require(script.Parent.LibraryService)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
 local CHUNK = 64 -- columnas de voxels por bloque de escritura
@@ -401,7 +402,19 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 				Parent = parent,
 			})
 		end
-		Architecture.build(parent, base, sx, h, sz, areaAt(cx, cz), n)
+		local area = areaAt(cx, cz)
+		local kind = if h <= 22 and math.min(sx, sz) < 40
+			then "house"
+			elseif h <= 45 then "shop"
+			elseif h <= 100 then "midrise"
+			else "tower"
+		local fromStore = LibraryService.pick(kind, area, sx, sz, Random.new(n))
+		if fromStore then
+			fromStore:PivotTo(base)
+			fromStore.Parent = parent
+		else
+			Architecture.build(parent, base, sx, h, sz, area, n)
+		end
 		if n % 100 == 0 then
 			maybeYield()
 		end
@@ -480,6 +493,7 @@ function MapService.build()
 		return
 	end
 	local started = os.clock()
+	LibraryService.load()
 	workspace.Terrain:Clear()
 	local old = workspace:FindFirstChild("City")
 	if old then
@@ -525,6 +539,10 @@ function MapService.build()
 	end
 
 	ensureSpawn(firstGrid, spawnAt)
+	local spawnPart = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if spawnPart then
+		LibraryService.buildGallery((spawnPart :: BasePart).Position)
+	end
 	city:SetAttribute("Credits", table.concat(credits, " · "))
 	workspace:SetAttribute("MapBuilt", true)
 	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))
