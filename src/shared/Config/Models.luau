@@ -6,19 +6,46 @@
 --   2. Copia el número de su enlace (…/store/asset/<NÚMERO>/…) y añádelo abajo con su tipo.
 -- Al cargarlos se BORRAN todos sus scripts (los modelos gratis a veces traen virus) y se
 -- anclan todas las piezas. Se escalan para caber en el solar de cada edificio del mapa.
---   kind: "gallery" (solo galería), "lighting" (shader: usa su cielo, atmósfera y efectos), "house" (casas bajas), "shop" (2-4 pisos), "midrise" (5-10 pisos), "tower" (rascacielos)
+--   kind: "materials" (MaterialVariant PBR + overrides), "palm", "gallery" (solo galería), "lighting" (shader: usa su cielo, atmósfera y efectos), "house" (casas bajas), "shop" (2-4 pisos), "midrise" (5-10 pisos), "tower" (rascacielos)
 --   area: opcional, "santamonica" | "venice" | "marina" para usarlo solo en ese barrio
+--   path: opcional, carpeta dentro del paquete cuyos hijos son las plantillas (p. ej. "Folder")
 --   chance: opcional, 0-1, parte de los solares de ese tipo que usan modelos (por defecto 0.7)
 
-export type Entry = { id: number, kind: string, area: string?, chance: number? }
+export type Entry = {
+	id: number,
+	kind: string,
+	area: string?,
+	chance: number?,
+	path: string?,
+	overrides: { [string]: string }?,
+}
 
 local Models: { Entry } = {
-	-- Descargados por Caleb el 2026-12-10. "gallery" = solo se ven en la galería para elegir piezas.
-	{ id = 8490242417, kind = "lighting" }, -- Extreme shaders
-	{ id = 17383957280, kind = "house", chance = 0.4 }, -- Modern house
-	{ id = 15823512019, kind = "gallery" }, -- City building kit
-	{ id = 10057040881, kind = "gallery" }, -- Realistic Assets
-	{ id = 13388285234, kind = "gallery" }, -- Realistic Terrain Asset Pack
+	-- Elegidos tras analizar las 31 descargas de Caleb (2026-12-10) en un servidor de Roblox.
+	-- Cielo y efectos (sin desenfoque)
+	{ id = 8754255888, kind = "lighting" }, -- Realistic Sky
+	-- Materiales PBR del "Realistic city pack": asfalto, pasto, arena, aceras, ladrillo...
+	{
+		id = 99479110531330,
+		kind = "materials",
+		overrides = {
+			Asphalt = "Asphalt 1",
+			Grass = "Grass 1",
+			Sand = "Sand 1",
+			Pavement = "Pavement 1",
+			Brick = "Brick 1",
+			Ground = "Ground 1",
+			Mud = "Mud 1",
+			Pebble = "Gravel 1",
+			Cobblestone = "Cobblestone 1",
+			WoodPlanks = "Wood 4",
+			Slate = "Slate 1",
+		},
+	},
+	-- 11 edificios completos con mallas y texturas PBR (City building kit)
+	{ id = 15823512019, kind = "midrise,tower", path = "Folder", chance = 0.8 },
+	-- Palmera realista de una sola malla (ligera para el móvil)
+	{ id = 471214939, kind = "palm" },
 }
 
 return Models
