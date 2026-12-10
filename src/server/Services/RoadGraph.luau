@@ -172,9 +172,6 @@ function RoadGraph.clean(streets: any): (number, number)
 	roads = kept
 
 	-- 2. extremos sueltos: se llevan a la calle más cercana
-	local function key(x: number, z: number): number
-		return math.round(x / 3) * 100000 + math.round(z / 3)
-	end
 	local use: { [number]: number } = {}
 	for _, r in roads do
 		local p = r.p
