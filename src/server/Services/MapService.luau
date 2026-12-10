@@ -601,24 +601,25 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 		local parent = cellFor(city, cx, cz)
 		-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
 		local base = CFrame.new(cx, high, cz) * CFrame.Angles(0, angle, 0)
+		local area = areaAt(cx, cz)
+		local kind = if h <= 22 and math.max(sx, sz) <= 50
+			then "house"
+			elseif h <= 45 then "shop"
+			elseif h <= 100 then "midrise"
+			else "tower"
 		-- zócalo de acera (tapa el desnivel en cuestas y hace de plaza alrededor)
 		makePart({
 			Name = "Foundation",
 			Size = Vector3.new(sx, high - bottom + 0.6, sz),
 			CFrame = base * CFrame.new(0, -(high - bottom) / 2 + 0.3, 0),
-			Color = Color3.fromRGB(175, 172, 165),
-			Material = Enum.Material.Pavement,
+			-- las casas tienen jardín; el resto, acera
+			Color = if kind == "house" then Color3.fromRGB(96, 128, 62) else Color3.fromRGB(175, 172, 165),
+			Material = if kind == "house" then Enum.Material.Grass else Enum.Material.Pavement,
 			Parent = parent,
 		})
-		local area = areaAt(cx, cz)
-		local kind = if h <= 22 and math.min(sx, sz) < 40
-			then "house"
-			elseif h <= 45 then "shop"
-			elseif h <= 100 then "midrise"
-			else "tower"
 		local rng = Random.new(n)
 		-- edificios de la tienda: todos los altos y unas pocas tiendas (pesan ~350 piezas cada uno)
-		local tryStore = kind ~= "shop" or rng:NextNumber() < 0.15
+		local tryStore = kind ~= "shop" or rng:NextNumber() < 0.4
 		local fromStore = if tryStore then LibraryService.pick(kind, area, sx, sz, rng, h) else nil
 		local onTop = base * CFrame.new(0, 0.6, 0)
 		if fromStore then

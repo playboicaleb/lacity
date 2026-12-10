@@ -212,7 +212,7 @@ function LibraryService.pick(
 		for _, turn in { false, true } do
 			local w, d = if turn then t.size.Z else t.size.X, if turn then t.size.X else t.size.Z
 			local scale = math.min(sx / w, sz / d)
-			if scale < 0.25 or scale > 3 then
+			if scale < 0.7 or scale > 1.5 then -- más fuera de esto, puertas y ventanas se ven de juguete
 				continue
 			end
 			local fill = (w * scale * d * scale) / (sx * sz) -- cuánto del solar ocupa

@@ -525,8 +525,9 @@ function Architecture.build(
 	model.Name = "Building"
 	local ctx: Ctx = { model = model, cf = cf, rng = Random.new(seed) }
 	local pal = PALETTES[area] or PALETTES.santamonica
-	local small = math.min(sx, sz)
-	if h <= 22 and small < 40 then
+	if h <= 22 and math.max(sx, sz) <= 50 then
+		-- casa de tamaño real (máx. ~11x9 m); el resto del solar queda como jardín
+		sx, sz = math.clamp(sx, 14, 34), math.clamp(sz, 14, 28)
 		local modernChance = if area == "santamonica" then 0.25 else 0.65
 		if ctx.rng:NextNumber() < modernChance then
 			model.Name = "House"
