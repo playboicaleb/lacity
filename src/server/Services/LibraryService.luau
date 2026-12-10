@@ -151,6 +151,19 @@ function LibraryService.load()
 				end
 				return out
 			end)()
+			elseif entry.whole then (function()
+				-- el paquete entero es un solo objeto (banco, gasolinera...)
+				local kids = root:GetChildren()
+				if #kids == 1 and kids[1]:IsA("Model") then
+					return { kids[1] :: Model }
+				end
+				local m = Instance.new("Model")
+				m.Name = "Whole"
+				for _, c in kids do
+					c.Parent = m
+				end
+				return { m }
+			end)()
 			else unpack(root)
 		for j, model in list do
 			local parts = sanitize(model)
@@ -334,6 +347,26 @@ end
 
 function LibraryService.palm(height: number, rng: Random): Model?
 	return LibraryService.prop("palm", height, rng)
+end
+
+-- Copia a tamaño original (edificios especiales). nil si no hay.
+function LibraryService.get(kind: string): Model?
+	for _, t in templates do
+		if t.kind == kind then
+			return t.model:Clone()
+		end
+	end
+	return nil
+end
+
+-- Tamaño original de una plantilla
+function LibraryService.size(kind: string): Vector3?
+	for _, t in templates do
+		if t.kind == kind then
+			return t.size
+		end
+	end
+	return nil
 end
 
 function LibraryService.count(): number
