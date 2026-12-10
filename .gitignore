@@ -4,3 +4,4 @@
 sourcemap.json
 Packages/
 .cache/
+__pycache__/
