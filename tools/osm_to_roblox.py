@@ -76,6 +76,46 @@ def fetch_osm(bbox: tuple[float, float, float, float]) -> dict:
         return json.load(resp)
 
 
+def load_input(path: Path) -> dict:
+    """Lee JSON de Overpass, GeoJSON de overpass-turbo u OSM XML (.osm o .osm.gz, p. ej. de extract.bbbike.org)."""
+    import gzip
+
+    raw = path.read_bytes()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    text = raw.decode("utf-8", errors="replace").lstrip()
+    if text.startswith("<"):
+        return osm_xml_to_overpass(text)
+    return json.loads(text)
+
+
+def osm_xml_to_overpass(text: str) -> dict:
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(text)
+    nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.iter("node")}
+    ways_geom = {}
+    elements = []
+    for w in root.iter("way"):
+        pts = [nodes[nd.get("ref")] for nd in w.iter("nd") if nd.get("ref") in nodes]
+        geom = [{"lat": a, "lon": b} for a, b in pts]
+        ways_geom[w.get("id")] = geom
+        tags = {t.get("k"): t.get("v") for t in w.iter("tag")}
+        if tags and len(geom) >= 2:
+            elements.append({"type": "way", "tags": tags, "geometry": geom})
+    for r in root.iter("relation"):
+        tags = {t.get("k"): t.get("v") for t in r.iter("tag")}
+        if tags.get("natural") != "water":
+            continue
+        members = [
+            {"role": m.get("role"), "geometry": ways_geom[m.get("ref")]}
+            for m in r.iter("member")
+            if m.get("type") == "way" and m.get("ref") in ways_geom
+        ]
+        elements.append({"type": "relation", "tags": tags, "members": members})
+    return {"elements": elements}
+
+
 def geojson_to_overpass(fc: dict) -> dict:
     """Convierte el GeoJSON que exporta overpass-turbo al formato de Overpass que usa convert()."""
 
@@ -340,7 +380,7 @@ def main() -> None:
         return
     args.out = args.out_dir / name / "Streets.luau"
 
-    osm = json.loads(args.input.read_text(encoding="utf-8")) if args.input else fetch_osm(bbox)
+    osm = load_input(args.input) if args.input else fetch_osm(bbox)
     if osm.get("type") == "FeatureCollection":
         osm = geojson_to_overpass(osm)
     compress = args.compress if args.compress is not None else AREA_COMPRESS.get(args.area or "", 1.0)
