@@ -364,7 +364,163 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 	end
 end
 
-local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
+-- Edificios especiales de la tienda (banco, joyería...): cada uno busca, cerca de su barrio,
+-- un sitio llano sin calles encima; los edificios del mapa que caen ahí no se construyen.
+local SPECIALS = {
+	{ kind = "special:bank", poi = "centro" },
+	{ kind = "special:jewelry", poi = "centro" },
+	{ kind = "special:gas", poi = "paseo" },
+	{ kind = "special:dealer", poi = "marina" },
+}
+
+type Site = { kind: string, pos: Vector3, radius: number, yaw: number }
+
+local function poiPos(streets: Streets, id: string): Vector3?
+	for _, poi in streets.pois or {} do
+		if poi.id == id then
+			return Vector3.new(poi.p[1], 0, poi.p[2])
+		end
+	end
+	return nil
+end
+
+-- distancia al cuadrado de un punto a la calle más cercana (en planta), menos su medio ancho
+local function roadClearance(streets: Streets, x: number, z: number): number
+	local best = math.huge
+	for _, road in streets.roads do
+		local p = road.p
+		for j = 2, #p // 2 do
+			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+			local dx, dz = bx - ax, bz - az
+			local len2 = dx * dx + dz * dz
+			local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
+			local d = math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2) - road.w / 2
+			best = math.min(best, d)
+		end
+	end
+	return best
+end
+
+local function findSites(grid: Grid?, streets: Streets): { Site }
+	local sites: { Site } = {}
+	for _, sp in SPECIALS do
+		local size = LibraryService.size(sp.kind)
+		local center = poiPos(streets, sp.poi)
+		if not size or not center then
+			continue
+		end
+		local radius = math.max(size.X, size.Z) / 2 + 6
+		local found = false
+		for r = 0, 900, 45 do
+			for k = 0, 15 do
+				local ang = k * math.pi / 8
+				local x, z = center.X + math.cos(ang) * r, center.Z + math.sin(ang) * r
+				local y = heightAt(grid, x, z)
+				if y < 3 then
+					continue
+				end
+				local flat = true
+				for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					if math.abs(heightAt(grid, x + o[1] * radius, z + o[2] * radius) - y) > 10 then
+						flat = false
+					end
+				end
+				local free = flat and roadClearance(streets, x, z) > radius * 0.75
+				for _, other in sites do
+					if
+						(Vector3.new(x, 0, z) - Vector3.new(other.pos.X, 0, other.pos.Z)).Magnitude
+						< radius + other.radius
+					then
+						free = false
+					end
+				end
+				if free then
+					table.insert(
+						sites,
+						{ kind = sp.kind, pos = Vector3.new(x, y, z), radius = radius, yaw = 0 }
+					)
+					found = true
+					break
+				end
+				if r == 0 then
+					break
+				end
+			end
+			if found then
+				break
+			end
+		end
+		if not found then
+			warn("[MapService] sin sitio para " .. sp.kind)
+		end
+	end
+	return sites
+end
+
+local function buildSpecials(city: Model, grid: Grid?, sites: { Site })
+	for _, site in sites do
+		local model = LibraryService.get(site.kind)
+		if not model then
+			continue
+		end
+		-- explanada de acera debajo, por si el suelo no es del todo llano
+		makePart({
+			Name = "Plaza",
+			Size = Vector3.new(site.radius * 2, 14, site.radius * 2),
+			CFrame = CFrame.new(site.pos + Vector3.new(0, -6.6, 0)),
+			Color = Color3.fromRGB(180, 176, 168),
+			Material = Enum.Material.Pavement,
+			Parent = cellFor(city, site.pos.X, site.pos.Z),
+		})
+		model:PivotTo(CFrame.new(site.pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, site.yaw, 0))
+		model.Name = site.kind:sub(9)
+		model:SetAttribute("Special", site.kind:sub(9))
+		CollectionService:AddTag(model, "Special")
+		model.Parent = city
+	end
+end
+
+-- Playa: sombrillas y torres de salvavidas en la arena cerca del paseo y el muelle
+local function buildBeach(city: Model, grid: Grid?, streets: Streets)
+	if not grid or not LibraryService.size("umbrella") then
+		return
+	end
+	local rng = Random.new(5)
+	local umbrellas, towers = 0, 0
+	for _, id in { "paseo", "muelle" } do
+		local center = poiPos(streets, id)
+		if not center then
+			continue
+		end
+		for x = center.X - 900, center.X + 900, 26 do
+			maybeYield()
+			for z = center.Z - 900, center.Z + 900, 26 do
+				local y = heightAt(grid, x, z)
+				if y < 1.2 or y > 7 or umbrellas > 160 then
+					continue
+				end
+				-- arena: cerca del mar (algún vecino bajo el agua) y lejos de calles
+				local nearSea = heightAt(grid, x - 120, z) < 0.5 or heightAt(grid, x + 120, z) < 0.5
+				if not nearSea or rng:NextNumber() > 0.3 or roadClearance(streets, x, z) < 20 then
+					continue
+				end
+				local kind = if towers < 8 and rng:NextNumber() < 0.08 then "lifeguard" else "umbrella"
+				local m = LibraryService.prop(kind, if kind == "lifeguard" then 30 else 12, rng)
+				if m then
+					m:PivotTo(CFrame.new(x, y, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+					m.Parent = cellFor(city, x, z)
+					if kind == "lifeguard" then
+						towers += 1
+					else
+						umbrellas += 1
+					end
+				end
+			end
+		end
+	end
+end
+
+local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites: { Site })
 	-- barrio de cada edificio = punto de interés más cercano (cambia colores y estilos)
 	local AREA_OF_POI = { paseo = "venice", marina = "marina" }
 	local function areaAt(x: number, z: number): string
@@ -379,6 +535,18 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 	end
 	for n, b in streets.buildings do
 		local cx, cz, sx, sz, rot, h = b[1], b[2], b[3], b[4], b[5], b[6]
+		local taken = false
+		for _, site in sites do
+			if
+				(Vector3.new(cx, 0, cz) - Vector3.new(site.pos.X, 0, site.pos.Z)).Magnitude
+				< site.radius + math.max(sx, sz) / 2
+			then
+				taken = true
+			end
+		end
+		if taken then
+			continue
+		end
 		local angle = math.rad(-rot)
 		local c, s = math.cos(angle), math.sin(angle)
 		local low, high = math.huge, -math.huge
@@ -432,7 +600,8 @@ local LAMP_EVERY = { primary = 130, secondary = 130, tertiary = 150, residential
 
 local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 	-- cruces: puntos que comparten dos o más calles, con el ancho de la más ancha
-	local junctions: { [string]: { roads: { [number]: boolean }, count: number, width: number } } = {}
+	local junctions: { [string]: { roads: { [number]: boolean }, count: number, width: number, signal: boolean? } } =
+		{}
 	local function key(x: number, z: number): string
 		return ("%d_%d"):format(math.round(x / 3), math.round(z / 3))
 	end
@@ -464,6 +633,7 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 
 	local rng = Random.new(77)
 	local lampSide = 1
+	local signals = 0
 	for n, road in streets.roads do
 		if road.b then
 			continue
@@ -522,6 +692,24 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 					})
 				end
 			end
+			-- semáforo (avenidas) o señal (resto) en la esquina del final del tramo, si es un cruce
+			local jn = junctions[key(bx, bz)]
+			if sidewalks and jn and jn.count >= 2 and not jn.signal and t1 > 0 then
+				jn.signal = true
+				local kindAt = if LINED[road.k] and signals < 120 then "traffic" else "sign"
+				local post = if kindAt == "sign" and rng:NextNumber() > 0.25
+					then nil
+					else LibraryService.prop(kindAt, if kindAt == "traffic" then 26 else 12, rng)
+				if post then
+					if kindAt == "traffic" then
+						signals += 1
+					end
+					local right = cf.RightVector
+					local ppos = b - (b - a).Unit * (t1 - 2) + right * (w / 2 + 3) + Vector3.new(0, 1.4, 0)
+					post:PivotTo(CFrame.lookAt(ppos, ppos - (b - a).Unit))
+					post.Parent = cell
+				end
+			end
 			-- faroles cada cierto trecho, alternando lado, mirando a la calzada
 			while sidewalks and run + length >= nextLamp do
 				local along = nextLamp - run
@@ -537,6 +725,22 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 				local pos = a + (b - a).Unit * along + right * (w / 2 + 2) + Vector3.new(0, 1.4, 0)
 				lamp:PivotTo(CFrame.fromMatrix(pos, -right, Vector3.yAxis))
 				lamp.Parent = cell
+				-- banca o basurero junto al farol, mirando a la calle
+				local extra = LibraryService.prop("furniture", rng:NextNumber(4, 7), rng)
+				if extra and rng:NextNumber() < 0.6 then
+					local fpos = pos + (b - a).Unit * 8 + right * 2
+					extra:PivotTo(CFrame.lookAt(fpos, fpos - right))
+					extra.Parent = cell
+				end
+				-- parada de bus en las avenidas, cada varias farolas
+				if road.k == "primary" and rng:NextNumber() < 0.15 then
+					local stop = LibraryService.prop("busstop", 12, rng)
+					if stop then
+						local spos = pos + (b - a).Unit * 25 + right * 2.5
+						stop:PivotTo(CFrame.lookAt(spos, spos - right))
+						stop.Parent = cell
+					end
+				end
 				lampSide = -lampSide
 			end
 			run += length
@@ -657,7 +861,10 @@ function MapService.build()
 		if streets then
 			buildRoads(city, grid, streets)
 			buildStreetDetail(city, grid, streets)
-			buildBuildings(city, grid, streets)
+			local sites = findSites(grid, streets)
+			buildBuildings(city, grid, streets, sites)
+			buildSpecials(city, grid, sites)
+			buildBeach(city, grid, streets)
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
 			table.insert(credits, streets.attribution)

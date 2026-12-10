@@ -18,6 +18,7 @@ export type Entry = {
 	chance: number?,
 	path: string?,
 	overrides: { [string]: string }?,
+	whole: boolean?,
 }
 
 local Models: { Entry } = {
@@ -48,6 +49,20 @@ local Models: { Entry } = {
 	{ id = 471214939, kind = "palm" },
 	-- Farol de calle de una malla (sin luz para no gastar rendimiento de día)
 	{ id = 8916801819, kind = "lamp" },
+	-- Mobiliario urbano: banca, farol de parque y basurero (PBR)
+	{ id = 130595135180135, kind = "furniture" },
+	{ id = 16842657534, kind = "busstop", whole = true },
+	{ id = 4477106901, kind = "traffic", whole = true },
+	{ id = 9821363498, kind = "sign", whole = true },
+	-- Playa
+	{ id = 10969289501, kind = "lifeguard", whole = true },
+	{ id = 5008213023, kind = "umbrella", whole = true },
+	{ id = 733589460, kind = "umbrella", whole = true },
+	-- Edificios especiales (uno de cada, junto a su barrio)
+	{ id = 17559322538, kind = "special:bank", whole = true },
+	{ id = 6741042683, kind = "special:jewelry", whole = true },
+	{ id = 18909128992, kind = "special:gas", whole = true },
+	{ id = 98144700747458, kind = "special:dealer", whole = true },
 }
 
 return Models
