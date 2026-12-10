@@ -319,6 +319,88 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 			end
 		end
 	end
+	-- calles que se pisan sin cruzarse (paralelas muy juntas, ramales): su asfalto debe quedar a
+	-- ras, o habría un muro entre las dos. Solo los puentes pueden pasar por encima de otra calle.
+	local nodeRoads: { [number]: { [number]: boolean } } = {}
+	for i, ids in roadNodes do
+		for _, id in ids do
+			nodeRoads[id] = nodeRoads[id] or {}
+			nodeRoads[id][i] = true
+		end
+	end
+	local HASH = 128
+	local segHash: { [number]: { { number } } } = {}
+	for i, road in roads do
+		if road.b then
+			continue
+		end
+		local ids = roadNodes[i]
+		for j = 2, #ids do
+			local a, b = ids[j - 1], ids[j]
+			local pad = road.w
+			for cx = (math.min(nx[a], nx[b]) - pad) // HASH, (math.max(nx[a], nx[b]) + pad) // HASH do
+				for cz = (math.min(nz[a], nz[b]) - pad) // HASH, (math.max(nz[a], nz[b]) + pad) // HASH do
+					local k = cx * 100000 + cz
+					segHash[k] = segHash[k] or {}
+					table.insert(segHash[k], { a, b, road.w, i })
+				end
+			end
+		end
+	end
+	-- nodos a menos de `limit` de u por la red (si ya están unidos cerca, no es un choque)
+	local function near(u: number, limit: number): { [number]: boolean }
+		local dist = { [u] = 0 }
+		local stack = { u }
+		while #stack > 0 do
+			local v = table.remove(stack) :: number
+			for _, e in nbr[v] do
+				local d = dist[v] + e[2]
+				if d <= limit and (dist[e[1]] == nil or d < dist[e[1]]) then
+					dist[e[1]] = d
+					table.insert(stack, e[1])
+				end
+			end
+		end
+		local set = {}
+		for id in dist do
+			set[id] = true
+		end
+		return set
+	end
+	local soft = 0
+	for u = 1, n do
+		local hk = (nx[u] // HASH) * 100000 + nz[u] // HASH
+		local best: { number }? = nil
+		local bestD = math.huge
+		for _, sg in segHash[hk] or {} do
+			if nodeRoads[u][sg[4]] then
+				continue
+			end
+			local a, b = sg[1], sg[2]
+			local dx, dz = nx[b] - nx[a], nz[b] - nz[a]
+			local len2 = dx * dx + dz * dz
+			local t = if len2 > 0
+				then math.clamp(((nx[u] - nx[a]) * dx + (nz[u] - nz[a]) * dz) / len2, 0, 1)
+				else 0
+			local d = math.sqrt((nx[u] - nx[a] - dx * t) ^ 2 + (nz[u] - nz[a] - dz * t) ^ 2)
+			if d < (maxW[u] + sg[3]) / 2 and d < bestD then
+				bestD = d
+				local other = if t < 0.5 then a else b
+				best = { other, math.sqrt((nx[u] - nx[other]) ^ 2 + (nz[u] - nz[other]) ^ 2) }
+			end
+		end
+		if best and near(u, 2 * maxW[u] + 40)[best[1]] then
+			best = nil
+		end
+		if best then
+			local ga, gb = find(u), find(best[1])
+			if ga ~= gb then
+				soft += 1
+				table.insert(edges, { ga, gb, 0.3 + 0.03 * best[2] })
+			end
+		end
+	end
+
 	local worst = 0
 	for _ = 1, GRADE_PASSES do
 		worst = 0
@@ -434,6 +516,7 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 			biggestGroup = biggest,
 			maxGrade = stepMax,
 			unresolved = worst,
+			touching = soft,
 		},
 	}
 end
