@@ -71,6 +71,7 @@ ROAD_WIDTH_GAME_M = {
     "secondary_link": 9,
 }
 MIN_RESIDENTIAL_SPARSE_M = 1500
+MAX_GAP_TO_ROAD_STUDS = 20  # con diseño de juego, todo edificio tiene una calle a la vista
 TOWER_MIN_FOOTPRINT_M2 = 300  # solo los edificios grandes se convierten en torres
 TOWER_MAX_HEIGHT_M = 140
 MIN_RESIDENTIAL_BY_DETAIL = {"medio": 200, "juego": 700}  # metros reales
@@ -384,6 +385,8 @@ def convert(
             continue
         # la media diagonal no puede pasar del espacio libre hasta la calle
         half_diag = math.hypot(sx, sz) / 2
+        if design and room - half_diag > MAX_GAP_TO_ROAD_STUDS:
+            continue  # edificio suelto en medio de la nada: sin calle que llegue a él
         if half_diag > room:
             k = room / half_diag
             sx, sz = sx * k, sz * k

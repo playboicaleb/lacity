@@ -110,7 +110,7 @@ def parse_bbox(text: str) -> tuple[float, float, float, float]:
 # Los nombres de los puntos son provisionales: los elige Caleb.
 AREA_DESIGN = {
     "westside": {
-        "base_density": 0.12,
+        "base_density": 0.35,
         "zones": [
             {"name": "centro", "lat": 34.0165, "lon": -118.4950, "radius": 700, "density": 1.0, "towers": 5.0},
             {"name": "muelle", "lat": 34.0092, "lon": -118.4970, "radius": 250, "density": 0.8, "towers": 1.0},
