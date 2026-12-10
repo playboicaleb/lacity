@@ -301,7 +301,7 @@ end
 
 local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 	local terrain = workspace.Terrain
-	for n, road in streets.roads do
+	for _, road in streets.roads do
 		local p = road.p
 		local count = #p // 2
 		local points = table.create(count)
