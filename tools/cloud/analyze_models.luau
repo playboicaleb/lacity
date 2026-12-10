@@ -1,25 +1,19 @@
--- Resumen de cada modelo: tamaño, piezas, mallas, PBR, scripts y grupos principales.
-local InsertService = game:GetService("InsertService")
-local IDS = { __IDS__ }
-for _, id in IDS do
-	local ok, res = pcall(InsertService.LoadAsset, InsertService, id)
-	if not ok then print(("ID %d ERROR"):format(id)); continue end
-	local parts, mesh, sa, scripts, lights = 0, 0, 0, 0, 0
-	for _, d in res:GetDescendants() do
-		if d:IsA("BasePart") then parts += 1; if d:IsA("MeshPart") then mesh += 1 end
-		elseif d:IsA("SurfaceAppearance") then sa += 1
-		elseif d:IsA("LuaSourceContainer") then scripts += 1
-		elseif d:IsA("Light") then lights += 1 end
+-- Verifica tamaños tras construir el mapa publicado.
+local _ = { __IDS__ }
+local t0 = os.clock()
+require(game.ServerScriptService.Server.Services.MapService).build()
+print("BUILT", os.clock() - t0)
+local city = workspace.City
+local houses, kit, parts = {}, {}, 0
+for _, d in city:GetDescendants() do
+	if d:IsA("BasePart") then parts += 1 end
+	if d:IsA("Model") and d.Name == "House" then
+		local _, s = d:GetBoundingBox()
+		table.insert(houses, s.X * s.Z)
+	elseif d:IsA("Model") and #d.Name == 1 and d.Parent and d.Parent.Name:sub(1, 5) == "Cell_" then
+		table.insert(kit, d:GetScale())
 	end
-	local _, size = res:GetBoundingBox()
-	local kids = {}
-	local root = res
-	while #root:GetChildren() == 1 and (root:GetChildren()[1]:IsA("Model") or root:GetChildren()[1]:IsA("Folder")) do root = root:GetChildren()[1] end
-	for i, c in root:GetChildren() do
-		if i > 10 then table.insert(kids, "+" .. (#root:GetChildren() - 10)); break end
-		table.insert(kids, c.Name:sub(1, 24))
-	end
-	print(("ID %d %.0fx%.0fx%.0f parts=%d mesh=%d pbr=%d scripts=%d lights=%d | %s"):format(id, size.X, size.Y, size.Z, parts, mesh, sa, scripts, lights, table.concat(kids, ", ")))
-	res:Destroy()
 end
--- run 1796939254
+table.sort(houses); table.sort(kit)
+print("PARTS", parts, "HOUSES", #houses, "area p50", houses[#houses // 2], "max", houses[#houses])
+print("KIT", #kit, "min", kit[1], "p50", kit[#kit // 2], "max", kit[#kit])
