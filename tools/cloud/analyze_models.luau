@@ -1,6 +1,8 @@
 -- Diagnóstico: ¿el terreno tapa las calles? ¿tamaños raros de edificios?
 local _ = { __IDS__ }
+local t0 = os.clock()
 require(game.ServerScriptService.Server.Services.MapService).build()
+print("BUILT", os.clock() - t0)
 local city = workspace.City
 local roads, covered, sideCovered, total = {}, 0, 0, 0
 for _, d in city:GetDescendants() do
@@ -10,7 +12,7 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances = { workspace.Terrain }
 local excess = {}
-for i = 1, #roads, math.max(1, #roads // 1500) do
+for i = 1, #roads, math.max(1, #roads // 400) do
 	local r = roads[i]
 	local top = r.CFrame * CFrame.new(0, r.Size.Y / 2, 0)
 	for _, off in { 0, 0.45, -0.45, 0.6, -0.6 } do
