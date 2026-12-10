@@ -81,6 +81,22 @@ function LibraryService.load()
 			warn(("[Library] #%d (%d) no se pudo cargar: %s"):format(i, entry.id, tostring(result)))
 			continue
 		end
+		if entry.kind == "lighting" then
+			-- "shader" de la tienda: se usan sus efectos (cielo, atmósfera, bloom, color...) en Lighting
+			local Lighting = game:GetService("Lighting")
+			for _, d in (result :: Instance):GetDescendants() do
+				if d:IsA("Sky") or d:IsA("Atmosphere") or d:IsA("PostEffect") then
+					for _, old in Lighting:GetChildren() do
+						if old.ClassName == d.ClassName then
+							old:Destroy()
+						end
+					end
+					d.Parent = Lighting
+					print(("[Library] #%d efecto %s aplicado"):format(i, d.ClassName))
+				end
+			end
+			continue
+		end
 		for j, model in unpack(result :: Model) do
 			local parts = sanitize(model)
 			local _, size = model:GetBoundingBox()
