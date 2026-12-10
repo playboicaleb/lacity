@@ -1163,6 +1163,13 @@ function MapService.build()
 		local graded: RoadGraph.Graded? = nil
 		if streets then
 			-- calles que se cruzan sin punto común: se les da uno, para que compartan altura
+			local removed, snapped = RoadGraph.clean(streets)
+			print(
+				("[MapService] limpieza: %d calles duplicadas o sueltas fuera, %d extremos unidos"):format(
+					removed,
+					snapped
+				)
+			)
 			RoadGraph.connectCrossings(streets)
 		end
 		if grid then

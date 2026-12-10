@@ -75,6 +75,226 @@ function RoadGraph.pieces(s: Seg): { { number } }
 	return out
 end
 
+-- Limpia la red que sale de OpenStreetMap tras comprimir el mapa:
+--  * quita calles duplicadas (avenidas de doble sentido que OSM dibuja como dos calles y que,
+--    al comprimir, quedan una encima de otra),
+--  * une los extremos sueltos con la calle más cercana (calles que acababan a pocos metros de
+--    otra sin tocarla).
+function RoadGraph.clean(streets: any): (number, number)
+	local roads = streets.roads
+	local HASH = 128
+	local function buildHash(skip: { [number]: boolean }): { [number]: { { number } } }
+		local hash: { [number]: { { number } } } = {}
+		for i, r in roads do
+			if r.b or skip[i] then
+				continue
+			end
+			local p = r.p
+			for j = 2, #p // 2 do
+				local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+				local pad = r.w + 40
+				for cx = (math.min(ax, bx) - pad) // HASH, (math.max(ax, bx) + pad) // HASH do
+					for cz = (math.min(az, bz) - pad) // HASH, (math.max(az, bz) + pad) // HASH do
+						local k = cx * 100000 + cz
+						hash[k] = hash[k] or {}
+						table.insert(hash[k], { ax, az, bx, bz, i, j })
+					end
+				end
+			end
+		end
+		return hash
+	end
+	local function project(sg: { number }, x: number, z: number): (number, number, number, number)
+		local dx, dz = sg[3] - sg[1], sg[4] - sg[2]
+		local len2 = dx * dx + dz * dz
+		local t = if len2 > 0 then math.clamp(((x - sg[1]) * dx + (z - sg[2]) * dz) / len2, 0, 1) else 0
+		local px, pz = sg[1] + dx * t, sg[2] + dz * t
+		return math.sqrt((x - px) ^ 2 + (z - pz) ^ 2), t, px, pz
+	end
+
+	-- 1. duplicadas: se quita la más estrecha si el 70 % de su recorrido pisa otra calle
+	local removed: { [number]: boolean } = {}
+	local hash = buildHash({})
+	local order = {}
+	for i, r in roads do
+		if not r.b then
+			table.insert(order, i)
+		end
+	end
+	table.sort(order, function(a, b)
+		return roads[a].w < roads[b].w or (roads[a].w == roads[b].w and a > b)
+	end)
+	local nRemoved = 0
+	for _, i in order do
+		local r = roads[i]
+		local p = r.p
+		local total, covered = 0, 0
+		for j = 2, #p // 2 do
+			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+			local steps = math.max(1, math.ceil(len / 10))
+			for k = 1, steps do
+				local f = (k - 0.5) / steps
+				local x, z = ax + (bx - ax) * f, az + (bz - az) * f
+				total += 1
+				for _, sg in hash[(x // HASH) * 100000 + z // HASH] or {} do
+					local o = sg[5]
+					if o == i or removed[o] or roads[o].w < r.w then
+						continue
+					end
+					-- solo cuenta otra calle paralela (no la que cruza ni la que la continúa)
+					local d, t = project(sg, x, z)
+					if t <= 0.001 or t >= 0.999 or d >= (r.w + roads[o].w) * 0.35 then
+						continue
+					end
+					local ox, oz = sg[3] - sg[1], sg[4] - sg[2]
+					local cos = math.abs(ox * (bx - ax) + oz * (bz - az))
+						/ math.max(1e-6, math.sqrt(ox * ox + oz * oz) * len)
+					if cos > 0.85 then
+						covered += 1
+						break
+					end
+				end
+			end
+		end
+		if total > 0 and covered / total >= 0.7 then
+			removed[i] = true
+			nRemoved += 1
+		end
+	end
+	local kept = {}
+	for i, r in roads do
+		if not removed[i] then
+			table.insert(kept, r)
+		end
+	end
+	streets.roads = kept
+	roads = kept
+
+	-- 2. extremos sueltos: se llevan a la calle más cercana
+	local function key(x: number, z: number): number
+		return math.round(x / 3) * 100000 + math.round(z / 3)
+	end
+	local use: { [number]: number } = {}
+	for _, r in roads do
+		local p = r.p
+		local n = #p // 2
+		for j = 1, n do
+			local k = key(p[2 * j - 1], p[2 * j])
+			use[k] = (use[k] or 0) + (if j == 1 or j == n then 1 else 2)
+		end
+	end
+	hash = buildHash({})
+	local inserts: { [number]: { [number]: { { number } } } } = {}
+	local nSnapped = 0
+	for i, r in roads do
+		if r.b then
+			continue
+		end
+		local p = r.p
+		local n = #p // 2
+		for _, j in { 1, n } do
+			local x, z = p[2 * j - 1], p[2 * j]
+			if use[key(x, z)] ~= 1 then
+				continue
+			end
+			local best, bestD = nil, math.huge
+			for _, sg in hash[(x // HASH) * 100000 + z // HASH] or {} do
+				if sg[5] == i then
+					continue
+				end
+				local d = project(sg, x, z)
+				if d < math.max(r.w, 24) + roads[sg[5]].w / 2 + 40 and d < bestD then
+					best, bestD = sg, d
+				end
+			end
+			if best then
+				local _, t, px, pz = project(best, x, z)
+				local len = math.sqrt((best[3] - best[1]) ^ 2 + (best[4] - best[2]) ^ 2)
+				if t * len < 8 then
+					px, pz = best[1], best[2]
+				elseif (1 - t) * len < 8 then
+					px, pz = best[3], best[4]
+				else
+					local byRoad = inserts[best[5]] or {}
+					inserts[best[5]] = byRoad
+					byRoad[best[6]] = byRoad[best[6]] or {}
+					table.insert(byRoad[best[6]], { t, px, pz })
+				end
+				p[2 * j - 1], p[2 * j] = px, pz
+				nSnapped += 1
+			end
+		end
+	end
+	for i, byRoad in inserts do
+		local p = roads[i].p
+		local out = { p[1], p[2] }
+		for j = 2, #p // 2 do
+			local extra = byRoad[j]
+			if extra then
+				table.sort(extra, function(m, o)
+					return m[1] < o[1]
+				end)
+				for _, e in extra do
+					table.insert(out, e[2])
+					table.insert(out, e[3])
+				end
+			end
+			table.insert(out, p[2 * j - 1])
+			table.insert(out, p[2 * j])
+		end
+		roads[i].p = out
+	end
+
+	-- 3. trozos sueltos que no llegan a ninguna parte (menos de MIN_PIECE de calle): fuera
+	local MIN_PIECE = 1500
+	local owner: { [number]: number } = {}
+	local parentOf: { [number]: number } = {}
+	local function find(a: number): number
+		while parentOf[a] ~= a do
+			parentOf[a] = parentOf[parentOf[a]]
+			a = parentOf[a]
+		end
+		return a
+	end
+	for i, r in roads do
+		parentOf[i] = i
+		local p = r.p
+		for j = 1, #p // 2 do
+			local k = key(p[2 * j - 1], p[2 * j])
+			local o = owner[k]
+			if o then
+				local a, b = find(o), find(i)
+				if a ~= b then
+					parentOf[a] = b
+				end
+			else
+				owner[k] = i
+			end
+		end
+	end
+	local size: { [number]: number } = {}
+	for i, r in roads do
+		local p = r.p
+		local len = 0
+		for j = 2, #p // 2 do
+			len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+		end
+		local g = find(i)
+		size[g] = (size[g] or 0) + len
+	end
+	local final = {}
+	for i, r in roads do
+		if size[find(i)] >= MIN_PIECE or r.b then
+			table.insert(final, r)
+		else
+			nRemoved += 1
+		end
+	end
+	streets.roads = final
+	return nRemoved, nSnapped
+end
+
 -- Calles que se cruzan sin compartir un punto (pasa tras comprimir el mapa): se les añade el
 -- punto del cruce a las dos para que queden a la misma altura. Los puentes no se tocan.
 function RoadGraph.connectCrossings(streets: any): number
@@ -532,8 +752,8 @@ function RoadGraph.flatten(grid: any, graded: Graded, widthOf: (number) -> numbe
 	local target: { [number]: number } = {}
 	local function stamp(i: number, k: number, w: number, y: number)
 		local idx = k * nxg + i + 1
-		if orig[idx] < 1 then
-			return
+		if orig[idx] < -0.5 then
+			return -- mar y puertos: los muelles quedan sobre el agua
 		end
 		if w > (weight[idx] or 0) then
 			weight[idx] = w
