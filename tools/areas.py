@@ -113,8 +113,8 @@ AREA_DESIGN = {
         "base_density": 0.35,
         "zones": [
             {"name": "centro", "lat": 34.0165, "lon": -118.4950, "radius": 700, "density": 1.0, "towers": 5.0},
-            {"name": "muelle", "lat": 34.0092, "lon": -118.4970, "radius": 250, "density": 0.8, "towers": 1.0},
-            {"name": "paseo", "lat": 33.9870, "lon": -118.4735, "radius": 600, "density": 0.45, "towers": 1.0},
+            {"name": "muelle", "lat": 34.0092, "lon": -118.4970, "radius": 500, "density": 0.8, "towers": 1.0},
+            {"name": "paseo", "lat": 33.9870, "lon": -118.4735, "radius": 900, "density": 0.85, "towers": 1.0},
             {"name": "marina", "lat": 33.9790, "lon": -118.4480, "radius": 800, "density": 0.4, "towers": 2.0},
             {"name": "colinas", "lat": 34.0360, "lon": -118.5150, "radius": 900, "density": 0.0, "towers": 1.0},
         ],

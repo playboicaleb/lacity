@@ -70,7 +70,9 @@ ROAD_WIDTH_GAME_M = {
     "primary_link": 10,
     "secondary_link": 9,
 }
-MIN_RESIDENTIAL_SPARSE_M = 1500
+BLOCK_STUDS = 400  # tamaño de un barrio: se queda entero (calles y casas) o vacío
+BLOCK_FILTERED_ROADS = {"residential", "tertiary"}
+MIN_PIECE_STUDS = 80  # las avenidas se quedan siempre; las calles de barrio, solo si hay barrio
 MAX_GAP_TO_ROAD_STUDS = 20  # con diseño de juego, todo edificio tiene una calle a la vista
 TOWER_MIN_FOOTPRINT_M2 = 300  # solo los edificios grandes se convierten en torres
 TOWER_MAX_HEIGHT_M = 140
@@ -289,6 +291,24 @@ class SegmentIndex:
         return best
 
 
+def clip_to_blocks(pts, inside, step: float = 16.0):
+    """Trozos de la línea que caen dentro de bloques que se quedan (se muestrea cada `step` studs)."""
+    dense = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.dist(a, b) // step))
+        dense += [(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(1, n + 1)]
+    pieces, cur = [], []
+    for p in dense:
+        if inside(*p):
+            cur.append(p)
+        elif cur:
+            pieces.append(cur)
+            cur = []
+    if cur:
+        pieces.append(cur)
+    return [p for p in pieces if len(p) >= 2]
+
+
 def _rand(key: str) -> float:
     """Número estable entre 0 y 1 por elemento (el mapa sale igual en cada ejecución)."""
     return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
@@ -306,6 +326,17 @@ def convert(
     project = Projector(bbox, scale, compress, falloff)
     real = Projector(bbox, scale)  # sin comprimir, para medir tamaños reales de edificios
     drop = DROP_BY_DETAIL[detail]
+    blocks: dict[tuple[int, int], bool] = {}
+
+    def block_kept(x: float, z: float) -> bool:
+        """Cada barrio (bloque de BLOCK_STUDS) se queda entero o vacío, según la densidad de su zona."""
+        cell = (int(x // BLOCK_STUDS), int(z // BLOCK_STUDS))
+        if cell not in blocks:
+            lat, lon = project.inverse((cell[0] + 0.5) * BLOCK_STUDS, (cell[1] + 0.5) * BLOCK_STUDS)
+            density = design_at(design, lat, lon, project.mx)[0] if design else 1.0
+            blocks[cell] = _rand(f"bloque{cell}") < density
+        return blocks[cell]
+
     roads, buildings, candidates = [], [], []
     index = SegmentIndex()
     water = []
@@ -336,24 +367,24 @@ def convert(
             if kind in drop:
                 continue
             min_len = MIN_RESIDENTIAL_BY_DETAIL.get(detail)
-            if min_len and kind == "residential" and design:
-                mid = el["geometry"][len(el["geometry"]) // 2]
-                if design_at(design, mid["lat"], mid["lon"], real.mx)[0] < 0.4:
-                    min_len = MIN_RESIDENTIAL_SPARSE_M  # en barrios ralos solo las calles que cruzan el barrio
-            if min_len and kind == "residential":
+            if min_len and kind == "residential" and not design:  # con diseño, los bloques deciden
                 real_len = line_length([real(g["lat"], g["lon"]) for g in el["geometry"]]) / scale
                 if real_len < min_len:
                     continue
-            pts = simplify_line(pts, 1.5)
+            pieces = [pts]
+            if design and kind in BLOCK_FILTERED_ROADS:
+                # la calle solo existe dentro de los barrios que se quedan; en los vacíos desaparece
+                pieces = [p for p in clip_to_blocks(pts, block_kept) if line_length(p) >= MIN_PIECE_STUDS]
             widths = ROAD_WIDTH_GAME_M if detail == "juego" else ROAD_WIDTH_M
             width = widths.get(kind, ROAD_WIDTH_M[kind]) * scale
-            flat = [round(v, 1) for p in pts for v in p]
-            road = {"k": kind, "w": round(width, 1), "p": flat}
-            if tags.get("bridge") == "yes":
-                road["b"] = 1
-            roads.append(road)
-            for i in range(1, len(pts)):
-                index.add(pts[i - 1], pts[i], width / 2)
+            for piece in pieces:
+                piece = simplify_line(piece, 1.5)
+                road = {"k": kind, "w": round(width, 1), "p": [round(v, 1) for p in piece for v in p]}
+                if tags.get("bridge") == "yes":
+                    road["b"] = 1
+                roads.append(road)
+                for i in range(1, len(piece)):
+                    index.add(piece[i - 1], piece[i], width / 2)
         elif "building" in tags:
             rect = min_area_rect(pts)
             real_rect = min_area_rect([real(g["lat"], g["lon"]) for g in el["geometry"]])
@@ -365,8 +396,8 @@ def convert(
                 lon = sum(g["lon"] for g in el["geometry"]) / len(el["geometry"])
                 density, towers = design_at(design, lat, lon, real.mx)
                 key = f"{el.get('type')}{el.get('id', lat)}"
-                if _rand(key) >= density:
-                    continue  # barrio ralo o zona abierta
+                if not block_kept(rect[0], rect[1]):
+                    continue  # barrio que se queda vacío
                 footprint_m2 = real_rect[2] * real_rect[3] / (scale * scale)
                 if towers > 1 and footprint_m2 >= TOWER_MIN_FOOTPRINT_M2:
                     tower = towers * (0.5 + _rand(key + "h")) * 12
