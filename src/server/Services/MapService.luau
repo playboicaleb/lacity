@@ -457,7 +457,7 @@ local function findSites(grid: Grid?, streets: Streets): { Site }
 	return sites
 end
 
-local function buildSpecials(city: Model, grid: Grid?, sites: { Site })
+local function buildSpecials(city: Model, sites: { Site })
 	for _, site in sites do
 		local model = LibraryService.get(site.kind)
 		if not model then
@@ -863,7 +863,7 @@ function MapService.build()
 			buildStreetDetail(city, grid, streets)
 			local sites = findSites(grid, streets)
 			buildBuildings(city, grid, streets, sites)
-			buildSpecials(city, grid, sites)
+			buildSpecials(city, sites)
 			buildBeach(city, grid, streets)
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
