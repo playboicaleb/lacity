@@ -869,6 +869,10 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 					-- calle sin aceras: el terreno sube hasta el borde del asfalto
 					if not sidewalks and math.min(a.Y, b.Y) > 3 then
 						for _, side in { -1, 1 } do
+							local q = (cf * CFrame.new(side * (w / 2 + VERGE), 0, 0)).Position
+							if roadClearance(streets, q.X, q.Z, n) < 4 then
+								continue
+							end
 							terrain:FillBlock(
 								cf * CFrame.new(side * (w / 2 + VERGE / 2), -0.3 - 3, 0),
 								Vector3.new(VERGE, 6, plen),
@@ -976,7 +980,17 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 								Parent = cell,
 							})
 							-- el terreno de al lado sube hasta la acera (sin muros sobre el césped)
-							if mid.Y > 3 then
+							local vcf = CFrame.lookAt(mid, sb)
+								* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), 0, 0)
+							local vlen = (sb - sa).Magnitude
+							local free = mid.Y > 3
+							for _, f in { -0.5, 0, 0.5 } do
+								local q = (vcf * CFrame.new(side * VERGE / 2, 0, f * vlen)).Position
+								if roadClearance(streets, q.X, q.Z, n) < 4 then
+									free = false -- el relleno no debe caer sobre otra calle
+								end
+							end
+							if free then
 								terrain:FillBlock(
 									CFrame.lookAt(mid, sb)
 										* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), CURB - 0.3 - 3, 0),
