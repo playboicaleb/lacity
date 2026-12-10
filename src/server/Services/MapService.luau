@@ -1006,6 +1006,21 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 				run += length
 				continue
 			end
+			-- final de calle (sin salida): el terreno sube hasta el asfalto para que no quede un escalón
+			for _, endInfo in { { s.na, 0, -1 }, { s.nb, length, 1 } } do
+				local node, tEnd, sign = endInfo[1], endInfo[2], endInfo[3]
+				if graded.degree[node] ~= 1 then
+					continue
+				end
+				local e = at(tEnd, 0, 0) + dir * sign * (VERGE / 2 + 0.5)
+				if e.Y > 3 and roadClearance(streets, e.X, e.Z, n) > VERGE / 2 then
+					terrain:FillBlock(
+						CFrame.lookAt(e, e + dir) * CFrame.new(0, -0.3 - 3, 0),
+						Vector3.new(w + 2 * SIDEWALK, 6, VERGE),
+						Enum.Material.Grass
+					)
+				end
+			end
 			-- pasos de peatones y línea de detención al llegar a un cruce
 			for _, endInfo in { { s.na, 0, 1 }, { s.nb, length, -1 } } do
 				local node, tEnd, sign = endInfo[1], endInfo[2], endInfo[3]
