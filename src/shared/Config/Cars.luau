@@ -82,4 +82,8 @@ Cars.MODELS = {
 
 Cars.STARTER = "brisa"
 
+-- Coche de prueba de la tienda de Roblox (A-Chassis 1.7.2). Debe estar en el inventario del
+-- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
+Cars.LIBRARY_CAR_ID = 13999609938
+
 return Cars

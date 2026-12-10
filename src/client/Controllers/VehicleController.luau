@@ -85,7 +85,14 @@ function VehicleController.start()
 	local function watch(character: Model)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Seated:Connect(function(active, seatPart)
-			if active and seatPart and seatPart:IsA("VehicleSeat") and seatPart.Name == "DriveSeat" then
+			if
+				active
+				and seatPart
+				and seatPart:IsA("VehicleSeat")
+				and seatPart.Name == "DriveSeat"
+				and seatPart.Parent
+				and seatPart.Parent:GetAttribute("ArcadeCar")
+			then
 				drive(seatPart)
 			end
 		end)

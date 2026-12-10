@@ -4,6 +4,7 @@
 -- las controla (ver client/Controllers/VehicleController). Sin ruedas físicas: más estable
 -- en el relieve y fácil de ajustar.
 
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
@@ -12,7 +13,38 @@ local Cars = require(Shared.Config.Cars)
 local VehicleService = {}
 
 local folder: Folder
-local owned: { [Player]: Model } = {}
+local owned: { [Player]: { Model } } = {}
+local libraryTemplate: Model? = nil
+
+-- Carga el coche de la tienda una vez. Lista sus scripts en la consola (/console) para revisarlos.
+local function loadLibraryCar()
+	if Cars.LIBRARY_CAR_ID == 0 then
+		return
+	end
+	local ok, result = pcall(InsertService.LoadAsset, InsertService, Cars.LIBRARY_CAR_ID)
+	if not ok then
+		warn("[VehicleService] No se pudo cargar el coche de la tienda: " .. tostring(result))
+		return
+	end
+	local container = result :: Model
+	local car = container:FindFirstChildWhichIsA("Model")
+	if not car then
+		warn("[VehicleService] El paquete de la tienda no trae un Model de coche")
+		return
+	end
+	local scripts = {}
+	for _, d in car:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			table.insert(scripts, d.ClassName .. " " .. d:GetFullName())
+		end
+	end
+	print(("[VehicleService] Coche de la tienda '%s' con %d scripts:"):format(car.Name, #scripts))
+	for _, line in scripts do
+		print("  " .. line)
+	end
+	car.Parent = nil
+	libraryTemplate = car
+end
 
 local function weld(a: BasePart, b: BasePart)
 	local w = Instance.new("WeldConstraint")
@@ -51,6 +83,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	local model = Instance.new("Model")
 	model.Name = spec.name
 	model:SetAttribute("CarModel", modelId)
+	model:SetAttribute("ArcadeCar", true)
 	if owner then
 		model:SetAttribute("OwnerUserId", owner.UserId)
 	end
@@ -209,10 +242,10 @@ local function spawnFor(player: Player, character: Model)
 	if not root then
 		return
 	end
-	local old = owned[player]
-	if old then
+	for _, old in owned[player] or {} do
 		old:Destroy()
 	end
+	owned[player] = {}
 	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	if flat.Magnitude < 0.1 then
 		flat = Vector3.new(0, 0, -1)
@@ -223,13 +256,25 @@ local function spawnFor(player: Player, character: Model)
 	local ground = groundBelow(spot, { character, folder }) or (spot - Vector3.new(0, 3, 0))
 	local spec = Cars.MODELS[Cars.STARTER]
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, spec.size.Y * 0.45 / 2 + 1.5, 0)
-	owned[player] = VehicleService.makeCar(Cars.STARTER, cf, player)
+	table.insert(owned[player], VehicleService.makeCar(Cars.STARTER, cf, player))
+
+	-- el coche de la tienda, al otro lado, para comparar
+	if libraryTemplate then
+		local car = libraryTemplate:Clone()
+		local _, size = car:GetBoundingBox()
+		local leftSpot = root.Position - right * 16
+		local leftGround = groundBelow(leftSpot, { character, folder }) or (leftSpot - Vector3.new(0, 3, 0))
+		car:PivotTo(CFrame.lookAt(leftGround, leftGround + flat) + Vector3.new(0, size.Y / 2 + 1, 0))
+		car.Parent = folder
+		table.insert(owned[player], car)
+	end
 end
 
 function VehicleService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Vehicles"
 	folder.Parent = workspace
+	loadLibraryCar()
 
 	local function track(player: Player)
 		player.CharacterAdded:Connect(function(character)
@@ -244,8 +289,7 @@ function VehicleService.start()
 		track(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		local car = owned[player]
-		if car then
+		for _, car in owned[player] or {} do
 			car:Destroy()
 		end
 		owned[player] = nil
