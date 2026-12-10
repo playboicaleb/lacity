@@ -78,6 +78,9 @@ local function part(
 	p.CFrame = ctx.cf * offset
 	p.Color = color
 	p.Material = material
+	if material == Enum.Material.Glass then
+		p.Reflectance = 0.25
+	end
 	if detail then
 		-- los detalles pequeños no hacen sombra ni colisión: ahorra rendimiento en el móvil
 		p.CastShadow = false
