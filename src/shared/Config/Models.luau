@@ -63,6 +63,16 @@ local Models: { Entry } = {
 	{ id = 6741042683, kind = "special:jewelry", whole = true },
 	{ id = 18909128992, kind = "special:gas", whole = true },
 	{ id = 98144700747458, kind = "special:dealer", whole = true },
+	{ id = 13441086000, kind = "special:police", whole = true },
+	-- Mansión para las colinas (propiedad cara)
+	{ id = 93115987040579, kind = "special:mansion", whole = true },
+	-- Árboles de calle (1-2 mallas) y segunda palmera
+	{ id = 6020696518, kind = "tree", whole = true },
+	{ id = 16050465137, kind = "tree", whole = true },
+	{ id = 4586726395, kind = "palm", whole = true },
+	-- Yates amarrados en la marina (decorativos)
+	{ id = 5644807063, kind = "yacht", whole = true },
+	{ id = 74919957547128, kind = "yacht", whole = true },
 }
 
 return Models

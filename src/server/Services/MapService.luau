@@ -371,6 +371,10 @@ local SPECIALS = {
 	{ kind = "special:jewelry", poi = "centro" },
 	{ kind = "special:gas", poi = "paseo" },
 	{ kind = "special:dealer", poi = "marina" },
+	{ kind = "special:police", poi = "centro" },
+	{ kind = "special:mansion", poi = "mirador" },
+	{ kind = "special:mansion", poi = "mirador" },
+	{ kind = "special:mansion", poi = "mirador" },
 }
 
 type Site = { kind: string, pos: Vector3, radius: number, yaw: number }
@@ -481,6 +485,44 @@ local function buildSpecials(city: Model, sites: { Site })
 end
 
 -- Playa: sombrillas y torres de salvavidas en la arena cerca del paseo y el muelle
+local function buildMarina(city: Model, grid: Grid?, streets: Streets)
+	local center = poiPos(streets, "marina")
+	if not grid or not center or not LibraryService.size("yacht") then
+		return
+	end
+	local rng = Random.new(9)
+	local placed: { Vector3 } = {}
+	for r = 60, 900, 40 do
+		for k = 0, 11 do
+			if #placed >= 10 then
+				return
+			end
+			local ang = k * math.pi / 6 + r
+			local x, z = center.X + math.cos(ang) * r, center.Z + math.sin(ang) * r
+			-- agua profunda alrededor (el casco no toca tierra)
+			local deep = heightAt(grid, x, z) < -2
+				and heightAt(grid, x + 40, z) < -1
+				and heightAt(grid, x - 40, z) < -1
+				and heightAt(grid, x, z + 40) < -1
+				and heightAt(grid, x, z - 40) < -1
+			local pos = Vector3.new(x, SEA_LEVEL - 2, z)
+			for _, q in placed do
+				if (q - pos).Magnitude < 90 then
+					deep = false
+				end
+			end
+			if deep then
+				local yacht = LibraryService.prop("yacht", rng:NextNumber(30, 40), rng)
+				if yacht then
+					yacht:PivotTo(CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+					yacht.Parent = cellFor(city, x, z)
+					table.insert(placed, pos)
+				end
+			end
+		end
+	end
+end
+
 local function buildBeach(city: Model, grid: Grid?, streets: Streets)
 	if not grid or not LibraryService.size("umbrella") then
 		return
@@ -644,6 +686,7 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 		local sidewalks = not NO_SIDEWALK[road.k]
 		local lampEvery = LAMP_EVERY[road.k]
 		local nextLamp = if lampEvery then lampEvery / 2 else math.huge
+		local nextTree = 20
 		local run = 0
 		for j = 2, count do
 			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
@@ -709,6 +752,26 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 					post:PivotTo(CFrame.lookAt(ppos, ppos - (b - a).Unit))
 					post.Parent = cell
 				end
+			end
+			-- árboles en la acera: palmeras en avenidas (muy de Los Ángeles), árboles en calles de barrio
+			local treeKind = if LINED[road.k] then "palm" elseif road.k == "residential" then "tree" else nil
+			while sidewalks and treeKind and run + length >= nextTree do
+				local along = nextTree - run
+				nextTree += if treeKind == "palm" then 48 else 60
+				if along < t0 + 6 or along > length - t1 - 6 then
+					continue
+				end
+				local tree = LibraryService.prop(treeKind, rng:NextNumber(26, 38), rng)
+				if not tree then
+					break
+				end
+				local side = if rng:NextNumber() < 0.5 then -1 else 1
+				local tpos = a
+					+ (b - a).Unit * along
+					+ cf.RightVector * side * (w / 2 + SIDEWALK - 2.5)
+					+ Vector3.new(0, 1.4, 0)
+				tree:PivotTo(CFrame.new(tpos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+				tree.Parent = cell
 			end
 			-- faroles cada cierto trecho, alternando lado, mirando a la calzada
 			while sidewalks and run + length >= nextLamp do
@@ -865,6 +928,7 @@ function MapService.build()
 			buildBuildings(city, grid, streets, sites)
 			buildSpecials(city, sites)
 			buildBeach(city, grid, streets)
+			buildMarina(city, grid, streets)
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
 			table.insert(credits, streets.attribution)
@@ -873,10 +937,6 @@ function MapService.build()
 	end
 
 	ensureSpawn(firstGrid, spawnAt)
-	local spawnPart = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	if spawnPart then
-		LibraryService.buildGallery((spawnPart :: BasePart).Position)
-	end
 	city:SetAttribute("Credits", table.concat(credits, " · "))
 	workspace:SetAttribute("MapBuilt", true)
 	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))
