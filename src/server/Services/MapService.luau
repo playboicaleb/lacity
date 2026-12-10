@@ -12,6 +12,8 @@ local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
+local Architecture = require(script.Parent.Architecture)
+
 local VOXEL = 4 -- resolución del Terrain de Roblox
 local CHUNK = 64 -- columnas de voxels por bloque de escritura
 local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
@@ -362,7 +364,18 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 end
 
 local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
-	local rng = Random.new(1234)
+	-- barrio de cada edificio = punto de interés más cercano (cambia colores y estilos)
+	local AREA_OF_POI = { paseo = "venice", marina = "marina" }
+	local function areaAt(x: number, z: number): string
+		local best, area = math.huge, "santamonica"
+		for _, poi in streets.pois or {} do
+			local d = (poi.p[1] - x) ^ 2 + (poi.p[2] - z) ^ 2
+			if d < best then
+				best, area = d, AREA_OF_POI[poi.id] or "santamonica"
+			end
+		end
+		return area
+	end
 	for n, b in streets.buildings do
 		local cx, cz, sx, sz, rot, h = b[1], b[2], b[3], b[4], b[5], b[6]
 		local angle = math.rad(-rot)
@@ -374,17 +387,22 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 			low, high = math.min(low, g), math.max(high, g)
 		end
 		local bottom = low - 2 -- se hunde un poco para que no flote en cuestas
-		local top = high + h
-		makePart({
-			Name = "Building",
-			Size = Vector3.new(sx, top - bottom, sz),
-			-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
-			CFrame = CFrame.new(cx, (top + bottom) / 2, cz) * CFrame.Angles(0, angle, 0),
-			Color = COLORS.building[rng:NextInteger(1, #COLORS.building)],
-			Material = Enum.Material.SmoothPlastic,
-			Parent = cellFor(city, cx, cz),
-		})
-		if n % 500 == 0 then
+		local parent = cellFor(city, cx, cz)
+		-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
+		local base = CFrame.new(cx, high, cz) * CFrame.Angles(0, angle, 0)
+		if high - bottom > 0.5 then
+			-- zócalo de hormigón que tapa el desnivel en cuestas
+			makePart({
+				Name = "Foundation",
+				Size = Vector3.new(sx, high - bottom, sz),
+				CFrame = base * CFrame.new(0, -(high - bottom) / 2, 0),
+				Color = COLORS.bridge,
+				Material = Enum.Material.Concrete,
+				Parent = parent,
+			})
+		end
+		Architecture.build(parent, base, sx, h, sz, areaAt(cx, cz), n)
+		if n % 100 == 0 then
 			maybeYield()
 		end
 	end
