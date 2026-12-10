@@ -1015,7 +1015,7 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 				local e = at(tEnd, 0, 0) + dir * sign * (VERGE / 2 + 0.5)
 				if e.Y > 3 and roadClearance(streets, e.X, e.Z, n) > VERGE / 2 then
 					terrain:FillBlock(
-						CFrame.lookAt(e, e + dir) * CFrame.new(0, -0.3 - 3, 0),
+						CFrame.lookAt(e, e + dir) * CFrame.new(0, -1.2 - 3, 0),
 						Vector3.new(w + 2 * SIDEWALK, 6, VERGE),
 						Enum.Material.Grass
 					)
