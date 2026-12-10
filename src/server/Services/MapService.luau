@@ -10,7 +10,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
 
 local Architecture = require(script.Parent.Architecture)
 local LibraryService = require(script.Parent.LibraryService)
@@ -58,9 +57,13 @@ local COLORS = {
 	},
 }
 
+-- Cede el turno cada ~0.1 s de trabajo para que el servidor no se congele (ni el script
+-- supere el tiempo máximo sin ceder). Se puede llamar a menudo: casi siempre no hace nada.
+local lastYield = os.clock()
 local function maybeYield()
-	if RunService:IsRunning() then
+	if os.clock() - lastYield > 0.1 then
 		task.wait()
+		lastYield = os.clock()
 	end
 end
 
@@ -204,6 +207,7 @@ local function buildTerrain(grid: Grid)
 
 	for cz = z0, z1 - 1, CHUNK * VOXEL do
 		for cx = x0, x1 - 1, CHUNK * VOXEL do
+			maybeYield()
 			local w = math.min(CHUNK, (x1 - cx) // VOXEL)
 			local d = math.min(CHUNK, (z1 - cz) // VOXEL)
 
@@ -358,9 +362,7 @@ local function buildRoads(city: Model, grid: Grid?, streets: Streets)
 				end
 			end
 		end
-		if n % 200 == 0 then
-			maybeYield()
-		end
+		maybeYield()
 	end
 end
 
@@ -669,9 +671,7 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 		else
 			Architecture.build(parent, onTop, sx, h, sz, area, n)
 		end
-		if n % 100 == 0 then
-			maybeYield()
-		end
+		maybeYield()
 	end
 end
 
@@ -862,10 +862,9 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 				lampSide = -lampSide
 			end
 			run += length
-		end
-		if n % 100 == 0 then
 			maybeYield()
 		end
+		maybeYield()
 	end
 end
 
