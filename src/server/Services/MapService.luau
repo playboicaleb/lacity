@@ -19,6 +19,10 @@ local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 local ROAD_THICKNESS = 3
 local ROAD_CLEARANCE = 16 -- altura despejada sobre cada calle
 local SEA_LEVEL = 0
+-- Los datos salen de Python a 1.5 studs por metro, pero un avatar de Roblox mide ~5 studs
+-- (~2.9 studs por metro). Todo el mapa (distancias, alturas, calles y edificios) se multiplica
+-- por MAP_SCALE al construirlo, para que casas y edificios tengan tamaño de personaje.
+local MAP_SCALE = 2
 
 local MapService = {}
 
@@ -61,6 +65,33 @@ local function decodeJson(module: Instance): any
 	return HttpService:JSONDecode(require(module :: ModuleScript) :: any)
 end
 
+-- Aplica MAP_SCALE a todo lo que trae Streets (coordenadas, anchos, tamaños y alturas).
+local function scaleStreets(streets: any): any
+	local function scaleList(list: { number })
+		for i, v in list do
+			list[i] = v * MAP_SCALE
+		end
+	end
+	for _, road in streets.roads or {} do
+		road.w *= MAP_SCALE
+		scaleList(road.p)
+	end
+	for _, b in streets.buildings or {} do
+		b[1] *= MAP_SCALE
+		b[2] *= MAP_SCALE
+		b[3] *= MAP_SCALE
+		b[4] *= MAP_SCALE
+		b[6] *= MAP_SCALE -- b[5] es el ángulo
+	end
+	for _, poly in streets.water or {} do
+		scaleList(poly)
+	end
+	for _, poi in streets.pois or {} do
+		scaleList(poi.p)
+	end
+	return streets
+end
+
 local function loadGrid(folder: Instance): Grid?
 	local infoModule = folder:FindFirstChild("TerrainInfo")
 	if not infoModule then
@@ -81,12 +112,12 @@ local function loadGrid(folder: Instance): Grid?
 	for k = 1, info.nx * info.nz do
 		local hi = lookup[string.byte(text, 2 * k - 1)]
 		local lo = lookup[string.byte(text, 2 * k)]
-		heights[k] = (hi * 64 + lo) * info.quantum + info.offset
+		heights[k] = ((hi * 64 + lo) * info.quantum + info.offset) * MAP_SCALE
 	end
 	return {
-		originX = info.originX,
-		originZ = info.originZ,
-		cell = info.cell,
+		originX = info.originX * MAP_SCALE,
+		originZ = info.originZ * MAP_SCALE,
+		cell = info.cell * MAP_SCALE,
 		nx = info.nx,
 		nz = info.nz,
 		heights = heights,
@@ -449,7 +480,7 @@ function MapService.build()
 		end
 		local grid = loadGrid(zone)
 		local streetsModule = zone:FindFirstChild("Streets")
-		local streets = if streetsModule then decodeJson(streetsModule) :: any else nil
+		local streets = if streetsModule then scaleStreets(decodeJson(streetsModule)) else nil
 		if grid then
 			firstGrid = firstGrid or grid
 			if streets and streets.water then
