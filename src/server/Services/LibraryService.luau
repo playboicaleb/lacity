@@ -119,7 +119,7 @@ function LibraryService.load()
 			end
 			for material, variant in entry.overrides or {} do
 				local ok2, err = pcall(function()
-					(MaterialService :: any)[material .. "Name"] = variant
+					MaterialService:SetBaseMaterialOverride((Enum.Material :: any)[material], variant)
 				end)
 				if not ok2 then
 					warn(("[Library] material %s: %s"):format(material, tostring(err)))
