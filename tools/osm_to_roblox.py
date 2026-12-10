@@ -18,6 +18,7 @@ Datos (c) colaboradores de OpenStreetMap, licencia ODbL. Hay que citarlo en los 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import math
@@ -26,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from areas import AREAS, DEFAULT_SCALE, Projector, compress_for, module_name, parse_bbox
+from areas import AREA_DESIGN, AREAS, DEFAULT_SCALE, design_at, Projector, compress_for, module_name, parse_bbox
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
@@ -56,6 +57,22 @@ DROP_BY_DETAIL = {
     # residenciales largas (las que estructuran el barrio); el resto de la trama desaparece.
     "juego": {"service", "living_street", "unclassified"},
 }
+# Con detalle "juego" las calles que quedan se ensanchan: menos calles, pero buenas para manejar.
+ROAD_WIDTH_GAME_M = {
+    "motorway": 30,
+    "trunk": 26,
+    "primary": 24,
+    "secondary": 19,
+    "tertiary": 15,
+    "residential": 11,
+    "motorway_link": 11,
+    "trunk_link": 10,
+    "primary_link": 10,
+    "secondary_link": 9,
+}
+MIN_RESIDENTIAL_SPARSE_M = 1500
+TOWER_MIN_FOOTPRINT_M2 = 300  # solo los edificios grandes se convierten en torres
+TOWER_MAX_HEIGHT_M = 140
 MIN_RESIDENTIAL_BY_DETAIL = {"medio": 200, "juego": 700}  # metros reales
 SIDEWALK_STUDS = 3  # espacio libre entre calle y edificio
 BUILDING_SHRINK_MIN = 0.75  # los edificios se encogen como mucho a este factor aunque las distancias se compriman más
@@ -271,7 +288,20 @@ class SegmentIndex:
         return best
 
 
-def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = "alto", falloff: float | None = None) -> dict:
+def _rand(key: str) -> float:
+    """Número estable entre 0 y 1 por elemento (el mapa sale igual en cada ejecución)."""
+    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+
+
+def convert(
+    osm: dict,
+    bbox,
+    scale: float,
+    compress: float = 1.0,
+    detail: str = "alto",
+    falloff: float | None = None,
+    design: dict | None = None,
+) -> dict:
     project = Projector(bbox, scale, compress, falloff)
     real = Projector(bbox, scale)  # sin comprimir, para medir tamaños reales de edificios
     drop = DROP_BY_DETAIL[detail]
@@ -305,12 +335,17 @@ def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = 
             if kind in drop:
                 continue
             min_len = MIN_RESIDENTIAL_BY_DETAIL.get(detail)
+            if min_len and kind == "residential" and design:
+                mid = el["geometry"][len(el["geometry"]) // 2]
+                if design_at(design, mid["lat"], mid["lon"], real.mx)[0] < 0.4:
+                    min_len = MIN_RESIDENTIAL_SPARSE_M  # en barrios ralos solo las calles que cruzan el barrio
             if min_len and kind == "residential":
                 real_len = line_length([real(g["lat"], g["lon"]) for g in el["geometry"]]) / scale
                 if real_len < min_len:
                     continue
             pts = simplify_line(pts, 1.5)
-            width = ROAD_WIDTH_M[kind] * scale
+            widths = ROAD_WIDTH_GAME_M if detail == "juego" else ROAD_WIDTH_M
+            width = widths.get(kind, ROAD_WIDTH_M[kind]) * scale
             flat = [round(v, 1) for p in pts for v in p]
             road = {"k": kind, "w": round(width, 1), "p": flat}
             if tags.get("bridge") == "yes":
@@ -323,7 +358,19 @@ def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = 
             real_rect = min_area_rect([real(g["lat"], g["lon"]) for g in el["geometry"]])
             if not rect or not real_rect:
                 continue
-            candidates.append((rect, real_rect, building_height_m(tags) * scale))
+            h = building_height_m(tags) * scale
+            if design:
+                lat = sum(g["lat"] for g in el["geometry"]) / len(el["geometry"])
+                lon = sum(g["lon"] for g in el["geometry"]) / len(el["geometry"])
+                density, towers = design_at(design, lat, lon, real.mx)
+                key = f"{el.get('type')}{el.get('id', lat)}"
+                if _rand(key) >= density:
+                    continue  # barrio ralo o zona abierta
+                footprint_m2 = real_rect[2] * real_rect[3] / (scale * scale)
+                if towers > 1 and footprint_m2 >= TOWER_MIN_FOOTPRINT_M2:
+                    tower = towers * (0.5 + _rand(key + "h")) * 12
+                    h = min(max(h, tower * scale), TOWER_MAX_HEIGHT_M * scale)
+            candidates.append((rect, real_rect, h))
 
     # Edificios: posición comprimida, pero tamaño cercano al real (escala humana).
     # Se encogen lo justo para no invadir la calle y se descartan si chocan con otro.
@@ -365,6 +412,10 @@ def convert(osm: dict, bbox, scale: float, compress: float = 1.0, detail: str = 
         "roads": roads,
         "buildings": buildings,
         "water": water,
+        "pois": [
+            {"id": p["id"], "label": p["label"], "p": [round(v, 1) for v in project(p["lat"], p["lon"])]}
+            for p in (design or {}).get("pois", [])
+        ],
     }
 
 
@@ -389,6 +440,7 @@ def main() -> None:
     parser.add_argument("--compress", type=float, default=None, help="acercar distancias (0.5 = mitad); por defecto el de la zona")
     parser.add_argument("--falloff", type=float, default=None, help="metros: más compresión lejos del centro")
     parser.add_argument("--detail", choices=sorted(DROP_BY_DETAIL), default=None, help="calles: alto, medio, juego o bajo")
+    parser.add_argument("--no-design", action="store_true", help="sin zonas de densidad, torres ni puntos de interés")
     parser.add_argument("--out-dir", type=Path, default=Path("src/server/MapData"))
     parser.add_argument("--print-url", action="store_true", help="solo muestra el enlace para bajar el JSON")
     args = parser.parse_args()
@@ -412,9 +464,11 @@ def main() -> None:
         osm = geojson_to_overpass(osm)
     compress, falloff = compress_for(args.area, args.compress, args.falloff)
     detail = args.detail or ("juego" if compress < 1 else "alto")
-    result = convert(osm, bbox, args.scale, compress, detail, falloff)
+    design = None if args.no_design else AREA_DESIGN.get(args.area or "")
+    result = convert(osm, bbox, args.scale, compress, detail, falloff, design)
     write_module(result, args.out)
     print(f"{len(result['roads'])} calles, {len(result['buildings'])} edificios y {len(result['water'])} zonas de agua -> {args.out}")
+    print(f"{len(result['pois'])} puntos de interés")
     print(f"Tamaño del área: {result['size'][0]:.0f} x {result['size'][1]:.0f} studs")
 
 

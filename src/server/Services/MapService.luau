@@ -8,6 +8,7 @@
 -- Si el lugar ya tiene el mapa (atributo MapBuilt en Workspace), al jugar no se vuelve a construir.
 -- Si no, se construye al arrancar el servidor, que sirve para probar pero tarda más.
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -33,6 +34,7 @@ type Streets = {
 	roads: { { k: string, w: number, p: { number }, b: number? } },
 	buildings: { { number } },
 	water: { { number } }?,
+	pois: { { id: string, label: string, p: { number } } }?,
 }
 
 local WATER_DEPTH = 6
@@ -350,8 +352,57 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets)
 	end
 end
 
-local function ensureSpawn(grid: Grid?)
+-- Puntos de interés: un marcador con etiqueta "POI" (para misiones, mapa y HUD) y un letrero
+-- visible de lejos para orientarse. Los nombres son provisionales.
+local function buildPois(city: Model, grid: Grid?, streets: Streets): { [string]: Vector3 }
+	local found = {}
+	local folder = Instance.new("Folder")
+	folder.Name = "PointsOfInterest"
+	folder.Parent = city
+	for _, poi in streets.pois or {} do
+		local x, z = poi.p[1], poi.p[2]
+		local y = math.max(heightAt(grid, x, z), SEA_LEVEL)
+		local marker = makePart({
+			Name = poi.id,
+			Size = Vector3.new(4, 4, 4),
+			CFrame = CFrame.new(x, y + 2, z),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+			Parent = folder,
+		})
+		marker:SetAttribute("Label", poi.label)
+		CollectionService:AddTag(marker, "POI")
+		local sign = Instance.new("BillboardGui")
+		sign.Size = UDim2.fromOffset(220, 40)
+		sign.StudsOffset = Vector3.new(0, 40, 0)
+		sign.AlwaysOnTop = true
+		sign.MaxDistance = 3000
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.Text = poi.label
+		text.TextScaled = true
+		text.Font = Enum.Font.GothamBold
+		text.TextColor3 = Color3.new(1, 1, 1)
+		text.TextStrokeTransparency = 0.3
+		text.Parent = sign
+		sign.Parent = marker
+		found[poi.id] = marker.Position
+	end
+	return found
+end
+
+local function ensureSpawn(grid: Grid?, preferred: Vector3?)
 	if workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
+		return
+	end
+	if preferred then
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Anchored = true
+		spawn.Size = Vector3.new(12, 1, 12)
+		spawn.Position = Vector3.new(preferred.X, heightAt(grid, preferred.X, preferred.Z) + 1, preferred.Z)
+		spawn.Parent = workspace
 		return
 	end
 	-- busca tierra firme cerca del centro, avanzando hacia el este (tierra adentro)
@@ -384,6 +435,7 @@ function MapService.build()
 
 	local credits = {}
 	local firstGrid: Grid? = nil
+	local spawnAt: Vector3? = nil
 	for _, zone in mapData:GetChildren() do
 		if not zone:IsA("Folder") then
 			continue
@@ -409,12 +461,14 @@ function MapService.build()
 		if streets then
 			buildRoads(city, grid, streets)
 			buildBuildings(city, grid, streets)
+			local pois = buildPois(city, grid, streets)
+			spawnAt = spawnAt or pois.centro
 			table.insert(credits, streets.attribution)
 		end
 		print(("[MapService] Zona %s lista"):format(zone.Name))
 	end
 
-	ensureSpawn(firstGrid)
+	ensureSpawn(firstGrid, spawnAt)
 	city:SetAttribute("Credits", table.concat(credits, " · "))
 	workspace:SetAttribute("MapBuilt", true)
 	print(("[MapService] Mapa construido en %.1f s"):format(os.clock() - started))

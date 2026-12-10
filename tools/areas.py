@@ -99,3 +99,47 @@ def parse_bbox(text: str) -> tuple[float, float, float, float]:
     if len(values) != 4:
         raise ValueError("bbox debe ser sur,oeste,norte,este")
     return values  # type: ignore[return-value]
+
+
+# Diseño de juego por zona: dónde hay edificios, dónde hay torres y los puntos de interés.
+# Como en las ciudades de mundo abierto: contraste entre un centro denso y alto, barrios
+# ralos y espacios abiertos, y pocos lugares reconocibles que sirven para orientarse.
+#   density: fracción de edificios que se quedan (0 = zona abierta, 1 = todos)
+#   towers:  multiplica la altura de los edificios grandes (skyline)
+#   radius:  metros reales; la zona se funde con lo de alrededor en el borde
+# Los nombres de los puntos son provisionales: los elige Caleb.
+AREA_DESIGN = {
+    "westside": {
+        "base_density": 0.12,
+        "zones": [
+            {"name": "centro", "lat": 34.0165, "lon": -118.4950, "radius": 700, "density": 1.0, "towers": 5.0},
+            {"name": "muelle", "lat": 34.0092, "lon": -118.4970, "radius": 250, "density": 0.8, "towers": 1.0},
+            {"name": "paseo", "lat": 33.9870, "lon": -118.4735, "radius": 600, "density": 0.45, "towers": 1.0},
+            {"name": "marina", "lat": 33.9790, "lon": -118.4480, "radius": 800, "density": 0.4, "towers": 2.0},
+            {"name": "colinas", "lat": 34.0360, "lon": -118.5150, "radius": 900, "density": 0.0, "towers": 1.0},
+        ],
+        "pois": [
+            {"id": "muelle", "label": "Muelle y feria", "lat": 34.0087, "lon": -118.4985},
+            {"id": "centro", "label": "Centro", "lat": 34.0165, "lon": -118.4950},
+            {"id": "paseo", "label": "Paseo de la playa", "lat": 33.9870, "lon": -118.4745},
+            {"id": "marina", "label": "Marina", "lat": 33.9790, "lon": -118.4480},
+            {"id": "mirador", "label": "Mirador", "lat": 34.0370, "lon": -118.5160},
+        ],
+    },
+}
+
+
+def design_at(design: dict, lat: float, lon: float, mx: float, mz: float = 110_540.0) -> tuple[float, float]:
+    """(densidad, multiplicador de torres) en un punto real, mezclando zonas con borde suave."""
+    density, towers, best = design["base_density"], 1.0, 0.0
+    for zone in design["zones"]:
+        d = math.hypot((lon - zone["lon"]) * mx, (lat - zone["lat"]) * mz)
+        w = 1.0 - d / zone["radius"]
+        if w <= 0:
+            continue
+        w = min(1.0, w * 2)  # la mitad interior es zona pura
+        if w > best:
+            best = w
+            density = design["base_density"] + (zone["density"] - design["base_density"]) * w
+            towers = 1.0 + (zone["towers"] - 1.0) * w
+    return density, towers
