@@ -390,7 +390,7 @@ end
 
 -- Índice espacial de tramos de calle para saber rápido si algo pisa una calzada.
 local INDEX_CELL = 128
-type RoadIndex = { [string]: { { number } } } -- celda -> { ax, az, bx, bz, halfWidth, roadId }
+type RoadIndex = { [number]: { { number } } } -- celda -> { ax, az, bx, bz, halfWidth, roadId }
 local roadIndexCache: { [Streets]: RoadIndex } = {}
 
 local function roadIndex(streets: Streets): RoadIndex
@@ -407,7 +407,7 @@ local function roadIndex(streets: Streets): RoadIndex
 			local pad = road.w / 2
 			for cx = (math.min(ax, bx) - pad) // INDEX_CELL, (math.max(ax, bx) + pad) // INDEX_CELL do
 				for cz = (math.min(az, bz) - pad) // INDEX_CELL, (math.max(az, bz) + pad) // INDEX_CELL do
-					local k = cx .. "_" .. cz
+					local k = cx * 65536 + cz
 					local list = index[k]
 					if not list then
 						list = {}
@@ -430,7 +430,7 @@ local function roadClearance(streets: Streets, x: number, z: number, ignoreRoad:
 	local gx, gz = x // INDEX_CELL, z // INDEX_CELL
 	for cx = gx - 1, gx + 1 do
 		for cz = gz - 1, gz + 1 do
-			for _, seg in index[cx .. "_" .. cz] or {} do
+			for _, seg in index[cx * 65536 + cz] or {} do
 				if seg[6] == ignoreRoad then
 					continue
 				end
@@ -770,7 +770,7 @@ local function buildStreetDetail(city: Model, grid: Grid?, streets: Streets)
 					-- la acera no se pone si algún punto suyo cae sobre otra calle
 					local sideCf = cf * CFrame.new(side * (w / 2 + SIDEWALK / 2), 0, -mid)
 					local clash = false
-					for f = -0.5, 0.5, 0.25 do
+					for f = -0.4, 0.4, 0.4 do
 						local q = (sideCf * CFrame.new(0, 0, f * walk)).Position
 						if roadClearance(streets, q.X, q.Z, n) < SIDEWALK / 2 then
 							clash = true
@@ -977,13 +977,23 @@ function MapService.build()
 			)
 		end
 		if streets then
+			local t = os.clock()
+			local function stage(name: string)
+				print(("[MapService] %s %.1f s"):format(name, os.clock() - t))
+				t = os.clock()
+			end
 			buildRoads(city, grid, streets)
+			stage("calles")
 			buildStreetDetail(city, grid, streets)
+			stage("aceras")
 			local sites = findSites(grid, streets)
+			stage("sitios")
 			buildBuildings(city, grid, streets, sites)
+			stage("edificios")
 			buildSpecials(city, sites)
 			buildBeach(city, grid, streets)
 			buildMarina(city, grid, streets)
+			stage("especiales")
 			local pois = buildPois(city, grid, streets)
 			spawnAt = spawnAt or pois.centro
 			table.insert(credits, streets.attribution)
