@@ -60,6 +60,17 @@ for i = 1, #roads, stride do
 				local dy = math.abs(y - prev)
 				if what == "Terrain" and y > p.Y + 0.3 then
 					terr += 1
+					if terr % 15 == 0 then
+						print(
+							("  TERR +%.1f en %d,%d lane %.2f %s"):format(
+								y - p.Y,
+								p.X,
+								p.Z,
+								lane,
+								if math.abs(z) > half then "FUERA" else "dentro"
+							)
+						)
+					end
 				end
 				if what == "Sidewalk" then
 					side += 1
