@@ -1,114 +1,77 @@
--- Diagnostico (codigo de la rama): especiales y cruces de calles.
+-- Diagnostico (codigo de la rama): calles lisas. Recorre las calzadas a pasos de 2 studs y cuenta
+-- saltos de altura (baches y escalones) y terreno que asoma.
 local _ = { __IDS__ }
-local CS = game:GetService("CollectionService")
+local t0 = os.clock()
 require(game.ServerScriptService.Server.Services.MapService).build()
+print("BUILD", os.clock() - t0)
 task.wait(3)
-for _, m in CS:GetTagged("Special") do
-	local cf, size = m:GetBoundingBox()
-	local pivot = m:GetPivot().Position
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { m }
-	local over = {}
-	for _, p in workspace:GetPartBoundsInBox(cf, size * 0.8, params) do
-		local mm = p:FindFirstAncestorWhichIsA("Model")
-		local k = p.Name .. "/" .. (mm and mm.Name or "-")
-		over[k] = (over[k] or 0) + 1
-	end
-	local list = {}
-	for k, v in over do
-		table.insert(list, k .. "=" .. v)
-	end
-	local rp = RaycastParams.new()
-	rp.FilterDescendantsInstances = { m }
-	local g = workspace:Raycast(pivot + Vector3.new(0, 200, 0), Vector3.new(0, -400, 0), rp)
-	local region = Region3.new(cf.Position - size / 2 + Vector3.new(0, 1, 0), cf.Position + size / 2)
-		:ExpandToGrid(4)
-	local mats, occ = workspace.Terrain:ReadVoxels(region, 4)
-	local solid = 0
-	for x = 1, #occ do
-		for y = 1, #occ[x] do
-			for z = 1, #occ[x][y] do
-				if occ[x][y][z] > 0.3 then
-					solid += 1
-				end
-			end
-		end
-	end
-	print(
-		"SPECIAL",
-		m.Name,
-		"size",
-		size,
-		"pivotY",
-		pivot.Y,
-		"bottomY",
-		cf.Y - size.Y / 2,
-		"groundBelow",
-		g and g.Instance.Name,
-		g and g.Position.Y,
-		"terrainVox",
-		solid
-	)
-	print("  OVER", table.concat(list, " "):sub(1, 600))
-end
 local roads = {}
-for _, d in workspace.City:GetDescendants() do
-	if d:IsA("BasePart") and d.Name == "Road" then
-		table.insert(roads, d)
-	end
-end
-local lens = {}
-for _, r in roads do
-	table.insert(lens, r.Size.Z)
-end
-table.sort(lens)
-print("SEGLEN p50", lens[#lens // 2], "p90", lens[math.floor(#lens * 0.9)], "max", lens[#lens])
-local mismatch, total, hist = 0, 0, {}
-for i = 1, #roads, math.max(1, #roads // 800) do
-	local r = roads[i]
-	for _, off in { -0.4, 0, 0.4 } do
-		local p = (r.CFrame * CFrame.new(r.Size.X * 0.3, r.Size.Y / 2, r.Size.Z * off)).Position
-		total += 1
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = { r }
-		local o = p + Vector3.new(0, 30, 0)
-		for _ = 1, 4 do
-			local h = workspace:Raycast(o, Vector3.new(0, -60, 0), rp)
-			if not h then
-				break
-			end
-			if h.Instance.Name == "Road" and h.Instance:GetAttribute("Road") == r:GetAttribute("Road") then
-				o = h.Position - Vector3.new(0, 0.05, 0)
-				continue
-			end
-			if h.Instance.Name == "Road" then
-				local par = math.abs(h.Instance.CFrame.LookVector:Dot(r.CFrame.LookVector)) > 0.9
-				local dy = h.Position.Y - p.Y
-				if math.abs(dy) > 0.8 and math.abs(dy) < 12 then
-					mismatch += 1
-					local k = (if par then "par" else "cruce") .. math.floor(dy)
-					hist[k] = (hist[k] or 0) + 1
-				end
-				break
-			end
-			o = h.Position - Vector3.new(0, 0.05, 0)
+local parts = 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") then
+		parts += 1
+		if d.Name == "Road" and d.Shape == Enum.PartType.Block then
+			table.insert(roads, d)
 		end
 	end
 end
-print("ROADMISMATCH", mismatch, "of", total)
-for k, v in hist do
-	print("  dy", k, v)
+print("PARTS", parts, "ROADPIECES", #roads)
+local rp = RaycastParams.new()
+rp.FilterType = Enum.RaycastFilterType.Exclude
+local function ground(pos: Vector3): (number?, string?)
+	local ex = {}
+	local o = pos + Vector3.new(0, 12, 0)
+	for _ = 1, 6 do
+		rp.FilterDescendantsInstances = ex
+		local h = workspace:Raycast(o, Vector3.new(0, -40, 0), rp)
+		if not h then
+			return nil
+		end
+		local name = h.Instance.Name
+		if h.Instance:IsA("Terrain") or name == "Road" or name == "Sidewalk" or name == "Bridge" then
+			return h.Position.Y, if h.Instance:IsA("Terrain") then "Terrain" else name
+		end
+		table.insert(ex, h.Instance)
+	end
+	return nil
 end
--- terreno que asoma sobre la calzada
-local cov = 0
-for i = 1, #roads, math.max(1, #roads // 800) do
+local small, big, terr, side, samples = 0, 0, 0, 0, 0
+local examples = {}
+local stride = math.max(1, #roads // 700)
+for i = 1, #roads, stride do
 	local r = roads[i]
-	local p = (r.CFrame * CFrame.new(r.Size.X * 0.45, r.Size.Y / 2, 0)).Position
-	local h = workspace:Raycast(p + Vector3.new(0, 30, 0), Vector3.new(0, -30.3, 0))
-	if h and h.Instance:IsA("Terrain") and h.Position.Y > p.Y + 0.3 then
-		cov += 1
+	local half = r.Size.Z / 2
+	for _, lane in { -0.25, 0, 0.25 } do
+		local prev: number? = nil
+		for z = -half - 10, half + 10, 2 do
+			local p = (r.CFrame * CFrame.new(lane * r.Size.X, r.Size.Y / 2, z)).Position
+			local y, what = ground(p)
+			samples += 1
+			if y and prev then
+				local dy = math.abs(y - prev)
+				if what == "Terrain" and y > p.Y + 0.3 then
+					terr += 1
+				end
+				if what == "Sidewalk" then
+					side += 1
+				end
+				if dy > 1.5 then
+					big += 1
+					if #examples < 12 then
+						table.insert(examples, ("%s dy=%.1f at %d,%d"):format(what or "?", y - prev, p.X, p.Z))
+					end
+				elseif dy > 0.6 then
+					small += 1
+				end
+			end
+			prev = y
+		end
+	end
+	if i % (stride * 50) == 1 then
+		task.wait()
 	end
 end
-print("EDGECOVER", cov)
+print("SAMPLES", samples, "BACHES(0.6-1.5)", small, "ESCALONES(>1.5)", big, "TERRENO", terr, "ACERA", side)
+for _, e in examples do
+	print("  ", e)
+end
