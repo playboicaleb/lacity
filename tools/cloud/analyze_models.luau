@@ -1,11 +1,10 @@
 -- Prueba: packs de vegetación y materiales que encontró Caleb (2026-12-11).
-local _ = 4
+local _ = 5
 local _inv = { __IDS__ }
 local ids = {
-	95016802576171, 10524735828, 10840661513, 6432306802, -- vegetación principal
-	120300082035308, 86951662402458, 6562939616, 108853392140124, 13536410655,
+	95016802576171, 10524735828, -- vegetación principal
+	120300082035308, 86951662402458, 108853392140124, 13536410655,
 	126729881933554, 17093163946, 8146353791, -- vegetación adicional
-	10841357434, -- Material Variants Duvall Drive
 	6377120469, 87377915371959, -- WindShake, SkinnedGrass
 }
 local IS = game:GetService("InsertService")
@@ -26,7 +25,7 @@ local function load(id)
 	return nil, tostring(err) .. " | AssetService: " .. tostring(m2)
 end
 
-for _, id in {} do
+for _, id in ids do
 	local m, how = load(id)
 	if not m then
 		print("NO_CARGA", id, how)
@@ -118,31 +117,6 @@ for _, name in { "SetMaterialSlot", "GetMaterialSlot", "WriteVoxelChannels", "Re
 		return (T :: any)[name]
 	end)
 	print("API_TERRENO", name, if ok then typeof(v) else ("no: " .. tostring(v)))
-end
-
--- detalle de las carpetas útiles del Landscaping Pack (Duvall Drive)
-local ok, lp = pcall(IS.LoadAsset, IS, 10840661513)
-if ok then
-	local pack = lp:FindFirstChild("Landscaping Pack", true)
-	for _, fname in { "Bushes", "Flowers", "Plants", "Ivy", "Dried_Herbs", "Gardens", "Rocks|Bricks", "Surfaces" } do
-		local f = pack and pack:FindFirstChild(fname)
-		if f then
-			local items = {}
-			for _, c in f:GetChildren() do
-				local size = if c:IsA("Model") then c:GetExtentsSize() elseif c:IsA("BasePart") then c.Size else Vector3.zero
-				local n, alpha = 0, 0
-				for _, d in c:GetDescendants() do
-					if d:IsA("MeshPart") then n += 1 end
-					if d:IsA("SurfaceAppearance") and d.AlphaMode == Enum.AlphaMode.Transparency then alpha += 1 end
-				end
-				if c:IsA("MeshPart") then n += 1 end
-				table.insert(items, ("%s[%.1fx%.1fx%.1f m%d a%d]"):format(c.Name, size.X, size.Y, size.Z, n, alpha))
-			end
-			for i = 1, #items, 10 do
-				print("LANDSCAPING", fname, table.concat(items, " ", i, math.min(i + 9, #items)))
-			end
-		end
-	end
 end
 
 -- ¿hace falta Expanded Terrain para usar ranuras?

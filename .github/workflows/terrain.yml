@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: pip install -q pillow
       - name: Bajar texturas CC0 y subirlas a Roblox
         working-directory: tools/terrain
         env:

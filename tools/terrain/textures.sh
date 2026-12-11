@@ -25,11 +25,11 @@ upload() { # nombre archivo -> imprime assetId
 add() { # nombre color normal rugosidad
 	local c n r
 	# PNG de 1024 (Roblox recomienda 1024 para MaterialVariant)
-	for f in "$2" "$3" "$4"; do convert "$f" -resize 1024x1024 -strip "${f%.*}.png"; done
+	for f in "$2" "$3" "$4"; do python3 -c 'import sys;from PIL import Image;Image.open(sys.argv[1]).convert("RGB").resize((1024,1024)).save(sys.argv[2])' "$f" "${f%.*}.png" || return; done
 	c=$(upload "$1 color" "${2%.*}.png"); n=$(upload "$1 normal" "${3%.*}.png"); r=$(upload "$1 rough" "${4%.*}.png")
 	echo "MATERIAL $1 color=$c normal=$n rough=$r"
 	jq --arg k "$1" --arg c "$c" --arg n "$n" --arg r "$r" '.[$k]={color:$c,normal:$n,rough:$r}' textures.json > t && mv t textures.json
-	convert "${2%.*}.png" -resize 256x256 "../out/preview_$1.jpg"
+	python3 -c 'import sys;from PIL import Image;Image.open(sys.argv[1]).resize((256,256)).save(sys.argv[2])' "${2%.*}.png" "preview_$1.jpg"
 }
 
 polyhaven() { # id
