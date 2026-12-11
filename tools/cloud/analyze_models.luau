@@ -1,4 +1,4 @@
--- Prueba (código de la rama): pulido de luz, coche y terreno (referencia visual GTA 6).
+-- Prueba (código de la rama): pulido 1b de luz, coche y terreno (horizonte, sombras, barniz).
 local _ = { __IDS__ }
 local SSS = game.ServerScriptService.Server.Services
 local CarSkins = require(SSS.CarSkins)
