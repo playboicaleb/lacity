@@ -10,14 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.1.2
       - run: pip install -q pillow
       - name: Bajar texturas CC0 y subirlas a Roblox
         working-directory: tools/terrain
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: if [ -f only_status ]; then bash status.sh; else bash textures.sh; fi
+        run: |
+          if [ -f only_model ]; then rojo build variants.project.json -o variants.rbxm && bash upload_model.sh
+          elif [ -f only_status ]; then bash status.sh
+          else bash textures.sh; fi
       - name: Copiar WindShake
-        if: ${{ hashFiles('tools/terrain/only_status') == '' }} (MIT) de GitHub
+        if: ${{ hashFiles('tools/terrain/only_status', 'tools/terrain/only_model') == '' }} (MIT) de GitHub
         working-directory: tools/terrain
         run: |
           mkdir -p out/windshake && curl -sL https://codeload.github.com/boatbomber/WindShake/tar.gz/HEAD | tar xz -C out/windshake --strip-components=1
