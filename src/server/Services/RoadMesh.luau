@@ -375,7 +375,10 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 				local open = (C[1] - B[1]) * (nextM[1][1] - m[2][1]) + (C[3] - B[3]) * (nextM[1][3] - m[2][3])
 					> 0
 				if bothWalk and open then
-					table.insert(mesh.quads, { kind = "corner", p = { m[2], B, C, nextM[1] } })
+					table.insert(
+						mesh.quads,
+						{ kind = "corner", src = "esquina", p = { m[2], B, C, nextM[1] } }
+					)
 				end
 			else
 				-- lado de fuera de una curva o de un cruce en Y: el asfalto da la vuelta en arco
@@ -397,7 +400,10 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					if bothWalk then
 						local o0 = { p0[1][1] + p0[2][1] * sidewalk, y, p0[1][3] + p0[2][2] * sidewalk }
 						local o1 = { p1[1][1] + p1[2][1] * sidewalk, y, p1[1][3] + p1[2][2] * sidewalk }
-						table.insert(mesh.quads, { kind = "corner", p = { o0, p0[1], p1[1], o1 } })
+						table.insert(
+							mesh.quads,
+							{ kind = "corner", src = "arco", p = { o0, p0[1], p1[1], o1 } }
+						)
 					end
 				end
 			end
@@ -456,7 +462,7 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 						local o1 = { pt[1] + dir[1] * sidewalk, y, pt[3] + dir[2] * sidewalk }
 						table.insert(
 							mesh.quads,
-							{ kind = "corner", road = c.road[1], p = { o0, prev[1], pt, o1 } }
+							{ kind = "corner", src = "remate", road = c.road[1], p = { o0, prev[1], pt, o1 } }
 						)
 					end
 				end

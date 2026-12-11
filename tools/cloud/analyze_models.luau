@@ -35,6 +35,42 @@ local function ground(x: number, y: number, z: number): (number?, string)
 	return nil, "nada"
 end
 local count, ex = {}, {}
+-- qué pieza de la malla tapa un punto (para saber de dónde sale cada acera encima del asfalto)
+local qcell = {}
+for i, q in mesh.quads do
+	if q.kind ~= "road" then
+		local k = (q.p[1][1] // 40) * 100000 + q.p[1][3] // 40
+		qcell[k] = qcell[k] or {}
+		table.insert(qcell[k], i)
+	end
+end
+local function inside(q, x, z): boolean
+	local pos, neg = false, false
+	for i = 1, #q.p do
+		local a, b = q.p[i], q.p[i % #q.p + 1]
+		local c = (b[1] - a[1]) * (z - a[3]) - (b[3] - a[3]) * (x - a[1])
+		if c > 0 then
+			pos = true
+		elseif c < 0 then
+			neg = true
+		end
+	end
+	return not (pos and neg)
+end
+local function owner(x: number, z: number): string
+	local gx, gz = x // 40, z // 40
+	for ox = -1, 1 do
+		for oz = -1, 1 do
+			for _, i in qcell[(gx + ox) * 100000 + gz + oz] or {} do
+				local q = mesh.quads[i]
+				if inside(q, x, z) then
+					return q.src or q.kind
+				end
+			end
+		end
+	end
+	return "?"
+end
 local function bad(kind: string, x: number, z: number, info: string)
 	count[kind] = (count[kind] or 0) + 1
 	ex[kind] = ex[kind] or {}
@@ -46,6 +82,10 @@ end
 local function check(kind: string, x: number, y: number, z: number, want: string)
 	count[kind .. "_n"] = (count[kind .. "_n"] or 0) + 1
 	local gy, what = ground(x, y, z)
+	if what == "Sidewalk" and want == "Road" then
+		local o = owner(x, z)
+		count["ACERA_ENCIMA_" .. o] = (count["ACERA_ENCIMA_" .. o] or 0) + 1
+	end
 	if what ~= want and not (want == "Sidewalk" and what == "Road") then
 		bad(kind .. "_HUECO", x, z, what .. (if gy then (" dy=%.1f"):format(gy - y) else ""))
 	elseif gy and math.abs(gy - y) > 0.5 and what == want then
