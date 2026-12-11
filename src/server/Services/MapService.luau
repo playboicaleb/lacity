@@ -35,7 +35,7 @@ local MAP_SCALE = 2
 -- Los edificios especiales (banco, joyería...) sí se construyen porque el juego los usa.
 local BUILDINGS = false
 -- Caleb (2026-12-11): por ahora tampoco banco, joyería, concesionario... (se vuelven a poner con true)
-local SPECIALS = false
+local BUILD_SPECIALS = false
 -- Trazado "solo avenidas" (Caleb, 2026-12-11): sin calles de barrio; las manzanas quedan como parcelas.
 local DROP_ROADS = { residential = true, tertiary = true }
 
@@ -1436,7 +1436,7 @@ function MapService.build()
 			buildBuildings(city, grid, streets, sites)
 			stage("edificios")
 			progress(0.93)
-			if SPECIALS then
+			if BUILD_SPECIALS then
 				buildSpecials(city, grid, sites)
 			end
 			buildBeach(city, grid, streets, beachSand)
