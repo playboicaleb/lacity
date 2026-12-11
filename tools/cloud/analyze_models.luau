@@ -1,5 +1,5 @@
 -- Prueba (código de la rama): las variantes del terreno llegan desde el modelo subido.
-local _ = 12
+local _ = 13
 local _inv = { __IDS__ }
 local MS = game:GetService("MaterialService")
 require(game.ServerScriptService.Server.Services.LibraryService).load()

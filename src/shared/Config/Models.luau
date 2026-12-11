@@ -48,7 +48,7 @@ local Models: { Entry } = {
 	-- construido con Rojo salían en blanco en el terreno). Va después del pack: estas mandan.
 	-- La arena sigue siendo "Sand 1" del pack: las de Poly Haven son oscuras (arena mojada).
 	{
-		id = 116559965555249,
+		id = 70880543744761,
 		kind = "materials",
 		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},

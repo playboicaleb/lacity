@@ -18,7 +18,10 @@ jobs:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
           if [ -f only_fetch ]; then bash fetch.sh
-          elif [ -f only_model ]; then rojo build variants.project.json -o variants.rbxm && bash upload_model.sh
+          elif [ -f only_model ]; then
+            # Rojo 7.7 guarda las texturas en el formato nuevo (ColorMapContent); 7.4 usaba el antiguo (ColorMap)
+            curl -sL -o r77.zip https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip && unzip -qo r77.zip -d r77
+            ./r77/rojo build variants.project.json -o variants.rbxm && bash upload_model.sh
           elif [ -f only_status ]; then bash status.sh
           else bash textures.sh; fi
       - name: Copiar WindShake
