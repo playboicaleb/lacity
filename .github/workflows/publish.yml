@@ -5,6 +5,8 @@ name: Publicar en Roblox
 on:
   push:
     branches: [main]
+    # un cambio solo de documentación no publica el juego
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 env:
   UNIVERSE: "8161362986"

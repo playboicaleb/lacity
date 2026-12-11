@@ -1,7 +1,7 @@
 name: Recursos del cielo
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "codex/**"]
     paths: ["tools/sky/**", ".github/workflows/sky.yml"]
 permissions:
   contents: write

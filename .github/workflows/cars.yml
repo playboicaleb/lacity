@@ -1,7 +1,7 @@
 name: Buscar coches
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "codex/**"]
     paths: ["tools/cars/**", ".github/workflows/cars.yml"]
 permissions:
   contents: write

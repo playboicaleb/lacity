@@ -1,7 +1,7 @@
 name: Analizar modelos
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "codex/**"]
     paths: ["tools/cloud/**", ".github/workflows/inventory.yml"]
 jobs:
   analyze:
