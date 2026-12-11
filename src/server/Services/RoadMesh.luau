@@ -36,7 +36,7 @@ export type Arm = {
 }
 
 export type Mesh = {
-	quads: { { kind: string, p: { P3 } } }, -- L0, R0, R1, L1
+	quads: { { kind: string, p: { P3 }, road: number? } }, -- L0, R0, R1, L1
 	tris: { { kind: string, p: { P3 } } },
 	segs: { Seg },
 	arms: { Arm },
@@ -293,6 +293,7 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					end
 					table.insert(mesh.quads, {
 						kind = "walk",
+						road = c.road[math.clamp(b[5], 1, #c.road)],
 						p = {
 							off(a, na, a[4] + sidewalk),
 							off(a, na, a[4]),

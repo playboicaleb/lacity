@@ -854,7 +854,17 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				SURFACE_T,
 				roadProps
 			)
-		else
+		elseif q.road then
+			-- la acera no se pone si pisa la calzada de otra calle
+			local clash = false
+			for _, pt in { p[1], p[4], { (p[1][1] + p[3][1]) / 2, 0, (p[1][3] + p[3][3]) / 2 } } do
+				if roadClearance(streets, pt[1], pt[3], q.road) < 0.5 then
+					clash = true
+				end
+			end
+			if clash then
+				continue
+			end
 			local top = ROAD_TOP + CURB
 			quad(
 				c,
