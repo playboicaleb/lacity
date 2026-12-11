@@ -178,3 +178,8 @@ for _, k in keys do
 		print("   ", e)
 	end
 end
+local segOut = {}
+for _, sg in mesh.segs do
+	table.insert(segOut, ("%d %d %d %d"):format(sg.a[1], sg.a[3], sg.b[1], sg.b[3]))
+end
+print("SEGS " .. table.concat(segOut, ";"))
