@@ -4,6 +4,8 @@
 set -u
 cd out
 OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"]}' | jq -r '.data[0].id')
+echo "Calepi19 = $OWNER; dueño de la clave = 402034317"
+OWNER=402034317
 : > ids.txt
 for f in side up down; do
   REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity sky $f" '{assetType:"Image",displayName:$n,description:"Cielo LaCity (Poly Haven CC0)",creationContext:{creator:{userId:$u}}}')
