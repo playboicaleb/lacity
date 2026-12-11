@@ -342,6 +342,10 @@ end
 
 -- Puentes (tablero recto entre sus dos extremos, a la altura de la rasante) y plazas de los
 -- cruces: un disco de asfalto plano a la misma altura que todas las calles que llegan.
+-- despejes de terreno sobre las calles: se hacen al final, después de rellenar los bordes
+local VERGE = 12
+local clearOps: { () -> () } = {}
+
 local function buildRoads(city: Model, graded: RoadGraph.Graded, streets: Streets)
 	local terrain = workspace.Terrain
 	for i, ends in graded.bridges do
@@ -373,12 +377,14 @@ local function buildRoads(city: Model, graded: RoadGraph.Graded, streets: Street
 			Material = Enum.Material.Asphalt,
 			Parent = cellFor(city, pl.x, pl.z),
 		})
-		terrain:FillCylinder(
-			CFrame.new(pl.x, top + ROAD_CLEARANCE / 2, pl.z),
-			ROAD_CLEARANCE,
-			pl.r + SIDEWALK,
-			Enum.Material.Air
-		)
+		table.insert(clearOps, function()
+			terrain:FillCylinder(
+				CFrame.new(pl.x, top + ROAD_CLEARANCE / 2, pl.z),
+				ROAD_CLEARANCE,
+				pl.r + SIDEWALK,
+				Enum.Material.Air
+			)
+		end)
 		maybeYield()
 	end
 end
@@ -853,11 +859,27 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 					})
 					deckPart:SetAttribute("Road", n)
 					-- ninguna loma tapa la calle ni sus aceras
-					terrain:FillBlock(
-						cf * CFrame.new(0, ROAD_CLEARANCE / 2 + 0.05, 0),
-						Vector3.new(w + 2 * SIDEWALK, ROAD_CLEARANCE, plen),
-						Enum.Material.Air
-					)
+					table.insert(clearOps, function()
+						terrain:FillBlock(
+							cf * CFrame.new(0, ROAD_CLEARANCE / 2 + 0.05, 0),
+							Vector3.new(w + 2 * SIDEWALK, ROAD_CLEARANCE, plen),
+							Enum.Material.Air
+						)
+					end)
+					-- calle sin aceras: el terreno sube hasta el borde del asfalto
+					if not sidewalks and math.min(a.Y, b.Y) > 3 then
+						for _, side in { -1, 1 } do
+							local q = (cf * CFrame.new(side * (w / 2 + VERGE), 0, 0)).Position
+							if roadClearance(streets, q.X, q.Z, n) < 4 then
+								continue
+							end
+							terrain:FillBlock(
+								cf * CFrame.new(side * (w / 2 + VERGE / 2), -0.3 - 3, 0),
+								Vector3.new(VERGE, 6, plen),
+								Enum.Material.Grass
+							)
+						end
+					end
 				end
 				-- líneas: solo fuera de los cruces
 				local l0, l1 = math.max(p0, t0 - SIDEWALK + 10), math.min(p1, length - t1 + SIDEWALK - 10)
@@ -954,9 +976,28 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 								Size = Vector3.new(SIDEWALK, 3, (sb - sa).Magnitude + 0.2),
 								CFrame = CFrame.lookAt(mid, sb) * CFrame.new(0, CURB - 1.5, 0),
 								Color = Color3.fromRGB(196, 192, 184),
-								Material = Enum.Material.Pavement,
+								Material = Enum.Material.Concrete,
 								Parent = cell,
 							})
+							-- el terreno de al lado sube hasta la acera (sin muros sobre el césped)
+							local vcf = CFrame.lookAt(mid, sb)
+								* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), 0, 0)
+							local vlen = (sb - sa).Magnitude
+							local free = mid.Y > 3
+							for _, f in { -0.5, 0, 0.5 } do
+								local q = (vcf * CFrame.new(side * VERGE / 2, 0, f * vlen)).Position
+								if roadClearance(streets, q.X, q.Z, n) < 4 then
+									free = false -- el relleno no debe caer sobre otra calle
+								end
+							end
+							if free then
+								terrain:FillBlock(
+									CFrame.lookAt(mid, sb)
+										* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), CURB - 0.3 - 3, 0),
+									Vector3.new(VERGE, 6, (sb - sa).Magnitude + 0.2),
+									Enum.Material.Grass
+								)
+							end
 						end
 					end
 				end
@@ -964,6 +1005,21 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 			if inside then
 				run += length
 				continue
+			end
+			-- final de calle (sin salida): el terreno sube hasta el asfalto para que no quede un escalón
+			for _, endInfo in { { s.na, 0, -1 }, { s.nb, length, 1 } } do
+				local node, tEnd, sign = endInfo[1], endInfo[2], endInfo[3]
+				if graded.degree[node] ~= 1 then
+					continue
+				end
+				local e = at(tEnd, 0, 0) + dir * sign * (VERGE / 2 + 0.5)
+				if e.Y > 3 and roadClearance(streets, e.X, e.Z, n) > VERGE / 2 then
+					terrain:FillBlock(
+						CFrame.lookAt(e, e + dir) * CFrame.new(0, -1.2 - 3, 0),
+						Vector3.new(w + 2 * SIDEWALK, 6, VERGE),
+						Enum.Material.Grass
+					)
+				end
 			end
 			-- pasos de peatones y línea de detención al llegar a un cruce
 			for _, endInfo in { { s.na, 0, 1 }, { s.nb, length, -1 } } do
@@ -1064,6 +1120,14 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 		end
 		maybeYield()
 	end
+	-- ninguna loma ni relleno queda sobre el asfalto o las aceras
+	for k, op in clearOps do
+		op()
+		if k % 50 == 0 then
+			maybeYield()
+		end
+	end
+	table.clear(clearOps)
 end
 
 -- Puntos de interés: un marcador con etiqueta "POI" (para misiones, mapa y HUD) y un letrero
@@ -1184,9 +1248,18 @@ function MapService.build()
 				end)
 				graded = g
 				-- el terreno se aplana bajo las calles ANTES de esculpirlo
-				RoadGraph.flatten(grid, g, function(i)
-					return streets.roads[i].w
-				end, SIDEWALK)
+				RoadGraph.flatten(
+					grid,
+					g,
+					function(i)
+						return streets.roads[i].w
+					end,
+					SIDEWALK,
+					function()
+						-- por debajo del asfalto; los bordes se rellenan después hasta la acera
+						return -1.5
+					end
+				)
 				local st = {}
 				for k, v in g.stats do
 					table.insert(st, ("%s=%.2f"):format(k, v))

@@ -60,6 +60,17 @@ for i = 1, #roads, stride do
 				local dy = math.abs(y - prev)
 				if what == "Terrain" and y > p.Y + 0.3 then
 					terr += 1
+					if terr % 15 == 0 then
+						print(
+							("  TERR +%.1f en %d,%d lane %.2f %s"):format(
+								y - p.Y,
+								p.X,
+								p.Z,
+								lane,
+								if math.abs(z) > half then "FUERA" else "dentro"
+							)
+						)
+					end
 				end
 				if what == "Sidewalk" then
 					side += 1
@@ -94,4 +105,29 @@ end
 print("SAMPLES", samples, "BACHES(0.6-1.5)", small, "ESCALONES(>1.5)", big, "TERRENO", terr, "ACERA", side)
 for _, e in examples do
 	print("  ", e)
+end
+-- muros: diferencia entre la acera (o borde de la calzada) y el terreno justo fuera
+local walls, wallN = 0, 0
+local hist = {}
+for i = 1, #roads, stride do
+	local r = roads[i]
+	for _, side in { -1, 1 } do
+		local edge = (r.CFrame * CFrame.new(side * (r.Size.X / 2 + 7), r.Size.Y / 2, 0)).Position
+		local out = (r.CFrame * CFrame.new(side * (r.Size.X / 2 + 13), r.Size.Y / 2, 0)).Position
+		local y1 = ground(edge)
+		local y2 = ground(out)
+		if y1 and y2 then
+			wallN += 1
+			local d = y1 - y2
+			local b = if d > 3 then ">3" elseif d > 1.5 then "1.5-3" elseif d < -3 then "<-3" else "ok"
+			hist[b] = (hist[b] or 0) + 1
+			if math.abs(d) > 1.5 then
+				walls += 1
+			end
+		end
+	end
+end
+print("MUROS", walls, "de", wallN)
+for k, v in hist do
+	print("  muro", k, v)
 end
