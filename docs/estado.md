@@ -11,6 +11,9 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Siguiente paso exacto: —
 - Cómo comprobarlo: —
 
+## Cambios listos para aprobación (no publicados)
+- PR 42: higuera `Fig1` del pack Mediterranean sustituye al sicomoro en parques (peso 0.008). CI correcto y prueba de servidor en versión guardada 106 correcta (Actions 48844449192: 2 piezas); pendiente de aprobación de Caleb.
+
 ## Qué hay publicado en Roblox (main)
 - Mapa "westside" generado desde OpenStreetMap + relieve real, solo avenidas y calles principales
   (PR 24), calles como superficie continua (PR 17/20), playa ancha (PR 23).
