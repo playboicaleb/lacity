@@ -36,6 +36,20 @@ function Surfaces.apply(root: Instance)
 		end
 	end
 	local oldBrick = has("Old Brick")
+	-- la calzada y las aceras son muchas piezas en ángulos distintos: con el patrón normal
+	-- la textura cambia de dirección en cada una (mosaico). "Organic" la reparte según la
+	-- posición en el mundo y oculta las uniones.
+	for _, name in { "Asphalt 1", "Asphalt 2", sidewalk or "", gutter or "" } do
+		local v = MaterialService:FindFirstChild(name)
+		if v and v:IsA("MaterialVariant") then
+			local ok, err = pcall(function()
+				v.MaterialPattern = Enum.MaterialPattern.Organic
+			end)
+			if not ok then
+				warn(("[Surfaces] patrón de %s: %s"):format(name, tostring(err)))
+			end
+		end
+	end
 	local n = 0
 	for _, d in root:GetDescendants() do
 		if not d:IsA("BasePart") or d.MaterialVariant ~= "" then
