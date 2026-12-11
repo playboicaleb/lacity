@@ -97,6 +97,42 @@
           ]
         }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "LaCity Grass": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Grass",
+          "ColorMap": "rbxassetid://80628679559611",
+          "NormalMap": "rbxassetid://111807830799944",
+          "RoughnessMap": "rbxassetid://83007046972114",
+          "StudsPerTile": 14,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Leafy": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "LeafyGrass",
+          "ColorMap": "rbxassetid://104733227273590",
+          "NormalMap": "rbxassetid://114889107492357",
+          "RoughnessMap": "rbxassetid://75929401916764",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Dry": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "ColorMap": "rbxassetid://122866224686335",
+          "NormalMap": "rbxassetid://112942209269591",
+          "RoughnessMap": "rbxassetid://70459806085074",
+          "StudsPerTile": 16,
+          "MaterialPattern": "Organic"
+        }
+      }
     }
   }
 }

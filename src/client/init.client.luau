@@ -8,3 +8,7 @@ for _, name in { "HudController", "VehicleController", "SpeedController", "SkyCo
 	local controller = require(Controllers:FindFirstChild(name) :: ModuleScript) :: any
 	controller.start()
 end
+
+-- vegetación (sigue la calidad gráfica del cielo)
+local Vegetation = require(Controllers:FindFirstChild("VegetationController") :: ModuleScript) :: any
+Vegetation.start(require(Controllers:FindFirstChild("SkyController") :: ModuleScript))
