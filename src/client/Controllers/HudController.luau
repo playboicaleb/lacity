@@ -16,7 +16,6 @@ local HudController = {}
 
 local WHITE = Color3.fromRGB(245, 245, 245)
 local CASH = Color3.fromRGB(114, 204, 114)
-local DIM = Color3.fromRGB(150, 150, 150)
 local FONT = Enum.Font.GothamBlack
 
 local function money(n: number): string
@@ -46,13 +45,13 @@ end
 local function button(parent: Instance, name: string, caption: string): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
-	b.Size = UDim2.new(1, 0, 0, 30)
+	b.Size = UDim2.new(0, 150, 0, 24)
 	b.BackgroundColor3 = Color3.new(0, 0, 0)
 	b.BackgroundTransparency = 0.45
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = true
 	b.Font = Enum.Font.GothamBold
-	b.TextSize = 14
+	b.TextSize = 12
 	b.TextColor3 = WHITE
 	b.TextXAlignment = Enum.TextXAlignment.Right
 	b.Text = caption:upper() .. "  "
@@ -65,73 +64,99 @@ local function button(parent: Instance, name: string, caption: string): TextButt
 	return b
 end
 
-local function buildMiniMap(gui: ScreenGui): (CanvasGroup, Frame, Frame)
-	local box = Instance.new("CanvasGroup") -- recorta también lo que gira
-	box.Name = "MiniMap"
-	box.AnchorPoint = Vector2.new(0, 1)
-	box.Position = UDim2.new(0, 16, 1, -16)
-	box.Size = UDim2.fromOffset(230, 150)
-	box.BackgroundColor3 = Color3.fromRGB(38, 52, 44)
-	box.BorderSizePixel = 0
-	box.Visible = false
-	box.Parent = gui
+-- Minimapa: un ViewportFrame con las calles en 3D vistas desde arriba. El ViewportFrame recorta
+-- siempre a su caja (un CanvasGroup no lo hace en todos los móviles).
+local MAP_W, MAP_H = 230, 140
+local HEIGHT = 900 -- altura de la cámara del minimapa (studs)
+
+local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "MiniMap"
+	view.AnchorPoint = Vector2.new(0, 1)
+	view.Position = UDim2.new(0, 16, 1, -16)
+	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
+	view.BackgroundColor3 = Color3.fromRGB(120, 128, 134)
+	view.BackgroundTransparency = 0.25
+	view.BorderSizePixel = 0
+	view.Ambient = Color3.new(1, 1, 1)
+	view.LightColor = Color3.new(1, 1, 1)
+	view.LightDirection = Vector3.new(0, -1, 0)
+	view.Visible = false
+	view.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = box
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = view
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.new(0, 0, 0)
-	stroke.Thickness = 3
-	stroke.Transparency = 0.3
-	stroke.Parent = box
-	-- pivot: punto del jugador (centro del minimapa); gira con la cámara
-	local pivot = Instance.new("Frame")
-	pivot.Name = "Pivot"
-	pivot.BackgroundTransparency = 1
-	pivot.AnchorPoint = Vector2.new(0.5, 0.5)
-	pivot.Position = UDim2.new(0.5, 0, 0.6, 0)
-	pivot.Size = UDim2.fromOffset(0, 0)
-	pivot.Parent = box
-	local world = Instance.new("Frame")
-	world.Name = "World"
-	world.BackgroundTransparency = 1
-	world.Size = UDim2.fromOffset(0, 0)
-	world.Parent = pivot
-	local arrow = Instance.new("TextLabel") -- el jugador siempre mira hacia arriba
+	stroke.Color = Color3.fromRGB(235, 235, 235)
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.4
+	stroke.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 20
+	camera.Parent = view
+	view.CurrentCamera = camera
+	-- el jugador: flecha blanca en un círculo oscuro, abajo en el centro
+	local me = Instance.new("Frame")
+	me.AnchorPoint = Vector2.new(0.5, 0.5)
+	me.Position = UDim2.new(0.5, 0, 0.72, 0)
+	me.Size = UDim2.fromOffset(18, 18)
+	me.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+	me.ZIndex = 3
+	me.Parent = view
+	local meCorner = Instance.new("UICorner")
+	meCorner.CornerRadius = UDim.new(1, 0)
+	meCorner.Parent = me
+	local arrow = Instance.new("TextLabel")
 	arrow.BackgroundTransparency = 1
-	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	arrow.Position = UDim2.new(0.5, 0, 0.6, 0)
-	arrow.Size = UDim2.fromOffset(18, 18)
+	arrow.Size = UDim2.fromScale(1, 1)
 	arrow.Font = Enum.Font.GothamBlack
 	arrow.Text = "▲"
-	arrow.TextSize = 16
+	arrow.TextSize = 10
 	arrow.TextColor3 = WHITE
-	arrow.TextStrokeTransparency = 0
-	arrow.ZIndex = 5
-	arrow.Parent = box
-	return box, pivot, world
+	arrow.ZIndex = 4
+	arrow.Parent = me
+	-- distancia al destino, arriba a la izquierda
+	local dist = Instance.new("TextLabel")
+	dist.BackgroundTransparency = 1
+	dist.Position = UDim2.fromOffset(10, 6)
+	dist.Size = UDim2.fromOffset(120, 16)
+	dist.Font = Enum.Font.GothamBold
+	dist.TextSize = 13
+	dist.TextColor3 = WHITE
+	dist.TextStrokeTransparency = 0.5
+	dist.TextXAlignment = Enum.TextXAlignment.Left
+	dist.ZIndex = 4
+	dist.Text = ""
+	dist.Parent = view
+	return view, camera, dist
 end
 
-local SCALE = 0.22 -- píxeles del minimapa por stud
+local function flat(parent: Instance, a: Vector3, b: Vector3, width: number, color: Color3): Part
+	local len = (b - a).Magnitude
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = color
+	part.Size = Vector3.new(width, 0.2, len + width)
+	part.CFrame = CFrame.lookAt((a + b) / 2, b)
+	part.Parent = parent
+	return part
+end
 
-local function drawRoads(world: Frame)
+local function drawRoads(view: ViewportFrame)
 	local data = ReplicatedStorage:WaitForChild("MiniMap", 120)
 	if not data or not data:IsA("StringValue") then
 		return
 	end
+	local color = Color3.fromRGB(236, 236, 236)
 	for line in data.Value:gmatch("[^;]+") do
 		local x1, z1, x2, z2, w = line:match("(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),([%d.]+)")
 		if x1 then
-			local ax, az, bx, bz =
-				tonumber(x1) :: number, tonumber(z1) :: number, tonumber(x2) :: number, tonumber(z2) :: number
-			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-			local road = Instance.new("Frame")
-			road.BorderSizePixel = 0
-			road.BackgroundColor3 = Color3.fromRGB(196, 196, 190)
-			road.AnchorPoint = Vector2.new(0.5, 0.5)
-			road.Position = UDim2.fromOffset((ax + bx) / 2 * SCALE, (az + bz) / 2 * SCALE)
-			road.Size = UDim2.fromOffset(len * SCALE + 2, math.max(3, (tonumber(w) :: number) * SCALE))
-			road.Rotation = math.deg(math.atan2(bz - az, bx - ax))
-			road.Parent = world
+			local a = Vector3.new(tonumber(x1) :: number, 0, tonumber(z1) :: number)
+			local b = Vector3.new(tonumber(x2) :: number, 0, tonumber(z2) :: number)
+			if (b - a).Magnitude > 0.5 then
+				flat(view, a, b, math.max(10, (tonumber(w) :: number) * 1.2), color)
+			end
 		end
 	end
 end
@@ -140,7 +165,7 @@ function HudController.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
+	gui.IgnoreGuiInset = true -- arriba del todo, como en los juegos de calle
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- columna de la derecha: banco, efectivo, estrellas y botones de admin
@@ -148,7 +173,7 @@ function HudController.start()
 	column.Name = "Column"
 	column.BackgroundTransparency = 1
 	column.AnchorPoint = Vector2.new(1, 0)
-	column.Position = UDim2.new(1, -16, 0, 8)
+	column.Position = UDim2.new(1, -16, 0, 6)
 	column.Size = UDim2.fromOffset(200, 300)
 	column.Parent = gui
 	local list = Instance.new("UIListLayout")
@@ -157,15 +182,15 @@ function HudController.start()
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	list.Parent = column
 
-	local stars = text(column, "Stars", 22, DIM)
+	local stars = text(column, "Stars", 16, WHITE)
 	stars.LayoutOrder = 1
-	local bank = text(column, "Bank", 20, WHITE)
+	local bank = text(column, "Bank", 16, WHITE)
 	bank.LayoutOrder = 2
-	local cash = text(column, "Cash", 26, CASH)
+	local cash = text(column, "Cash", 19, CASH)
 	cash.LayoutOrder = 3
 	local gap = Instance.new("Frame")
 	gap.BackgroundTransparency = 1
-	gap.Size = UDim2.fromOffset(1, 6)
+	gap.Size = UDim2.fromOffset(1, 2)
 	gap.LayoutOrder = 4
 	gap.Parent = column
 
@@ -184,11 +209,12 @@ function HudController.start()
 		local m = player:GetAttribute("Money")
 		local b = player:GetAttribute("Bank")
 		cash.Text = if typeof(m) == "number" then money(m) else "..."
-		bank.Text = "BANCO  " .. money(if typeof(b) == "number" then b else 0)
+		bank.Text = money(if typeof(b) == "number" then b else 0)
 		local w = player:GetAttribute("Wanted")
 		local n = if typeof(w) == "number" then math.clamp(math.floor(w), 0, 5) else 0
+		-- las estrellas solo salen cuando te busca la policía
 		stars.Text = string.rep("★", n) .. string.rep("☆", 5 - n)
-		stars.TextColor3 = if n > 0 then WHITE else DIM
+		stars.Visible = n > 0
 	end
 	for _, a in { "Money", "Bank", "Wanted" } do
 		player:GetAttributeChangedSignal(a):Connect(refresh)
@@ -210,19 +236,17 @@ function HudController.start()
 	status.Parent = gui
 
 	-- minimapa: solo dentro de un coche
-	local box, pivot, world = buildMiniMap(gui)
-	task.spawn(drawRoads, world)
-	local dot = Instance.new("Frame") -- destino del trabajo
-	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Size = UDim2.fromOffset(10, 10)
-	dot.BackgroundColor3 = Color3.fromRGB(255, 214, 64)
-	dot.BorderSizePixel = 0
-	dot.ZIndex = 4
-	dot.Visible = false
-	dot.Parent = world
-	local dotCorner = Instance.new("UICorner")
-	dotCorner.CornerRadius = UDim.new(1, 0)
-	dotCorner.Parent = dot
+	local view, camera, dist = buildMiniMap(gui)
+	task.spawn(drawRoads, view)
+	local routeColor = Color3.fromRGB(255, 72, 170)
+	local route: Part? = nil
+	local pin = Instance.new("Part") -- destino del trabajo
+	pin.Anchored = true
+	pin.Shape = Enum.PartType.Cylinder
+	pin.Size = Vector3.new(1, 34, 34)
+	pin.CFrame = CFrame.Angles(0, 0, math.pi / 2)
+	pin.Color = routeColor
+	pin.Material = Enum.Material.SmoothPlastic
 
 	local target: Vector3? = nil
 	local reward = 0
@@ -232,9 +256,12 @@ function HudController.start()
 		status.Visible = target ~= nil
 		taxi.Visible = target == nil
 		if target then
-			dot.Position = UDim2.fromOffset(target.X * SCALE, target.Z * SCALE)
+			pin.CFrame = CFrame.new(target.X, 1, target.Z) * CFrame.Angles(0, 0, math.pi / 2)
+			pin.Parent = view
+		else
+			pin.Parent = nil
+			dist.Text = ""
 		end
-		dot.Visible = target ~= nil
 	end)
 
 	Net.get("Notify").OnClientEvent:Connect(function(message: string)
@@ -253,12 +280,28 @@ function HudController.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local inCar = humanoid ~= nil and humanoid.SeatPart ~= nil and humanoid.SeatPart:IsA("VehicleSeat")
-		box.Visible = inCar
+		view.Visible = inCar
 		if root and inCar then
-			local p = root.Position
-			world.Position = UDim2.fromOffset(-p.X * SCALE, -p.Z * SCALE)
+			local p = Vector3.new(root.Position.X, 0, root.Position.Z)
 			local look = workspace.CurrentCamera.CFrame.LookVector
-			pivot.Rotation = -90 - math.deg(math.atan2(look.Z, look.X))
+			local heading = Vector3.new(look.X, 0, look.Z)
+			heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.new(0, 0, -1)
+			-- el jugador queda abajo: el centro de la vista va un poco por delante
+			local center = p + heading * (HEIGHT * 0.075)
+			camera.CFrame = CFrame.lookAt(center + Vector3.new(0, HEIGHT, 0), center, heading)
+			if target then
+				-- ruta rosa en línea recta hasta el destino y la distancia, como en un GPS
+				local t = Vector3.new(target.X, 0, target.Z)
+				local len = math.max(1, (t - p).Magnitude)
+				route = route or flat(view, p, t, 14, routeColor)
+				local r = route :: Part
+				r.Size = Vector3.new(14, 0.3, len)
+				r.CFrame = CFrame.lookAt((p + t) / 2 + Vector3.new(0, 0.5, 0), t + Vector3.new(0, 0.5, 0))
+				dist.Text = ("%d m"):format(math.floor((t - p).Magnitude / 2.9))
+			elseif route then
+				route:Destroy()
+				route = nil
+			end
 		end
 		if not target or not root then
 			return

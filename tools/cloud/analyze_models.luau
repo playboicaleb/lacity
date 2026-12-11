@@ -3,41 +3,37 @@
 -- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
-do -- estructura del coche A-Chassis de la tienda (para manejarlo con el joystick)
+do -- coche A-Chassis montado: qué motores crea su Initialize (para manejarlo con el joystick)
 	local m = game:GetService("InsertService"):LoadAsset(13999609938)
-	local car = m:FindFirstChildWhichIsA("Model")
-	print("CAR", car and car.Name)
-	local counts = {}
+	local car = m:FindFirstChildWhichIsA("Model") :: Model
+	car:PivotTo(CFrame.new(0, 800, 0))
+	local base = Instance.new("Part")
+	base.Anchored = true
+	base.Size = Vector3.new(200, 2, 200)
+	base.Position = Vector3.new(0, 790, 0)
+	base.Parent = workspace
+	car.Parent = workspace
+	task.wait(4)
 	for _, d in car:GetDescendants() do
-		local c = d.ClassName
-		counts[c] = (counts[c] or 0) + 1
-		if d:IsA("Constraint") or d:IsA("JointInstance") and not d:IsA("Weld") then
-			if not d:IsA("WeldConstraint") then
-				print(
-					"CON",
-					d.ClassName,
-					d:GetFullName():sub(#car.Name + 2),
-					d:IsA("HingeConstraint") and tostring((d :: any).ActuatorType) or ""
-				)
+		local interesting = d:IsA("Constraint")
+			and not d:IsA("SpringConstraint")
+			and not (
+				d:IsA("HingeConstraint") and (d :: HingeConstraint).ActuatorType == Enum.ActuatorType.None
+			)
+		if interesting or d:IsA("BodyMover") or d:IsA("Motor") or d:IsA("Motor6D") then
+			local extra = ""
+			if d:IsA("HingeConstraint") then
+				extra = ("%s maxTorque=%s"):format(tostring(d.ActuatorType), tostring(d.MotorMaxTorque))
+			elseif d:IsA("CylindricalConstraint") then
+				extra = ("ang=%s lin=%s"):format(tostring(d.AngularActuatorType), tostring(d.ActuatorType))
 			end
-		elseif d:IsA("ValueBase") or d:IsA("LuaSourceContainer") then
-			print("VAL", d.ClassName, d:GetFullName():sub(#car.Name + 2))
+			print("RUN", d.ClassName, d:GetFullName():sub(#car.Name + 2), extra)
 		end
 	end
-	for c, n in counts do
-		print("CLS", c, n)
-	end
-	local tune = car:FindFirstChild("A-Chassis Tune", true)
-	if tune and tune:IsA("ModuleScript") then
-		local ok, t = pcall(require, tune)
-		if ok then
-			for k, v in t do
-				if type(v) ~= "table" and type(v) ~= "function" then
-					print("TUNE", k, tostring(v))
-				end
-			end
-		end
-	end
+	local seat = car:FindFirstChild("DriveSeat", true)
+	print("SEAT", seat and seat:GetFullName(), seat and seat.ClassName)
+	car:Destroy()
+	base:Destroy()
 end
 local MapService = require(game.ServerScriptService.Server.Services.MapService)
 MapService.build()
