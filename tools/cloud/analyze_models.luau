@@ -86,6 +86,19 @@ local function check(kind: string, x: number, y: number, z: number, want: string
 		local o = owner(x, z)
 		count["ACERA_ENCIMA_" .. o] = (count["ACERA_ENCIMA_" .. o] or 0) + 1
 	end
+	if kind == "CRUCE" and what ~= want and what ~= "Sidewalk" and (count.diag or 0) < 12 then
+		count.diag = (count.diag or 0) + 1
+		local near = {}
+		for _, part in workspace:GetPartBoundsInRadius(Vector3.new(x, y, z), 3) do
+			if part.Name == "Road" then
+				table.insert(
+					near,
+					("%s y=%.1f %s"):format(part.ClassName, part.Position.Y - y, tostring(part.Size))
+				)
+			end
+		end
+		print("DIAG", math.floor(x), math.floor(z), what, #near, table.concat(near, " | "))
+	end
 	if what ~= want and not (want == "Sidewalk" and what == "Road") then
 		bad(kind .. "_HUECO", x, z, what .. (if gy then (" dy=%.1f"):format(gy - y) else ""))
 	elseif gy and math.abs(gy - y) > 0.5 and what == want then
