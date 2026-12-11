@@ -377,6 +377,103 @@ end
 -- Suelo de la ciudad: el relieve se suaviza mucho cerca de las calles (como se nivela una ciudad
 -- real), para que todas las calles, aceras y jardines se apoyen en un mismo suelo sin desniveles
 -- bruscos entre calles vecinas. Lejos de las calles el relieve queda como era. El mar no se toca.
+-- Trazado "solo avenidas" (Caleb, 2026-12-11): fuera las calles de barrio, los ramales sin salida
+-- cortos y los trozos sueltos que no se unen a la red principal. Se llama después de
+-- connectCrossings, cuando las calles que se cruzan ya comparten un punto.
+function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number): (number, number)
+	local roads = streets.roads
+	local kept = {}
+	for _, r in roads do
+		if not drop[r.k] then
+			table.insert(kept, r)
+		end
+	end
+	local byKind = #roads - #kept
+	local function vkey(x: number, z: number): number
+		return math.floor(x + 0.5) * 1000003 + math.floor(z + 0.5)
+	end
+	local function build(list: { any }): { [number]: { number } }
+		local at: { [number]: { number } } = {}
+		for i, r in list do
+			local p = r.p
+			for j = 1, #p // 2 do
+				local k = vkey(p[2 * j - 1], p[2 * j])
+				at[k] = at[k] or {}
+				table.insert(at[k], i)
+			end
+		end
+		return at
+	end
+	local removed = 0
+	-- 1. ramales: calles cortas con un extremo que no toca ninguna otra (dos pasadas)
+	for _ = 1, 2 do
+		local at = build(kept)
+		local nextList = {}
+		for i, r in kept do
+			local p = r.p
+			local len = 0
+			for j = 2, #p // 2 do
+				len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+			end
+			local free = false
+			for _, e in { 1, #p // 2 } do
+				local others = 0
+				for _, o in at[vkey(p[2 * e - 1], p[2 * e])] do
+					if o ~= i then
+						others += 1
+					end
+				end
+				if others == 0 then
+					free = true
+				end
+			end
+			if free and len < stub then
+				removed += 1
+			else
+				table.insert(nextList, r)
+			end
+		end
+		kept = nextList
+	end
+	-- 2. islas: solo se queda la red conectada más grande
+	local at = build(kept)
+	local parent = {}
+	for i = 1, #kept do
+		parent[i] = i
+	end
+	local function find(a: number): number
+		while parent[a] ~= a do
+			parent[a] = parent[parent[a]]
+			a = parent[a]
+		end
+		return a
+	end
+	for _, list in at do
+		for k = 2, #list do
+			parent[find(list[k])] = find(list[1])
+		end
+	end
+	local size = {}
+	local best, bestN = 0, -1
+	for i = 1, #kept do
+		local c = find(i)
+		size[c] = (size[c] or 0) + 1
+		if size[c] > bestN then
+			best, bestN = c, size[c]
+		end
+	end
+	local final = {}
+	for i, r in kept do
+		if find(i) == best then
+			table.insert(final, r)
+		else
+			removed += 1
+		end
+	end
+	streets.roads = final
+	return byKind, removed
+end
+
 function RoadGraph.smoothGround(grid: any, streets: any): number
 	local nx, nz, cell = grid.nx, grid.nz, grid.cell
 	local h = grid.heights
