@@ -33,6 +33,7 @@ local SEA_LEVEL = 0
 local MAP_SCALE = 2
 
 local MapService = {}
+MapService.lastMesh = nil :: RoadMesh.Mesh?
 
 type Grid = {
 	originX: number,
@@ -1264,6 +1265,7 @@ function MapService.build()
 			end
 			buildBridges(city, graded, streets)
 			buildStreets(city, mesh, streets)
+			MapService.lastMesh = mesh -- para la medición automática (tools/cloud)
 			stage("calles")
 			progress(0.78)
 			progress(0.78)

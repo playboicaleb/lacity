@@ -1,139 +1,133 @@
--- Diagnostico (codigo de la rama): calles lisas. Recorre las calzadas a pasos de 2 studs y cuenta
--- saltos de altura (baches y escalones) y terreno que asoma.
+-- Diagnostico (codigo de la rama): errores visuales de las calles. Compara cada pieza de la
+-- superficie (RoadMesh) con lo que hay de verdad en el juego: huecos, piezas torcidas, aceras
+-- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
-require(game.ServerScriptService.Server.Services.MapService).build()
+local MapService = require(game.ServerScriptService.Server.Services.MapService)
+MapService.build()
 print("BUILD", os.clock() - t0)
 task.wait(3)
-local roads = {}
-local parts = 0
-for _, d in workspace:GetDescendants() do
-	if d:IsA("BasePart") then
-		parts += 1
-		if d.Name == "Road" and d:IsA("Part") and d.Shape == Enum.PartType.Block then
-			table.insert(roads, d)
-		end
-	end
+local mesh = MapService.lastMesh
+local st = {}
+for k, v in mesh.stats do
+	table.insert(st, k .. "=" .. tostring(v))
 end
-print("PARTS", parts, "ROADPIECES", #roads)
+print("MESH", table.concat(st, " "))
+local SURF = { Road = true, Sidewalk = true, Bridge = true, Verge = true, Foundation = true, Plaza = true }
 local rp = RaycastParams.new()
 rp.FilterType = Enum.RaycastFilterType.Exclude
-local function ground(pos: Vector3): (number?, string?)
+local function ground(x: number, y: number, z: number): (number?, string)
 	local ex = {}
-	local o = pos + Vector3.new(0, 12, 0)
-	for _ = 1, 6 do
+	for _ = 1, 8 do
 		rp.FilterDescendantsInstances = ex
-		local h = workspace:Raycast(o, Vector3.new(0, -40, 0), rp)
+		local h = workspace:Raycast(Vector3.new(x, y + 12, z), Vector3.new(0, -40, 0), rp)
 		if not h then
-			return nil
+			return nil, "nada"
 		end
-		local name = h.Instance.Name
-		if
-			h.Instance:IsA("Terrain")
-			or name == "Road"
-			or name == "Sidewalk"
-			or name == "Bridge"
-			or name == "Verge"
-		then
-			if name == "Road" then
-				local inst = h.Instance :: BasePart
-				return h.Position.Y,
-					("Road#%s%s"):format(
-						tostring(inst:GetAttribute("Road")),
-						if inst:IsA("WedgePart") then "(cuña)" else ""
-					)
-			end
-			return h.Position.Y, if h.Instance:IsA("Terrain") then "Terrain" else name
+		if h.Instance:IsA("Terrain") then
+			return h.Position.Y, "Terrain"
+		end
+		if SURF[h.Instance.Name] then
+			return h.Position.Y, h.Instance.Name
 		end
 		table.insert(ex, h.Instance)
 	end
-	return nil
+	return nil, "nada"
 end
-local small, big, terr, side, samples = 0, 0, 0, 0, 0
-local examples = {}
-local stride = math.max(1, #roads // 700)
-for i = 1, #roads, stride do
-	local r = roads[i]
-	local half = r.Size.Z / 2
-	for _, lane in { -0.25, 0, 0.25 } do
-		local prev: number? = nil
-		local prevWhat: string? = nil
-		for z = -half - 10, half + 10, 2 do
-			local p = (r.CFrame * CFrame.new(lane * r.Size.X, r.Size.Y / 2, z)).Position
-			local y, what = ground(p)
-			samples += 1
-			if y and prev then
-				local dy = math.abs(y - prev)
-				if what == "Terrain" and y > p.Y + 0.3 then
-					terr += 1
-					if terr % 15 == 0 then
-						print(
-							("  TERR +%.1f en %d,%d lane %.2f %s"):format(
-								y - p.Y,
-								p.X,
-								p.Z,
-								lane,
-								if math.abs(z) > half then "FUERA" else "dentro"
-							)
-						)
-					end
-				end
-				if what == "Sidewalk" then
-					side += 1
-				end
-				if dy > 1.5 then
-					big += 1
-					if #examples < 40 then
-						table.insert(
-							examples,
-							("de #%s: %s -> %s dy=%.1f en %d,%d %s"):format(
-								tostring(r:GetAttribute("Road")),
-								tostring(prevWhat),
-								tostring(what),
-								y - prev,
-								p.X,
-								p.Z,
-								if math.abs(z) > half then "FUERA" else "dentro"
-							)
-						)
-					end
-				elseif dy > 0.6 then
-					small += 1
-				end
-			end
-			prev, prevWhat = y, what
-		end
+local count, ex = {}, {}
+local function bad(kind: string, x: number, z: number, info: string)
+	count[kind] = (count[kind] or 0) + 1
+	ex[kind] = ex[kind] or {}
+	if #ex[kind] < 8 then
+		table.insert(ex[kind], ("%d,%d %s"):format(x, z, info))
 	end
-	if i % (stride * 50) == 1 then
+end
+-- comprueba un punto de la superficie: debería haber `want` a la altura y
+local function check(kind: string, x: number, y: number, z: number, want: string)
+	count[kind .. "_n"] = (count[kind .. "_n"] or 0) + 1
+	local gy, what = ground(x, y, z)
+	if what ~= want and not (want == "Sidewalk" and what == "Road") then
+		bad(kind .. "_HUECO", x, z, what .. (if gy then (" dy=%.1f"):format(gy - y) else ""))
+	elseif gy and math.abs(gy - y) > 0.5 and what == want then
+		bad(kind .. "_TORCIDO", x, z, ("dy=%.1f"):format(gy - y))
+	end
+end
+local function sample(kind: string, p: { { number } }, up: number, want: string)
+	local n = #p
+	local cx, cy, cz = 0, 0, 0
+	for _, v in p do
+		cx, cy, cz = cx + v[1] / n, cy + v[2] / n, cz + v[3] / n
+	end
+	check(kind, cx, cy + up, cz, want)
+	for _, v in p do -- cerca de cada esquina (85 % del camino): ahí salen los huecos
+		check(kind, cx + (v[1] - cx) * 0.85, cy + (v[2] - cy) * 0.85 + up, cz + (v[3] - cz) * 0.85, want)
+	end
+end
+local stride = math.max(1, #mesh.quads // 6000)
+for i = 1, #mesh.quads, stride do
+	local q = mesh.quads[i]
+	if q.kind == "road" then
+		sample("CALZADA", q.p, 0.6, "Road")
+	else
+		sample("ACERA", q.p, 1.4, "Sidewalk")
+	end
+	if i % (stride * 200) == 1 then
 		task.wait()
 	end
 end
-print("SAMPLES", samples, "BACHES(0.6-1.5)", small, "ESCALONES(>1.5)", big, "TERRENO", terr, "ACERA", side)
-for _, e in examples do
-	print("  ", e)
+for i = 1, #mesh.tris, math.max(1, #mesh.tris // 3000) do
+	local t = mesh.tris[i]
+	sample(if t.kind == "walk" then "ESQUINA" else "CRUCE", t.p, if t.kind == "walk" then 1.4 else 0.6, if t.kind == "walk" then "Sidewalk" else "Road")
+	if i % 200 == 1 then
+		task.wait()
+	end
 end
--- muros: diferencia entre la acera (o borde de la calzada) y el terreno justo fuera
-local walls, wallN = 0, 0
-local hist = {}
-for i = 1, #roads, stride do
-	local r = roads[i]
-	for _, side in { -1, 1 } do
-		local edge = (r.CFrame * CFrame.new(side * (r.Size.X / 2 + 7), r.Size.Y / 2, 0)).Position
-		local out = (r.CFrame * CFrame.new(side * (r.Size.X / 2 + 13), r.Size.Y / 2, 0)).Position
-		local y1 = ground(edge)
-		local y2 = ground(out)
-		if y1 and y2 then
-			wallN += 1
-			local d = y1 - y2
-			local b = if d > 3 then ">3" elseif d > 1.5 then "1.5-3" elseif d < -3 then "<-3" else "ok"
-			hist[b] = (hist[b] or 0) + 1
-			if math.abs(d) > 1.5 then
-				walls += 1
+-- zócalos y explanadas: escalón entre su borde y el suelo de fuera
+local nf, nfBad = 0, 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("Part") and (d.Name == "Foundation" or d.Name == "Plaza") then
+		nf += 1
+		if nf % 4 == 0 then
+			local top = d.Position.Y + d.Size.Y / 2
+			for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+				local out = (d.CFrame * CFrame.new(o[1] * (d.Size.X / 2 + 3), 0, o[2] * (d.Size.Z / 2 + 3))).Position
+				local gy, what = ground(out.X, top, out.Z)
+				if gy and top - gy > 2.5 then
+					bad("ZOCALO_ALTO", out.X, out.Z, ("%s %s +%.1f"):format(d.Name, what, top - gy))
+					break
+				end
 			end
 		end
 	end
 end
-print("MUROS", walls, "de", wallN)
-for k, v in hist do
-	print("  muro", k, v)
+-- pasos de peatones encimados: franjas blancas anchas a menos de 6 studs de otra
+local stripes = {}
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Name == "Paint" and d.Size.Z <= 1.01 and d.Size.X > 10 then
+		table.insert(stripes, d.Position)
+	end
+end
+local cellsP = {}
+for _, p in stripes do
+	local k = (p.X // 12) * 100000 + p.Z // 12
+	cellsP[k] = cellsP[k] or {}
+	table.insert(cellsP[k], p)
+end
+local overl = 0
+for _, list in cellsP do
+	if #list > 2 then
+		overl += 1
+	end
+end
+print("FRANJAS", #stripes, "CELDAS_CON_MAS_DE_2", overl)
+local keys = {}
+for k in count do
+	table.insert(keys, k)
+end
+table.sort(keys)
+for _, k in keys do
+	print(k, count[k])
+	for _, e in ex[k] or {} do
+		print("   ", e)
+	end
 end
