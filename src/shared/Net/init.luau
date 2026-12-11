@@ -13,6 +13,7 @@ local EVENT_NAMES = {
 	"CarSpawn", -- cliente -> servidor: () pide su coche al lado
 	"Ragdoll", -- servidor -> cliente: (on: boolean, impulse: Vector3?)
 	"RagdollRequest", -- cliente -> servidor: (reason: string, impulse: Vector3?) atropello o caída propia
+	"SkyDev", -- cliente -> servidor: (action: string, value: any) panel de pruebas del cielo (solo desarrolladores)
 }
 
 local Net = {}
