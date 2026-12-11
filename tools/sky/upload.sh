@@ -21,6 +21,6 @@ for f in side up down; do
 done
 # texturas del cielo actual (Realistic Sky) y sol/luna del Dynamic Lighting de Maiq_S
 mkdir -p thumbs
-T=$(curl -s "https://thumbnails.roblox.com/v1/assets?assetIds=144933338,144931530,144933262,144931564,12170457448,6196665106&size=420x420&format=Png")
+T=$(curl -s "https://thumbnails.roblox.com/v1/assets?assetIds=476778304,6196665106&size=420x420&format=Png")
 echo "$T" | jq -r '.data[]? | "\(.targetId) \(.state) \(.imageUrl)"'
 echo "$T" | jq -r '.data[]? | select(.state=="Completed") | "\(.targetId) \(.imageUrl)"' | while read -r id url; do curl -s -o "thumbs/$id.png" "$url"; done

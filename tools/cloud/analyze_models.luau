@@ -1,4 +1,5 @@
--- Prueba (código de la rama): sistema de cielo, luz, atmósfera y clima.
+-- Prueba (código de la rama): sistema de cielo, luz, atmósfera y clima (2: sol liso, lluvia).
+local _ = 2
 local ids = { __IDS__ }
 local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")

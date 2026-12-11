@@ -135,6 +135,25 @@ function SkyModel.compute(input: Inputs)
 	local tint = Scattering.toColor(Scattering.mix(WHITE, sc.sunHue, 0.06 * sunUp))
 	tint = tint:Lerp(Color3.fromRGB(232, 240, 255), (1 - day) * 0.5)
 
+	local sky: { [string]: any } = {
+		StarCount = q.stars,
+		SunAngularSize = Config.SunAngularSize,
+		MoonAngularSize = Config.MoonAngularSize,
+		CelestialBodiesShown = true,
+	}
+	if Config.SunTexture ~= "" then
+		sky.SunTextureId = Config.SunTexture
+	end
+	if Config.MoonTexture ~= "" then
+		sky.MoonTextureId = Config.MoonTexture
+	end
+	local a = Config.Assets
+	if a.SkyboxSide ~= "" then
+		sky.SkyboxBk, sky.SkyboxFt, sky.SkyboxLf, sky.SkyboxRt =
+			a.SkyboxSide, a.SkyboxSide, a.SkyboxSide, a.SkyboxSide
+		sky.SkyboxUp, sky.SkyboxDn = a.SkyboxUp, a.SkyboxDown
+	end
+
 	return {
 		Lighting = {
 			-- con el sol bajo el horizonte la luz directa es la luna: nunca más fuerte que 0.5
@@ -179,12 +198,7 @@ function SkyModel.compute(input: Inputs)
 			Intensity = k.SunRays * w.sun,
 			Spread = 0.6,
 		},
-		Sky = {
-			StarCount = q.stars,
-			SunAngularSize = Config.SunAngularSize,
-			MoonAngularSize = Config.MoonAngularSize,
-			CelestialBodiesShown = true,
-		},
+		Sky = sky,
 		Wind = wind,
 		Rain = w.rain,
 		Lightning = w.lightning,

@@ -475,16 +475,21 @@ return {
 	Qualities = Qualities,
 	QualityOrder = { "Low", "Medium", "High", "Ultra" },
 
-	-- Sol y luna. El tamaño real en el cielo es ~0.53°; con la textura de Roblox (el disco ocupa
-	-- una parte de la imagen, el resto es halo) un valor de 3-4 se ve del tamaño real.
-	SunAngularSize = 3.5,
-	MoonAngularSize = 2.5,
+	-- Sol y luna. El sol es un disco liso (textura del "Dynamic Lighting" v1.1 de Maiq_S, que
+	-- Caleb tiene en su inventario): el halo lo pone la atmósfera (Glare), que sí cambia con la hora
+	-- y la humedad. Tamaño real en el cielo: ~0.53°; se deja algo mayor para que se vea en el móvil.
+	SunTexture = "rbxassetid://6196665106",
+	SunAngularSize = 1.2,
+	-- luna: la de Roblox (luna llena con relieve). Tamaño real ~0.52°.
+	MoonTexture = "",
+	MoonAngularSize = 1.6,
 
 	-- Recursos que hay que conseguir en la tienda (vacío = desactivado):
 	Assets = {
-		-- textura de gotas de lluvia (rbxassetid://...). Sin ella la lluvia solo cambia el cielo,
-		-- y el clima automático no elige lluvia ni tormenta.
-		RainTexture = "",
+		-- textura de gotas de lluvia. Vacía = la lluvia solo cambia el cielo y el clima automático
+		-- no elige lluvia ni tormenta.
+		-- gotas del RainEffect del coche "NFSC Lambo Gallardo Kit" (8616533377), que Caleb tiene.
+		RainTexture = "rbxassetid://476778304",
 		-- fondo del cielo hecho con tools/sky/make_skybox.py (HDRI de Poly Haven, CC0): imágenes
 		-- "rbxassetid://..." de la cara lateral (las 4 son iguales), la de arriba y la de abajo.
 		-- Vacío = se queda el fondo del cielo que haya.
