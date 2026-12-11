@@ -3,6 +3,42 @@
 -- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
+do -- estructura del coche A-Chassis de la tienda (para manejarlo con el joystick)
+	local m = game:GetService("InsertService"):LoadAsset(13999609938)
+	local car = m:FindFirstChildWhichIsA("Model")
+	print("CAR", car and car.Name)
+	local counts = {}
+	for _, d in car:GetDescendants() do
+		local c = d.ClassName
+		counts[c] = (counts[c] or 0) + 1
+		if d:IsA("Constraint") or d:IsA("JointInstance") and not d:IsA("Weld") then
+			if not d:IsA("WeldConstraint") then
+				print(
+					"CON",
+					d.ClassName,
+					d:GetFullName():sub(#car.Name + 2),
+					d:IsA("HingeConstraint") and tostring((d :: any).ActuatorType) or ""
+				)
+			end
+		elseif d:IsA("ValueBase") or d:IsA("LuaSourceContainer") then
+			print("VAL", d.ClassName, d:GetFullName():sub(#car.Name + 2))
+		end
+	end
+	for c, n in counts do
+		print("CLS", c, n)
+	end
+	local tune = car:FindFirstChild("A-Chassis Tune", true)
+	if tune and tune:IsA("ModuleScript") then
+		local ok, t = pcall(require, tune)
+		if ok then
+			for k, v in t do
+				if type(v) ~= "table" and type(v) ~= "function" then
+					print("TUNE", k, tostring(v))
+				end
+			end
+		end
+	end
+end
 local MapService = require(game.ServerScriptService.Server.Services.MapService)
 MapService.build()
 print("BUILD", os.clock() - t0)
