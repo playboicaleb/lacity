@@ -1,25 +1,28 @@
--- Prueba: cómo están configuradas las variantes del pack que sí se ven en el terreno, y las nuevas.
-local _ = 10
+-- Prueba: ¿las variantes subidas como modelo traen paquete de texturas como las del pack?
+local _ = 11
 local _inv = { __IDS__ }
-local MS = game:GetService("MaterialService")
-require(game.ServerScriptService.Server.Services.LibraryService).load()
-for _, n in { "Grass 1", "Ground 1", "Sand 1", "LaCity Grass", "LaCity Leafy", "LaCity Dry" } do
-	local v = MS:FindFirstChild(n) :: any
-	if v then
-		local props = {}
-		for _, p in { "BaseMaterial", "MaterialPattern", "StudsPerTile", "CustomPhysicalProperties", "Reflectance" } do
-			local ok, val = pcall(function()
-				return v[p]
-			end)
-			table.insert(props, p .. "=" .. (if ok then tostring(val) else "?"))
+local IS = game:GetService("InsertService")
+for _, id in { 116559965555249, 99479110531330 } do
+	local ok, m = pcall(IS.LoadAsset, IS, id)
+	print("CARGA", id, ok, if ok then "" else m)
+	if ok then
+		local n = 0
+		for _, v in m:GetDescendants() do
+			if v:IsA("MaterialVariant") then
+				n += 1
+				if n > 3 and id ~= 116559965555249 then
+					break
+				end
+				local out = {}
+				for _, p in { "TexturePack", "TexturePackContent", "ColorMap", "ColorMapContent" } do
+					local ok2, val = pcall(function()
+						return (v :: any)[p]
+					end)
+					table.insert(out, p .. "=" .. tostring(if ok2 then val else ("ERR " .. tostring(val))))
+				end
+				print("VAR", id, v.Name, table.concat(out, " | "))
+			end
 		end
-		for _, p in { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap", "ColorMapContent", "TexturePack" } do
-			local ok, val = pcall(function()
-				return v[p]
-			end)
-			table.insert(props, p .. "=" .. (if ok then tostring(val) else "no"))
-		end
-		print("VAR", n, table.concat(props, " "))
 	end
 end
 print("FIN")
