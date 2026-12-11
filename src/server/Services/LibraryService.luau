@@ -17,6 +17,7 @@ export type Template = {
 	chance: number,
 	size: Vector3,
 	parts: number,
+	native: boolean?, -- se usa a su tamaño real (props que vienen dentro del juego)
 }
 
 local templates: { Template } = {}
@@ -191,6 +192,29 @@ function LibraryService.load()
 			)
 		end
 	end
+	-- Modelos que vienen dentro del juego (assets/Props.rbxm, sacados de los mapas que mandó
+	-- Caleb): cada hijo lleva su tipo en el atributo Kind.
+	local bundled = game:GetService("ServerStorage"):FindFirstChild("Props")
+	for j, model in if bundled then bundled:GetChildren() else {} do
+		local kind = model:GetAttribute("Kind")
+		if not model:IsA("Model") or type(kind) ~= "string" then
+			continue
+		end
+		local parts = sanitize(model)
+		local _, size = model:GetBoundingBox()
+		model.Parent = nil
+		table.insert(templates, {
+			model = model,
+			label = ("P.%d %s"):format(j, model.Name),
+			kind = kind,
+			area = nil,
+			chance = 0.7,
+			size = size,
+			parts = parts,
+			native = true,
+		})
+		print(("[Library] P.%d %s (%s): %d piezas"):format(j, model.Name, kind, parts))
+	end
 end
 
 -- Devuelve un clon escalado para un solar de sx x sz con altura h (o nil para usar el
@@ -249,7 +273,9 @@ function LibraryService.prop(kind: string, height: number, rng: Random): Model?
 	end
 	local t = options[rng:NextInteger(1, #options)]
 	local clone = t.model:Clone()
-	clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
+	if not t.native then
+		clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
+	end
 	return clone
 end
 
