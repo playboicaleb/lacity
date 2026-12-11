@@ -475,19 +475,16 @@ local Biomes: { [string]: Biome } = {
 		patchFloor = 0.1,
 		dryness = 0.75,
 		species = with(Weeds, { u("GrassA", 2), u("DirtLarge", 1), u("Rocks", 0.5), u("Stick", 0.5) }),
-		dry = with(
-			Weeds,
-			{
-				u("Weed3", 2),
-				u("DryFern", 0.6),
-				u("Dirt", 2),
-				u("DirtLarge", 1),
-				u("Rocks", 0.6),
-				u("Stick", 0.6),
-				u("DeadOleander", 0.08),
-				u("DeadOlive", 0.03),
-			}
-		),
+		dry = with(Weeds, {
+			u("Weed3", 2),
+			u("DryFern", 0.6),
+			u("Dirt", 2),
+			u("DirtLarge", 1),
+			u("Rocks", 0.6),
+			u("Stick", 0.6),
+			u("DeadOleander", 0.08),
+			u("DeadOlive", 0.03),
+		}),
 	},
 	-- colinas de California: hierba dorada, matorral y piedras
 	hills = {
@@ -495,10 +492,13 @@ local Biomes: { [string]: Biome } = {
 		patchScale = 60,
 		patchFloor = 0.25,
 		dryness = 0.85,
-		species = with(
-			Weeds,
-			{ u("Laurel", 0.8), u("Wildflower1", 0.4), u("Rocks", 0.6), u("Oleander", 0.15), u("Olive", 0.06) }
-		),
+		species = with(Weeds, {
+			u("Laurel", 0.8),
+			u("Wildflower1", 0.4),
+			u("Rocks", 0.6),
+			u("Oleander", 0.15),
+			u("Olive", 0.06),
+		}),
 		dry = with(Weeds, {
 			u("Weed3", 3),
 			u("DryFern", 1.2),

@@ -24,7 +24,8 @@ local Scatter = {}
 
 -- hash entero estable de un chunk
 local function hash(cx: number, cz: number, salt: number): number
-	local h = (cx * 73856093) ~ (cz * 19349663) ~ (salt * 83492791)
+	local h =
+		bit32.bxor((cx * 73856093) % 4294967296, (cz * 19349663) % 4294967296, (salt * 83492791) % 4294967296)
 	return h % 2147483647
 end
 
