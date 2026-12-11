@@ -36,6 +36,7 @@ export type Plate = { x: number, z: number, h: number, r: number, node: number, 
 
 export type Graded = {
 	segs: { [number]: { Seg } }, -- por calle (no puentes)
+	net: any, -- la red: nodos (x, z, h, maxW, plateR) y aristas (nbr)
 	bridges: { [number]: { number } }, -- calle puente -> { hA, hB }
 	plates: { Plate },
 	nodeOf: (x: number, z: number) -> number?,
@@ -519,7 +520,8 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 		maxW[id] = math.max(maxW[id], w)
 		return id
 	end
-	local function link(a: number, b: number, len: number, bridge: number)
+	-- arista: { otro nodo, largo, puente (0/1), ancho, calle }
+	local function link(a: number, b: number, len: number, bridge: number, w: number, road: number)
 		if a == b then
 			return
 		end
@@ -528,8 +530,8 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 				return
 			end
 		end
-		table.insert(nbr[a], { b, len, bridge })
-		table.insert(nbr[b], { a, len, bridge })
+		table.insert(nbr[a], { b, len, bridge, w, road })
+		table.insert(nbr[b], { a, len, bridge, w, road })
 	end
 
 	local roadNodes: { { number } } = {}
@@ -545,11 +547,11 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 			for j = 2, #ids do
 				total += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
 			end
-			link(ids[1], ids[#ids], total, 1)
+			link(ids[1], ids[#ids], total, 1, road.w, i)
 		else
 			for j = 2, #ids do
 				local len = math.sqrt((nx[ids[j]] - nx[ids[j - 1]]) ^ 2 + (nz[ids[j]] - nz[ids[j - 1]]) ^ 2)
-				link(ids[j - 1], ids[j], len, 0)
+				link(ids[j - 1], ids[j], len, 0, road.w, i)
 			end
 		end
 	end
@@ -845,6 +847,7 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 	end
 	return {
 		segs = segs,
+		net = { x = nx, z = nz, h = h, nbr = nbr, maxW = maxW, plateR = plateR },
 		bridges = bridges,
 		plates = plates,
 		plateAt = plateAt,

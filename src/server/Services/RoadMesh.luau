@@ -1,0 +1,449 @@
+--!strict
+-- Superficie continua de las calles (sin APIs de Roblox, se prueba fuera del juego).
+--
+-- En vez de poner un bloque por tramo (que deja huecos en las curvas y en los cruces), la red se
+-- recorre en "cintas": cada calle entre dos cruces es una sola cinta cuyos bordes se unen en
+-- inglete en cada curva, y cada cruce es un polígono que encaja exactamente con los extremos de
+-- todas las cintas que llegan. Dos piezas vecinas comparten sus vértices: no puede haber huecos
+-- ni escalones entre ellas.
+
+local RoadMesh = {}
+
+export type P3 = { number } -- { x, y, z }
+
+export type Seg = {
+	a: P3,
+	b: P3,
+	hwA: number, -- medio ancho de la calzada en cada extremo
+	hwB: number,
+	nA: { number }, -- vector lateral (x, z) en cada extremo, ya escalado para el inglete
+	nB: { number },
+	road: number,
+	s0: number, -- distancia desde el principio de la cinta
+	s1: number,
+	chainLen: number,
+	walk: boolean,
+}
+
+export type Arm = {
+	p: P3,
+	u: { number },
+	hw: number,
+	road: number,
+	node: number,
+	cross: boolean,
+	walk: boolean,
+}
+
+export type Mesh = {
+	quads: { { kind: string, p: { P3 } } }, -- L0, R0, R1, L1
+	tris: { { kind: string, p: { P3 } } },
+	segs: { Seg },
+	arms: { Arm },
+	junctions: { { p: P3, r: number } },
+	stats: { [string]: number },
+}
+
+function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk: { [string]: boolean }): Mesh
+	local net = graded.net
+	local nx, nz, h, nbr, plateR = net.x, net.z, net.h, net.nbr, net.plateR
+	local n = #nx
+	local roads = streets.roads
+
+	-- aristas de calle (sin puentes) de cada nodo
+	local function arms(id: number): { { number } }
+		local out = {}
+		for _, e in nbr[id] do
+			if e[3] == 0 then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	local isJunction = table.create(n, false)
+	local isCross = table.create(n, false) -- cruce con polígono (3+ calles o curva cerrada)
+	for id = 1, n do
+		local k = #arms(id)
+		isJunction[id] = k ~= 2 or plateR[id] > 0
+		isCross[id] = k >= 3 or (k == 2 and plateR[id] > 0)
+	end
+
+	-- 1. cintas: recorridos de nodo de cruce a nodo de cruce
+	type Chain = { nodes: { number }, w: { number }, road: { number } }
+	local chains: { Chain } = {}
+	local used: { [number]: boolean } = {}
+	local function ekey(a: number, b: number): number
+		return if a < b then a * 1000000 + b else b * 1000000 + a
+	end
+	local function walk(start: number, e: { number })
+		local c: Chain = { nodes = { start }, w = {}, road = {} }
+		local prev, cur, edge = start, e[1], e
+		while true do
+			used[ekey(prev, cur)] = true
+			table.insert(c.nodes, cur)
+			table.insert(c.w, edge[4])
+			table.insert(c.road, edge[5])
+			if isJunction[cur] or cur == start then
+				break
+			end
+			local nextE = nil
+			for _, f in arms(cur) do
+				if f[1] ~= prev and not used[ekey(cur, f[1])] then
+					nextE = f
+					break
+				end
+			end
+			if not nextE then
+				break
+			end
+			prev, cur, edge = cur, nextE[1], nextE
+		end
+		table.insert(chains, c)
+	end
+	for id = 1, n do
+		if isJunction[id] then
+			for _, e in arms(id) do
+				if not used[ekey(id, e[1])] then
+					walk(id, e)
+				end
+			end
+		end
+	end
+	for id = 1, n do -- anillos sin cruces
+		for _, e in arms(id) do
+			if not used[ekey(id, e[1])] then
+				walk(id, e)
+			end
+		end
+	end
+
+	-- 2. distancia de corte de cada brazo en su cruce (que los brazos no se pisen)
+	-- brazo = (nodo de cruce, cinta, extremo)
+	type ArmInfo = { chain: Chain, atStart: boolean, u: { number }, hw: number, d: number }
+	local armsAt: { [number]: { ArmInfo } } = {}
+	for _, c in chains do
+		for _, atStart in { true, false } do
+			local j = if atStart then 1 else #c.nodes
+			local node = c.nodes[j]
+			if isCross[node] then
+				local other = c.nodes[if atStart then 2 else #c.nodes - 1]
+				local ux, uz = nx[other] - nx[node], nz[other] - nz[node]
+				local len = math.sqrt(ux * ux + uz * uz)
+				if len > 0 then
+					armsAt[node] = armsAt[node] or {}
+					table.insert(armsAt[node], {
+						chain = c,
+						atStart = atStart,
+						u = { ux / len, uz / len },
+						hw = (if atStart then c.w[1] else c.w[#c.w]) / 2,
+						d = 0,
+					})
+				end
+			end
+		end
+	end
+	for _, list in armsAt do
+		local maxHw = 0
+		for _, a in list do
+			maxHw = math.max(maxHw, a.hw)
+		end
+		for _, a in list do
+			local d = maxHw + 3
+			for _, b in list do
+				if a ~= b then
+					local cos = math.clamp(a.u[1] * b.u[1] + a.u[2] * b.u[2], -1, 1)
+					local sin = math.sqrt(1 - cos * cos)
+					if sin > 0.05 then
+						-- donde el borde de b corta el de a, medido sobre a
+						d = math.max(d, b.hw / sin + a.hw * math.abs(cos) / sin + 2)
+					end
+				end
+			end
+			a.d = math.min(d, maxHw * 4 + 10)
+		end
+	end
+	local cutOf: { [Chain]: { number } } = {}
+	for _, list in armsAt do
+		for _, a in list do
+			local cut = cutOf[a.chain] or { 0, 0 }
+			cutOf[a.chain] = cut
+			cut[if a.atStart then 1 else 2] = a.d
+		end
+	end
+
+	-- 3. geometría de cada cinta
+	local mesh: Mesh = { quads = {}, tris = {}, segs = {}, arms = {}, junctions = {}, stats = {} }
+	-- punto a distancia s de una polilínea {x, z}: devuelve x, z, índice del tramo
+	local cutPoints: { [number]: { { any } } } = {} -- nodo de cruce -> puntos del polígono
+	local skipped = 0
+	for _, c in chains do
+		local cut = cutOf[c] or { 0, 0 }
+		local pts = {}
+		local cum = { 0 }
+		for j, id in c.nodes do
+			pts[j] = { nx[id], nz[id], h[id] }
+			if j > 1 then
+				cum[j] = cum[j - 1]
+					+ math.sqrt((pts[j][1] - pts[j - 1][1]) ^ 2 + (pts[j][2] - pts[j - 1][2]) ^ 2)
+			end
+		end
+		local total = cum[#cum]
+		local s0, s1 = cut[1], total - cut[2]
+		local hStart, hEnd = h[c.nodes[1]], h[c.nodes[#c.nodes]]
+		if s1 - s0 < 0.5 then
+			-- la cinta cabe entera dentro de sus cruces: los polígonos se tocan sin ella
+			skipped += 1
+			local mid = (s0 + s1) / 2
+			s0, s1 = mid, mid
+		end
+		-- vértices de la cinta: corte inicial, nodos intermedios, corte final
+		local verts = {} -- { x, z, y, hw }
+		local function at(s: number, y: number?): { number }
+			for j = 2, #pts do
+				if s <= cum[j] or j == #pts then
+					local seg = cum[j] - cum[j - 1]
+					local t = if seg > 0 then math.clamp((s - cum[j - 1]) / seg, 0, 1) else 0
+					local x = pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t
+					local z = pts[j - 1][2] + (pts[j][2] - pts[j - 1][2]) * t
+					local yy = y or (pts[j - 1][3] + (pts[j][3] - pts[j - 1][3]) * t)
+					return { x, z, yy, c.w[j - 1] / 2, j - 1 }
+				end
+			end
+			return { pts[1][1], pts[1][2], pts[1][3], c.w[1] / 2, 1 }
+		end
+		table.insert(verts, at(s0, if cut[1] > 0 then hStart else nil))
+		for j = 2, #pts - 1 do
+			if cum[j] > s0 + 0.5 and cum[j] < s1 - 0.5 then
+				table.insert(verts, { pts[j][1], pts[j][2], pts[j][3], (c.w[j - 1] + c.w[j]) / 4, j })
+			end
+		end
+		if s1 > s0 then
+			table.insert(verts, at(s1, if cut[2] > 0 then hEnd else nil))
+		end
+		-- vector lateral con inglete en cada vértice
+		local nrm = {}
+		for k, v in verts do
+			local px, pz, qx, qz
+			if k > 1 then
+				px, pz = v[1] - verts[k - 1][1], v[2] - verts[k - 1][2]
+			end
+			if k < #verts then
+				qx, qz = verts[k + 1][1] - v[1], verts[k + 1][2] - v[2]
+			end
+			px, pz = px or qx, pz or qz
+			qx, qz = qx or px, qz or pz
+			if not px then
+				-- cinta de un solo punto: dirección del tramo de la polilínea
+				local j = math.clamp(v[5], 1, #pts - 1)
+				px, pz = pts[j + 1][1] - pts[j][1], pts[j + 1][2] - pts[j][2]
+				qx, qz = px, pz
+			end
+			local lp = math.max(1e-6, math.sqrt(px * px + pz * pz))
+			local lq = math.max(1e-6, math.sqrt(qx * qx + qz * qz))
+			local ax, az = -pz / lp, px / lp
+			local bx, bz = -qz / lq, qx / lq
+			local mx, mz = ax + bx, az + bz
+			local lm = math.sqrt(mx * mx + mz * mz)
+			if lm < 1e-3 then
+				mx, mz = ax, az
+			else
+				mx, mz = mx / lm, mz / lm
+			end
+			local scale = 1 / math.max(0.5, mx * ax + mz * az)
+			nrm[k] = { mx * scale, mz * scale, px / lp, pz / lp }
+		end
+		local walkable = true
+		for _, r in c.road do
+			if noSidewalk[roads[r].k] then
+				walkable = false
+			end
+		end
+		-- puntos de corte para los polígonos de los cruces
+		for e = 1, 2 do
+			local node = if e == 1 then c.nodes[1] else c.nodes[#c.nodes]
+			if isCross[node] and #verts > 0 then
+				local v = if e == 1 then verts[1] else verts[#verts]
+				local m = if e == 1 then nrm[1] else nrm[#verts]
+				local L = { v[1] + m[1] * v[4], v[3], v[2] + m[2] * v[4] }
+				local R = { v[1] - m[1] * v[4], v[3], v[2] - m[2] * v[4] }
+				cutPoints[node] = cutPoints[node] or {}
+				table.insert(cutPoints[node], { L })
+				table.insert(cutPoints[node], { R })
+				local sign = if e == 1 then 1 else -1
+				table.insert(mesh.arms, {
+					p = { v[1], v[3], v[2] },
+					u = { m[3] * sign, m[4] * sign }, -- hacia fuera del cruce
+					hw = v[4],
+					road = c.road[if e == 1 then 1 else #c.road],
+					node = node,
+					cross = #arms(node) >= 3,
+					walk = walkable,
+				})
+			end
+		end
+		local run = 0
+		local first = #mesh.segs + 1
+		for k = 2, #verts do
+			local a, b = verts[k - 1], verts[k]
+			local na, nb = nrm[k - 1], nrm[k]
+			local L0 = { a[1] + na[1] * a[4], a[3], a[2] + na[2] * a[4] }
+			local R0 = { a[1] - na[1] * a[4], a[3], a[2] - na[2] * a[4] }
+			local L1 = { b[1] + nb[1] * b[4], b[3], b[2] + nb[2] * b[4] }
+			local R1 = { b[1] - nb[1] * b[4], b[3], b[2] - nb[2] * b[4] }
+			table.insert(mesh.quads, { kind = "road", p = { L0, R0, R1, L1 } })
+			if walkable then
+				for _, side in { 1, -1 } do
+					local function off(v: { number }, m: { number }, d: number): P3
+						return { v[1] + side * m[1] * d, v[3], v[2] + side * m[2] * d }
+					end
+					table.insert(mesh.quads, {
+						kind = "walk",
+						p = {
+							off(a, na, a[4] + sidewalk),
+							off(a, na, a[4]),
+							off(b, nb, b[4]),
+							off(b, nb, b[4] + sidewalk),
+						},
+					})
+				end
+			end
+			local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+			table.insert(mesh.segs, {
+				a = { a[1], a[3], a[2] },
+				b = { b[1], b[3], b[2] },
+				hwA = a[4],
+				hwB = b[4],
+				nA = { na[1], na[2] },
+				nB = { nb[1], nb[2] },
+				road = c.road[math.clamp(b[5], 1, #c.road)],
+				s0 = run,
+				s1 = run + len,
+				chainLen = 0,
+				walk = walkable,
+			})
+			run += len
+		end
+		for k = first, #mesh.segs do
+			mesh.segs[k].chainLen = run
+		end
+	end
+
+	-- 4. polígono de cada cruce: abanico desde el centro, puntos ordenados por ángulo
+	local polys = 0
+	for node, list in cutPoints do
+		if #list < 4 then
+			continue
+		end
+		local cx, cz, y = nx[node], nz[node], h[node]
+		local pts = {}
+		local r = 0
+		for _, item in list do
+			local p = item[1]
+			table.insert(pts, { math.atan2(p[3] - cz, p[1] - cx), p })
+			r = math.max(r, math.sqrt((p[1] - cx) ^ 2 + (p[3] - cz) ^ 2))
+		end
+		table.sort(pts, function(a, b)
+			return a[1] < b[1]
+		end)
+		local center = { cx, y, cz }
+		for k = 1, #pts do
+			local p, q = pts[k][2], pts[k % #pts + 1][2]
+			if (p[1] - q[1]) ^ 2 + (p[3] - q[3]) ^ 2 > 0.01 then
+				table.insert(mesh.tris, { kind = "road", p = { center, p, q } })
+			end
+		end
+		table.insert(mesh.junctions, { p = center, r = r })
+		polys += 1
+	end
+	mesh.stats =
+		{ chains = #chains, quads = #mesh.quads, tris = #mesh.tris, cruces = polys, cortas = skipped }
+	return mesh
+end
+
+-- Aplana la rejilla del relieve bajo la superficie: 1.5 studs por debajo del asfalto bajo la
+-- calzada, las aceras y un margen; se funde con el relieve en SHOULDER. No toca el mar.
+function RoadMesh.flatten(grid: any, mesh: Mesh, sidewalk: number): number
+	local SHOULDER = 40
+	local nxg, cell = grid.nx, grid.cell
+	local orig = table.clone(grid.heights)
+	local weight: { [number]: number } = {}
+	local target: { [number]: number } = {}
+	local function stamp(i: number, k: number, w: number, y: number)
+		local idx = k * nxg + i + 1
+		if orig[idx] < -0.5 then
+			return
+		end
+		if w > (weight[idx] or 0) then
+			weight[idx] = w
+			target[idx] = y
+		elseif w == 1 and weight[idx] == 1 then
+			target[idx] = math.min(target[idx], y)
+		end
+	end
+	local function area(
+		x0: number,
+		z0: number,
+		x1: number,
+		z1: number,
+		fn: (number, number, number, number) -> ()
+	)
+		local i0 = math.max(0, math.floor((x0 - grid.originX) / cell))
+		local i1 = math.min(nxg - 1, math.ceil((x1 - grid.originX) / cell))
+		local k0 = math.max(0, math.floor((z0 - grid.originZ) / cell))
+		local k1 = math.min(grid.nz - 1, math.ceil((z1 - grid.originZ) / cell))
+		for k = k0, k1 do
+			for i = i0, i1 do
+				fn(i, k, grid.originX + i * cell, grid.originZ + k * cell)
+			end
+		end
+	end
+	local function weightFor(d: number, core: number): number
+		if d <= core then
+			return 1
+		end
+		local t = (d - core) / SHOULDER
+		if t >= 1 then
+			return 0
+		end
+		return 1 - t * t * (3 - 2 * t)
+	end
+	for _, s in mesh.segs do
+		local core = math.max(s.hwA, s.hwB) + sidewalk + cell * 0.75
+		local reach = core + SHOULDER
+		local ax, ay, az, bx, by, bz = s.a[1], s.a[2], s.a[3], s.b[1], s.b[2], s.b[3]
+		local dx, dz = bx - ax, bz - az
+		local len2 = dx * dx + dz * dz
+		area(
+			math.min(ax, bx) - reach,
+			math.min(az, bz) - reach,
+			math.max(ax, bx) + reach,
+			math.max(az, bz) + reach,
+			function(i, k, x, z)
+				local t = if len2 > 0 then math.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) else 0
+				local d = math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2)
+				local wgt = weightFor(d, core)
+				if wgt > 0 then
+					stamp(i, k, wgt, ay + (by - ay) * t - 1.5)
+				end
+			end
+		)
+	end
+	for _, j in mesh.junctions do
+		local core = j.r + sidewalk + cell * 0.75
+		local reach = core + SHOULDER
+		area(j.p[1] - reach, j.p[3] - reach, j.p[1] + reach, j.p[3] + reach, function(i, k, x, z)
+			local wgt = weightFor(math.sqrt((x - j.p[1]) ^ 2 + (z - j.p[3]) ^ 2), core)
+			if wgt > 0 then
+				stamp(i, k, wgt, j.p[2] - 1.5)
+			end
+		end)
+	end
+	local changed = 0
+	for idx, wgt in weight do
+		grid.heights[idx] = orig[idx] + (target[idx] - orig[idx]) * wgt
+		changed += 1
+	end
+	return changed
+end
+
+return RoadMesh
