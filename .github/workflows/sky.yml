@@ -11,14 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q numpy opencv-python-headless
-      - name: Hoja de contacto de Poly Haven Pure Skies
+      - name: Fondo del cielo desde un HDRI de Poly Haven
         working-directory: tools/sky
-        run: python3 survey.py
-      - name: Probar subida de imágenes
+        run: python3 make_skybox.py kloofendal_43d_clear_puresky
+      - name: Subir a Roblox
         working-directory: tools/sky
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: bash upload_test.sh
+        run: bash upload.sh
       # resultados en una rama aparte para leerlos
       - name: Guardar resultados
         working-directory: tools/sky

@@ -485,6 +485,12 @@ return {
 		-- textura de gotas de lluvia (rbxassetid://...). Sin ella la lluvia solo cambia el cielo,
 		-- y el clima automático no elige lluvia ni tormenta.
 		RainTexture = "",
+		-- fondo del cielo hecho con tools/sky/make_skybox.py (HDRI de Poly Haven, CC0): imágenes
+		-- "rbxassetid://..." de la cara lateral (las 4 son iguales), la de arriba y la de abajo.
+		-- Vacío = se queda el fondo del cielo que haya.
+		SkyboxSide = "",
+		SkyboxUp = "",
+		SkyboxDown = "",
 	},
 
 	-- Rotación lenta del fondo del cielo en grados por minuto real (deriva de nubes altas

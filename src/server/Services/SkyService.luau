@@ -153,8 +153,14 @@ function SkyService.start()
 	if not workspace.Terrain:FindFirstChildOfClass("Clouds") then
 		Instance.new("Clouds").Parent = workspace.Terrain
 	end
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.Parent = Lighting
+	local a = Config.Assets
+	if a.SkyboxSide ~= "" then
+		sky.SkyboxBk, sky.SkyboxFt, sky.SkyboxLf, sky.SkyboxRt =
+			a.SkyboxSide, a.SkyboxSide, a.SkyboxSide, a.SkyboxSide
+		sky.SkyboxUp = a.SkyboxUp
+		sky.SkyboxDn = a.SkyboxDown
 	end
 
 	Players.PlayerAdded:Connect(function(p)
