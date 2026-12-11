@@ -479,7 +479,7 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 		kept = nextList
 	end
-	-- 2. islas: solo se queda la red conectada más grande
+	-- 2. islas: grupos de calles conectadas entre sí
 	local nb = neighbours(kept)
 	local parent = {}
 	for i = 1, #kept do
@@ -498,6 +498,7 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 	end
 	-- se quitan las islas pequeñas; una calle larga suelta (como la de la costa norte) se queda
+	-- se quitan las islas pequeñas; una calle larga suelta se queda
 	local size = {}
 	for i, r in kept do
 		local p = r.p
@@ -705,7 +706,7 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 		kept = nextList
 	end
-	-- 2. islas: solo se queda la red conectada más grande
+	-- 2. islas: grupos de calles conectadas entre sí
 	local nb = neighbours(kept)
 	local parent = {}
 	for i = 1, #kept do
