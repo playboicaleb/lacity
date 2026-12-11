@@ -36,7 +36,10 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 3. Asfalto gastado: faltan decals de grietas/suciedad (Caleb tiene que descargar un pack).
 4. Edificios en las parcelas (de la tienda; más adelante un builder contratado).
 5. Lluvia: falta una partícula de gotas de la tienda (Caleb tiene que descargarla).
-6. Plan de mejora de calles (en pausa por decisión de Caleb).
+6. Arreglar los errores que quedan en las calles (Caleb, 2026-12-11; ver "Errores conocidos").
+   Pedirle capturas concretas antes de empezar.
+6b. Cambiar el sicomoro (`Sycamore` en `Config/Vegetation`, pack Mediterranean): a Caleb no le
+   gusta (tronco moteado, hojas planas). Buscar otro árbol en la tienda y que él lo descargue.
 7. Caleb: añadir colaboradores en Roblox y GitHub.
 
 ## Errores conocidos
@@ -44,5 +47,7 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
   atraviesa la calzada y da con el césped de debajo). Caleb: "por ahora déjalo así".
 - Calles: Caleb aún ve errores visuales (la medición automática casi no encuentra saltos;
   pedirle capturas concretas antes de tocar nada). ~2.9 % de puntos de cruce sin asfalto medido.
+  En una captura del 2026-12-11 se ven: líneas de paso de peatones/stop que se salen de la calzada
+  hacia el césped, losas de acera que acaban de golpe y bordillos con escalón en las esquinas.
 - Ruedas de los coches de la tienda no giran (van soldadas al coche arcade).
 - Toda MaterialVariant nueva para el TERRENO sale blanca si no pasa por Studio (ver terreno-vegetacion).
