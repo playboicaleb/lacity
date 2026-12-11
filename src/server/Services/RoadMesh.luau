@@ -365,20 +365,17 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			end
 			local pa = { -a.u[2], a.u[1] } -- lado izquierdo de a (hacia b)
 			local pb = { b.u[2], -b.u[1] } -- lado derecho de b (hacia a)
-			local walk = a.walk and b.walk
+			local bothWalk = a.walk and b.walk
 			if gap <= math.rad(185) then
 				-- esquina interior: un triángulo de asfalto y un trozo de acera que une las dos aceras
 				table.insert(mesh.tris, { kind = "road", p = { center, m[2], nextM[1] } })
-				if walk and #list >= 2 then
-					table.insert(mesh.quads, {
-						kind = "corner",
-						p = {
-							m[2],
-							{ m[2][1] + pa[1] * sidewalk, y, m[2][3] + pa[2] * sidewalk },
-							{ nextM[1][1] + pb[1] * sidewalk, y, nextM[1][3] + pb[2] * sidewalk },
-							nextM[1],
-						},
-					})
+				local B = { m[2][1] + pa[1] * sidewalk, y, m[2][3] + pa[2] * sidewalk }
+				local C = { nextM[1][1] + pb[1] * sidewalk, y, nextM[1][3] + pb[2] * sidewalk }
+				-- en cruces muy cerrados las dos aceras ya se tocan: no se añade una esquina cruzada
+				local open = (C[1] - B[1]) * (nextM[1][1] - m[2][1]) + (C[3] - B[3]) * (nextM[1][3] - m[2][3])
+					> 0
+				if bothWalk and open then
+					table.insert(mesh.quads, { kind = "corner", p = { m[2], B, C, nextM[1] } })
 				end
 			else
 				-- lado de fuera de una curva o de un cruce en Y: el asfalto da la vuelta en arco
@@ -397,7 +394,7 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 				for i = 2, #path do
 					local p0, p1 = path[i - 1], path[i]
 					table.insert(mesh.tris, { kind = "road", p = { center, p0[1], p1[1] } })
-					if walk then
+					if bothWalk then
 						local o0 = { p0[1][1] + p0[2][1] * sidewalk, y, p0[1][3] + p0[2][2] * sidewalk }
 						local o1 = { p1[1][1] + p1[2][1] * sidewalk, y, p1[1][3] + p1[2][2] * sidewalk }
 						table.insert(mesh.quads, { kind = "corner", p = { o0, p0[1], p1[1], o1 } })
@@ -425,6 +422,17 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			end
 			ux, uz = ux / len, uz / len
 			local hw = (if e == 1 then c.w[1] else c.w[#c.w]) / 2
+			-- un ramal tan corto que queda dentro del cruce del otro extremo no lleva remate
+			local total = 0
+			for j = 2, #c.nodes do
+				total += math.sqrt(
+					(nx[c.nodes[j]] - nx[c.nodes[j - 1]]) ^ 2 + (nz[c.nodes[j]] - nz[c.nodes[j - 1]]) ^ 2
+				)
+			end
+			local cut = cutOf[c] or { 0, 0 }
+			if total - cut[if e == 1 then 2 else 1] < hw + sidewalk + 2 then
+				continue
+			end
 			local y = h[node]
 			local center = { nx[node], y, nz[node] }
 			local walkable = true
@@ -446,7 +454,10 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 						local o0 =
 							{ prev[1][1] + prev[2][1] * sidewalk, y, prev[1][3] + prev[2][2] * sidewalk }
 						local o1 = { pt[1] + dir[1] * sidewalk, y, pt[3] + dir[2] * sidewalk }
-						table.insert(mesh.quads, { kind = "corner", p = { o0, prev[1], pt, o1 } })
+						table.insert(
+							mesh.quads,
+							{ kind = "corner", road = c.road[1], p = { o0, prev[1], pt, o1 } }
+						)
 					end
 				end
 				prev = { pt, dir }
