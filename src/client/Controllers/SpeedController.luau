@@ -1,14 +1,12 @@
 --!strict
--- Velocímetro simple (km/h) cuando vas en cualquier coche, y oculta los relojes del A-Chassis.
+-- Oculta los relojes del A-Chassis: en coche solo se ve el minimapa (MinimapController).
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 
 local SpeedController = {}
 
-local STUDS_PER_METER = 2.9
 local HIDE = { "gauge", "speedo", "tach", "boost", "rpm", "gear", "psi" }
 
 local function shouldHide(gui: GuiObject): boolean
@@ -40,44 +38,12 @@ function SpeedController.start()
 	end
 	-- para ajustar: lista en /console (Client) las interfaces que aparecen
 	playerGui.ChildAdded:Connect(function(child)
-		if child:IsA("ScreenGui") and child.Name ~= "Hud" and child.Name ~= "Speed" then
+		if child:IsA("ScreenGui") and child.Name ~= "Hud" and child.Name ~= "Minimap" then
 			local names = {}
 			for _, c in child:GetChildren() do
 				table.insert(names, c.Name)
 			end
 			print(("[Speed] Interfaz '%s': %s"):format(child.Name, table.concat(names, ", ")))
-		end
-	end)
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Speed"
-	gui.ResetOnSpawn = false
-	gui.Parent = playerGui
-	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -16)
-	label.Size = UDim2.fromOffset(180, 44)
-	label.BackgroundTransparency = 0.35
-	label.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 28
-	label.Visible = false
-	label.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = label
-
-	RunService.RenderStepped:Connect(function()
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local seat = humanoid and humanoid.SeatPart
-		if seat and seat:IsA("VehicleSeat") then
-			local kmh = seat.AssemblyLinearVelocity.Magnitude / STUDS_PER_METER * 3.6
-			label.Text = ("%d km/h"):format(math.floor(kmh + 0.5))
-			label.Visible = true
-		else
-			label.Visible = false
 		end
 	end)
 end

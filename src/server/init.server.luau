@@ -9,7 +9,8 @@ local order = {
 	"EconomyService",
 	"JobService",
 	"VehicleService",
-	"RagdollService",
+	"AdminService",
+	"MinimapService",
 	"DayCycleService",
 }
 

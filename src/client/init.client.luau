@@ -4,7 +4,7 @@
 local Controllers = script.Controllers
 
 for _, name in
-	{ "HudController", "VehicleController", "SpeedController", "RagdollController", "LightingController" }
+	{ "HudController", "MinimapController", "VehicleController", "SpeedController", "LightingController" }
 do
 	local controller = require(Controllers:FindFirstChild(name) :: ModuleScript) :: any
 	controller.start()

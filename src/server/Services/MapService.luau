@@ -541,15 +541,14 @@ end
 
 -- Edificios especiales de la tienda (banco, joyería...): cada uno busca, cerca de su barrio,
 -- un sitio llano sin calles encima; los edificios del mapa que caen ahí no se construyen.
-local SPECIALS = {
-	{ kind = "special:bank", poi = "centro" },
-	{ kind = "special:jewelry", poi = "centro" },
-	{ kind = "special:gas", poi = "paseo" },
-	{ kind = "special:dealer", poi = "marina" },
-	{ kind = "special:police", poi = "centro" },
-	{ kind = "special:mansion", poi = "mirador" },
-	{ kind = "special:mansion", poi = "mirador" },
-	{ kind = "special:mansion", poi = "mirador" },
+-- Por ahora no se pone ninguno (Caleb, 2026-12-11): para volver, descomenta las líneas.
+local SPECIALS: { { kind: string, poi: string } } = {
+	-- { kind = "special:bank", poi = "centro" },
+	-- { kind = "special:jewelry", poi = "centro" },
+	-- { kind = "special:gas", poi = "paseo" },
+	-- { kind = "special:dealer", poi = "marina" },
+	-- { kind = "special:police", poi = "centro" },
+	-- { kind = "special:mansion", poi = "mirador" },
 }
 
 type Site = { kind: string, pos: Vector3, radius: number, yaw: number }

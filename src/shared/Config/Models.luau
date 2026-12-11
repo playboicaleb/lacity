@@ -58,14 +58,14 @@ local Models: { Entry } = {
 	{ id = 10969289501, kind = "lifeguard", whole = true },
 	{ id = 5008213023, kind = "umbrella", whole = true },
 	{ id = 733589460, kind = "umbrella", whole = true },
-	-- Edificios especiales (uno de cada, junto a su barrio)
-	{ id = 17559322538, kind = "special:bank", whole = true },
-	{ id = 6741042683, kind = "special:jewelry", whole = true },
-	{ id = 18909128992, kind = "special:gas", whole = true },
-	{ id = 98144700747458, kind = "special:dealer", whole = true },
-	{ id = 13441086000, kind = "special:police", whole = true },
+	-- Edificios especiales: quitados por ahora (Caleb, 2026-12-11)
+	-- { id = 17559322538, kind = "special:bank", whole = true },
+	-- { id = 6741042683, kind = "special:jewelry", whole = true },
+	-- { id = 18909128992, kind = "special:gas", whole = true },
+	-- { id = 98144700747458, kind = "special:dealer", whole = true },
+	-- { id = 13441086000, kind = "special:police", whole = true },
 	-- Mansión para las colinas (propiedad cara)
-	{ id = 93115987040579, kind = "special:mansion", whole = true },
+	-- { id = 93115987040579, kind = "special:mansion", whole = true },
 	-- Árboles de calle (1-2 mallas) y segunda palmera
 	{ id = 6020696518, kind = "tree", whole = true },
 	{ id = 16050465137, kind = "tree", whole = true },

@@ -4,7 +4,8 @@
 
 local Economy = {
 	CurrencyName = "$", -- nombre provisional: elígelo tú
-	StartingMoney = 500,
+	StartingMoney = 500, -- efectivo al empezar
+	StartingBank = 0, -- dinero en el banco al empezar
 	MaxMoney = 1_000_000_000,
 
 	Jobs = {

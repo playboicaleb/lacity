@@ -11,8 +11,7 @@ local EVENT_NAMES = {
 	"JobUpdate", -- servidor -> cliente: (state: { active: boolean, target: Vector3?, reward: number? })
 	"Notify", -- servidor -> cliente: (message: string)
 	"CarSpawn", -- cliente -> servidor: () pide su coche al lado
-	"Ragdoll", -- servidor -> cliente: (on: boolean, impulse: Vector3?)
-	"RagdollRequest", -- cliente -> servidor: (reason: string, impulse: Vector3?) atropello o caída propia
+	"AdminAction", -- cliente -> servidor: (action: string) solo admins; el servidor lo comprueba
 }
 
 local Net = {}

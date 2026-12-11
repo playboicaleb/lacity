@@ -10,14 +10,15 @@ local RunService = game:GetService("RunService")
 local Economy = require(game:GetService("ReplicatedStorage").Shared.Config.Economy)
 
 local STORE_NAME = "PlayerData_v1"
-local SCHEMA_VERSION = 1
+local SCHEMA_VERSION = 2
 local AUTOSAVE_SECONDS = 60
 local LOCK_STALE_SECONDS = 600 -- un bloqueo sin renovar en 10 min se considera abandonado
 local LOAD_ATTEMPTS = 5
 
 export type PlayerData = {
 	version: number,
-	money: number,
+	money: number, -- efectivo
+	bank: number, -- dinero en el banco
 	ownedVehicles: { string },
 }
 
@@ -30,6 +31,7 @@ local function defaultData(): PlayerData
 	return {
 		version = SCHEMA_VERSION,
 		money = Economy.StartingMoney,
+		bank = Economy.StartingBank,
 		ownedVehicles = {},
 	}
 end
@@ -40,7 +42,10 @@ local function migrate(data: any): PlayerData
 		return defaultData()
 	end
 	data.version = data.version or 1
-	-- if data.version < 2 then data.newField = ...; data.version = 2 end
+	if data.version < 2 then
+		data.bank = Economy.StartingBank
+		data.version = 2
+	end
 	return data
 end
 
