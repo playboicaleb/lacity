@@ -7,7 +7,7 @@
 --   6432306802   Roblox Forest Pack: piedras pequeñas, palitos, flores silvestres, helechos secos
 --   10524735828  Ultimate Nature Pack (modelos de Poly Haven, uso comercial permitido): helechos
 --   13536410655  PBR Foliage and Nature Pack: arbustos y rocas de granito
---   95016802576171 Mediterranean Nature Assets: sicomoro, adelfa, olivo, higuera, ciprés
+--   95016802576171 Mediterranean Nature Assets: adelfa, olivo, higuera, ciprés
 
 export type Species = {
 	pack: number,
@@ -352,16 +352,6 @@ local Species: { [string]: Species } = {
 		near = false,
 		shadow = true,
 	},
-	Sycamore = {
-		pack = MEDITERRANEAN,
-		name = "Sycamore1",
-		minScale = 0.6,
-		maxScale = 0.85,
-		maxTilt = 1,
-		near = false,
-		wind = 0.05,
-		shadow = true,
-	},
 	-- monte seco, piedras y palitos (Forest Pack)
 	DryFern = {
 		pack = FOREST,
@@ -452,7 +442,7 @@ local Biomes: { [string]: Biome } = {
 			u("Rock", 0.1),
 			u("Oleander", 0.04),
 			u("Olive", 0.015),
-			u("Sycamore", 0.008),
+			u("Fig", 0.008),
 		},
 		dry = with(Weeds, { u("GrassB", 3), u("Dirt", 2), u("Clover", 1) }),
 	},
