@@ -1526,7 +1526,8 @@ end
 local function terrainLook()
 	local terrain = workspace.Terrain
 	pcall(function()
-		terrain.Decoration = true
+		-- pasto nativo apagado por ahora (Config/Vegetation: GRASS)
+		terrain.Decoration = require(game:GetService("ReplicatedStorage").Shared.Config.Vegetation).Grass
 	end)
 	terrain.WaterReflectance = 1
 	terrain.WaterTransparency = 0.7

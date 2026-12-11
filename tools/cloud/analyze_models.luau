@@ -1,14 +1,21 @@
--- Prueba: los materiales LaCity (modelo guardado desde Studio) sustituyen al césped y la tierra
+-- Prueba: sin hierba (matas, maleza, trébol, interactiva y pasto nativo)
 local _inv = { __IDS__ }
+local RS = game:GetService("ReplicatedStorage")
+local Config = require(RS.Shared.Config.Vegetation)
 local SSS = game.ServerScriptService.Server.Services
 require(SSS.LibraryService).load()
-local MS = game:GetService("MaterialService")
-for _, m in { "Grass", "LeafyGrass", "Ground", "Sand" } do
-	print("OVERRIDE", m, MS:GetBaseMaterialOverride((Enum.Material :: any)[m]))
-end
-for _, d in MS:GetChildren() do
-	if d.Name:sub(1, 6) == "LaCity" then
-		print("MV", d.Name, d.BaseMaterial)
+require(SSS.MapService).build()
+print("DECORATION", workspace.Terrain.Decoration, "GRASS", Config.Grass)
+for name, b in Config.Biomes do
+	local s = {}
+	for _, e in b.species do
+		table.insert(s, e.species)
 	end
+	print("BIOME", name, table.concat(s, ","))
 end
+for q, v in Config.Qualities do
+	print("Q", q, v.interaction)
+end
+local Scatter = require(RS.Shared.Vegetation.Scatter)
+print("SCATTER ok", Scatter ~= nil)
 print("FIN")
