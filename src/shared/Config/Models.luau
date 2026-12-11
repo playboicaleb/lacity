@@ -31,21 +31,26 @@ local Models: { Entry } = {
 		kind = "materials",
 		overrides = {
 			Asphalt = "Asphalt 1",
-			-- césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud
-			-- (MaterialVariant "LaCity ..." en default.project.json). La arena de Poly Haven es oscura
-			-- (mojada): para la playa de Santa Mónica queda mejor "Sand 1" de este pack.
-			Grass = "LaCity Grass",
-			LeafyGrass = "LaCity Leafy",
 			Sand = "Sand 1",
 			Pavement = "Pavement 1",
 			Brick = "Brick 1",
-			Ground = "LaCity Dry",
+			Ground = "Ground 1",
 			Mud = "Mud 1",
 			Pebble = "Gravel 1",
 			Cobblestone = "Cobblestone 1",
 			WoodPlanks = "Wood 4",
 			Slate = "Slate 1",
 		},
+	},
+	-- Césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud.
+	-- Van en un modelo subido (tools/terrain/variants.project.json) y no en el archivo del juego:
+	-- el terreno solo dibuja variantes procesadas como las de un modelo publicado (en el archivo
+	-- construido con Rojo salían en blanco en el terreno). Va después del pack: estas mandan.
+	-- La arena sigue siendo "Sand 1" del pack: las de Poly Haven son oscuras (arena mojada).
+	{
+		id = 116559965555249,
+		kind = "materials",
+		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
 	-- 11 edificios completos con mallas y texturas PBR (City building kit)
 	{ id = 15823512019, kind = "shop,midrise,tower", path = "Folder", chance = 1 },
