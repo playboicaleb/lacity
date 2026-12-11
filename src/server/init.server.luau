@@ -11,6 +11,7 @@ local order = {
 	"VehicleService",
 	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
 	"SkyService", -- hora, clima y panel de pruebas del cielo
+	"VegetationService", -- plantillas de vegetación (la vegetación se genera en cada cliente)
 }
 
 require(game:GetService("ReplicatedStorage").Shared.Net) -- crea los RemoteEvents antes que nada

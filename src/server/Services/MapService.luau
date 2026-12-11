@@ -888,7 +888,9 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 			Size = Vector3.new(sx, high - bottom + 0.6, sz),
 			CFrame = base * CFrame.new(0, -(high - bottom) / 2 + 0.3, 0),
 			-- las casas tienen jardín; el resto, acera
-			Color = if kind == "house" then Color3.fromRGB(96, 128, 62) else Color3.fromRGB(175, 172, 165),
+			Color = if kind == "house"
+				then workspace.Terrain:GetMaterialColor(Enum.Material.Grass)
+				else Color3.fromRGB(175, 172, 165),
 			Material = if kind == "house" then Enum.Material.Grass else Enum.Material.Pavement,
 			Parent = parent,
 		})
@@ -1531,10 +1533,11 @@ local function terrainLook()
 	terrain.WaterWaveSize = 0.2
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterColor = Color3.fromRGB(20, 95, 120)
-	-- césped de clima seco (sur de California), no verde de campo de golf
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(124, 132, 78))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(102, 120, 64))
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(128, 110, 84))
+	-- el césped y la tierra usan texturas fotográficas (MaterialVariant "LaCity ..."): el color
+	-- del terreno las tiñe, así que va casi neutro, con un toque cálido de clima seco (California)
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(214, 208, 180))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(200, 204, 178))
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(222, 212, 192))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 70, 72))
 end
 

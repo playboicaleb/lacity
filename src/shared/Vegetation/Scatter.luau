@@ -30,7 +30,8 @@ end
 
 -- Mancha natural 0..1: ruido de dos escalas (zonas densas, claros y matas)
 local function patch(x: number, z: number, scale: number, seed: number): number
-	local n = math.noise(x / scale, z / scale, seed) + 0.5 * math.noise(x / (scale * 0.3), z / (scale * 0.3), seed + 3.3)
+	local n = math.noise(x / scale, z / scale, seed)
+		+ 0.5 * math.noise(x / (scale * 0.3), z / (scale * 0.3), seed + 3.3)
 	return math.clamp(0.5 + n * 0.75, 0, 1)
 end
 Scatter.patch = patch
@@ -72,7 +73,13 @@ function Scatter.chunk(
 		for k = 0, n - 1 do
 			local x = cx * size + (i + rng:NextNumber()) * cell
 			local z = cz * size + (k + rng:NextNumber()) * cell
-			local roll, pick, yaw, tilt, sc, tintR = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+			local roll, pick, yaw, tilt, sc, tintR =
+				rng:NextNumber(),
+				rng:NextNumber(),
+				rng:NextNumber(),
+				rng:NextNumber(),
+				rng:NextNumber(),
+				rng:NextNumber()
 			local s = sample(x, z)
 			if not s then
 				missing += 1
@@ -101,7 +108,11 @@ function Scatter.chunk(
 			local scale = spec.minScale + (spec.maxScale - spec.minScale) * sc
 			-- se inclina un poco con la pendiente y un poco al azar (no todas rectas)
 			local up = s.normal:Lerp(Vector3.yAxis, 0.6).Unit
-			local base = CFrame.lookAlong(s.position, up:Cross(Vector3.xAxis).Magnitude > 0.01 and up:Cross(Vector3.xAxis) or Vector3.zAxis, up)
+			local base = CFrame.lookAlong(
+				s.position,
+				up:Cross(Vector3.xAxis).Magnitude > 0.01 and up:Cross(Vector3.xAxis) or Vector3.zAxis,
+				up
+			)
 			local cf = CFrame.new(s.position)
 				* CFrame.fromMatrix(Vector3.zero, base.XVector, base.YVector, base.ZVector)
 				* CFrame.Angles((tilt - 0.5) * math.rad(spec.maxTilt), yaw * math.pi * 2, 0)

@@ -31,11 +31,15 @@ local Models: { Entry } = {
 		kind = "materials",
 		overrides = {
 			Asphalt = "Asphalt 1",
-			Grass = "Grass 1",
+			-- césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud
+			-- (MaterialVariant "LaCity ..." en default.project.json). La arena de Poly Haven es oscura
+			-- (mojada): para la playa de Santa Mónica queda mejor "Sand 1" de este pack.
+			Grass = "LaCity Grass",
+			LeafyGrass = "LaCity Leafy",
 			Sand = "Sand 1",
 			Pavement = "Pavement 1",
 			Brick = "Brick 1",
-			Ground = "Ground 1",
+			Ground = "LaCity Dry",
 			Mud = "Mud 1",
 			Pebble = "Gravel 1",
 			Cobblestone = "Cobblestone 1",
