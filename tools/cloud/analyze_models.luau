@@ -86,18 +86,46 @@ local function check(kind: string, x: number, y: number, z: number, want: string
 		local o = owner(x, z)
 		count["ACERA_ENCIMA_" .. o] = (count["ACERA_ENCIMA_" .. o] or 0) + 1
 	end
-	if kind == "CRUCE" and what ~= want and what ~= "Sidewalk" and (count.diag or 0) < 12 then
+	if kind == "CRUCE" and what == "Terrain" and (count.diag or 0) < 2 then
 		count.diag = (count.diag or 0) + 1
-		local near = {}
-		for _, part in workspace:GetPartBoundsInRadius(Vector3.new(x, y, z), 3) do
-			if part.Name == "Road" then
+		for _, t in mesh.tris do
+			local q = { p = t.p }
+			local cx = (t.p[1][1] + t.p[2][1] + t.p[3][1]) / 3
+			if math.abs(cx - x) < 200 and inside(q, x, z) then
+				local v = {}
+				for _, pt in t.p do
+					table.insert(v, ("(%.2f,%.2f,%.2f)"):format(pt[1], pt[2], pt[3]))
+				end
+				print("DIAGTRI", ("%.2f,%.2f,%.2f"):format(x, y, z), table.concat(v, " "))
+			end
+		end
+		local hits = {}
+		for _, part in workspace:GetPartBoundsInRadius(Vector3.new(x, y, z), 40) do
+			if part.Name == "Road" and part:IsA("WedgePart") then
+				local c = part.CFrame
 				table.insert(
-					near,
-					("%s y=%.1f %s"):format(part.ClassName, part.Position.Y - y, tostring(part.Size))
+					hits,
+					("W pos=%.2f,%.2f,%.2f X=%.3f,%.3f,%.3f Y=%.3f,%.3f,%.3f Z=%.3f,%.3f,%.3f S=%.2f,%.2f,%.2f"):format(
+						c.X,
+						c.Y,
+						c.Z,
+						c.XVector.X,
+						c.XVector.Y,
+						c.XVector.Z,
+						c.YVector.X,
+						c.YVector.Y,
+						c.YVector.Z,
+						c.ZVector.X,
+						c.ZVector.Y,
+						c.ZVector.Z,
+						part.Size.X,
+						part.Size.Y,
+						part.Size.Z
+					)
 				)
 			end
 		end
-		print("DIAG", math.floor(x), math.floor(z), what, #near, table.concat(near, " | "))
+		print("DIAGW", table.concat(hits, "\n"))
 	end
 	if what ~= want and not (want == "Sidewalk" and what == "Road") then
 		bad(kind .. "_HUECO", x, z, what .. (if gy then (" dy=%.1f"):format(gy - y) else ""))
