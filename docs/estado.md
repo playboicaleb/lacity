@@ -1,15 +1,15 @@
 # Estado del juego
 
-Actualizado: 2026-12-11 (tras PR 39). Quien termine una tarea importante, actualiza este archivo.
+Actualizado: 2026-12-11 (inspección visual #43). Quien termine una tarea importante, actualiza este archivo.
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
-- Tarea: —
-- Rama / PR: —
-- Hecho: —
-- Siguiente paso exacto: —
-- Cómo comprobarlo: —
+- Tarea: diagnóstico visual #43. Mapa en pausa. No publicar ni fusionar.
+- Rama / PR: codex/map-inspector. Independiente del PR #42 de vegetación.
+- Hecho: piloto C3/C4 con cinco capturas reales y esquema global. Ver docs/sistemas/mapa-calles.md.
+- Siguiente paso exacto: revisar con Caleb el acceso C4 y ampliar la cobertura con capturas por celdas.
+- Cómo comprobarlo: python3 tools/inspector/atlas.py tools/inspector/piloto > /tmp/atlas.html
 
 ## Qué hay publicado en Roblox (main)
 - Mapa "westside" generado desde OpenStreetMap + relieve real, solo avenidas y calles principales
