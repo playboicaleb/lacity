@@ -77,7 +77,12 @@ for i = 1, #mesh.quads, stride do
 end
 for i = 1, #mesh.tris, math.max(1, #mesh.tris // 3000) do
 	local t = mesh.tris[i]
-	sample(if t.kind == "walk" then "ESQUINA" else "CRUCE", t.p, if t.kind == "walk" then 1.4 else 0.6, if t.kind == "walk" then "Sidewalk" else "Road")
+	sample(
+		if t.kind == "walk" then "ESQUINA" else "CRUCE",
+		t.p,
+		if t.kind == "walk" then 1.4 else 0.6,
+		if t.kind == "walk" then "Sidewalk" else "Road"
+	)
 	if i % 200 == 1 then
 		task.wait()
 	end

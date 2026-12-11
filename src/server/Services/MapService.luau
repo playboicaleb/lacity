@@ -747,6 +747,8 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 			low, high = math.min(low, g), math.max(high, g)
 		end
 		local bottom = low - 2 -- se hunde un poco para que no flote en cuestas
+		-- en cuesta, el edificio se mete en la ladera en vez de quedar sobre una losa gris alta
+		high = math.min(high, low + 1.5)
 		local parent = cellFor(city, cx, cz)
 		-- el script de Python mide el ángulo de X hacia Z; en Roblox el giro en Y va al revés
 		local base = CFrame.new(cx, high, cz) * CFrame.Angles(0, angle, 0)
@@ -855,12 +857,14 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				SURFACE_T,
 				roadProps
 			)
-		elseif q.road then
-			-- la acera no se pone si pisa la calzada de otra calle
+		elseif q.road or q.kind == "corner" then
+			-- la acera no se pone si pisa la calzada de otra calle (las esquinas ya encajan en su cruce)
 			local clash = false
-			for _, pt in { p[1], p[4], { (p[1][1] + p[3][1]) / 2, 0, (p[1][3] + p[3][3]) / 2 } } do
-				if roadClearance(streets, pt[1], pt[3], q.road) < 0.5 then
-					clash = true
+			if q.road then
+				for _, pt in { p[1], p[4], { (p[1][1] + p[3][1]) / 2, 0, (p[1][3] + p[3][3]) / 2 } } do
+					if roadClearance(streets, pt[1], pt[3], q.road) < 0.5 then
+						clash = true
+					end
 				end
 			end
 			if clash then
@@ -993,7 +997,8 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 			local width = VERGE
 			for _, f in { -0.45, 0, 0.45 } do
 				local q = (cf * CFrame.new(side * (edge + 0.5), 0, f * len)).Position
-				width = math.min(width, roadClearance(streets, q.X, q.Z, s.road) - 1)
+				-- deja sitio a la acera de la calle de al lado (antes el césped la tapaba)
+				width = math.min(width, roadClearance(streets, q.X, q.Z, s.road) - 1 - SIDEWALK)
 			end
 			if width >= 1 and math.min(a.Y, b.Y) > 2 then
 				verge(cell, cf * CFrame.new(side * (edge + width / 2), level, 0), width, len)
@@ -1065,6 +1070,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 	-- 3. cruces: pasos de peatones, línea de detención, rejilla y semáforo en cada brazo
 	local signals = 0
 	local signalDone: { [number]: boolean } = {}
+	local painted: { [number]: { Vector3 } } = {}
 	for _, arm in mesh.arms do
 		if not arm.cross or not arm.walk then
 			continue
@@ -1072,6 +1078,25 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		local road = streets.roads[arm.road]
 		local p = v3(arm.p, ROAD_TOP)
 		local u = Vector3.new(arm.u[1], 0, arm.u[2])
+		-- un solo paso de peatones por sitio: cruces muy juntos no repiten franjas encima
+		local mid = p + u * 5.5
+		local gx, gz = mid.X // 14, mid.Z // 14
+		local dup = false
+		for ox = -1, 1 do
+			for oz = -1, 1 do
+				for _, q in painted[(gx + ox) * 100000 + gz + oz] or {} do
+					if (q - mid).Magnitude < 14 then
+						dup = true
+					end
+				end
+			end
+		end
+		if dup then
+			continue
+		end
+		local key = gx * 100000 + gz
+		painted[key] = painted[key] or {}
+		table.insert(painted[key], mid)
 		local cell = cellFor(city, p.X, p.Z)
 		local hw = arm.hw
 		for _, d in { 2, 9 } do

@@ -355,14 +355,108 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			r = math.max(r, math.sqrt((p[1] - cx) ^ 2 + (p[3] - cz) ^ 2) + arm.hw)
 		end
 		for k = 1, #list do
+			local a, b = list[k], list[k % #list + 1]
 			local m, nextM = mouths[k], mouths[k % #list + 1]
 			table.insert(mesh.tris, { kind = "road", p = { center, m[1], m[2] } })
-			table.insert(mesh.tris, { kind = "road", p = { center, m[2], nextM[1] } })
+			-- hueco entre dos brazos seguidos (giro antihorario de a hacia b)
+			local gap = math.atan2(b.u[2], b.u[1]) - math.atan2(a.u[2], a.u[1])
+			if gap <= 0 then
+				gap += 2 * math.pi
+			end
+			local pa = { -a.u[2], a.u[1] } -- lado izquierdo de a (hacia b)
+			local pb = { b.u[2], -b.u[1] } -- lado derecho de b (hacia a)
+			local walk = a.walk and b.walk
+			if gap <= math.rad(185) then
+				-- esquina interior: un triángulo de asfalto y un trozo de acera que une las dos aceras
+				table.insert(mesh.tris, { kind = "road", p = { center, m[2], nextM[1] } })
+				if walk and #list >= 2 then
+					table.insert(mesh.quads, {
+						kind = "corner",
+						p = {
+							m[2],
+							{ m[2][1] + pa[1] * sidewalk, y, m[2][3] + pa[2] * sidewalk },
+							{ nextM[1][1] + pb[1] * sidewalk, y, nextM[1][3] + pb[2] * sidewalk },
+							nextM[1],
+						},
+					})
+				end
+			else
+				-- lado de fuera de una curva o de un cruce en Y: el asfalto da la vuelta en arco
+				-- (antes un solo triángulo cubría el lado contrario y aquí quedaba un hueco)
+				local hw = math.max(a.hw, b.hw)
+				local a0 = math.atan2(pa[2], pa[1])
+				local span = gap - math.pi
+				local steps = math.max(1, math.ceil(span / math.rad(30)))
+				local path = { { m[2], pa } }
+				for i = 0, steps do
+					local ang = a0 + span * i / steps
+					local dir = { math.cos(ang), math.sin(ang) }
+					table.insert(path, { { cx + dir[1] * hw, y, cz + dir[2] * hw }, dir })
+				end
+				table.insert(path, { nextM[1], pb })
+				for i = 2, #path do
+					local p0, p1 = path[i - 1], path[i]
+					table.insert(mesh.tris, { kind = "road", p = { center, p0[1], p1[1] } })
+					if walk then
+						local o0 = { p0[1][1] + p0[2][1] * sidewalk, y, p0[1][3] + p0[2][2] * sidewalk }
+						local o1 = { p1[1][1] + p1[2][1] * sidewalk, y, p1[1][3] + p1[2][2] * sidewalk }
+						table.insert(mesh.quads, { kind = "corner", p = { o0, p0[1], p1[1], o1 } })
+					end
+				end
+			end
 		end
 		table.insert(mesh.junctions, { p = center, r = r })
 		polys += 1
 	end
+	-- 5. calles sin salida: la calzada acaba en semicírculo con su acera alrededor
+	-- (antes acababa en un corte recto en mitad del césped)
+	local deadEnds = 0
+	for _, c in chains do
+		for e = 1, 2 do
+			local node = if e == 1 then c.nodes[1] else c.nodes[#c.nodes]
+			local other = if e == 1 then c.nodes[2] else c.nodes[#c.nodes - 1]
+			if #nbr[node] ~= 1 or not other then
+				continue
+			end
+			local ux, uz = nx[node] - nx[other], nz[node] - nz[other]
+			local len = math.sqrt(ux * ux + uz * uz)
+			if len < 1e-3 then
+				continue
+			end
+			ux, uz = ux / len, uz / len
+			local hw = (if e == 1 then c.w[1] else c.w[#c.w]) / 2
+			local y = h[node]
+			local center = { nx[node], y, nz[node] }
+			local walkable = true
+			for _, r in c.road do
+				if noSidewalk[roads[r].k] then
+					walkable = false
+				end
+			end
+			-- de la izquierda (-90°) a la derecha (+90°) pasando por delante
+			local base = math.atan2(uz, ux)
+			local prev = nil
+			for i = 0, 6 do
+				local ang = base + math.pi / 2 - math.pi * i / 6
+				local dir = { math.cos(ang), math.sin(ang) }
+				local pt = { center[1] + dir[1] * hw, y, center[3] + dir[2] * hw }
+				if prev then
+					table.insert(mesh.tris, { kind = "road", p = { center, prev[1], pt } })
+					if walkable then
+						local o0 =
+							{ prev[1][1] + prev[2][1] * sidewalk, y, prev[1][3] + prev[2][2] * sidewalk }
+						local o1 = { pt[1] + dir[1] * sidewalk, y, pt[3] + dir[2] * sidewalk }
+						table.insert(mesh.quads, { kind = "corner", p = { o0, prev[1], pt, o1 } })
+					end
+				end
+				prev = { pt, dir }
+			end
+			table.insert(mesh.junctions, { p = center, r = hw })
+			deadEnds += 1
+		end
+	end
 	mesh.stats = {
+		sinSalida = deadEnds,
 		chains = #chains,
 		quads = #mesh.quads,
 		tris = #mesh.tris,
