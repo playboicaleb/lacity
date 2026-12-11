@@ -34,6 +34,8 @@ local MAP_SCALE = 2
 -- Caleb (2026-12-11): sin edificios por ahora; solo parcelas marcadas hasta que las calles queden bien.
 -- Los edificios especiales (banco, joyería...) sí se construyen porque el juego los usa.
 local BUILDINGS = false
+-- Trazado "solo avenidas" (Caleb, 2026-12-11): sin calles de barrio; las manzanas quedan como parcelas.
+local DROP_ROADS = { residential = true, tertiary = true }
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
@@ -1354,6 +1356,13 @@ function MapService.build()
 				)
 			)
 			RoadGraph.connectCrossings(streets)
+			local byKind, loose = RoadGraph.prune(streets, DROP_ROADS, 320)
+			print(
+				("[MapService] trazado: %d calles de barrio fuera, %d ramales o islas fuera"):format(
+					byKind,
+					loose
+				)
+			)
 		end
 		if grid then
 			firstGrid = firstGrid or grid

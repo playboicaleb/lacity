@@ -374,6 +374,118 @@ function RoadGraph.connectCrossings(streets: any): number
 	return count
 end
 
+-- Trazado "solo avenidas" (Caleb, 2026-12-11): fuera las calles de barrio, los ramales cortos sin
+-- salida y las islas pequeñas. Se llama después de connectCrossings. Las uniones en T cuentan
+-- aunque no compartan punto (a menos de NEAR studs).
+function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number): (number, number)
+	local NEAR, CELL = 8, 64
+	local kept = {}
+	for _, r in streets.roads do
+		if not drop[r.k] then
+			table.insert(kept, r)
+		end
+	end
+	local byKind = #streets.roads - #kept
+	local function lengthOf(r: any): number
+		local p = r.p
+		local len = 0
+		for j = 2, #p // 2 do
+			len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+		end
+		return len
+	end
+	-- calles a menos de NEAR studs de un punto (rejilla de tramos)
+	local function index(list: { any }): { [number]: { { number } } }
+		local cells: { [number]: { { number } } } = {}
+		for i, r in list do
+			local p = r.p
+			for j = 2, #p // 2 do
+				local x1, z1, x2, z2 = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+				for cx = (math.min(x1, x2) - NEAR) // CELL, (math.max(x1, x2) + NEAR) // CELL do
+					for cz = (math.min(z1, z2) - NEAR) // CELL, (math.max(z1, z2) + NEAR) // CELL do
+						local k = cx * 100000 + cz
+						cells[k] = cells[k] or {}
+						table.insert(cells[k], { x1, z1, x2, z2, i })
+					end
+				end
+			end
+		end
+		return cells
+	end
+	local function near(cells: { [number]: { { number } } }, x: number, z: number, self: number): { number }
+		local out = {}
+		for _, sg in cells[(x // CELL) * 100000 + z // CELL] or {} do
+			if sg[5] ~= self then
+				local ax, az = sg[3] - sg[1], sg[4] - sg[2]
+				local l2 = ax * ax + az * az
+				local t = if l2 > 0 then math.clamp(((x - sg[1]) * ax + (z - sg[2]) * az) / l2, 0, 1) else 0
+				local dx, dz = sg[1] + ax * t - x, sg[2] + az * t - z
+				if dx * dx + dz * dz < NEAR * NEAR then
+					table.insert(out, sg[5])
+				end
+			end
+		end
+		return out
+	end
+	local removed = 0
+	-- 1. ramales: calles cortas con un extremo que no toca ninguna otra (dos pasadas)
+	for _ = 1, 2 do
+		local cells = index(kept)
+		local nextList = {}
+		for i, r in kept do
+			local p = r.p
+			local free = false
+			for _, e in { 1, #p // 2 } do
+				if #near(cells, p[2 * e - 1], p[2 * e], i) == 0 then
+					free = true
+				end
+			end
+			if free and lengthOf(r) < stub then
+				removed += 1
+			else
+				table.insert(nextList, r)
+			end
+		end
+		kept = nextList
+	end
+	-- 2. islas: grupos de calles unidas entre sí; se quitan los pequeños
+	local cells = index(kept)
+	local parent = {}
+	for i = 1, #kept do
+		parent[i] = i
+	end
+	local function find(a: number): number
+		while parent[a] ~= a do
+			parent[a] = parent[parent[a]]
+			a = parent[a]
+		end
+		return a
+	end
+	for i, r in kept do
+		local p = r.p
+		for j = 1, #p // 2 do
+			for _, o in near(cells, p[2 * j - 1], p[2 * j], i) do
+				parent[find(o)] = find(i)
+			end
+		end
+	end
+	local size = {}
+	for i, r in kept do
+		local c = find(i)
+		size[c] = (size[c] or 0) + lengthOf(r)
+	end
+	local final = {}
+	for i, r in kept do
+		if size[find(i)] >= stub * 4 then
+			table.insert(final, r)
+		else
+			removed += 1
+		end
+	end
+	streets.roads = final
+	return byKind, removed
+end
+
 -- Suelo de la ciudad: el relieve se suaviza mucho cerca de las calles (como se nivela una ciudad
 -- real), para que todas las calles, aceras y jardines se apoyen en un mismo suelo sin desniveles
 -- bruscos entre calles vecinas. Lejos de las calles el relieve queda como era. El mar no se toca.
