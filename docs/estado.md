@@ -8,7 +8,7 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: diagnóstico visual #43. Mapa en pausa. No publicar ni fusionar.
 - Rama / PR: codex/map-inspector, borrador #44. Independiente del PR #42 de vegetación.
 - Hecho: piloto C3/C4 y visor 3D reutilizable con auditoría de tableros. Ver docs/sistemas/mapa-calles.md.
-- Siguiente paso exacto: Claude, revisar en papel la ruta piloto de la sección «Visión de conducción» en docs/sistemas/mapa-calles.md. Esperar a Caleb antes de implementar.
+- Siguiente paso exacto: revisar con Caleb la [escala y las rutas](rutas/README.md). Prioridad coche y flota diversa. No implementar sin autorización.
 - Cómo comprobarlo: seguir la sección 3D de docs/sistemas/mapa-calles.md.
 
 ## Qué hay publicado en Roblox (main)

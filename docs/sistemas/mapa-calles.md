@@ -101,3 +101,7 @@ conversar sobre ritmo, vistas y ambiente, sin copiar mapas, capturas ni recursos
 de #44 permite revisar pendientes y cruces. C3/C4 es una muestra técnica, no una ubicación elegida.
 Antes de construir, presentar a Caleb las alternativas, las dudas y una recomendación.
 Cuando se autorice un piloto, comparar las mismas cámaras y el mismo coche en Mac e iPhone.
+
+## Revisión posterior de Claude y Codex
+
+[Plano, perfiles, medidas MCP, escalas y tiempos](../rutas/README.md). B queda en estudio por el corte de terreno posterior al enlace.
