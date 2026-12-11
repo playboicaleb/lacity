@@ -112,7 +112,11 @@ local function place(pl: Scatter.Placement, withWind: boolean): Plant?
 	if withWind and spec and spec.wind then
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
-				d:SetAttribute("WindPower", spec.wind)
+				-- fuerza propia de la especie (un árbol se mece menos que la hierba) por la del clima
+				d:SetAttribute(
+					"WindPower",
+					spec.wind * math.clamp(workspace.GlobalWind.Magnitude / 8, 0.3, 3)
+				)
 				WindShake:AddObjectShake(d)
 				table.insert(p.shaking, d)
 			end

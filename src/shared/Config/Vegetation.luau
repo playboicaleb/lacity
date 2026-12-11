@@ -586,7 +586,8 @@ return {
 	Seed = 20261211,
 	ChunkSize = 64,
 	SampleSpacing = 4, -- un punto candidato cada 4×4 studs (con desplazamiento aleatorio)
-	HillHeight = 60, -- césped por encima de esta altura = colinas secas
+	HillHeight = 150, -- césped por encima de esta altura = colinas secas (la ciudad está entre 15 y 140)
+	HillSlope = 0.88, -- o con más pendiente que esto (normal.Y): ladera
 	Healthy = Color3.fromRGB(255, 255, 255), -- sin teñir
 	Dry = Color3.fromRGB(226, 196, 132), -- hierba dorada de California
 	Species = Species,

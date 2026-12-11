@@ -1,5 +1,5 @@
 -- Prueba (código de la rama): materiales del suelo y reparto de vegetación en el mapa real.
-local _ = 8
+local _ = 9
 local _inv = { __IDS__ }
 local RS = game:GetService("ReplicatedStorage")
 local MS = game:GetService("MaterialService")

@@ -41,10 +41,9 @@ local function clean(root: Instance, shadow: boolean)
 			or d:IsA("JointInstance")
 			or d:IsA("Constraint")
 			or (d:IsA("Attachment") and not d:IsA("Bone"))
+			or (d:IsA("Part") and d.Transparency >= 0.95) -- cajas de colisión invisibles de algunos árboles
 		then
 			d:Destroy()
-		elseif d:IsA("Part") and d.Transparency >= 0.95 then
-			d:Destroy() -- cajas de colisión invisibles de algunos árboles
 		end
 	end
 	for _, d in root:GetDescendants() do

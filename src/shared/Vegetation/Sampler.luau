@@ -111,9 +111,13 @@ function Sampler.new(): Sampler
 			elseif m == Enum.Material.Rock or m == Enum.Material.Basalt then
 				return "hills"
 			elseif m == Enum.Material.Ground or m == Enum.Material.Mud then
-				return if hit.Normal.Y < 0.9 or hit.Position.Y > Config.HillHeight then "hills" else "lot"
+				return if hit.Normal.Y < Config.HillSlope or hit.Position.Y > Config.HillHeight
+					then "hills"
+					else "lot"
 			elseif m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
-				return if hit.Position.Y > Config.HillHeight then "hills" else "park"
+				return if hit.Normal.Y < Config.HillSlope or hit.Position.Y > Config.HillHeight
+					then "hills"
+					else "park"
 			end
 			return nil
 		end
