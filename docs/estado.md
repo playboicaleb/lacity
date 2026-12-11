@@ -6,9 +6,9 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 ## En curso (para cambiar de agente a mitad de tarea)
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: sustituir el sicomoro de los parques por una higuera del pack Mediterranean.
-- Rama / PR: `codex/reemplazar-sicomoro` (sin fusionar).
+- Rama / PR: `codex/reemplazar-sicomoro` / PR 42 (borrador, sin fusionar).
 - Hecho: cambio de especie; mismo peso de aparición (0.008), sin tocar los demás biomas.
-- Siguiente paso exacto: verificar CI y prueba de servidor antes de solicitar aprobación.
+- Siguiente paso exacto: CI del cambio de código en verde; comprobar la prueba de servidor (Actions 48844449192) antes de solicitar aprobación.
 - Cómo comprobarlo: `Config/Vegetation` y plantilla `Fig` en `ReplicatedStorage.Vegetation`.
 
 ## Qué hay publicado en Roblox (main)
