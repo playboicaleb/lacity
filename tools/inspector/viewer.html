@@ -1,0 +1,96 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaCity · Inspector 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1521;color:#e6f1ff;font:15px system-ui}
+main{display:grid;grid-template-columns:300px 1fr;height:100dvh}aside{background:#122234;padding:24px;overflow:auto}
+h1{font-size:26px;margin:10px 0}small{color:#65e0c9;letter-spacing:2px}
+p{line-height:1.48;color:#b3c6da}button,select{font:inherit;background:#203951;color:white;padding:9px;border:1px solid #456079;border-radius:8px;cursor:pointer;margin:4px 0}
+select{width:100%}button:hover{background:#335977}label{display:block;margin:10px 0}input{accent-color:#65e0c9}
+canvas{width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab}
+output{display:block;font-variant-numeric:tabular-nums;color:#ffd181;line-height:1.6}
+@media(max-width:700px){main{grid-template-columns:100%;grid-template-rows:56dvh 44dvh}canvas{grid-row:1}aside{padding:14px}}
+</style>
+<main><aside><small>LACITY　/　GEOMETRÍA</small><h1>Inspector 3D</h1>
+<div id="totals"></div><p>Arrastra para girar. Usa Mayús y arrastra para desplazar. Rueda para acercar.</p>
+<button id="all">Ciudad</button> <button id="top">Cenital</button> <button id="side">Perfil</button>
+<label>Seleccionar tablero<select id="pick"><option value="">Vista global</option></select></label>
+<output id="info"></output>
+<label><input type="checkbox" id="R" checked> Calzada</label>
+<label style="color:#8cddd6"><input type="checkbox" id="S" checked> Aceras</label>
+<label style="color:#ffbe61"><input type="checkbox" id="B" checked> Tableros</label>
+<label><input type="checkbox" id="wire"> Solo contornos</label>
+<label>Altura × <span id="factor">1</span><br><input id="gain" type="range" min="1" max="12" value="1"></label>
+<button id="minus">−</button> <button id="plus">+</button>
+<p id="stats"></p><p>Caras superiores en studs. Los puntos rojos indican una vía detectada sin espacio libre bajo el centro. Puede tratarse de una unión intencional. Sin terreno ni vehículos.</p>
+<p>© OpenStreetMap contributors · ODbL<br>Relieve de origen AWS Terrain Tiles / USGS</p></aside>
+<canvas id="map"></canvas></main>
+<script>
+const [faces,samples,counts]=/*DATA*/;
+const el=id=>document.getElementById(id), canvas=el('map'), ctx=canvas.getContext('2d');
+let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+for(const f of faces)for(let i=1;i<f.length;i+=3){
+ minX=Math.min(minX,f[i]);maxX=Math.max(maxX,f[i]);minZ=Math.min(minZ,f[i+2]);maxZ=Math.max(maxZ,f[i+2]);
+}
+let cx,cy,cz,yaw,pitch,scale,dx,dy,drag,pending=false;
+function select(){
+ const p=samples[el('pick').value];
+ [cx,cy,cz]=p||[(minX+maxX)/2,0,(minZ+maxZ)/2];
+ yaw=p?.65:0;pitch=p?.62:Math.PI/2;dx=dy=0;
+ scale=.85*Math.min(canvas.clientWidth,canvas.clientHeight)/(p?300:Math.max(1,maxX-minX,maxZ-minZ));
+ el('info').textContent=p?'XYZ '+p.slice(0,3).join(' · ')+(p[3]===null?' · Sin impacto Road':' · Y vía '+p[3]+' · Espacio vertical '+p[4]+' studs'):'Norte arriba en vista cenital';
+ redraw();
+}
+function redraw(){if(!pending){pending=true;requestAnimationFrame(draw)}}
+function draw(){
+ pending=false;
+ const w=canvas.width=canvas.clientWidth,h=canvas.height=canvas.clientHeight;
+ const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch),gain=+el('gain').value;
+ el('factor').textContent=gain;
+ function project(x,y,z){
+  x-=cx;z-=cz;y=(y-cy)*gain;
+  const depth=x*b+z*a;
+  return [w/2+dx+scale*(x*a-z*b),h/2+dy+scale*(depth*d-y*c),depth*c+y*d];
+ }
+ const queue=[],visible={R:el('R').checked,S:el('S').checked,B:el('B').checked};
+ for(const f of faces){
+  if(!visible[f[0]])continue;
+  const pts=[];let depth=0;
+  for(let i=1;i<f.length;i+=3){const v=project(f[i],f[i+1],f[i+2]);pts.push(v);depth+=v[2]}
+  if(pts.every(v=>v[0]<0)||pts.every(v=>v[0]>w)||pts.every(v=>v[1]<0)||pts.every(v=>v[1]>h))continue;
+  queue.push([depth/pts.length,f[0],pts]);
+ }
+ const colors={R:'#8595ad',S:'#62b8b4',B:'#ffb245'},wire=el('wire').checked;
+ for(const [,k,pts] of queue.sort((u,v)=>u[0]-v[0])){
+  ctx.beginPath();for(const p of pts)ctx.lineTo(p[0],p[1]);ctx.closePath();
+  ctx.fillStyle=colors[k];if(!wire)ctx.fill();
+  ctx.strokeStyle=wire?colors[k]:'#142638';ctx.lineWidth=wire?1:.38;ctx.stroke();
+ }
+ if(visible.B)samples.forEach(([x,y,z,r,g],i)=>{
+  const [u,v]=project(x,y,z);ctx.fillStyle=g!==null&&g<=0?'#ff626e':'#ffd585';
+  ctx.beginPath();ctx.arc(u,v,4,0,7);ctx.fill();
+  if(String(i)===el('pick').value){ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u,v,10,0,7);ctx.stroke()}
+ });
+ const len=10**Math.floor(Math.log10(160/scale));
+ ctx.fillStyle='white';ctx.fillRect(18,h-23,len*scale,2);ctx.fillText(len+' studs',18,h-30);
+}
+el('totals').textContent=faces.length+' caras · '+(counts.B||0)+' tableros';
+el('stats').textContent=samples.filter(p=>p[4]!==null&&p[4]<=0).length+' de '+samples.length+' centros para revisar.';
+samples.forEach((p,i)=>el('pick').add(new Option('#'+(i+1)+'  ·  '+Math.round(p[0])+', '+Math.round(p[2]),i)));
+el('pick').onchange=select;el('all').onclick=()=>{el('pick').value='';select()};
+el('top').onclick=()=>{pitch=Math.PI/2;yaw=dx=dy=0;redraw()};
+el('side').onclick=()=>{pitch=dx=dy=0;redraw()};
+for(const input of document.querySelectorAll('input'))input.oninput=redraw;
+function zoom(k){scale=Math.max(.001,Math.min(250,scale*k));redraw()}
+el('plus').onclick=()=>zoom(1.5);el('minus').onclick=()=>zoom(1/1.5);
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ const x=e.clientX-drag[0],y=e.clientY-drag[1];drag=[e.clientX,e.clientY];
+ if(e.shiftKey){dx+=x;dy+=y}else{yaw+=x*.008;pitch=Math.max(-1.57,Math.min(Math.PI/2,pitch+y*.008))}
+ redraw();
+};
+window.onresize=redraw;select();
+</script></html>

@@ -51,3 +51,33 @@ Cada celda mide 1000 studs por lado. No interpretar el dibujo como superficie co
 4. A Y 620 solo quedaron copas visibles en C3. No diagnosticar vacíos desde altura.
    Falta un mosaico cenital con solape, control de carga por sector y recorrido continuo.
    No tocar src ni tools/cloud para ejecutar este inspector.
+
+## Inspector 3D reutilizable · borrador #44
+
+El trazado es provisional. No guardar coordenadas fijas como reglas ni arreglar las calles sin revisión.
+El visor funciona sin red. Usa caras superiores XYZ en studs de bloques y cuñas, proyección
+ortográfica y orden de dibujo por profundidad media. En solapes puede ocultarse una cara.
+No reproduce el terreno, volúmenes completos ni la física de un vehículo.
+
+1. Iniciar Play local en Studio. Esperar MapBuilt. Usar MCP **Server** para evitar streaming del cliente.
+2. Ejecutar tools/inspector/export.luau por lotes con first 1, 301, 601… hasta el último lote corto.
+   Concatenar las filas sin comillas en geo.csv, una por pieza. No cambiar de sesión ni regenerar
+   City durante la extracción. Verificar totales R, S, B contra Road, Sidewalk, Bridge en City.
+   Si cambia MapService revisar nombres, geometría y orientación de cuñas antes de reutilizarlo.
+3. Ejecutar tools/inspector/bridges.luau en el mismo servidor y guardar su salida en Puentes.csv.
+   Detener la prueba. Conservar juntos ambos CSV por versión fuera de src y de tools/cloud.
+4. Desde la raíz ejecutar `python3 tools/inspector/viewer.py geo.csv Puentes.csv > LaCity3D.html`.
+   Abrir en navegador, escoger tablero, girar, comparar cenital y perfil a escala vertical 1.
+   Las mediciones usan studs originales. El número de tablero solo identifica la sesión.
+
+El rayo recorre desde 100 studs sobre el centro superior hasta 500 por debajo y toma la primera
+Road colisionable que detecta. clearance = Y superior del tablero menos grosor vertical menos
+Y de esa Road. Vacío indica falta de impacto. Si Road queda por encima, el valor negativo no
+mide penetración. Verificar capas, dirección y continuidad en varios puntos antes de diagnosticar.
+
+Piloto del 11 de diciembre de 2026, 7 252 caras Road, 7 062 Sidewalk y 34 Bridge.
+19 centros con valor no positivo, 15 sin impacto. De esos 19, seis detectaron Road por debajo
+de la cara superior, trece a la misma altura o encima. No son 19 puentes defectuosos.
+En C4 (X −1393,5, Z −1810,3), Y superior 81,375 y Road 80,406. Con grosor vertical 2,
+la cara de Road queda 1,031 studs dentro del intervalo vertical del tablero. Ambas piezas tienen
+CanCollide. Falta comprobar si debían pasar vehículos por debajo o si es un empalme.
