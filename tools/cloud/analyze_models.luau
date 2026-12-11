@@ -3,18 +3,6 @@
 -- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
-do -- ¿hacia dónde sube una WedgePart? (cara alta en +Z o en -Z)
-	local w = Instance.new("WedgePart")
-	w.Anchored = true
-	w.Size = Vector3.new(4, 10, 10)
-	w.CFrame = CFrame.new(0, 500, 0)
-	w.Parent = workspace
-	for _, zz in { -4, 4 } do
-		local hit = workspace:Raycast(Vector3.new(0, 520, zz), Vector3.new(0, -40, 0))
-		print("WEDGE z=", zz, "top y=", hit and hit.Position.Y - 500)
-	end
-	w:Destroy()
-end
 local MapService = require(game.ServerScriptService.Server.Services.MapService)
 MapService.build()
 print("BUILD", os.clock() - t0)
@@ -92,52 +80,13 @@ local function bad(kind: string, x: number, z: number, info: string)
 end
 -- comprueba un punto de la superficie: debería haber `want` a la altura y
 local function check(kind: string, x: number, y: number, z: number, want: string)
+	-- un poco fuera de la junta entre las dos cuñas de cada triángulo (ahí el rayo se cuela)
+	x, z = x + 0.31, z + 0.17
 	count[kind .. "_n"] = (count[kind .. "_n"] or 0) + 1
 	local gy, what = ground(x, y, z)
 	if what == "Sidewalk" and want == "Road" then
 		local o = owner(x, z)
 		count["ACERA_ENCIMA_" .. o] = (count["ACERA_ENCIMA_" .. o] or 0) + 1
-	end
-	if kind == "CRUCE" and what == "Terrain" and (count.diag or 0) < 2 then
-		count.diag = (count.diag or 0) + 1
-		for _, t in mesh.tris do
-			local q = { p = t.p }
-			local cx = (t.p[1][1] + t.p[2][1] + t.p[3][1]) / 3
-			if math.abs(cx - x) < 200 and inside(q, x, z) then
-				local v = {}
-				for _, pt in t.p do
-					table.insert(v, ("(%.2f,%.2f,%.2f)"):format(pt[1], pt[2], pt[3]))
-				end
-				print("DIAGTRI", ("%.2f,%.2f,%.2f"):format(x, y, z), table.concat(v, " "))
-			end
-		end
-		local hits = {}
-		for _, part in workspace:GetPartBoundsInRadius(Vector3.new(x, y, z), 40) do
-			if part.Name == "Road" and part:IsA("WedgePart") then
-				local c = part.CFrame
-				table.insert(
-					hits,
-					("W pos=%.2f,%.2f,%.2f X=%.3f,%.3f,%.3f Y=%.3f,%.3f,%.3f Z=%.3f,%.3f,%.3f S=%.2f,%.2f,%.2f"):format(
-						c.X,
-						c.Y,
-						c.Z,
-						c.XVector.X,
-						c.XVector.Y,
-						c.XVector.Z,
-						c.YVector.X,
-						c.YVector.Y,
-						c.YVector.Z,
-						c.ZVector.X,
-						c.ZVector.Y,
-						c.ZVector.Z,
-						part.Size.X,
-						part.Size.Y,
-						part.Size.Z
-					)
-				)
-			end
-		end
-		print("DIAGW", table.concat(hits, "\n"))
 	end
 	if what ~= want and not (want == "Sidewalk" and what == "Road") then
 		bad(kind .. "_HUECO", x, z, what .. (if gy then (" dy=%.1f"):format(gy - y) else ""))
