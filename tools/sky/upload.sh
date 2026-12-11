@@ -26,4 +26,3 @@ mkdir -p thumbs
 T=$(curl -s "https://thumbnails.roblox.com/v1/assets?assetIds=476778304,6196665106&size=420x420&format=Png")
 echo "$T" | jq -r '.data[]? | "\(.targetId) \(.state) \(.imageUrl)"'
 echo "$T" | jq -r '.data[]? | select(.state=="Completed") | "\(.targetId) \(.imageUrl)"' | while read -r id url; do curl -s -o "thumbs/$id.png" "$url"; done
-# Fri Dec 11 15:09:31 UTC 2026

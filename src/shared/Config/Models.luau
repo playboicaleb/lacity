@@ -23,8 +23,8 @@ export type Entry = {
 
 local Models: { Entry } = {
 	-- Elegidos tras analizar las 31 descargas de Caleb (2026-12-10) en un servidor de Roblox.
-	-- Cielo y efectos (sin desenfoque)
-	{ id = 8754255888, kind = "lighting" }, -- Realistic Sky
+	-- (el cielo ya no viene de la tienda: "Realistic Sky" traía el sol pintado en una cara.
+	-- Ahora es el de Poly Haven, ver Sky/SkyConfig.)
 	-- Materiales PBR del "Realistic city pack": asfalto, pasto, arena, aceras, ladrillo...
 	{
 		id = 99479110531330,
