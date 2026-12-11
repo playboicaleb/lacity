@@ -1425,6 +1425,8 @@ function MapService.build()
 		print(("[MapService] Zona %s lista"):format(zone.Name))
 	end
 
+	-- texturas realistas por tipo de superficie (guía Duvall Drive)
+	require(script.Parent.Surfaces).apply(city)
 	ensureSpawn(firstGrid, spawnAt)
 	city:SetAttribute("Credits", table.concat(credits, " · "))
 	progress(1)
