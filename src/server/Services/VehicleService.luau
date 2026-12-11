@@ -150,7 +150,14 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 end
 
 -- carrocería de cajas del coche arcade original (sin modelo de la tienda)
-function VehicleService.boxBody(model: Model, chassis: Part, cf: CFrame, size: Vector3, bodyHeight: number, color: Color3)
+function VehicleService.boxBody(
+	model: Model,
+	chassis: Part,
+	cf: CFrame,
+	size: Vector3,
+	bodyHeight: number,
+	color: Color3
+)
 	-- cabina y cristales
 	local cabinH = size.Y - bodyHeight
 	local cabin = visual(

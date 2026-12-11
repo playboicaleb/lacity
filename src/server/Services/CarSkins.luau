@@ -138,7 +138,9 @@ local function prepare(key: string, assetId: number): Skin?
 	-- las piezas sueltas lejos del coche (cámaras, ayudas) se van; las demás quedan sin física
 	for _, d in car:GetDescendants() do
 		if d:IsA("BasePart") then
-			if frame:PointToObjectSpace(d.Position).Magnitude > 22 or d.Transparency >= 1 then
+			-- (las piezas invisibles se quedan: las ruedas del A-Chassis son invisibles y llevan
+			-- dentro las llantas y neumáticos)
+			if frame:PointToObjectSpace(d.Position).Magnitude > 22 then
 				d:Destroy()
 				continue
 			end
