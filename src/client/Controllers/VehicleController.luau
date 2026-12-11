@@ -19,10 +19,41 @@ local REVERSE_TOP = 35
 
 local function drive(seat: VehicleSeat)
 	local model = seat.Parent :: Model
-	local chassis = model:FindFirstChild("Chassis") :: BasePart
+	-- coche arcade propio: empuja la pieza Chassis; coche A-Chassis: empuja el asiento
+	local chassis = (model:FindFirstChild("Chassis") or seat) :: BasePart
 	local move = chassis:FindFirstChild("Move") :: LinearVelocity
 	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
+	if not (move and align) then
+		return
+	end
 	local spec = Cars.MODELS[model:GetAttribute("CarModel") :: string] or Cars.MODELS[Cars.STARTER]
+
+	-- traductor del A-Chassis: fuera su interfaz (relojes, radar, botones y su script de manejo),
+	-- ruedas libres que ruedan solas y fuerza según el peso real del coche
+	local hinges: { HingeConstraint } = {}
+	local guiConn: RBXScriptConnection? = nil
+	if model:GetAttribute("SeatDriven") then
+		local playerGui = player:WaitForChild("PlayerGui")
+		local function strip(gui: Instance)
+			if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
+				gui:Destroy()
+			end
+		end
+		for _, gui in playerGui:GetChildren() do
+			strip(gui)
+		end
+		guiConn = playerGui.ChildAdded:Connect(function(gui)
+			task.defer(strip, gui)
+		end)
+		for _, d in model:GetDescendants() do
+			if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
+				table.insert(hinges, d)
+			end
+		end
+		local mass = chassis.AssemblyMass
+		move.MaxForce = math.max(4e5, mass * 220)
+		align.MaxTorque = math.max(4e6, mass * 4000)
+	end
 
 	local look = chassis.CFrame.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
@@ -35,7 +66,13 @@ local function drive(seat: VehicleSeat)
 	connection = RunService.Heartbeat:Connect(function(dt)
 		if seat.Occupant == nil or not model.Parent then
 			connection:Disconnect()
+			if guiConn then
+				guiConn:Disconnect()
+			end
 			return
+		end
+		for _, hinge in hinges do
+			hinge.ActuatorType = Enum.ActuatorType.None
 		end
 		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
 
@@ -71,7 +108,7 @@ local function drive(seat: VehicleSeat)
 
 		-- orientación: sigue la pendiente del suelo
 		local up = Vector3.yAxis
-		local hit = workspace:Raycast(chassis.Position, Vector3.new(0, -12, 0), params)
+		local hit = workspace:Raycast(chassis.Position, Vector3.new(0, -20, 0), params)
 		if hit then
 			up = hit.Normal
 		end
