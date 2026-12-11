@@ -462,7 +462,6 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 		tris = #mesh.tris,
 		cruces = polys,
 		cortas = skipped,
-		juntos = merged,
 	}
 	return mesh
 end
