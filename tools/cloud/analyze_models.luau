@@ -1,22 +1,17 @@
--- Diagnostico: decals/texturas del paquete PBR y del kit de edificios (para desgaste).
+-- Diagnostico (codigo de la rama): texturas realistas por superficie.
 local _ = { __IDS__ }
-local IS = game:GetService("InsertService")
-for _, id in { 99479110531330, 15823512019 } do
-	local ok, m = pcall(IS.LoadAsset, IS, id)
-	local seen = {}
-	for _, d in m:GetDescendants() do
-		if d:IsA("Decal") then
-			local ok2, t = pcall(function()
-				return d.Texture
-			end)
-			local key = d.ClassName .. "|" .. d.Name .. "|" .. tostring(t)
-			if not seen[key] then
-				seen[key] = 0
-			end
-			seen[key] += 1
-		end
+local t0 = os.clock()
+require(game.ServerScriptService.Server.Services.MapService).build()
+print("BUILD", os.clock() - t0)
+local count = {}
+for _, d in workspace.City:GetDescendants() do
+	if d:IsA("BasePart") then
+		local k = d.Name .. "|" .. d.Material.Name .. "|" .. d.MaterialVariant
+		count[k] = (count[k] or 0) + 1
 	end
-	for k, v in seen do
-		print("DEC", id, k, v)
+end
+for k, v in count do
+	if v > 200 then
+		print("USO", k, v)
 	end
 end
