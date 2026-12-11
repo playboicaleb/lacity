@@ -1,134 +1,46 @@
--- Prueba: packs de vegetación y materiales que encontró Caleb (2026-12-11).
-local _ = 5
+-- Prueba: código y mallas de SkinnedGrass, y detalle de Mediterranean Nature Assets.
+local _ = 6
 local _inv = { __IDS__ }
-local ids = {
-	95016802576171, 10524735828, -- vegetación principal
-	120300082035308, 86951662402458, 108853392140124, 13536410655,
-	126729881933554, 17093163946, 8146353791, -- vegetación adicional
-	6377120469, 87377915371959, -- WindShake, SkinnedGrass
-}
 local IS = game:GetService("InsertService")
-local AS = game:GetService("AssetService")
 
-local function load(id)
-	local ok, m = pcall(IS.LoadAsset, IS, id)
-	if ok then
-		return m, "InsertService"
-	end
-	local err = m
-	local ok2, m2 = pcall(function()
-		return (AS :: any):LoadAssetAsync(id)
-	end)
-	if ok2 then
-		return m2, "AssetService"
-	end
-	return nil, tostring(err) .. " | AssetService: " .. tostring(m2)
-end
-
-for _, id in ids do
-	local m, how = load(id)
-	if not m then
-		print("NO_CARGA", id, how)
-		continue
-	end
-	local count, sa, mv, tex, scripts = {}, 0, 0, {}, {}
-	local transp = 0
-	for _, d in m:GetDescendants() do
-		count[d.ClassName] = (count[d.ClassName] or 0) + 1
-		if d:IsA("SurfaceAppearance") then
-			sa += 1
-			if (d :: any).AlphaMode == Enum.AlphaMode.Transparency then
-				transp += 1
-			end
-		elseif d:IsA("MaterialVariant") then
-			mv += 1
-			if mv <= 80 then
-				table.insert(tex, d.Name .. "(" .. d.BaseMaterial.Name .. "," .. d.StudsPerTile .. ")")
-			end
-		elseif d:IsA("LuaSourceContainer") then
-			local ok, src = pcall(function()
-				return (d :: any).Source
-			end)
-			local flag = ""
-			if ok and type(src) == "string" then
-				if src:find("require%s*%(%s*%d") then
-					flag ..= " REQUIRE_REMOTO"
-				end
-				if src:find("getfenv") or src:find("loadstring") then
-					flag ..= " GETFENV/LOADSTRING"
-				end
-				flag ..= " lineas=" .. select(2, src:gsub("\n", ""))
-			else
-				flag = " (fuente no legible)"
-			end
-			table.insert(scripts, d:GetFullName() .. flag)
+local sg = IS:LoadAsset(87377915371959)
+for _, d in sg:GetDescendants() do
+	if d:IsA("LuaSourceContainer") then
+		print("SRC_BEGIN", d:GetFullName())
+		for line in ((d :: any).Source .. "\n"):gmatch("(.-)\n") do
+			print("SRC|" .. line)
 		end
-	end
-	local parts = {}
-	for k, v in count do
-		table.insert(parts, k .. "=" .. v)
-	end
-	table.sort(parts)
-	print("PACK", id, how, "SA=" .. sa, "SA_transp=" .. transp, "MV=" .. mv, table.concat(parts, " "))
-	if #tex > 0 then
-		print("  MATERIALES", id, table.concat(tex, " "))
-	end
-	for i, s in scripts do
-		if i > 12 then
-			print("  ...", #scripts, "scripts")
-			break
-		end
-		print("  SCRIPT", id, s)
-	end
-	-- plantillas dentro del pack: nombre, tamaño, mallas, si llevan PBR
-	local root = m
-	while #root:GetChildren() == 1 and not root:GetChildren()[1]:IsA("BasePart") do
-		root = root:GetChildren()[1]
-	end
-	local items = {}
-	for _, c in root:GetChildren() do
-		local size = if c:IsA("Model") then c:GetExtentsSize() elseif c:IsA("BasePart") then c.Size else nil
-		local meshes, pbr = 0, 0
-		for _, d in c:GetDescendants() do
-			if d:IsA("MeshPart") then
-				meshes += 1
-			elseif d:IsA("SurfaceAppearance") then
-				pbr += 1
+		print("SRC_END")
+	elseif d:IsA("MeshPart") then
+		local bones = 0
+		for _, b in d:GetDescendants() do
+			if b:IsA("Bone") then
+				bones += 1
 			end
 		end
-		if c:IsA("MeshPart") then
-			meshes += 1
-		end
-		if size then
-			table.insert(items, ("%s[%.0fx%.0fx%.0f m%d p%d]"):format(c.Name, size.X, size.Y, size.Z, meshes, pbr))
-		else
-			table.insert(items, c.ClassName .. ":" .. c.Name)
-		end
-	end
-	for i = 1, #items, 12 do
-		print("  ITEMS", id, table.concat(items, " ", i, math.min(i + 11, #items)))
+		print("SG_MESH", d:GetFullName(), d.MeshId, d.TextureID, d.Size, "bones=" .. bones, d.Transparency, d.CastShadow)
+	elseif d:IsA("SurfaceAppearance") then
+		print("SG_SA", d:GetFullName(), d.AlphaMode, d.Color)
+	elseif d:IsA("Decal") then
+		print("SG_DECAL", d:GetFullName(), d.Texture)
 	end
 end
 
--- APIs de terreno personalizado
-local T = workspace.Terrain
-for _, name in { "SetMaterialSlot", "GetMaterialSlot", "WriteVoxelChannels", "ReadVoxelChannels" } do
-	local ok, v = pcall(function()
-		return (T :: any)[name]
-	end)
-	print("API_TERRENO", name, if ok then typeof(v) else ("no: " .. tostring(v)))
+local med = IS:LoadAsset(95016802576171)
+for _, f in med:GetDescendants() do
+	if f:IsA("Folder") then
+		for _, c in f:GetChildren() do
+			local size = if c:IsA("Model") then c:GetExtentsSize() elseif c:IsA("BasePart") then c.Size else Vector3.zero
+			local cls = {}
+			for _, d in c:GetDescendants() do
+				cls[d.ClassName] = (cls[d.ClassName] or 0) + 1
+			end
+			local s = {}
+			for k, v in cls do
+				table.insert(s, k .. "=" .. v)
+			end
+			print("MED", f.Name, c.ClassName, c.Name, ("%.0fx%.0fx%.0f"):format(size.X, size.Y, size.Z), table.concat(s, " "))
+		end
+	end
 end
-
--- ¿hace falta Expanded Terrain para usar ranuras?
-for _, prop in { "ExpandedTerrain", "TerrainMaterialSlots", "UseExpandedTerrain" } do
-	local okp, v = pcall(function() return (workspace :: any)[prop] end)
-	print("WORKSPACE_PROP", prop, okp, v)
-end
-local okS, errS = pcall(function()
-	(workspace.Terrain :: any):SetMaterialSlot(2, Enum.Material.Grass, "", Color3.new(0.5, 0.55, 0.3))
-end)
-print("SET_SLOT", okS, errS)
-local okG, a, b, c = pcall(function() return (workspace.Terrain :: any):GetMaterialSlot(2) end)
-print("GET_SLOT", okG, a, b, c)
-print("GLOBALWIND", workspace.GlobalWind)
 print("FIN")

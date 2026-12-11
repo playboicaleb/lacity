@@ -51,3 +51,4 @@ ambientcg() { # id
 for id in sparse_grass withered_grass dry_ground_01 sand_02 sand_03; do polyhaven "$id"; done
 for id in Ground030 Ground102 Ground003; do ambientcg "$id"; done
 cat textures.json
+# reintento 15:11
