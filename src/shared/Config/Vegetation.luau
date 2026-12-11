@@ -543,6 +543,45 @@ local Biomes: { [string]: Biome } = {
 	},
 }
 
+-- POR AHORA SIN HIERBA (Caleb, 2026-12-11): fuera las matas de hierba, maleza y trébol, la hierba
+-- interactiva y el pasto nativo del terreno. Quedan flores, arbustos, árboles, piedras y tierra.
+-- Para volver a ponerla: GRASS = true (también enciende Terrain.Decoration en MapService).
+local GRASS = false
+local GRASS_SPECIES = { Clover = true, GrassA = true, GrassB = true, GrassC = true }
+local function isGrass(name: string): boolean
+	return GRASS_SPECIES[name] == true or name:sub(1, 4) == "Weed"
+end
+if not GRASS then
+	local function strip(list: { SpeciesUse }?): { SpeciesUse }?
+		if not list then
+			return nil
+		end
+		local out = {}
+		for _, e in list do
+			if not isGrass(e.species) then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	local function weight(list: { SpeciesUse }): number
+		local w = 0
+		for _, e in list do
+			w += e.weight
+		end
+		return w
+	end
+	for _, biome in Biomes do
+		-- misma cantidad de flores, arbustos y árboles que antes: la densidad baja en proporción
+		local before = weight(biome.species)
+		biome.species = strip(biome.species) :: { SpeciesUse }
+		if before > 0 then
+			biome.density *= weight(biome.species) / before
+		end
+		biome.dry = strip(biome.dry)
+	end
+end
+
 local Qualities: { [string]: Quality } = {
 	Low = {
 		radius = 96,
@@ -582,7 +621,14 @@ local Qualities: { [string]: Quality } = {
 	},
 }
 
+if not GRASS then
+	for _, q in Qualities do
+		q.interaction = false
+	end
+end
+
 return {
+	Grass = GRASS,
 	Seed = 20261211,
 	ChunkSize = 64,
 	SampleSpacing = 4, -- un punto candidato cada 4×4 studs (con desplazamiento aleatorio)
