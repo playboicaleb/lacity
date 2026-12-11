@@ -1273,10 +1273,13 @@ local function buildPois(city: Model, grid: Grid?, streets: Streets): { [string]
 		marker:SetAttribute("Label", poi.label)
 		CollectionService:AddTag(marker, "POI")
 		local sign = Instance.new("BillboardGui")
-		sign.Size = UDim2.fromOffset(220, 40)
-		sign.StudsOffset = Vector3.new(0, 40, 0)
-		sign.AlwaysOnTop = true
-		sign.MaxDistance = 3000
+		-- letrero del lugar: solo se ve de cerca y queda detrás de edificios y del HUD (antes se
+		-- veía desde toda la ciudad, siempre encima, y tapaba los botones)
+		sign.Size = UDim2.fromOffset(150, 26)
+		sign.StudsOffset = Vector3.new(0, 30, 0)
+		sign.AlwaysOnTop = false
+		sign.LightInfluence = 0
+		sign.MaxDistance = 450
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
