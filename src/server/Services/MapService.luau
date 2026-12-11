@@ -346,6 +346,18 @@ end
 local VERGE = 12
 local clearOps: { () -> () } = {}
 
+-- franja de césped (pieza) junto a la calle: su parte de arriba queda en cf
+local function verge(parent: Instance, cf: CFrame, width: number, length: number)
+	makePart({
+		Name = "Verge",
+		Size = Vector3.new(width, 6, length),
+		CFrame = cf * CFrame.new(0, -3, 0),
+		Color = workspace.Terrain:GetMaterialColor(Enum.Material.Grass),
+		Material = Enum.Material.Grass,
+		Parent = parent,
+	})
+end
+
 local function buildRoads(city: Model, graded: RoadGraph.Graded, streets: Streets)
 	local terrain = workspace.Terrain
 	for i, ends in graded.bridges do
@@ -866,18 +878,17 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 							Enum.Material.Air
 						)
 					end)
-					-- calle sin aceras: el terreno sube hasta el borde del asfalto
-					if not sidewalks and math.min(a.Y, b.Y) > 3 then
+					-- calle sin aceras: borde de césped a ras del asfalto
+					if not sidewalks and math.min(a.Y, b.Y) > 2 then
 						for _, side in { -1, 1 } do
-							local q = (cf * CFrame.new(side * (w / 2 + VERGE), 0, 0)).Position
-							if roadClearance(streets, q.X, q.Z, n) < 4 then
-								continue
+							local width = VERGE
+							for _, f in { -0.45, 0, 0.45 } do
+								local q = (cf * CFrame.new(side * (w / 2 + 0.5), 0, f * plen)).Position
+								width = math.min(width, roadClearance(streets, q.X, q.Z, n) - 1)
 							end
-							terrain:FillBlock(
-								cf * CFrame.new(side * (w / 2 + VERGE / 2), -0.3 - 3, 0),
-								Vector3.new(VERGE, 6, plen),
-								Enum.Material.Grass
-							)
+							if width >= 1 then
+								verge(cell, cf * CFrame.new(side * (w / 2 + width / 2), -0.1, 0), width, plen)
+							end
 						end
 					end
 				end
@@ -979,23 +990,20 @@ local function buildStreetDetail(city: Model, graded: RoadGraph.Graded, streets:
 								Material = Enum.Material.Concrete,
 								Parent = cell,
 							})
-							-- el terreno de al lado sube hasta la acera (sin muros sobre el césped)
-							local vcf = CFrame.lookAt(mid, sb)
-								* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), 0, 0)
+							-- borde de césped a ras de la acera hasta la calle de al lado (sin muros ni huecos)
 							local vlen = (sb - sa).Magnitude
-							local free = mid.Y > 3
-							for _, f in { -0.5, 0, 0.5 } do
-								local q = (vcf * CFrame.new(side * VERGE / 2, 0, f * vlen)).Position
-								if roadClearance(streets, q.X, q.Z, n) < 4 then
-									free = false -- el relleno no debe caer sobre otra calle
-								end
+							local scf = CFrame.lookAt(mid, sb)
+							local width = VERGE
+							for _, f in { -0.45, 0, 0.45 } do
+								local q = (scf * CFrame.new(side * (SIDEWALK / 2 + 0.5), 0, f * vlen)).Position
+								width = math.min(width, roadClearance(streets, q.X, q.Z, n) - 1)
 							end
-							if free then
-								terrain:FillBlock(
-									CFrame.lookAt(mid, sb)
-										* CFrame.new(side * (SIDEWALK / 2 + VERGE / 2), CURB - 0.3 - 3, 0),
-									Vector3.new(VERGE, 6, (sb - sa).Magnitude + 0.2),
-									Enum.Material.Grass
+							if width >= 1 and mid.Y > 2 then
+								verge(
+									cell,
+									scf * CFrame.new(side * (SIDEWALK / 2 + width / 2), CURB - 0.2, 0),
+									width,
+									vlen + 0.2
 								)
 							end
 						end

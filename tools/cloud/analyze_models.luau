@@ -28,7 +28,7 @@ local function ground(pos: Vector3): (number?, string?)
 			return nil
 		end
 		local name = h.Instance.Name
-		if h.Instance:IsA("Terrain") or name == "Road" or name == "Sidewalk" or name == "Bridge" then
+		if h.Instance:IsA("Terrain") or name == "Road" or name == "Sidewalk" or name == "Bridge" or name == "Verge" then
 			if name == "Road" then
 				local inst = h.Instance :: BasePart
 				return h.Position.Y,
