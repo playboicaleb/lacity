@@ -17,4 +17,5 @@
 - Jardines solo con casas (apagado). La ciudad está entre 15 y 140 de altura.
 - Packs en el inventario: Landscaping 10840661513, Forest 6432306802, Ultimate Nature 10524735828,
   PBR Foliage 13536410655, Mediterranean 95016802576171, SkinnedGrass 87377915371959.
+- Propuesta en `codex/reemplazar-sicomoro`: los parques usan `Fig` (`Fig1` del mismo pack Mediterranean) en lugar de `Sycamore`, conservando el peso 0.008; pendiente de fusión.
 - Error conocido: plantas sobre el asfalto de algunas avenidas (en pausa).
