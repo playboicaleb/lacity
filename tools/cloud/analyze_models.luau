@@ -1,53 +1,46 @@
--- Analiza los coches que eligió Caleb: estructura, scripts, PBR, posibles logos y orientación.
+-- Prueba (código de la rama): carrocerías de la tienda montadas sobre el coche arcade.
 local _ = { __IDS__ }
-local InsertService = game:GetService("InsertService")
-local IDS = { 14421783553, 8616533377, 84178602199680 }
-for _, id in IDS do
-	local ok, res = pcall(InsertService.LoadAsset, InsertService, id)
-	if not ok then
-		print("FAIL", id, res)
+local SSS = game.ServerScriptService.Server.Services
+local CarSkins = require(SSS.CarSkins)
+local VehicleService = require(SSS.VehicleService)
+local Cars = require(game.ReplicatedStorage.Shared.Config.Cars)
+CarSkins.load()
+for _, key in Cars.MENU do
+	local skin = CarSkins.wait(key, 30)
+	if not skin then
+		print("NOSKIN", key)
 		continue
 	end
-	print("=====", id)
-	for _, c in res:GetChildren() do
-		print("TOP", c.ClassName, c.Name, #c:GetDescendants())
+	local n, sa, tex = 0, 0, 0
+	for _, d in skin.model:GetDescendants() do
+		if d:IsA("BasePart") then n += 1 end
+		if d:IsA("SurfaceAppearance") then sa += 1 end
+		if d:IsA("Decal") or d:IsA("Texture") then tex += 1 end
 	end
-	local cls, scripts, names, texts = {}, {}, {}, {}
-	for _, d in res:GetDescendants() do
-		cls[d.ClassName] = (cls[d.ClassName] or 0) + 1
-		if d:IsA("LuaSourceContainer") then
-			local src = ""
-			pcall(function() src = (d :: any).Source end)
-			local flag = (src:find("require%(%d") or src:find("getfenv") or src:find("loadstring") or src:find("MarketplaceService")) and " SOSPECHOSO" or ""
-			table.insert(scripts, d.ClassName .. " " .. d:GetFullName() .. " " .. #src .. flag)
-		end
-		if d:IsA("Decal") or d:IsA("Texture") then
-			table.insert(texts, "DECAL " .. d:GetFullName() .. " " .. d.Texture)
-		end
-		if d:IsA("TextLabel") or d:IsA("SurfaceGui") then
-			table.insert(texts, "GUI " .. d:GetFullName() .. " " .. (d:IsA("TextLabel") and d.Text or ""))
-		end
+	print("SKIN", key, skin.size, "r=" .. skin.wheelRadius, "seat=" .. tostring(skin.seat.Position), "parts=" .. n, "PBR=" .. sa, "decals=" .. tex)
+	local cf = CFrame.new(0, 500, 0)
+	local car = VehicleService.makeCar(key, cf, nil)
+	car.Parent = workspace
+	local chassis = car.PrimaryPart :: BasePart
+	local bcf, bsize = car.Body:GetBoundingBox()
+	local w = 0
+	local lowest = math.huge
+	for _, d in car.Body:GetDescendants() do
 		if d:IsA("BasePart") then
-			names[d.Name] = (names[d.Name] or 0) + 1
+			lowest = math.min(lowest, d.Position.Y - d.Size.Y / 2)
 		end
 	end
-	local l = {}
-	for k, v in cls do table.insert(l, k .. "=" .. v) end
-	print("CLASSES", table.concat(l, " "))
-	l = {}
-	for k, v in names do table.insert(l, k .. "=" .. v) end
-	print("PARTNAMES", table.concat(l, " "))
-	for i, s in scripts do if i <= 40 then print("SCRIPT", s) end end
-	for i, s in texts do if i <= 30 then print(s) end end
-	local m = res:FindFirstChildWhichIsA("Model") or res
-	local cf, size = m:GetBoundingBox()
-	print("BBOX", size, cf.LookVector)
-	-- dónde están las ruedas y asientos respecto al centro
-	for _, d in m:GetDescendants() do
-		local n = d.Name:lower()
-		if d:IsA("BasePart") and (n:find("wheel") or n:find("seat") or n:find("headl") or n:find("light") or n=="fl" or n=="fr" or n=="rl" or n=="rr") then
-			local p = cf:PointToObjectSpace(d.Position)
-			print("POS", d:GetFullName(), d.ClassName, ("%.1f %.1f %.1f"):format(p.X, p.Y, p.Z), d.Size)
-		end
+	print("CAR", car.Name, "chassis", chassis.Size, "bottom", chassis.Position.Y - chassis.Size.Y / 2, "bodyLowest~", lowest, "bodyBox", bsize, "seatY", car.DriveSeat.Position.Y)
+	local look = chassis.CFrame.LookVector
+	local fl = car.Body:FindFirstChild("FL", true)
+	print("FRONT", fl and chassis.CFrame:PointToObjectSpace(fl.Position))
+	-- quedan scripts?
+	local sc = 0
+	for _, d in car:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then sc += 1 end
 	end
+	print("SCRIPTS", sc)
+end
+for _, r in CarSkins.removed do
+	print("REMOVED", r)
 end

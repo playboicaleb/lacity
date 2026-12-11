@@ -10,11 +10,15 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Cars = require(Shared.Config.Cars)
 local Net = require(Shared.Net)
+local CarSkins = require(script.Parent.CarSkins)
+
+local SKIN_CHASSIS_H = 2 -- alto de la caja invisible que choca en los coches con carrocería de la tienda
 
 local VehicleService = {}
 
 local folder: Folder
 local owned: { [Player]: { Model } } = {}
+local chosen: { [Player]: string } = {} -- último coche elegido en el menú
 local libraryTemplate: Model? = nil
 
 -- Carga el coche de la tienda una vez. Lista sus scripts en la consola (/console) para revisarlos.
@@ -80,9 +84,13 @@ end
 -- Construye el coche con el frente hacia -Z (LookVector), centrado en `cf`.
 function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Model
 	local spec = Cars.MODELS[modelId] or Cars.MODELS[Cars.STARTER]
+	local skin = CarSkins.get(modelId)
 	local size = spec.size
+	if skin then
+		size = Vector3.new(skin.size.X * 0.92, spec.size.Y, skin.size.Z * 0.92)
+	end
 	local model = Instance.new("Model")
-	model.Name = spec.name
+	model.Name = if spec.brand then spec.brand .. " " .. spec.name else spec.name
 	model:SetAttribute("CarModel", modelId)
 	model:SetAttribute("ArcadeCar", true)
 	if owner then
@@ -90,7 +98,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	end
 
 	-- chasis: la única pieza que choca. Sin fricción para que deslice sobre el terreno.
-	local bodyHeight = size.Y * 0.45
+	local bodyHeight = if skin then SKIN_CHASSIS_H else size.Y * 0.45
 	local chassis = Instance.new("Part")
 	chassis.Name = "Chassis"
 	chassis.Size = Vector3.new(size.X, bodyHeight, size.Z)
@@ -103,6 +111,46 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	chassis.Parent = model
 	model.PrimaryPart = chassis
 
+	if skin then
+		-- carrocería de la tienda: la caja no se ve y todo lo visible va soldado a ella
+		chassis.Transparency = 1
+		local body = skin.model:Clone()
+		body.Name = "Body"
+		body:PivotTo(cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom, 0))
+		for _, d in body:GetDescendants() do
+			if d:IsA("BasePart") then
+				weld(chassis, d)
+			end
+		end
+		body.Parent = model
+	else
+		VehicleService.boxBody(model, chassis, cf, size, bodyHeight, spec.color)
+	end
+
+	-- asiento del conductor (el control táctil de Roblox ya maneja VehicleSeat)
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriveSeat"
+	seat.Size = Vector3.new(2, 0.4, 2)
+	if skin then
+		seat.CFrame = cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom, 0) * skin.seat
+	else
+		seat.CFrame = cf * CFrame.new(-size.X * 0.2, bodyHeight / 2 + 0.2, size.Z * 0.08)
+	end
+	seat.Transparency = 1
+	seat.CanCollide = false
+	seat.Massless = true
+	seat.MaxSpeed = 0
+	seat.Torque = 0
+	seat.HeadsUpDisplay = false
+	seat.Parent = model
+	weld(chassis, seat)
+	VehicleService.finish(model, chassis, seat, cf)
+	model.Parent = folder
+	return model
+end
+
+-- carrocería de cajas del coche arcade original (sin modelo de la tienda)
+function VehicleService.boxBody(model: Model, chassis: Part, cf: CFrame, size: Vector3, bodyHeight: number, color: Color3)
 	-- cabina y cristales
 	local cabinH = size.Y - bodyHeight
 	local cabin = visual(
@@ -120,7 +168,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 		"Roof",
 		Vector3.new(size.X * 0.88, 0.3, size.Z * 0.46),
 		cf * CFrame.new(0, bodyHeight / 2 + cabinH, size.Z * 0.05),
-		spec.color
+		color
 	)
 	weld(chassis, roof)
 
@@ -149,24 +197,13 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 		)
 		weld(chassis, light)
 	end
+end
 
-	-- asiento del conductor (el control táctil de Roblox ya maneja VehicleSeat)
-	local seat = Instance.new("VehicleSeat")
-	seat.Name = "DriveSeat"
-	seat.Size = Vector3.new(2, 0.4, 2)
-	seat.CFrame = cf * CFrame.new(-size.X * 0.2, bodyHeight / 2 + 0.2, size.Z * 0.08)
-	seat.Transparency = 1
-	seat.CanCollide = false
-	seat.Massless = true
-	seat.MaxSpeed = 0
-	seat.Torque = 0
-	seat.HeadsUpDisplay = false
-	seat.Parent = model
-	weld(chassis, seat)
-
+-- Manejar (prompt), restricciones de movimiento y dueño de la física
+function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, cf: CFrame)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Manejar"
-	prompt.ObjectText = spec.name
+	prompt.ObjectText = model.Name
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
@@ -224,9 +261,6 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 			align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
 		end
 	end)
-
-	model.Parent = folder
-	return model
 end
 
 -- Busca el suelo debajo de un punto, ignorando personajes y coches.
@@ -290,7 +324,7 @@ local function adaptLibraryCar(car: Model, flat: Vector3)
 	end)
 end
 
-local function spawnFor(player: Player, character: Model)
+local function spawnFor(player: Player, character: Model, key: string?)
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if not root then
 		return
@@ -315,9 +349,14 @@ local function spawnFor(player: Player, character: Model)
 	local right = flat:Cross(Vector3.yAxis)
 	local spot = root.Position + right * 12
 	local ground = groundBelow(spot, { character, folder }) or (spot - Vector3.new(0, 3, 0))
-	local spec = Cars.MODELS[Cars.STARTER]
-	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, spec.size.Y * 0.45 / 2 + 1.5, 0)
-	table.insert(owned[player], VehicleService.makeCar(Cars.STARTER, cf, player))
+	local id = key or chosen[player] or Cars.FIRST
+	local spec = Cars.MODELS[id]
+	if spec.asset then
+		CarSkins.wait(id, 8)
+	end
+	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
+	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
+	table.insert(owned[player], VehicleService.makeCar(id, cf, player))
 
 	-- el coche de la tienda, al otro lado, para comparar
 	if libraryTemplate then
@@ -337,6 +376,7 @@ function VehicleService.start()
 	folder.Name = "Vehicles"
 	folder.Parent = workspace
 	task.spawn(loadLibraryCar)
+	CarSkins.load()
 
 	local function track(player: Player)
 		player.CharacterAdded:Connect(function(character)
@@ -351,7 +391,10 @@ function VehicleService.start()
 		track(player)
 	end
 	local lastRequest: { [Player]: number } = {}
-	Net.get("CarSpawn").OnServerEvent:Connect(function(player)
+	Net.get("CarSpawn").OnServerEvent:Connect(function(player, key)
+		if typeof(key) ~= "string" or not table.find(Cars.MENU, key) then
+			key = chosen[player] or Cars.FIRST
+		end
 		local now = os.clock()
 		if now - (lastRequest[player] or 0) < 3 then
 			return
@@ -360,7 +403,8 @@ function VehicleService.start()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if character and humanoid and humanoid.Health > 0 and not humanoid.SeatPart then
-			task.spawn(spawnFor, player, character)
+			chosen[player] = key
+			task.spawn(spawnFor, player, character, key)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -368,6 +412,7 @@ function VehicleService.start()
 			car:Destroy()
 		end
 		owned[player] = nil
+		chosen[player] = nil
 	end)
 end
 

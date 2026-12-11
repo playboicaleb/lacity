@@ -1,0 +1,206 @@
+--!strict
+-- Carrocerías de la tienda para los coches: se cargan con InsertService (el modelo tiene que
+-- estar en el inventario de Calepi19), se limpian y se guardan como plantillas.
+-- Limpieza: fuera scripts, interfaces, sonidos, asientos, uniones y físicas del A-Chassis;
+-- fuera logos, matrículas y piezas con nombre de marca. Lo que queda es solo lo que se ve.
+-- Orientación: se calcula con las cuatro ruedas (FL, FR, RL, RR), que todos los A-Chassis traen.
+
+local InsertService = game:GetService("InsertService")
+
+local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
+
+export type Skin = {
+	model: Model, -- plantilla limpia; WorldPivot = centro de las ruedas, mirando al frente
+	size: Vector3, -- ancho, alto, largo de la carrocería
+	wheelRadius: number,
+	bottom: number, -- distancia del centro de las ruedas al suelo
+	seat: CFrame, -- asiento del conductor original, respecto al centro de las ruedas
+}
+
+local CarSkins = {}
+local skins: { [string]: Skin } = {}
+
+-- piezas o imágenes que suelen llevar marcas reales
+local BRAND = { "logo", "badge", "emblem", "plate", "bugatti", "lambo" }
+-- marcas en nombres de piezas que sí se ven (neumáticos, frenos): solo se renombran
+local RENAME = { "goodyear", "pirelli", "michelin", "brembo", "bugatti", "lambo" }
+local function has(name: string, words: { string }): boolean
+	local n = name:lower()
+	for _, word in words do
+		if n:find(word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local function branded(name: string): boolean
+	return has(name, BRAND)
+end
+
+CarSkins.removed = {} :: { string } -- lo que se quitó por marca (para revisarlo en el análisis)
+
+-- clases que no son parte de lo que se ve
+local JUNK = {
+	"LuaSourceContainer",
+	"LayerCollector",
+	"GuiObject",
+	"Sound",
+	"SoundEffect",
+	"JointInstance",
+	"Constraint",
+	"WeldConstraint",
+	"NoCollisionConstraint",
+	"BodyMover",
+	"Humanoid",
+	"Camera",
+	"RemoteEvent",
+	"RemoteFunction",
+	"BindableEvent",
+	"ValueBase",
+	"Attachment",
+	"ProximityPrompt",
+	"ClickDetector",
+	"InputContext",
+	"InputAction",
+	"InputBinding",
+}
+
+local function isJunk(d: Instance): boolean
+	for _, c in JUNK do
+		local ok, yes = pcall(d.IsA, d, c)
+		if ok and yes then
+			return true
+		end
+	end
+	return false
+end
+
+local function wheel(car: Model, name: string): BasePart?
+	local wheels = car:FindFirstChild("Wheels")
+	local w = wheels and wheels:FindFirstChild(name)
+	if w and w:IsA("BasePart") then
+		return w
+	end
+	return nil
+end
+
+local function prepare(key: string, assetId: number): Skin?
+	local ok, result = pcall(InsertService.LoadAsset, InsertService, assetId)
+	if not ok then
+		warn(("[CarSkins] No se pudo cargar %s (%d): %s"):format(key, assetId, tostring(result)))
+		return nil
+	end
+	local car = (result :: Model):FindFirstChildWhichIsA("Model")
+	if not car then
+		warn("[CarSkins] El paquete no trae un Model: " .. key)
+		return nil
+	end
+	local fl, fr, rl, rr = wheel(car, "FL"), wheel(car, "FR"), wheel(car, "RL"), wheel(car, "RR")
+	if not (fl and fr and rl and rr) then
+		warn("[CarSkins] Sin ruedas FL/FR/RL/RR, no se puede orientar: " .. key)
+		return nil
+	end
+	-- marco del coche a partir de las ruedas
+	local front = (fl.Position + fr.Position) / 2
+	local rear = (rl.Position + rr.Position) / 2
+	local center = (front + rear) / 2
+	local forward = (front - rear).Unit
+	local right = ((fr.Position - fl.Position) + (rr.Position - rl.Position)).Unit
+	right = (right - forward * right:Dot(forward)).Unit
+	local up = right:Cross(forward)
+	local frame = CFrame.fromMatrix(center, right, up)
+	local wheelRadius = math.max(fl.Size.Y, fl.Size.Z) / 2
+
+	-- asiento del conductor original (antes de borrarlo)
+	local seat = CFrame.new(-1.5, 0, 0)
+	local drive = car:FindFirstChild("DriveSeat", true)
+	if drive and drive:IsA("BasePart") then
+		seat = CFrame.new(frame:PointToObjectSpace(drive.Position))
+	end
+
+	-- limpieza
+	for _, d in car:GetDescendants() do
+		if d.Parent == nil then
+			continue
+		end
+		if isJunk(d) or d:IsA("VehicleSeat") or d:IsA("Seat") then
+			d:Destroy()
+		elseif (d:IsA("Decal") or d:IsA("Texture")) and branded(d:GetFullName()) then
+			table.insert(CarSkins.removed, key .. " " .. d:GetFullName())
+			d:Destroy()
+		elseif d:IsA("BasePart") and branded(d.Name) and d.Size.Magnitude < 4 then
+			table.insert(CarSkins.removed, ("%s %s %s"):format(key, d:GetFullName(), tostring(d.Size)))
+			d:Destroy()
+		elseif has(d.Name, RENAME) then
+			d.Name = d.ClassName
+		end
+	end
+	-- las piezas sueltas lejos del coche (cámaras, ayudas) se van; las demás quedan sin física
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") then
+			if frame:PointToObjectSpace(d.Position).Magnitude > 22 or d.Transparency >= 1 then
+				d:Destroy()
+				continue
+			end
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.Massless = true
+		end
+	end
+	-- carpetas vacías fuera
+	for _, d in car:GetDescendants() do
+		if (d:IsA("Folder") or d:IsA("Model")) and d.Parent and #d:GetDescendants() == 0 then
+			d:Destroy()
+		end
+	end
+	car.PrimaryPart = nil
+	car.WorldPivot = frame
+	local box, size = car:GetBoundingBox() -- orientado como el marco de las ruedas
+	local offset = frame:PointToObjectSpace(box.Position)
+	local spec = Cars.MODELS[key]
+	car.Name = if spec then (spec.brand or "") .. " " .. spec.name else key
+	car.WorldPivot = frame
+	car.Parent = nil
+	return {
+		model = car,
+		size = Vector3.new(
+			size.X - math.abs(offset.X) * 2,
+			offset.Y + size.Y / 2 + wheelRadius,
+			size.Z - math.abs(offset.Z) * 2
+		),
+		wheelRadius = wheelRadius,
+		bottom = wheelRadius,
+		seat = seat,
+	}
+end
+
+function CarSkins.load()
+	for key, spec in Cars.MODELS do
+		if spec.asset then
+			task.spawn(function()
+				local skin = prepare(key, spec.asset :: number)
+				if skin then
+					skins[key] = skin
+					print(("[CarSkins] %s listo (%d piezas)"):format(key, #skin.model:GetDescendants()))
+				end
+			end)
+		end
+	end
+end
+
+function CarSkins.get(key: string): Skin?
+	return skins[key]
+end
+
+-- espera a que la carrocería esté cargada (máx. unos segundos)
+function CarSkins.wait(key: string, timeout: number?): Skin?
+	local t = 0
+	while not skins[key] and t < (timeout or 10) do
+		t += task.wait(0.2)
+	end
+	return skins[key]
+end
+
+return CarSkins
