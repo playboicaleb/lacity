@@ -54,14 +54,15 @@ function SpeedController.start()
 	gui.ResetOnSpawn = false
 	gui.Parent = playerGui
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -16)
-	label.Size = UDim2.fromOffset(180, 44)
+	-- encima del minimapa (abajo a la izquierda)
+	label.AnchorPoint = Vector2.new(0, 1)
+	label.Position = UDim2.new(0, 16, 1, -176)
+	label.Size = UDim2.fromOffset(120, 32)
 	label.BackgroundTransparency = 0.35
 	label.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Font = Enum.Font.GothamBold
-	label.TextSize = 28
+	label.TextSize = 20
 	label.Visible = false
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
