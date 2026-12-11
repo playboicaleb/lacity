@@ -7,7 +7,7 @@ mkdir -p out/thumbs out/rbxm
 while read -r kw; do
   [ -z "$kw" ] && continue
   q=$(jq -rn --arg k "$kw" '$k|@uri')
-  R=$(curl -s "https://apis.roblox.com/toolbox-service/v1/marketplace/10?limit=30&keyword=$q&sortDirection=Desc")
+  R=$(curl -s "https://apis.roblox.com/toolbox-service/v1/marketplace/10?limit=30&keyword=$q")
   echo "== $kw: $(echo "$R" | head -c 300)"
   echo "$R" | jq -r '.data[]?.id // empty' >> out/ids.txt
 done < tools/cars/keywords.txt
