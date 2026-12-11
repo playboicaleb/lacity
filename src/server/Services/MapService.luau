@@ -1250,6 +1250,8 @@ function MapService.build()
 				carveWater(grid, streets.water)
 			end
 			if streets then
+				-- la ciudad entera se asienta sobre un suelo nivelado y suave
+				RoadGraph.smoothGround(grid, streets)
 				densifyRoads(grid, streets)
 				local g = RoadGraph.grade(streets, function(x, z)
 					return heightAt(grid, x, z)

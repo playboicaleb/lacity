@@ -372,6 +372,133 @@ function RoadGraph.connectCrossings(streets: any): number
 	return count
 end
 
+-- Suelo de la ciudad: el relieve se suaviza mucho cerca de las calles (como se nivela una ciudad
+-- real), para que todas las calles, aceras y jardines se apoyen en un mismo suelo sin desniveles
+-- bruscos entre calles vecinas. Lejos de las calles el relieve queda como era. El mar no se toca.
+function RoadGraph.smoothGround(grid: any, streets: any): number
+	local nx, nz, cell = grid.nx, grid.nz, grid.cell
+	local h = grid.heights
+	local CORE, FADE = 160, 260 -- studs: suelo nivelado hasta CORE de una calle, mezcla hasta CORE+FADE
+	local RADIUS = 5 -- celdas del suavizado (pasadas de caja)
+	local PASSES = 3
+	-- distancia aproximada (en celdas) a la calle más cercana
+	local dist = table.create(nx * nz, math.huge)
+	local queue = {}
+	for _, r in streets.roads do
+		if r.b or r.k == "mountain" then
+			continue
+		end
+		local p = r.p
+		for j = 1, #p // 2 do
+			local i = math.round((p[2 * j - 1] - grid.originX) / cell)
+			local k = math.round((p[2 * j] - grid.originZ) / cell)
+			if i >= 0 and i < nx and k >= 0 and k < nz then
+				local idx = k * nx + i + 1
+				if dist[idx] ~= 0 then
+					dist[idx] = 0
+					table.insert(queue, idx)
+				end
+			end
+		end
+		-- puntos intermedios de tramos largos
+		for j = 2, #p // 2 do
+			local ax, az, bx, bz = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+			local steps = math.ceil(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / cell)
+			for t = 1, steps - 1 do
+				local x, z = ax + (bx - ax) * t / steps, az + (bz - az) * t / steps
+				local i = math.round((x - grid.originX) / cell)
+				local k = math.round((z - grid.originZ) / cell)
+				if i >= 0 and i < nx and k >= 0 and k < nz then
+					local idx = k * nx + i + 1
+					if dist[idx] ~= 0 then
+						dist[idx] = 0
+						table.insert(queue, idx)
+					end
+				end
+			end
+		end
+	end
+	local limit = math.ceil((CORE + FADE) / cell)
+	local head = 1
+	while head <= #queue do
+		local idx = queue[head]
+		head += 1
+		local d = dist[idx]
+		if d >= limit then
+			continue
+		end
+		local i, k = (idx - 1) % nx, (idx - 1) // nx
+		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local ii, kk = i + o[1], k + o[2]
+			if ii >= 0 and ii < nx and kk >= 0 and kk < nz then
+				local j2 = kk * nx + ii + 1
+				if dist[j2] > d + 1 then
+					dist[j2] = d + 1
+					table.insert(queue, j2)
+				end
+			end
+		end
+	end
+
+	-- suavizado de caja separable, solo con celdas de tierra (el mar no baja la costa)
+	local land = table.create(nx * nz)
+	for idx = 1, nx * nz do
+		land[idx] = h[idx] >= -0.5
+	end
+	local cur = table.clone(h)
+	local tmp = table.create(nx * nz, 0)
+	for _ = 1, PASSES do
+		for k = 0, nz - 1 do
+			for i = 0, nx - 1 do
+				local idx = k * nx + i + 1
+				if land[idx] and dist[idx] < limit then
+					local sum, cnt = 0, 0
+					for ii = math.max(0, i - RADIUS), math.min(nx - 1, i + RADIUS) do
+						local j2 = k * nx + ii + 1
+						if land[j2] then
+							sum += cur[j2]
+							cnt += 1
+						end
+					end
+					tmp[idx] = sum / cnt
+				else
+					tmp[idx] = cur[idx]
+				end
+			end
+		end
+		for k = 0, nz - 1 do
+			for i = 0, nx - 1 do
+				local idx = k * nx + i + 1
+				if land[idx] and dist[idx] < limit then
+					local sum, cnt = 0, 0
+					for kk = math.max(0, k - RADIUS), math.min(nz - 1, k + RADIUS) do
+						local j2 = kk * nx + i + 1
+						if land[j2] then
+							sum += tmp[j2]
+							cnt += 1
+						end
+					end
+					cur[idx] = sum / cnt
+				else
+					cur[idx] = tmp[idx]
+				end
+			end
+		end
+	end
+	local changed = 0
+	for idx = 1, nx * nz do
+		if land[idx] and dist[idx] < limit then
+			local d = dist[idx] * cell
+			local m = if d <= CORE then 1 else 1 - math.clamp((d - CORE) / FADE, 0, 1)
+			m = m * m * (3 - 2 * m)
+			-- la tierra sigue siendo tierra (no baja del nivel de la playa)
+			h[idx] = math.max(h[idx] + (cur[idx] - h[idx]) * m, if h[idx] > 0.5 then 0.5 else h[idx])
+			changed += 1
+		end
+	end
+	return changed
+end
+
 function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Graded
 	local roads = streets.roads
 	local nodeIndex: { [number]: number } = {}
