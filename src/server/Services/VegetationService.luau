@@ -107,9 +107,9 @@ local function testPads()
 	end
 	local T = workspace.Terrain
 	local ok, err = pcall(function()
-		T:SetMaterialSlot(2, Enum.Material.Grass, "LaCity Grass", Color3.new(1, 1, 1))
-		T:SetMaterialSlot(3, Enum.Material.Grass, "Grass 1", Color3.new(1, 1, 1))
-		T:SetMaterialSlot(5, Enum.Material.Grass, "", Color3.fromRGB(120, 140, 80))
+		T:SetMaterialSlot(60, Enum.Material.Grass, "LaCity Grass", Color3.new(1, 1, 1))
+		T:SetMaterialSlot(61, Enum.Material.Grass, "Grass 1", Color3.new(1, 1, 1))
+		T:SetMaterialSlot(62, Enum.Material.Grass, "", Color3.fromRGB(120, 140, 80))
 	end)
 	if not ok then
 		warn("[Vegetation] ranuras: " .. tostring(err))
@@ -129,7 +129,7 @@ local function testPads()
 			p.Color = Color3.new(1, 1, 1)
 			p.Parent = workspace
 		else
-			local idx = ({ 2, 3, 5, 0 })[i]
+			local idx = ({ 60, 61, 62, 0 })[i] -- ranuras libres (2-22 son los materiales de siempre)
 			local region = Region3.new(corner, corner + Vector3.new(16, 4, 16))
 			local function arr(v: any)
 				local a = {}
