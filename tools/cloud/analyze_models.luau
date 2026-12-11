@@ -8,7 +8,7 @@ for _, id in { 99479110531330, 15823512019 } do
 		local tex = {}
 		for _, d in m:GetDescendants() do
 			if d:IsA("MaterialVariant") then
-				print(("MV %s base=%s spt=%s color=%s normal=%s rough=%s"):format(d.Name, d.BaseMaterial.Name, tostring(d.StudsPerTile), d.ColorMap, d.NormalMap, d.RoughnessMap))
+				print(("MV %s base=%s spt=%s"):format(d.Name, d.BaseMaterial.Name, tostring(d.StudsPerTile)))
 			elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
 				tex[d.ClassName] = (tex[d.ClassName] or 0) + 1
 			elseif d:IsA("BasePart") and d.MaterialVariant ~= "" then
