@@ -1,0 +1,52 @@
+# Herramientas, conexiones y procedimientos
+
+## Credenciales (nunca imprimir ni copiar valores)
+- `ROBLOX_API_KEY`: secreto de GitHub Actions del repo (lo puso Caleb; ningún agente lo lee).
+  Permisos: publicar lugares (universe-places write), `luau-execution-sessions`, Assets read/write.
+  NO puede bajar .rbxm (asset-delivery: "Scope not authorized").
+- Experiencia privada: universe `8161362986`, lugar `122314625297538`. Dueño de los assets:
+  usuario Calepi19 (userId 402034317), inventario público. InsertService solo carga modelos de su inventario.
+- Los agentes NO llaman a la API de Roblox directamente: empujan a una rama y un workflow hace la
+  llamada con la clave. Desde los contenedores de agentes `apis.roblox.com` suele estar bloqueado.
+- GitHub: el agente necesita acceso al repo para empujar ramas y abrir PR (Codex: conectar GitHub
+  en ChatGPT > Codex). Fusionar = publicar: solo Caleb autoriza.
+
+## Workflows (`.github/workflows/`)
+| Workflow | Se dispara con | Hace |
+| --- | --- | --- |
+| `ci.yml` | cualquier push/PR | `stylua --check src`, `selene src`, `rojo build` |
+| `publish.yml` "Publicar en Roblox" | push a `main` (no si solo cambian `*.md`/`docs/**`) o manual | build + publica la versión en vivo. **Requiere permiso de Caleb** |
+| `inventory.yml` "Analizar modelos" | push a `claude/**` o `codex/**` que toque `tools/cloud/**` | sube la rama como versión GUARDADA (no publicada) y ejecuta `tools/cloud/analyze_models.luau` en un servidor real; imprime los logs |
+| `cars.yml` "Buscar coches" | push que toque `tools/cars/**` | busca en la tienda; resultados en la rama `claude/coches-datos` |
+| `sky.yml` "Recursos del cielo" | push que toque `tools/sky/**` | HDRI de Poly Haven → skybox subido; resultados en `claude/cielo-datos` |
+| `terrain.yml` "Texturas del terreno" | push que toque `tools/terrain/**` | baja/sube texturas CC0 o el modelo de variantes; resultados en `claude/terreno-datos` |
+
+Los artefactos de Actions no se pueden bajar desde los contenedores: por eso los resultados van a
+ramas `*-datos` (leer con `git fetch origin claude/coches-datos` o `gh api`).
+Leer logs: `gh api repos/playboicaleb/lacity/actions/runs?branch=<rama>` y luego los logs del job.
+
+## Probar un cambio en un servidor real ("Analizar modelos")
+1. En tu rama, edita `tools/cloud/analyze_models.luau` con el script de prueba (puede hacer
+   `require(SSS.MapService).build()` y medir). `__IDS__` se sustituye por los assets del inventario
+   de Calepi19 creados después de la fecha de `tools/cloud/since.txt`.
+2. Empuja. El workflow guarda la versión (sin publicar) y ejecuta el script (timeout 290 s).
+3. Lee el log del job. Tras modificar el terreno haz `task.wait()` antes de lanzar rayos.
+4. Los scripts de modelos (p. ej. A-Chassis) no corren ahí: su física solo se prueba en el juego.
+
+## Herramientas locales
+- Rokit instala rojo/selene/stylua (`rokit install`). Sin Rokit: binarios de sus releases de GitHub.
+  Selene necesita internet para la API de Roblox (si falla en local, confía en el CI).
+- Lógica pura (RoadGraph, Scatter, SkyModel) se prueba fuera de Roblox con el binario `luau`
+  (github.com/luau-lang/luau/releases).
+- Leer .rbxl/.rbxm sin Studio: Lune (0.10 para leer; para ESCRIBIR .rbxm que lea Rojo 7.4.4 usa
+  Lune 0.8.9, con 0.10 se pierden MeshId/texturas). Parser propio en Python (lz4 + zstandard) para
+  sacar scripts. Si un archivo falla por `Attachment.Tags`, quitar esas propiedades.
+- Studio en la Mac de Caleb: necesario para generar TexturePack de MaterialVariants de terreno
+  ("Save to Roblox"), y para pruebas visuales.
+- Generador del mapa: `tools/terrain_to_roblox.py` y `tools/osm_to_roblox.py` (ver README y
+  `docs/sistemas/mapa-calles.md`). Datos OSM desde extract.bbbike.org (Overpass bloqueado).
+
+## Publicar (solo con permiso)
+1. PR con CI en verde y prueba en "Analizar modelos" si toca gameplay o mapa.
+2. Pedir permiso a Caleb citando el PR. 3. Tras su "sí", fusionar: `publish.yml` publica solo.
+4. Caleb lo prueba en el iPhone (Roblox) y manda capturas.

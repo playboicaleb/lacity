@@ -1,0 +1,49 @@
+# AGENTS.md: índice para cualquier agente (Codex, Claude u otro)
+
+Fuente única de contexto. `CLAUDE.md` solo importa este archivo. No dupliques información:
+cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
+
+## Proyecto en 5 líneas
+- Juego de Roblox de mundo abierto (crimen urbano + RP, multijugador) en una ciudad ficticia
+  inspirada en el Los Ángeles real (Santa Mónica + Venice + Marina del Rey). Nombre provisional.
+- Código Luau con Rojo 7.4.4 (`default.project.json`), lint con StyLua + Selene (`rokit.toml`).
+- Cada fusión a `main` se PUBLICA SOLA en Roblox (`.github/workflows/publish.yml`).
+- El dueño (Caleb) prueba en el iPhone y en una Mac con Roblox Studio. Responde en español, corto.
+- Estado actual y tareas: `docs/estado.md`. Léelo siempre primero.
+
+## Reglas que no se rompen
+1. **Nunca fusionar a `main` ni publicar en Roblox** sin autorización explícita de Caleb para ese
+   PR concreto. Trabaja en una rama (`codex/<tema>` o `claude/<tema>`) y abre un PR.
+2. No tocar secretos ni imprimirlos. La clave de Roblox solo la usan los workflows (`docs/herramientas.md`).
+3. No crear desde cero lo que se pueda tomar de la tienda de Roblox y pulir (coches, edificios,
+   ragdoll hechos por código fueron rechazados). Ver `docs/decisiones.md`.
+4. GTA / Rockstar solo como referencia visual: ningún asset, nombre, marca, mapa ni HUD copiado.
+   Los modelos de la tienda con marcas reales se renombran y se les quitan logos.
+5. Todos los nombres (ciudad, barrios, coches, moneda) son provisionales: los elige Caleb.
+6. Probar en un servidor real con el workflow "Analizar modelos" antes de pedir permiso para publicar.
+7. Dinero y lógica con autoridad solo en el servidor; todo RemoteEvent se valida (`docs/arquitectura.md`).
+8. Antes de cada PR: `stylua src` y `selene src` (el CI también hace `rojo build`).
+9. Al terminar una tarea importante: actualiza `docs/estado.md` y el doc del sistema que tocaste.
+   Si algo se descarta, apúntalo en `docs/descartado.md` con el motivo.
+10. Si Caleb tiene que descargar algo de la tienda (modelo, decal, pack), díselo siempre.
+
+## Qué leer según la tarea (no leas el resto)
+| Tarea | Archivos |
+| --- | --- |
+| Empezar o retomar cualquier cosa | `docs/estado.md` |
+| Cambiar de agente a mitad de una tarea | `docs/estado.md` (sección "En curso") + `docs/agentes.md` |
+| Estructura del código, arranque, servicios | `docs/arquitectura.md` |
+| Workflows, clave de Roblox, probar, publicar | `docs/herramientas.md` |
+| Por qué algo es así / qué ya se probó y falló | `docs/decisiones.md`, `docs/descartado.md` |
+| Mapa, calles, parcelas, generador OSM | `docs/sistemas/mapa-calles.md` |
+| Cielo, luz, clima, materiales PBR de calle | `docs/sistemas/cielo-luz.md` |
+| Terreno, texturas, vegetación, viento | `docs/sistemas/terreno-vegetacion.md` |
+| Coches, menú de coches, buscar modelos | `docs/sistemas/coches.md` |
+| HUD, minimapa, economía, trabajos | `docs/sistemas/hud-economia.md` |
+| Reparto Claude/Codex, modelos, gasto | `docs/agentes.md`, `docs/uso.md` |
+
+## Ahorro de contexto
+- Lee solo los archivos de la tabla. `src/server/MapData/**` son datos generados enormes: no los abras.
+- Busca con `grep -n`/`rg` y lee rangos de líneas; no vuelques archivos enteros ni logs largos
+  (`| tail -50`, `jq` con filtros).
+- No repitas una revisión que ya hizo el otro agente (mira el PR y `docs/estado.md`).

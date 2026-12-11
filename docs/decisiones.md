@@ -1,0 +1,18 @@
+# Decisiones técnicas y de diseño (vigentes)
+
+Formato: fecha · decisión · motivo. Añade al final; si una se revoca, muévela a `descartado.md`.
+
+- 2026-10-31 · Ciudad original inspirada en el LA real (OSM + relieve público), no en Los Santos. · Propiedad intelectual / DMCA.
+- 2026-12-10 · Rojo + GitHub como fuente; publicación automática con Open Cloud al fusionar a `main`. · Caleb trabaja desde el móvil.
+- 2026-12-10 · Método: tomar modelos gratis de la tienda (inventario Calepi19), cargarlos con InsertService desde `Config/Models.luau` sin scripts, y pulirlos. · Lo creado desde cero se ve "muy Roblox".
+- 2026-12-10 · Zona: Santa Mónica + Venice + Marina del Rey; compresión radial `0.6·d/(1+d/6000)`, colinas x1.3, `MAP_SCALE = 2`. · Escala de mundo abierto.
+- 2026-12-10 · Concepto: RP + policías y ladrones con policía NPC, coches valiosos con suerte e identidad única, propiedades con ingreso con tope. Sin casino de apuestas. · Reglas de Roblox y visión de Caleb.
+- 2026-12-10 · Primera versión "con todo" y algo jugable cuanto antes, puliendo por iteraciones. · Preferencia de Caleb.
+- 2026-12-10 · Probar con "Analizar modelos" (versión guardada) antes de pedir permiso para publicar.
+- 2026-12-11 · Trazado solo avenidas y calles principales (opción C); manzanas grandes = parcelas.
+- 2026-12-11 · Calles como superficie continua (RoadMesh) sobre un suelo suavizado único (smoothGround).
+- 2026-12-11 · Edificios fuera hasta que las calles estén bien; parcelas vacías. Los edificios vendrán de la tienda o de un builder contratado.
+- 2026-12-11 · Gráficos: Future + PBR + atmósfera (Roblox no tiene shaders). Sin Blur/DepthOfField (móvil).
+- 2026-12-11 · Texturas CC0 propias (Poly Haven / ambientCG) subidas por Open Cloud; para el terreno, pasar por Studio. Presupuesto $0.
+- 2026-12-11 · HUD con la distribución de GTA 6 pero piezas propias; minimapa con ViewportFrame.
+- 2026-12-11 · Ningún agente fusiona ni publica sin permiso explícito de Caleb. Documentación compartida en AGENTS.md + docs/.

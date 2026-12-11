@@ -4,6 +4,8 @@ Juego de Roblox de mundo abierto en una ciudad ficticia inspirada en el Los Áng
 Los nombres de la ciudad, distritos, marcas y moneda son provisionales: los elige el fundador del proyecto.
 Todo el mapa, los nombres y las marcas son originales. No se usa material de otros juegos.
 
+Agentes de IA (Claude, Codex): empezar por [AGENTS.md](AGENTS.md).
+
 ## Empezar
 
 1. Instala [Rokit](https://github.com/rojo-rbx/rokit) y ejecuta `rokit install` en esta carpeta.
