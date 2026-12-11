@@ -40,7 +40,7 @@ export type Mesh = {
 	tris: { { kind: string, p: { P3 } } },
 	segs: { Seg },
 	arms: { Arm },
-	junctions: { { p: P3, r: number } },
+	junctions: { { p: P3, r: number, node: number? } },
 	stats: { [string]: number },
 }
 
@@ -377,7 +377,7 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 				if bothWalk and open then
 					table.insert(
 						mesh.quads,
-						{ kind = "corner", src = "esquina", p = { m[2], B, C, nextM[1] } }
+						{ kind = "corner", src = "esquina", node = node, p = { m[2], B, C, nextM[1] } }
 					)
 				end
 			else
@@ -402,13 +402,13 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 						local o1 = { p1[1][1] + p1[2][1] * sidewalk, y, p1[1][3] + p1[2][2] * sidewalk }
 						table.insert(
 							mesh.quads,
-							{ kind = "corner", src = "arco", p = { o0, p0[1], p1[1], o1 } }
+							{ kind = "corner", src = "arco", node = node, p = { o0, p0[1], p1[1], o1 } }
 						)
 					end
 				end
 			end
 		end
-		table.insert(mesh.junctions, { p = center, r = r })
+		table.insert(mesh.junctions, { p = center, r = r, node = node })
 		polys += 1
 	end
 	-- 5. calles sin salida: la calzada acaba en semicírculo con su acera alrededor
@@ -472,7 +472,40 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			deadEnds += 1
 		end
 	end
+	-- 6. una esquina de acera que cae dentro del cruce de al lado (cruces muy juntos) se quita
+	local near: { [number]: { any } } = {}
+	for _, j in mesh.junctions do
+		local k = (j.p[1] // 60) * 100000 + j.p[3] // 60
+		near[k] = near[k] or {}
+		table.insert(near[k], j)
+	end
+	local kept, dropped = {}, 0
+	for _, q in mesh.quads do
+		local node = (q :: any).node
+		if node then
+			local cx2 = (q.p[1][1] + q.p[2][1] + q.p[3][1] + q.p[4][1]) / 4
+			local cz2 = (q.p[1][3] + q.p[2][3] + q.p[3][3] + q.p[4][3]) / 4
+			local gx, gz = cx2 // 60, cz2 // 60
+			local clash = false
+			for ox = -1, 1 do
+				for oz = -1, 1 do
+					for _, j in near[(gx + ox) * 100000 + gz + oz] or {} do
+						if j.node ~= node and (j.p[1] - cx2) ^ 2 + (j.p[3] - cz2) ^ 2 < (j.r + 2) ^ 2 then
+							clash = true
+						end
+					end
+				end
+			end
+			if clash then
+				dropped += 1
+				continue
+			end
+		end
+		table.insert(kept, q)
+	end
+	mesh.quads = kept
 	mesh.stats = {
+		esquinasFuera = dropped,
 		sinSalida = deadEnds,
 		chains = #chains,
 		quads = #mesh.quads,
