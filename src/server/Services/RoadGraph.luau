@@ -15,6 +15,7 @@ local MAX_GRADE = 0.12 -- pendiente máxima de una calle (12 %, como una calle e
 local TURN_PLATE = math.rad(25) -- curvas más cerradas que esto también son planas
 local SMOOTH_PASSES = 8
 local GRADE_PASSES = 3000
+local JUNCTION_WALK = 8 -- ancho de acera que se reserva en los cruces (igual que SIDEWALK)
 local MIN_HEIGHT = 2 -- calles sobre el agua (muelles): tablero sobre el mar
 
 export type Seg = {
@@ -596,7 +597,34 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 			end
 		end
 		if plate then
-			plateR[id] = maxW[id] * 0.575 + 4
+			-- radio del cruce: lo mismo que RoadMesh corta cada brazo (que ni calzadas ni aceras
+			-- de dos brazos se pisen); todo ese círculo queda plano
+			local list = {}
+			for _, e in nbr[id] do
+				if e[3] == 0 then
+					local ux, uz = nx[e[1]] - nx[id], nz[e[1]] - nz[id]
+					local l = math.sqrt(ux * ux + uz * uz)
+					if l > 0 then
+						table.insert(list, { ux / l, uz / l, e[4] / 2 })
+					end
+				end
+			end
+			local maxHw = maxW[id] / 2
+			local R = maxHw + 3
+			for _, a in list do
+				local d = maxHw + 3
+				for _, b in list do
+					if a ~= b then
+						local cos = math.clamp(a[1] * b[1] + a[2] * b[2], -1, 1)
+						local sin = math.sqrt(1 - cos * cos)
+						if sin > 0.05 then
+							d = math.max(d, (b[3] + JUNCTION_WALK) / sin + a[3] * math.abs(cos) / sin + 1)
+						end
+					end
+				end
+				R = math.max(R, math.min(d, maxHw * 4 + JUNCTION_WALK + 10))
+			end
+			plateR[id] = R
 		end
 	end
 
@@ -634,6 +662,26 @@ function RoadGraph.grade(streets: any, heightAt: (number, number) -> number): Gr
 						parent[rb] = ra
 					end
 					table.insert(stack, v)
+				end
+			end
+		end
+	end
+
+	-- cruces cuyos círculos se solapan: un solo cruce plano
+	local plateList = {}
+	for id = 1, n do
+		if plateR[id] > 0 then
+			table.insert(plateList, id)
+		end
+	end
+	for i = 1, #plateList do
+		local a = plateList[i]
+		for j = i + 1, #plateList do
+			local b = plateList[j]
+			if (nx[a] - nx[b]) ^ 2 + (nz[a] - nz[b]) ^ 2 < math.max(plateR[a], plateR[b]) ^ 2 then
+				local ra, rb = find(a), find(b)
+				if ra ~= rb then
+					parent[rb] = ra
 				end
 			end
 		end
