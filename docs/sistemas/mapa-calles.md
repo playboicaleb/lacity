@@ -105,3 +105,23 @@ Cuando se autorice un piloto, comparar las mismas cámaras y el mismo coche en M
 ## Revisión posterior de Claude y Codex
 
 [Plano, perfiles, medidas MCP, escalas y tiempos](../rutas/README.md). B queda en estudio por el corte de terreno posterior al enlace.
+
+## Avenida principal del laboratorio
+
+El 11 de diciembre de 2026 Caleb eligió la variante de **21 studs por carril** para diseñar avenidas principales. Es una referencia de jugabilidad de LaCity. Las letras del laboratorio son independientes de las rutas costeras A y B. Las medidas del mapa existente siguen en el informe de rutas.
+
+| Elemento | Distribución en studs | Total |
+| --- | --- | ---: |
+| Carriles de circulación | 2 por sentido × 2 sentidos × 21 | 84 |
+| Mediana con palmeras | 1 × 10 | 10 |
+| Estacionamiento lateral | 2 × 9 | 18 |
+| Aceras | 2 × 16 | 32 |
+| **Ancho de borde exterior a borde exterior** | **112 entre aceras + 32 de aceras** | **144** |
+
+En la copia local de Studio se alternaron 18 y 21 studs con la misma cámara y el mismo sedán provisional. El suelo de asfalto medido bajo la mediana abarcaba 102 y 114 studs respectivamente. El prototipo dibujó 2 studs extra en total al calcular los bordes. De ahí salen los 146 del laboratorio. Para el plano usar 144 según el desglose elegido y ajustar la geometría si se reutiliza la maqueta. Caleb dio por cerrada la comparación sin otra ronda con tráfico o peatones. La flota final, los giros y el rendimiento móvil siguen sin validar.
+
+### Encargo para Claude en #43
+
+- Proponer dónde cabe esta avenida conservando elevaciones, cercanía a la playa y vistas al mar. Señalar conflictos con parcelas, fachadas, cruces y pendientes. Cuestionar la sección donde quite demasiado espacio a los edificios.
+- Diferenciar avenidas, secundarias y residenciales. Comparar recorridos puerta a puerta en coche y a pie, con prioridad al coche y acceso peatonal útil desde el estacionamiento. Considerar la variedad de vehículos sin fijar la escala por el modelo temporal.
+- Entregar alternativas y una recomendación a Caleb. Codex puede revisar la geometría con Map Inspector. Mantener la propuesta en documentación hasta recibir autorización.
