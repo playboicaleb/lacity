@@ -80,6 +80,8 @@ local function bad(kind: string, x: number, z: number, info: string)
 end
 -- comprueba un punto de la superficie: debería haber `want` a la altura y
 local function check(kind: string, x: number, y: number, z: number, want: string)
+	-- un poco fuera de la junta entre las dos cuñas de cada triángulo (ahí el rayo se cuela)
+	x, z = x + 0.31, z + 0.17
 	count[kind .. "_n"] = (count[kind .. "_n"] or 0) + 1
 	local gy, what = ground(x, y, z)
 	if what == "Sidewalk" and want == "Road" then
