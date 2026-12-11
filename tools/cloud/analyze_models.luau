@@ -10,7 +10,7 @@ local parts = 0
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") then
 		parts += 1
-		if d.Name == "Road" and d.Shape == Enum.PartType.Block then
+		if d.Name == "Road" and d:IsA("Part") and d.Shape == Enum.PartType.Block then
 			table.insert(roads, d)
 		end
 	end
@@ -28,13 +28,19 @@ local function ground(pos: Vector3): (number?, string?)
 			return nil
 		end
 		local name = h.Instance.Name
-		if h.Instance:IsA("Terrain") or name == "Road" or name == "Sidewalk" or name == "Bridge" or name == "Verge" then
+		if
+			h.Instance:IsA("Terrain")
+			or name == "Road"
+			or name == "Sidewalk"
+			or name == "Bridge"
+			or name == "Verge"
+		then
 			if name == "Road" then
 				local inst = h.Instance :: BasePart
 				return h.Position.Y,
 					("Road#%s%s"):format(
 						tostring(inst:GetAttribute("Road")),
-						if inst.Shape == Enum.PartType.Cylinder then "(cruce)" else ""
+						if inst:IsA("WedgePart") then "(cuña)" else ""
 					)
 			end
 			return h.Position.Y, if h.Instance:IsA("Terrain") then "Terrain" else name
