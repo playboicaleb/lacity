@@ -1,22 +1,22 @@
--- Diagnostico: que MaterialVariants y texturas trae el paquete de materiales y los edificios.
+-- Diagnostico: decals/texturas del paquete PBR y del kit de edificios (para desgaste).
 local _ = { __IDS__ }
 local IS = game:GetService("InsertService")
 for _, id in { 99479110531330, 15823512019 } do
 	local ok, m = pcall(IS.LoadAsset, IS, id)
-	print("ASSET", id, ok)
-	if ok then
-		local tex = {}
-		for _, d in m:GetDescendants() do
-			if d:IsA("MaterialVariant") then
-				print(("MV %s base=%s spt=%s"):format(d.Name, d.BaseMaterial.Name, tostring(d.StudsPerTile)))
-			elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
-				tex[d.ClassName] = (tex[d.ClassName] or 0) + 1
-			elseif d:IsA("BasePart") and d.MaterialVariant ~= "" then
-				tex["usa:" .. d.MaterialVariant] = (tex["usa:" .. d.MaterialVariant] or 0) + 1
+	local seen = {}
+	for _, d in m:GetDescendants() do
+		if d:IsA("Decal") then
+			local ok2, t = pcall(function()
+				return d.Texture
+			end)
+			local key = d.ClassName .. "|" .. d.Name .. "|" .. tostring(t)
+			if not seen[key] then
+				seen[key] = 0
 			end
+			seen[key] += 1
 		end
-		for k, v in tex do
-			print("TEX", k, v)
-		end
+	end
+	for k, v in seen do
+		print("DEC", id, k, v)
 	end
 end
