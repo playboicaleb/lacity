@@ -16,6 +16,19 @@ do -- traductor del A-Chassis: empujar el asiento con LinearVelocity, ¿avanza y
 	task.wait(3)
 	local seat = car:FindFirstChild("DriveSeat", true) :: VehicleSeat
 	for _, d in car:GetDescendants() do
+		if d:IsA("Script") then
+			print("CARSCRIPT", d:GetFullName(), d.Enabled, d.RunContext)
+		elseif d:IsA("BasePart") then
+			local cons = {}
+			for _, c in d:GetDescendants() do
+				if c:IsA("Constraint") or c:IsA("JointInstance") or c:IsA("WeldConstraint") then
+					table.insert(cons, c.ClassName .. ":" .. c.Name)
+				end
+			end
+			print("CARPART", d:GetFullName():sub(#car.Name + 2), d.Anchored, d.Mass, table.concat(cons, ","))
+		end
+	end
+	for _, d in car:GetDescendants() do
 		if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
 			d.ActuatorType = Enum.ActuatorType.None
 		end
