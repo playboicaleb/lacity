@@ -5,6 +5,8 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Cars = require(Shared.Config.Cars)
@@ -31,20 +33,7 @@ local function drive(seat: VehicleSeat)
 	-- traductor del A-Chassis: fuera su interfaz (relojes, radar, botones y su script de manejo),
 	-- ruedas libres que ruedan solas y fuerza según el peso real del coche
 	local hinges: { HingeConstraint } = {}
-	local guiConn: RBXScriptConnection? = nil
 	if model:GetAttribute("SeatDriven") then
-		local playerGui = player:WaitForChild("PlayerGui")
-		local function strip(gui: Instance)
-			if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
-				gui:Destroy()
-			end
-		end
-		for _, gui in playerGui:GetChildren() do
-			strip(gui)
-		end
-		guiConn = playerGui.ChildAdded:Connect(function(gui)
-			task.defer(strip, gui)
-		end)
 		for _, d in model:GetDescendants() do
 			if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
 				table.insert(hinges, d)
@@ -66,9 +55,6 @@ local function drive(seat: VehicleSeat)
 	connection = RunService.Heartbeat:Connect(function(dt)
 		if seat.Occupant == nil or not model.Parent then
 			connection:Disconnect()
-			if guiConn then
-				guiConn:Disconnect()
-			end
 			return
 		end
 		for _, hinge in hinges do
@@ -118,7 +104,49 @@ local function drive(seat: VehicleSeat)
 	end)
 end
 
+-- El A-Chassis esconde el joystick y el botón de saltar (para poner sus propios botones) y eso
+-- se queda aunque su interfaz se borre o te reinicies. Aquí se devuelven siempre.
+local function keepControls()
+	local playerModule = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 20)
+	local controls = nil
+	if playerModule then
+		local ok, module = pcall(require, playerModule)
+		if ok then
+			controls = (module :: any):GetControls()
+		end
+	end
+	while true do
+		if UserInputService.ModalEnabled then
+			UserInputService.ModalEnabled = false
+		end
+		if not GuiService.TouchControlsEnabled then
+			GuiService.TouchControlsEnabled = true
+		end
+		if controls then
+			local active = controls:GetActiveController()
+			if not active or not active.enabled then
+				pcall(function()
+					controls:Enable(true)
+				end)
+			end
+		end
+		task.wait(0.5)
+	end
+end
+
 function VehicleController.start()
+	task.spawn(keepControls)
+	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar
+	local playerGui = player:WaitForChild("PlayerGui")
+	local function strip(gui: Instance)
+		if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
+			gui:Destroy()
+		end
+	end
+	for _, gui in playerGui:GetChildren() do
+		strip(gui)
+	end
+	playerGui.ChildAdded:Connect(strip)
 	local function watch(character: Model)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Seated:Connect(function(active, seatPart)

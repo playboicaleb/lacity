@@ -66,8 +66,8 @@ end
 
 -- Minimapa: un ViewportFrame con las calles en 3D vistas desde arriba. El ViewportFrame recorta
 -- siempre a su caja (un CanvasGroup no lo hace en todos los móviles).
-local MAP_W, MAP_H = 230, 140
-local HEIGHT = 900 -- altura de la cámara del minimapa (studs)
+local MAP_W, MAP_H = 150, 92
+local HEIGHT = 1400 -- altura de la cámara del minimapa (studs)
 
 local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	local view = Instance.new("ViewportFrame")
@@ -84,7 +84,7 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	view.Visible = false
 	view.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
+	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = view
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(235, 235, 235)
@@ -99,7 +99,7 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	local me = Instance.new("Frame")
 	me.AnchorPoint = Vector2.new(0.5, 0.5)
 	me.Position = UDim2.new(0.5, 0, 0.72, 0)
-	me.Size = UDim2.fromOffset(18, 18)
+	me.Size = UDim2.fromOffset(14, 14)
 	me.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
 	me.ZIndex = 3
 	me.Parent = view
@@ -111,17 +111,17 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	arrow.Size = UDim2.fromScale(1, 1)
 	arrow.Font = Enum.Font.GothamBlack
 	arrow.Text = "▲"
-	arrow.TextSize = 10
+	arrow.TextSize = 8
 	arrow.TextColor3 = WHITE
 	arrow.ZIndex = 4
 	arrow.Parent = me
 	-- distancia al destino, arriba a la izquierda
 	local dist = Instance.new("TextLabel")
 	dist.BackgroundTransparency = 1
-	dist.Position = UDim2.fromOffset(10, 6)
+	dist.Position = UDim2.fromOffset(8, 4)
 	dist.Size = UDim2.fromOffset(120, 16)
 	dist.Font = Enum.Font.GothamBold
-	dist.TextSize = 13
+	dist.TextSize = 11
 	dist.TextColor3 = WHITE
 	dist.TextStrokeTransparency = 0.5
 	dist.TextXAlignment = Enum.TextXAlignment.Left
