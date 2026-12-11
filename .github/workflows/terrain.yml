@@ -15,8 +15,9 @@ jobs:
         working-directory: tools/terrain
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: bash textures.sh
-      - name: Copiar WindShake (MIT) de GitHub
+        run: if [ -f only_status ]; then bash status.sh; else bash textures.sh; fi
+      - name: Copiar WindShake
+        if: ${{ hashFiles('tools/terrain/only_status') == '' }} (MIT) de GitHub
         working-directory: tools/terrain
         run: |
           mkdir -p out/windshake && curl -sL https://codeload.github.com/boatbomber/WindShake/tar.gz/HEAD | tar xz -C out/windshake --strip-components=1
