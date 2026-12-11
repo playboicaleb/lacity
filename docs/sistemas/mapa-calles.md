@@ -81,3 +81,23 @@ de la cara superior, trece a la misma altura o encima. No son 19 puentes defectu
 En C4 (X −1393,5, Z −1810,3), Y superior 81,375 y Road 80,406. Con grosor vertical 2,
 la cara de Road queda 1,031 studs dentro del intervalo vertical del tablero. Ambas piezas tienen
 CanCollide. Falta comprobar si debían pasar vehículos por debajo o si es un empalme.
+
+## Visión de conducción · decisión de Caleb y propuesta para Claude
+
+Caleb eligió combinar identidad de Los Ángeles, placer de conducir y vida de barrio para RP.
+Conservar la elevación, las colinas, la playa ancha, la línea de costa y la cercanía de la ciudad
+al mar. El trazado vial es provisional. Se puede proponer simplificar distancias y giros si mejora
+la experiencia. Esta decisión no autoriza modificar el mapa, fusionar ni publicar.
+
+**Propuesta para evaluar en papel.** Escoger sobre la red actual una ruta desde la playa hasta un
+mirador, pasando por una avenida comercial, y volver por otra calle. Dibujar dos alternativas
+sobre el mismo relieve, una que reutilice las avenidas actuales y otra con una conexión local
+selectiva. Mostrar en qué punto se ve el mar, dónde se entiende el próximo giro sin minimapa
+y dónde un taxi puede recoger a alguien sin bloquear la vía. Explicar qué gana y pierde cada ruta
+al recorrerla en ambos sentidos. Evitar reintroducir toda la red residencial descartada en #24.
+
+Usar Santa Mónica, Venice y Marina del Rey como referencia geográfica. GTA V y VI sirven para
+conversar sobre ritmo, vistas y ambiente, sin copiar mapas, capturas ni recursos. El inspector
+de #44 permite revisar pendientes y cruces. C3/C4 es una muestra técnica, no una ubicación elegida.
+Antes de construir, presentar a Caleb las alternativas, las dudas y una recomendación.
+Cuando se autorice un piloto, comparar las mismas cámaras y el mismo coche en Mac e iPhone.
