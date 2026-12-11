@@ -95,7 +95,103 @@ local function template(key: string, spec: Config.Species): Model?
 	return model
 end
 
+-- PRUEBA TEMPORAL: 5 parcelas numeradas junto a la aparición, cada una con un método distinto
+-- para dibujar el césped del terreno (para ver en el iPhone cuál muestra la textura).
+--   1 terreno con ranura nueva → "LaCity Grass"   2 ranura nueva → "Grass 1" (pack)
+--   3 ranura nueva sin variante                     4 terreno Grass normal (sustitución)
+--   5 pieza con MaterialVariant "LaCity Grass"
+local function testPads()
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if not spawn then
+		return
+	end
+	local T = workspace.Terrain
+	local ok, err = pcall(function()
+		T:SetMaterialSlot(60, Enum.Material.Grass, "LaCity Grass", Color3.new(1, 1, 1))
+		T:SetMaterialSlot(61, Enum.Material.Grass, "Grass 1", Color3.new(1, 1, 1))
+		T:SetMaterialSlot(62, Enum.Material.Grass, "", Color3.fromRGB(120, 140, 80))
+	end)
+	if not ok then
+		warn("[Vegetation] ranuras: " .. tostring(err))
+	end
+	local base = spawn.Position + Vector3.new(24, 0, 0)
+	for i = 1, 5 do
+		local c = base + Vector3.new(0, 0, (i - 3) * 20)
+		local y0 = math.floor(c.Y / 4) * 4
+		local corner = Vector3.new(math.floor(c.X / 4) * 4, y0, math.floor(c.Z / 4) * 4)
+		if i == 5 then
+			local p = Instance.new("Part")
+			p.Anchored = true
+			p.Size = Vector3.new(16, 2, 16)
+			p.Position = corner + Vector3.new(8, 3, 8)
+			p.Material = Enum.Material.Grass
+			p.MaterialVariant = "LaCity Grass"
+			p.Color = Color3.new(1, 1, 1)
+			p.Parent = workspace
+		else
+			local idx = ({ 60, 61, 62, 0 })[i] -- ranuras libres (2-22 son los materiales de siempre)
+			local region = Region3.new(corner, corner + Vector3.new(16, 4, 16))
+			local function arr(v: any)
+				local a = {}
+				for x = 1, 4 do
+					a[x] = {}
+					for y = 1, 1 do
+						a[x][y] = {}
+						for z = 1, 4 do
+							a[x][y][z] = v
+						end
+					end
+				end
+				return a
+			end
+			pcall(function()
+				if idx == 0 then
+					T:FillBlock(
+						CFrame.new(corner + Vector3.new(8, 2, 8)),
+						Vector3.new(16, 4, 16),
+						Enum.Material.Grass
+					)
+				else
+					T:WriteVoxelChannels(region, 4, {
+						SolidMaterialIndex = arr(idx),
+						SolidOccupancy = arr(1),
+						LiquidOccupancy = arr(0),
+					})
+				end
+			end)
+		end
+		local label = Instance.new("Part")
+		label.Anchored = true
+		label.CanCollide = false
+		label.Transparency = 1
+		label.Size = Vector3.one
+		label.Position = corner + Vector3.new(8, 9, 8)
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(60, 60)
+		gui.AlwaysOnTop = true
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundColor3 = Color3.new(0, 0, 0)
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.TextScaled = true
+		t.Text = tostring(i)
+		t.Parent = gui
+		gui.Parent = label
+		label.Parent = workspace
+	end
+end
+
 function VegetationService.start()
+	task.spawn(function()
+		for _ = 1, 120 do
+			if workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
+				break
+			end
+			task.wait(1)
+		end
+		task.wait(2)
+		testPads()
+	end)
 	local folder = Instance.new("Folder")
 	folder.Name = "Vegetation"
 	local t0 = os.clock()
