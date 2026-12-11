@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 
 local Net = require(Shared.Net)
+local CarMenu = require(script.Parent.CarMenuController)
 
 local player = Players.LocalPlayer
 
@@ -196,9 +197,7 @@ function HudController.start()
 
 	local carButton = button(column, "CarButton", "Generar coche")
 	carButton.LayoutOrder = 5
-	carButton.Activated:Connect(function()
-		Net.get("CarSpawn"):FireServer()
-	end)
+	carButton.Activated:Connect(CarMenu.toggle)
 	local taxi = button(column, "TaxiButton", "Trabajo: taxi")
 	taxi.LayoutOrder = 6
 	taxi.Activated:Connect(function()

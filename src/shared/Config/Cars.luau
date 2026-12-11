@@ -11,6 +11,9 @@ export type CarModel = {
 	price: number,
 	size: Vector3, -- ancho, alto, largo
 	color: Color3,
+	asset: number?, -- modelo de la tienda que se usa como carrocería (debe estar en el inventario de Calepi19)
+	brand: string?, -- marca inventada (nunca una real)
+	class: string?, -- categoría que se ve en el menú
 }
 
 local Cars = {}
@@ -78,12 +81,58 @@ Cars.MODELS = {
 		size = Vector3.new(8.3, 3.6, 16.2),
 		color = Color3.fromRGB(242, 242, 242),
 	},
+	-- Coches de la tienda elegidos por Caleb (2026-12-11). Nombres y marcas provisionales e
+	-- inventados: el servidor les quita logos, matrículas y scripts antes de usarlos.
+	tormenta = {
+		name = "Tormenta",
+		brand = "Ventura",
+		class = "Superdeportivo",
+		rarity = 4,
+		top = 185,
+		acc = 74,
+		turn = 2.5,
+		price = 180000,
+		size = Vector3.new(8, 4, 16),
+		color = Color3.fromRGB(240, 240, 240),
+		asset = 8616533377,
+	},
+	furia = {
+		name = "Furia",
+		brand = "Ventura",
+		class = "Superdeportivo",
+		rarity = 4,
+		top = 195,
+		acc = 78,
+		turn = 2.4,
+		price = 320000,
+		size = Vector3.new(8.5, 4, 17),
+		color = Color3.fromRGB(30, 30, 34),
+		asset = 14421783553,
+	},
+	monarca = {
+		name = "Monarca",
+		brand = "Solari",
+		class = "Hiperdeportivo",
+		rarity = 5,
+		top = 215,
+		acc = 85,
+		turn = 2.3,
+		price = 900000,
+		size = Vector3.new(8.5, 4, 17),
+		color = Color3.fromRGB(30, 90, 200),
+		asset = 84178602199680,
+	},
 } :: { [string]: CarModel }
+
+-- Orden del menú "Generar coche"
+Cars.MENU = { "tormenta", "furia", "monarca" }
+-- Coche que aparece solo al entrar
+Cars.FIRST = "tormenta"
 
 Cars.STARTER = "brisa"
 
 -- Coche de prueba de la tienda de Roblox (A-Chassis 1.7.2). Debe estar en el inventario del
 -- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
-Cars.LIBRARY_CAR_ID = 13999609938
+Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
 
 return Cars

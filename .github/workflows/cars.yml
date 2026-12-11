@@ -1,0 +1,23 @@
+name: Buscar coches
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/cars/**", ".github/workflows/cars.yml"]
+permissions:
+  contents: write
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar en la tienda
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash tools/cars/inventory.sh
+      # los resultados van a una rama aparte (claude/coches-datos) para leerlos sin artefactos
+      - name: Guardar resultados
+        run: |
+          cd out && git init -q && git checkout -q -b claude/coches-datos
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Resultados de la búsqueda de coches"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/coches-datos
