@@ -34,6 +34,8 @@ local MAP_SCALE = 2
 -- Caleb (2026-12-11): sin edificios por ahora; solo parcelas marcadas hasta que las calles queden bien.
 -- Los edificios especiales (banco, joyería...) sí se construyen porque el juego los usa.
 local BUILDINGS = false
+-- Caleb (2026-12-11): por ahora tampoco banco, joyería, concesionario... (se vuelven a poner con true)
+local SPECIALS = false
 -- Trazado "solo avenidas" (Caleb, 2026-12-11): sin calles de barrio; las manzanas quedan como parcelas.
 local DROP_ROADS = { residential = true, tertiary = true }
 
@@ -1414,6 +1416,18 @@ function MapService.build()
 			buildBridges(city, graded, streets)
 			buildStreets(city, mesh, streets)
 			MapService.lastMesh = mesh -- para la medición automática (tools/cloud)
+			-- calles para el minimapa del cliente: "x1,z1,x2,z2,ancho;..."
+			local mini = {}
+			for _, sg in mesh.segs do
+				table.insert(
+					mini,
+					("%d,%d,%d,%d,%d"):format(sg.a[1], sg.a[3], sg.b[1], sg.b[3], (sg.hwA + sg.hwB))
+				)
+			end
+			local value = Instance.new("StringValue")
+			value.Name = "MiniMap"
+			value.Value = table.concat(mini, ";")
+			value.Parent = game:GetService("ReplicatedStorage")
 			stage("calles")
 			progress(0.78)
 			progress(0.78)
@@ -1422,7 +1436,9 @@ function MapService.build()
 			buildBuildings(city, grid, streets, sites)
 			stage("edificios")
 			progress(0.93)
-			buildSpecials(city, grid, sites)
+			if SPECIALS then
+				buildSpecials(city, grid, sites)
+			end
 			buildBeach(city, grid, streets, beachSand)
 			buildMarina(city, grid, streets, sites)
 			stage("especiales")

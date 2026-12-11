@@ -9,7 +9,7 @@ local order = {
 	"EconomyService",
 	"JobService",
 	"VehicleService",
-	"RagdollService",
+	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
 	"DayCycleService",
 }
 
