@@ -31,6 +31,9 @@ local SEA_LEVEL = 0
 -- (~2.9 studs por metro). Todo el mapa (distancias, alturas, calles y edificios) se multiplica
 -- por MAP_SCALE al construirlo, para que casas y edificios tengan tamaño de personaje.
 local MAP_SCALE = 2
+-- Caleb (2026-12-11): sin edificios por ahora; solo parcelas marcadas hasta que las calles queden bien.
+-- Los edificios especiales (banco, joyería...) sí se construyen porque el juego los usa.
+local BUILDINGS = false
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
@@ -222,6 +225,92 @@ local function carveWater(grid: Grid, polygons: { { number } })
 			end
 		end
 	end
+end
+
+-- Playa ancha: la arena real de Santa Mónica y Venice mide 150-250 m, pero el relieve de satélite
+-- la deja casi sin arena. Se gana terreno al mar (no a la ciudad): las celdas de mar abierto
+-- cercanas a la costa suben en una pendiente suave de arena. Solo mar abierto: el puerto de la
+-- marina queda igual (desde dentro, mirando al oeste, enseguida hay tierra).
+local BEACH_WIDTH = 280
+local function widenBeach(grid: Grid): { Vector3 }
+	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
+	local maxD = math.ceil((BEACH_WIDTH + 90) / cell)
+	local dist: { [number]: number } = {}
+	local queue, head = {}, 1
+	for k = 0, nz - 1 do
+		for i = 0, nx - 1 do
+			local idx = k * nx + i + 1
+			if hs[idx] >= 0 then
+				for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					local i2, k2 = i + o[1], k + o[2]
+					if i2 >= 0 and i2 < nx and k2 >= 0 and k2 < nz then
+						local j = k2 * nx + i2 + 1
+						if hs[j] < 0 and not dist[j] then
+							dist[j] = 1
+							table.insert(queue, j)
+						end
+					end
+				end
+			end
+		end
+	end
+	while head <= #queue do
+		local j = queue[head]
+		head += 1
+		local d = dist[j]
+		if d < maxD then
+			local i, k = (j - 1) % nx, (j - 1) // nx
+			for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+				local i2, k2 = i + o[1], k + o[2]
+				if i2 >= 0 and i2 < nx and k2 >= 0 and k2 < nz then
+					local j2 = k2 * nx + i2 + 1
+					if hs[j2] < 0 and not dist[j2] then
+						dist[j2] = d + 1
+						table.insert(queue, j2)
+					end
+				end
+			end
+		end
+	end
+	local function water(x: number, z: number): boolean
+		local i = math.floor((x - grid.originX) / cell + 0.5)
+		local k = math.floor((z - grid.originZ) / cell + 0.5)
+		if i < 0 or i >= nx or k < 0 or k >= nz then
+			return true
+		end
+		return hs[k * nx + i + 1] < 0
+	end
+	local function open(x: number, z: number): boolean
+		for _, a in { 180, 145, 215 } do
+			local dx, dz = math.cos(math.rad(a)), math.sin(math.rad(a))
+			for r = cell, 650, cell do
+				if not water(x + dx * r, z + dz * r) then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local raised = {}
+	local sand = {}
+	for j, d in dist do
+		local i, k = (j - 1) % nx, (j - 1) // nx
+		local x, z = grid.originX + i * cell, grid.originZ + k * cell
+		local m = d * cell
+		if open(x, z) then
+			local h = if m <= BEACH_WIDTH
+				then 3.5 - 3.0 * m / BEACH_WIDTH
+				else 0.5 - 4.5 * math.min(1, (m - BEACH_WIDTH) / 90)
+			table.insert(raised, { j, h })
+			if m <= BEACH_WIDTH - 20 then
+				table.insert(sand, Vector3.new(x, h, z))
+			end
+		end
+	end
+	for _, r in raised do
+		hs[r[1]] = math.max(hs[r[1]], r[2])
+	end
+	return sand
 end
 
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
@@ -671,40 +760,30 @@ local function buildMarina(city: Model, grid: Grid?, streets: Streets, sites: { 
 	end
 end
 
-local function buildBeach(city: Model, grid: Grid?, streets: Streets)
+local function buildBeach(city: Model, grid: Grid?, streets: Streets, sand: { Vector3 })
 	if not grid or not LibraryService.size("umbrella") then
 		return
 	end
+	-- sombrillas y torres de socorrista repartidas por la arena ancha (widenBeach)
 	local rng = Random.new(5)
 	local umbrellas, towers = 0, 0
-	for _, id in { "paseo", "muelle" } do
-		local center = poiPos(streets, id)
-		if not center then
+	for k, p in sand do
+		if k % 200 == 0 then
+			maybeYield()
+		end
+		if umbrellas > 220 or rng:NextNumber() > 0.12 or roadClearance(streets, p.X, p.Z) < 30 then
 			continue
 		end
-		for x = center.X - 900, center.X + 900, 26 do
-			maybeYield()
-			for z = center.Z - 900, center.Z + 900, 26 do
-				local y = heightAt(grid, x, z)
-				if y < 1.2 or y > 7 or umbrellas > 160 then
-					continue
-				end
-				-- arena: cerca del mar (algún vecino bajo el agua) y lejos de calles
-				local nearSea = heightAt(grid, x - 120, z) < 0.5 or heightAt(grid, x + 120, z) < 0.5
-				if not nearSea or rng:NextNumber() > 0.3 or roadClearance(streets, x, z) < 20 then
-					continue
-				end
-				local kind = if towers < 8 and rng:NextNumber() < 0.08 then "lifeguard" else "umbrella"
-				local m = LibraryService.prop(kind, if kind == "lifeguard" then 30 else 12, rng)
-				if m then
-					m:PivotTo(CFrame.new(x, y, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
-					m.Parent = cellFor(city, x, z)
-					if kind == "lifeguard" then
-						towers += 1
-					else
-						umbrellas += 1
-					end
-				end
+		local y = heightAt(grid, p.X, p.Z)
+		local kind = if towers < 12 and rng:NextNumber() < 0.06 then "lifeguard" else "umbrella"
+		local m = LibraryService.prop(kind, if kind == "lifeguard" then 30 else 12, rng)
+		if m then
+			m:PivotTo(CFrame.new(p.X, y, p.Z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+			m.Parent = cellFor(city, p.X, p.Z)
+			if kind == "lifeguard" then
+				towers += 1
+			else
+				umbrellas += 1
 			end
 		end
 	end
@@ -745,6 +824,39 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 			local lx, lz = corner[1] * sx / 2, corner[2] * sz / 2
 			local g = heightAt(grid, cx + lx * c + lz * s, cz - lx * s + lz * c)
 			low, high = math.min(low, g), math.max(high, g)
+		end
+		if not BUILDINGS then
+			-- parcela vacía: un bordillo bajo marca el solar (el edificio se pondrá más adelante)
+			local plot = Instance.new("Model")
+			plot.Name = "Plot"
+			plot:SetAttribute("Size", Vector3.new(sx, h, sz))
+			plot:SetAttribute("Rot", rot)
+			CollectionService:AddTag(plot, "Plot")
+			-- bordillo en tramos de 8 studs que siguen el suelo (en cuesta no queda un muro)
+			local rotCf = CFrame.Angles(0, math.rad(-rot), 0)
+			for _, e in { { 0, 1, sx }, { 0, -1, sx }, { 1, 0, sz }, { -1, 0, sz } } do
+				local along = if e[1] == 0 then Vector3.xAxis else Vector3.zAxis
+				local pieces = math.max(1, math.ceil(e[3] / 8))
+				local len = e[3] / pieces
+				for i = 1, pieces do
+					local t = -e[3] / 2 + (i - 0.5) * len
+					local loc = along * t + Vector3.new(e[1] * (sx - 1) / 2, 0, e[2] * (sz - 1) / 2)
+					local wpos = Vector3.new(cx, 0, cz) + rotCf:VectorToWorldSpace(loc)
+					local g = heightAt(grid, wpos.X, wpos.Z)
+					makePart({
+						Name = "PlotEdge",
+						Size = if e[1] == 0
+							then Vector3.new(len + 0.05, 2, 1)
+							else Vector3.new(1, 2, len + 0.05),
+						CFrame = CFrame.new(wpos.X, g - 0.5, wpos.Z) * rotCf,
+						Color = Color3.fromRGB(170, 166, 158),
+						Material = Enum.Material.Concrete,
+						Parent = plot,
+					})
+				end
+			end
+			plot.Parent = cellFor(city, cx, cz)
+			continue
 		end
 		local bottom = low - 2 -- se hunde un poco para que no flote en cuestas
 		-- en cuesta, el edificio se mete en la ladera en vez de quedar sobre una losa gris alta
@@ -1221,6 +1333,7 @@ function MapService.build()
 
 	local credits = {}
 	local firstGrid: Grid? = nil
+	local beachSand: { Vector3 } = {}
 	local spawnAt: Vector3? = nil
 	for _, zone in mapData:GetChildren() do
 		if not zone:IsA("Folder") then
@@ -1247,6 +1360,7 @@ function MapService.build()
 			if streets and streets.water then
 				carveWater(grid, streets.water)
 			end
+			beachSand = widenBeach(grid)
 			if streets then
 				-- la ciudad entera se asienta sobre un suelo nivelado y suave
 				RoadGraph.smoothGround(grid, streets)
@@ -1300,7 +1414,7 @@ function MapService.build()
 			stage("edificios")
 			progress(0.93)
 			buildSpecials(city, grid, sites)
-			buildBeach(city, grid, streets)
+			buildBeach(city, grid, streets, beachSand)
 			buildMarina(city, grid, streets, sites)
 			stage("especiales")
 			progress(0.98)
