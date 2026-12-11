@@ -564,8 +564,20 @@ if not GRASS then
 		end
 		return out
 	end
+	local function weight(list: { SpeciesUse }): number
+		local w = 0
+		for _, e in list do
+			w += e.weight
+		end
+		return w
+	end
 	for _, biome in Biomes do
+		-- misma cantidad de flores, arbustos y árboles que antes: la densidad baja en proporción
+		local before = weight(biome.species)
 		biome.species = strip(biome.species) :: { SpeciesUse }
+		if before > 0 then
+			biome.density *= weight(biome.species) / before
+		end
 		biome.dry = strip(biome.dry)
 	end
 end
