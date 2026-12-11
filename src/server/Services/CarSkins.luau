@@ -52,7 +52,7 @@ local LIGHTS = {
 	"luz",
 	"faro",
 }
-local PAINT_MAX = 0.88 -- tope de brillo de la pintura: el blanco puro se "quemaba" al sol con Future
+local PAINT_MAX = 0.84 -- tope de brillo de la pintura: el blanco puro se "quemaba" al sol con Future
 
 -- pintura y materiales más creíbles (referencia visual GTA 6): sin neón en la carrocería,
 -- reflejo moderado y blancos un poco por debajo del máximo
@@ -62,6 +62,8 @@ local function paint(d: BasePart)
 	end
 	if d.Reflectance > 0.15 then
 		d.Reflectance = 0.15
+	elseif d.Material == Enum.Material.SmoothPlastic and d.Reflectance < 0.05 then
+		d.Reflectance = 0.05 -- un poco de barniz: la pintura reflejaba como plástico mate
 	end
 	if d.Material ~= Enum.Material.Neon then
 		local c = d.Color

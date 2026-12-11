@@ -37,7 +37,7 @@
         "GeographicLatitude": 34,
         "EnvironmentDiffuseScale": 1,
         "EnvironmentSpecularScale": 1,
-        "ShadowSoftness": 0.15,
+        "ShadowSoftness": 0.08,
         "Ambient": [
           0.27,
           0.25,

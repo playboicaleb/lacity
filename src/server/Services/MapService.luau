@@ -1532,8 +1532,8 @@ local function terrainLook()
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterColor = Color3.fromRGB(20, 95, 120)
 	-- césped de clima seco (sur de California), no verde de campo de golf
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(112, 120, 70))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(92, 110, 58))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(124, 132, 78))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(102, 120, 64))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(128, 110, 84))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 70, 72))
 end

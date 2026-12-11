@@ -7,7 +7,8 @@
 -- (desenfocan la pantalla, sobre todo en el móvil).
 -- 2026-12-11: día y horas doradas retocados con GTA 6 como referencia visual: menos bloom
 -- (el coche blanco y las líneas se "quemaban"), luz de relleno en las sombras, neblina
--- cálida en el horizonte y un poco menos de saturación.
+-- cálida en el horizonte y un poco menos de saturación. Decay claro: con uno oscuro salía
+-- una franja gris en el horizonte.
 
 local C = Color3.fromRGB
 
@@ -27,7 +28,7 @@ local Sunrise = {
 		Density = 0.35,
 		Offset = 0,
 		Color = C(214, 196, 176),
-		Decay = C(120, 110, 112),
+		Decay = C(196, 164, 132),
 		Glare = 0.6,
 		Haze = 2.2,
 	},
@@ -50,7 +51,7 @@ local MorningGoldenHour = {
 		Density = 0.32,
 		Offset = 0,
 		Color = C(214, 196, 176),
-		Decay = C(120, 110, 112),
+		Decay = C(196, 164, 132),
 		Glare = 0.6,
 		Haze = 2.2,
 	},
@@ -59,10 +60,10 @@ local MorningGoldenHour = {
 
 local Day = {
 	Lighting = {
-		Ambient = C(92, 90, 82),
-		Brightness = 3,
-		ColorShift_Top = C(125, 123, 90),
-		OutdoorAmbient = C(118, 116, 110),
+		Ambient = C(80, 78, 72),
+		Brightness = 3.2,
+		ColorShift_Top = C(255, 232, 196),
+		OutdoorAmbient = C(96, 94, 90),
 		EnvironmentDiffuseScale = 1,
 		ExposureCompensation = 0,
 	},
@@ -70,12 +71,12 @@ local Day = {
 	ColorCorrection = { Brightness = 0.03, Contrast = 0.1, Saturation = -0.1, TintColor = C(255, 247, 234) },
 	SunRays = { Intensity = 0.07, Spread = 0.449 },
 	Atmosphere = {
-		Density = 0.31,
+		Density = 0.28,
 		Offset = 0,
-		Color = C(206, 200, 188),
-		Decay = C(112, 120, 134),
-		Glare = 0.2,
-		Haze = 1.6,
+		Color = C(214, 210, 200),
+		Decay = C(180, 174, 162),
+		Glare = 0.3,
+		Haze = 1.2,
 	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(255, 255, 255) },
 }
@@ -96,7 +97,7 @@ local AfternoonGoldenHour = {
 		Density = 0.32,
 		Offset = 0,
 		Color = C(214, 196, 176),
-		Decay = C(120, 110, 112),
+		Decay = C(196, 164, 132),
 		Glare = 0.6,
 		Haze = 2.2,
 	},
@@ -119,7 +120,7 @@ local Sunset = {
 		Density = 0.349,
 		Offset = 0,
 		Color = C(214, 196, 176),
-		Decay = C(120, 110, 112),
+		Decay = C(196, 164, 132),
 		Glare = 0.6,
 		Haze = 2.2,
 	},
