@@ -37,6 +37,42 @@ local function branded(name: string): boolean
 	return has(name, BRAND)
 end
 
+-- piezas que sí deben brillar (faros, pilotos, intermitentes)
+local LIGHTS = {
+	"light",
+	"lamp",
+	"led",
+	"drl",
+	"indicator",
+	"signal",
+	"brake",
+	"reverse",
+	"tail",
+	"head",
+	"luz",
+	"faro",
+}
+local PAINT_MAX = 0.88 -- tope de brillo de la pintura: el blanco puro se "quemaba" al sol con Future
+
+-- pintura y materiales más creíbles (referencia visual GTA 6): sin neón en la carrocería,
+-- reflejo moderado y blancos un poco por debajo del máximo
+local function paint(d: BasePart)
+	if d.Material == Enum.Material.Neon and not has(d.Name, LIGHTS) then
+		d.Material = Enum.Material.SmoothPlastic
+	end
+	if d.Reflectance > 0.15 then
+		d.Reflectance = 0.15
+	end
+	if d.Material ~= Enum.Material.Neon then
+		local c = d.Color
+		local m = math.max(c.R, c.G, c.B)
+		if m > PAINT_MAX then
+			local k = PAINT_MAX / m
+			d.Color = Color3.new(c.R * k, c.G * k, c.B * k)
+		end
+	end
+end
+
 CarSkins.removed = {} :: { string } -- lo que se quitó por marca (para revisarlo en el análisis)
 
 -- clases que no son parte de lo que se ve
@@ -145,6 +181,7 @@ local function prepare(key: string, assetId: number): Skin?
 				d:Destroy()
 				continue
 			end
+			paint(d)
 			d.Anchored = false
 			d.CanCollide = false
 			d.CanTouch = false

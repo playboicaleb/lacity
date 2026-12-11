@@ -329,6 +329,14 @@ local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enu
 	elseif slope > 0.55 then
 		return Enum.Material.Ground
 	end
+	-- manchas grandes de tierra seca y de hierba más verde para que el césped no sea un color
+	-- liso hasta el horizonte (ruido fijo: el mapa sale igual en cada servidor)
+	local n = math.noise(x / 220, z / 220, 0.37) + 0.45 * math.noise(x / 55, z / 55, 7.1)
+	if n > 0.32 then
+		return Enum.Material.Ground
+	elseif n < -0.3 then
+		return Enum.Material.LeafyGrass
+	end
 	return Enum.Material.Grass
 end
 
@@ -905,8 +913,9 @@ end
 local LINED = { primary = true, secondary = true, tertiary = true, trunk = true }
 local NO_SIDEWALK = { motorway = true, motorway_link = true, trunk_link = true, mountain = true }
 local LAMP_EVERY = { primary = 130, secondary = 130, tertiary = 150, residential = 190, trunk = 150 }
-local WHITE = Color3.fromRGB(232, 232, 226)
-local YELLOW = Color3.fromRGB(232, 184, 36)
+-- pintura algo gastada: con colores puros las líneas brillaban como neón al sol
+local WHITE = Color3.fromRGB(212, 212, 206)
+local YELLOW = Color3.fromRGB(204, 164, 58)
 
 -- pinta una franja plana sobre el asfalto (no choca ni hace sombra)
 local function paint(parent: Instance, cf: CFrame, sx: number, sz: number, color: Color3)
@@ -1522,7 +1531,10 @@ local function terrainLook()
 	terrain.WaterWaveSize = 0.2
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterColor = Color3.fromRGB(20, 95, 120)
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(95, 125, 60))
+	-- césped de clima seco (sur de California), no verde de campo de golf
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(112, 120, 70))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(92, 110, 58))
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(128, 110, 84))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 70, 72))
 end
 
