@@ -9,65 +9,163 @@
 local C = Color3.fromRGB
 
 local Sunrise = {
-	Lighting = { Ambient = C(89, 65, 140), Brightness = 12, ColorShift_Top = C(223, 149, 0), OutdoorAmbient = C(144, 101, 148), EnvironmentDiffuseScale = 1, ExposureCompensation = 0.2 },
+	Lighting = {
+		Ambient = C(89, 65, 140),
+		Brightness = 12,
+		ColorShift_Top = C(223, 149, 0),
+		OutdoorAmbient = C(144, 101, 148),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 0.2,
+	},
 	Bloom = { Intensity = 0.1, Size = 56, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.04, Contrast = 0.05, Saturation = 0, TintColor = C(255, 241, 216) },
 	SunRays = { Intensity = 0.15, Spread = 0.449 },
-	Atmosphere = { Density = 0.35, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.35,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(135, 111, 94) },
 }
 
 local MorningGoldenHour = {
-	Lighting = { Ambient = C(84, 74, 99), Brightness = 5, ColorShift_Top = C(223, 158, 211), OutdoorAmbient = C(123, 125, 158), EnvironmentDiffuseScale = 1, ExposureCompensation = 0.45 },
+	Lighting = {
+		Ambient = C(84, 74, 99),
+		Brightness = 5,
+		ColorShift_Top = C(223, 158, 211),
+		OutdoorAmbient = C(123, 125, 158),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 0.45,
+	},
 	Bloom = { Intensity = 0.1, Size = 20, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.03, Contrast = 0.05, Saturation = 0, TintColor = C(255, 241, 208) },
 	SunRays = { Intensity = 0.07, Spread = 0.449 },
-	Atmosphere = { Density = 0.32, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.32,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(208, 206, 208) },
 }
 
 local Day = {
-	Lighting = { Ambient = C(113, 113, 81), Brightness = 4, ColorShift_Top = C(125, 123, 90), OutdoorAmbient = C(0, 0, 0), EnvironmentDiffuseScale = 1, ExposureCompensation = 0.3 },
+	Lighting = {
+		Ambient = C(113, 113, 81),
+		Brightness = 4,
+		ColorShift_Top = C(125, 123, 90),
+		OutdoorAmbient = C(0, 0, 0),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 0.3,
+	},
 	Bloom = { Intensity = 0.4, Size = 56, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.03, Contrast = 0.05, Saturation = 0, TintColor = C(255, 255, 255) },
 	SunRays = { Intensity = 0.07, Spread = 0.449 },
-	Atmosphere = { Density = 0.31, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.31,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(255, 255, 255) },
 }
 
 local AfternoonGoldenHour = {
-	Lighting = { Ambient = C(113, 96, 0), Brightness = 4, ColorShift_Top = C(223, 175, 0), OutdoorAmbient = C(176, 147, 0), EnvironmentDiffuseScale = 1, ExposureCompensation = 0.2 },
+	Lighting = {
+		Ambient = C(113, 96, 0),
+		Brightness = 4,
+		ColorShift_Top = C(223, 175, 0),
+		OutdoorAmbient = C(176, 147, 0),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 0.2,
+	},
 	Bloom = { Intensity = 0.4, Size = 20, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.03, Contrast = 0.05, Saturation = 0, TintColor = C(255, 237, 201) },
 	SunRays = { Intensity = 0.07, Spread = 0.449 },
-	Atmosphere = { Density = 0.32, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.32,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(255, 255, 255) },
 }
 
 local Sunset = {
-	Lighting = { Ambient = C(113, 98, 0), Brightness = 12, ColorShift_Top = C(223, 123, 0), OutdoorAmbient = C(148, 123, 0), EnvironmentDiffuseScale = 1, ExposureCompensation = 0.2 },
+	Lighting = {
+		Ambient = C(113, 98, 0),
+		Brightness = 12,
+		ColorShift_Top = C(223, 123, 0),
+		OutdoorAmbient = C(148, 123, 0),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 0.2,
+	},
 	Bloom = { Intensity = 0.4, Size = 56, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.04, Contrast = 0.05, Saturation = 0, TintColor = C(255, 234, 196) },
 	SunRays = { Intensity = 0.15, Spread = 0.449 },
-	Atmosphere = { Density = 0.349, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.349,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(200, 165, 140) },
 }
 
 local Twilight = {
-	Lighting = { Ambient = C(0, 35, 50), Brightness = 1, ColorShift_Top = C(0, 0, 0), OutdoorAmbient = C(42, 89, 144), EnvironmentDiffuseScale = 1, ExposureCompensation = 1.25 },
+	Lighting = {
+		Ambient = C(0, 35, 50),
+		Brightness = 1,
+		ColorShift_Top = C(0, 0, 0),
+		OutdoorAmbient = C(42, 89, 144),
+		EnvironmentDiffuseScale = 1,
+		ExposureCompensation = 1.25,
+	},
 	Bloom = { Intensity = 0.3, Size = 56, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.4, Contrast = 0.5, Saturation = 0, TintColor = C(88, 128, 214) },
 	SunRays = { Intensity = 0.15, Spread = 0.449 },
-	Atmosphere = { Density = 0.4, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.4,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(41, 41, 41) },
 }
 
 local Night = {
-	Lighting = { Ambient = C(0, 0, 0), Brightness = 1, ColorShift_Top = C(129, 158, 255), OutdoorAmbient = C(68, 67, 97), EnvironmentDiffuseScale = 0.65, ExposureCompensation = 0.8 },
+	Lighting = {
+		Ambient = C(0, 0, 0),
+		Brightness = 1,
+		ColorShift_Top = C(129, 158, 255),
+		OutdoorAmbient = C(68, 67, 97),
+		EnvironmentDiffuseScale = 0.65,
+		ExposureCompensation = 0.8,
+	},
 	Bloom = { Intensity = 0.05, Size = 56, Threshold = 1 },
 	ColorCorrection = { Brightness = 0.05, Contrast = 0.15, Saturation = 0, TintColor = C(255, 255, 255) },
 	SunRays = { Intensity = 0.15, Spread = 0.449 },
-	Atmosphere = { Density = 0.6, Offset = 0, Color = C(199, 199, 199), Decay = C(106, 112, 125), Glare = 0, Haze = 0 },
+	Atmosphere = {
+		Density = 0.6,
+		Offset = 0,
+		Color = C(199, 199, 199),
+		Decay = C(106, 112, 125),
+		Glare = 0,
+		Haze = 0,
+	},
 	Clouds = { Cover = 0.603, Density = 0.974, Color = C(40, 40, 40) },
 }
 
