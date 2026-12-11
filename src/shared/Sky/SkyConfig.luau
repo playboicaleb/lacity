@@ -488,8 +488,8 @@ return {
 	Assets = {
 		-- textura de gotas de lluvia. Vacía = la lluvia solo cambia el cielo y el clima automático
 		-- no elige lluvia ni tormenta.
-		-- gotas del RainEffect del coche "NFSC Lambo Gallardo Kit" (8616533377), que Caleb tiene.
-		RainTexture = "rbxassetid://476778304",
+		-- (pendiente: una partícula de lluvia de la tienda; la del Gallardo es spray, no sirve)
+		RainTexture = "",
 		-- fondo del cielo hecho con tools/sky/make_skybox.py (HDRI de Poly Haven, CC0): imágenes
 		-- "rbxassetid://..." de la cara lateral (las 4 son iguales), la de arriba y la de abajo.
 		-- Vacío = se queda el fondo del cielo que haya.
