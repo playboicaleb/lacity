@@ -374,25 +374,28 @@ function RoadGraph.connectCrossings(streets: any): number
 	return count
 end
 
--- Suelo de la ciudad: el relieve se suaviza mucho cerca de las calles (como se nivela una ciudad
--- real), para que todas las calles, aceras y jardines se apoyen en un mismo suelo sin desniveles
--- bruscos entre calles vecinas. Lejos de las calles el relieve queda como era. El mar no se toca.
--- Trazado "solo avenidas" (Caleb, 2026-12-11): fuera las calles de barrio, los ramales sin salida
--- cortos y los trozos sueltos que no se unen a la red principal. Se llama después de
--- connectCrossings, cuando las calles que se cruzan ya comparten un punto.
+-- Trazado "solo avenidas" (Caleb, 2026-12-11): fuera las calles de barrio, los ramales cortos sin
+-- salida y las islas pequeñas. Se llama después de connectCrossings. Las uniones en T cuentan
+-- aunque no compartan punto (a menos de NEAR studs).
 function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number): (number, number)
-	local roads = streets.roads
+	local NEAR, CELL = 8, 64
 	local kept = {}
-	for _, r in roads do
+	for _, r in streets.roads do
 		if not drop[r.k] then
 			table.insert(kept, r)
 		end
 	end
-	local byKind = #roads - #kept
-	-- vecinos de cada calle: comparten un punto, o un extremo queda a menos de NEAR studs de
-	-- otra calle (los datos de OSM no siempre cierran las uniones en T)
-	local NEAR, CELL = 8, 64
-	local function neighbours(list: { any }): { { [number]: boolean } }
+	local byKind = #streets.roads - #kept
+	local function lengthOf(r: any): number
+		local p = r.p
+		local len = 0
+		for j = 2, #p // 2 do
+			len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+		end
+		return len
+	end
+	-- calles a menos de NEAR studs de un punto (rejilla de tramos)
+	local function index(list: { any }): { [number]: { { number } } }
 		local cells: { [number]: { { number } } } = {}
 		for i, r in list do
 			local p = r.p
@@ -407,71 +410,37 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 				end
 			end
 		end
-		local nb = {}
-		for i, r in list do
-			nb[i] = {}
-			local p = r.p
-			-- todos los puntos de la calle (no solo los extremos): así cuentan los cruces
-			for j = 1, #p // 2 do
-				local x, z = p[2 * j - 1], p[2 * j]
-				for _, sg in cells[(x // CELL) * 100000 + z // CELL] or {} do
-					if sg[5] ~= i then
-						local ax, az = sg[3] - sg[1], sg[4] - sg[2]
-						local l2 = ax * ax + az * az
-						local t = if l2 > 0
-							then math.clamp(((x - sg[1]) * ax + (z - sg[2]) * az) / l2, 0, 1)
-							else 0
-						local dx, dz = sg[1] + ax * t - x, sg[2] + az * t - z
-						if dx * dx + dz * dz < NEAR * NEAR then
-							nb[i][sg[5]] = true
-						end
-					end
-				end
-			end
-		end
-		return nb
+		return cells
 	end
-	local function endFree(list: { any }, i: number): boolean
-		-- ¿algún extremo no toca ninguna otra calle?
-		local r = list[i]
-		local p = r.p
-		for _, e in { 1, #p // 2 } do
-			local x, z = p[2 * e - 1], p[2 * e]
-			local touch = false
-			for k, o in list do
-				if k ~= i and not touch then
-					local q = o.p
-					for j = 2, #q // 2 do
-						local ax, az = q[2 * j - 1] - q[2 * j - 3], q[2 * j] - q[2 * j - 2]
-						local l2 = ax * ax + az * az
-						local t = if l2 > 0
-							then math.clamp(((x - q[2 * j - 3]) * ax + (z - q[2 * j - 2]) * az) / l2, 0, 1)
-							else 0
-						local dx, dz = q[2 * j - 3] + ax * t - x, q[2 * j - 2] + az * t - z
-						if dx * dx + dz * dz < NEAR * NEAR then
-							touch = true
-							break
-						end
-					end
+	local function near(cells: { [number]: { { number } } }, x: number, z: number, self: number): { number }
+		local out = {}
+		for _, sg in cells[(x // CELL) * 100000 + z // CELL] or {} do
+			if sg[5] ~= self then
+				local ax, az = sg[3] - sg[1], sg[4] - sg[2]
+				local l2 = ax * ax + az * az
+				local t = if l2 > 0 then math.clamp(((x - sg[1]) * ax + (z - sg[2]) * az) / l2, 0, 1) else 0
+				local dx, dz = sg[1] + ax * t - x, sg[2] + az * t - z
+				if dx * dx + dz * dz < NEAR * NEAR then
+					table.insert(out, sg[5])
 				end
 			end
-			if not touch then
-				return true
-			end
 		end
-		return false
+		return out
 	end
 	local removed = 0
 	-- 1. ramales: calles cortas con un extremo que no toca ninguna otra (dos pasadas)
 	for _ = 1, 2 do
+		local cells = index(kept)
 		local nextList = {}
 		for i, r in kept do
 			local p = r.p
-			local len = 0
-			for j = 2, #p // 2 do
-				len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+			local free = false
+			for _, e in { 1, #p // 2 } do
+				if #near(cells, p[2 * e - 1], p[2 * e], i) == 0 then
+					free = true
+				end
 			end
-			if len < stub and endFree(kept, i) then
+			if free and lengthOf(r) < stub then
 				removed += 1
 			else
 				table.insert(nextList, r)
@@ -479,8 +448,8 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 		kept = nextList
 	end
-	-- 2. islas: grupos de calles conectadas entre sí
-	local nb = neighbours(kept)
+	-- 2. islas: grupos de calles unidas entre sí; se quitan los pequeños
+	local cells = index(kept)
 	local parent = {}
 	for i = 1, #kept do
 		parent[i] = i
@@ -492,22 +461,18 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 		return a
 	end
-	for i, set in nb do
-		for o in set do
-			parent[find(o)] = find(i)
-		end
-	end
-	-- se quitan las islas pequeñas; una calle larga suelta (como la de la costa norte) se queda
-	-- se quitan las islas pequeñas; una calle larga suelta se queda
-	local size = {}
 	for i, r in kept do
 		local p = r.p
-		local len = 0
-		for j = 2, #p // 2 do
-			len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+		for j = 1, #p // 2 do
+			for _, o in near(cells, p[2 * j - 1], p[2 * j], i) do
+				parent[find(o)] = find(i)
+			end
 		end
+	end
+	local size = {}
+	for i, r in kept do
 		local c = find(i)
-		size[c] = (size[c] or 0) + len
+		size[c] = (size[c] or 0) + lengthOf(r)
 	end
 	local final = {}
 	for i, r in kept do
@@ -518,233 +483,12 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 	end
 	streets.roads = final
-	return nRemoved, nSnapped
-end
-
--- Calles que se cruzan sin compartir un punto (pasa tras comprimir el mapa): se les añade el
--- punto del cruce a las dos para que queden a la misma altura. Los puentes no se tocan.
-function RoadGraph.connectCrossings(streets: any): number
-	local CELL = 200
-	local segs = {}
-	for i, r in streets.roads do
-		if r.b then
-			continue
-		end
-		local p = r.p
-		for j = 2, #p // 2 do
-			table.insert(segs, { p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j], i, j })
-		end
-	end
-	local cells: { [number]: { number } } = {}
-	for n, s in segs do
-		for cx = math.min(s[1], s[3]) // CELL, math.max(s[1], s[3]) // CELL do
-			for cz = math.min(s[2], s[4]) // CELL, math.max(s[2], s[4]) // CELL do
-				local k = cx * 100000 + cz
-				cells[k] = cells[k] or {}
-				table.insert(cells[k], n)
-			end
-		end
-	end
-	local seen: { [number]: boolean } = {}
-	local inserts: { [number]: { [number]: { { number } } } } = {} -- calle -> tramo -> {t, x, z}
-	local function add(s: { number }, t: number, x: number, z: number)
-		local byRoad = inserts[s[5]] or {}
-		inserts[s[5]] = byRoad
-		byRoad[s[6]] = byRoad[s[6]] or {}
-		table.insert(byRoad[s[6]], { t, x, z })
-	end
-	local count = 0
-	for _, list in cells do
-		for i = 1, #list do
-			for j = i + 1, #list do
-				local a, b = segs[list[i]], segs[list[j]]
-				local k = list[i] * 1000000 + list[j]
-				if a[5] == b[5] or seen[k] then
-					continue
-				end
-				seen[k] = true
-				local d1x, d1z, d2x, d2z = a[3] - a[1], a[4] - a[2], b[3] - b[1], b[4] - b[2]
-				local den = d1x * d2z - d1z * d2x
-				if math.abs(den) < 1e-6 then
-					continue
-				end
-				local t = ((b[1] - a[1]) * d2z - (b[2] - a[2]) * d2x) / den
-				local u = ((b[1] - a[1]) * d1z - (b[2] - a[2]) * d1x) / den
-				if t > 0.02 and t < 0.98 and u > 0.02 and u < 0.98 then
-					local x, z = a[1] + d1x * t, a[2] + d1z * t
-					add(a, t, x, z)
-					add(b, u, x, z)
-					count += 1
-				end
-			end
-		end
-	end
-	for i, byRoad in inserts do
-		local p = streets.roads[i].p
-		local out = { p[1], p[2] }
-		for j = 2, #p // 2 do
-			local extra = byRoad[j]
-			if extra then
-				table.sort(extra, function(m, n)
-					return m[1] < n[1]
-				end)
-				for _, e in extra do
-					table.insert(out, e[2])
-					table.insert(out, e[3])
-				end
-			end
-			table.insert(out, p[2 * j - 1])
-			table.insert(out, p[2 * j])
-		end
-		streets.roads[i].p = out
-	end
-	return count
+	return byKind, removed
 end
 
 -- Suelo de la ciudad: el relieve se suaviza mucho cerca de las calles (como se nivela una ciudad
 -- real), para que todas las calles, aceras y jardines se apoyen en un mismo suelo sin desniveles
 -- bruscos entre calles vecinas. Lejos de las calles el relieve queda como era. El mar no se toca.
--- Trazado "solo avenidas" (Caleb, 2026-12-11): fuera las calles de barrio, los ramales sin salida
--- cortos y los trozos sueltos que no se unen a la red principal. Se llama después de
--- connectCrossings, cuando las calles que se cruzan ya comparten un punto.
-function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number): (number, number)
-	local roads = streets.roads
-	local kept = {}
-	for _, r in roads do
-		if not drop[r.k] then
-			table.insert(kept, r)
-		end
-	end
-	local byKind = #roads - #kept
-	-- vecinos de cada calle: comparten un punto, o un extremo queda a menos de NEAR studs de
-	-- otra calle (los datos de OSM no siempre cierran las uniones en T)
-	local NEAR, CELL = 8, 64
-	local function neighbours(list: { any }): { { [number]: boolean } }
-		local cells: { [number]: { { number } } } = {}
-		for i, r in list do
-			local p = r.p
-			for j = 2, #p // 2 do
-				local x1, z1, x2, z2 = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
-				for cx = (math.min(x1, x2) - NEAR) // CELL, (math.max(x1, x2) + NEAR) // CELL do
-					for cz = (math.min(z1, z2) - NEAR) // CELL, (math.max(z1, z2) + NEAR) // CELL do
-						local k = cx * 100000 + cz
-						cells[k] = cells[k] or {}
-						table.insert(cells[k], { x1, z1, x2, z2, i })
-					end
-				end
-			end
-		end
-		local nb = {}
-		for i, r in list do
-			nb[i] = {}
-			local p = r.p
-			-- todos los puntos de la calle (no solo los extremos): así cuentan los cruces
-			for j = 1, #p // 2 do
-				local x, z = p[2 * j - 1], p[2 * j]
-				for _, sg in cells[(x // CELL) * 100000 + z // CELL] or {} do
-					if sg[5] ~= i then
-						local ax, az = sg[3] - sg[1], sg[4] - sg[2]
-						local l2 = ax * ax + az * az
-						local t = if l2 > 0
-							then math.clamp(((x - sg[1]) * ax + (z - sg[2]) * az) / l2, 0, 1)
-							else 0
-						local dx, dz = sg[1] + ax * t - x, sg[2] + az * t - z
-						if dx * dx + dz * dz < NEAR * NEAR then
-							nb[i][sg[5]] = true
-						end
-					end
-				end
-			end
-		end
-		return nb
-	end
-	local function endFree(list: { any }, i: number): boolean
-		-- ¿algún extremo no toca ninguna otra calle?
-		local r = list[i]
-		local p = r.p
-		for _, e in { 1, #p // 2 } do
-			local x, z = p[2 * e - 1], p[2 * e]
-			local touch = false
-			for k, o in list do
-				if k ~= i and not touch then
-					local q = o.p
-					for j = 2, #q // 2 do
-						local ax, az = q[2 * j - 1] - q[2 * j - 3], q[2 * j] - q[2 * j - 2]
-						local l2 = ax * ax + az * az
-						local t = if l2 > 0
-							then math.clamp(((x - q[2 * j - 3]) * ax + (z - q[2 * j - 2]) * az) / l2, 0, 1)
-							else 0
-						local dx, dz = q[2 * j - 3] + ax * t - x, q[2 * j - 2] + az * t - z
-						if dx * dx + dz * dz < NEAR * NEAR then
-							touch = true
-							break
-						end
-					end
-				end
-			end
-			if not touch then
-				return true
-			end
-		end
-		return false
-	end
-	local removed = 0
-	-- 1. ramales: calles cortas con un extremo que no toca ninguna otra (dos pasadas)
-	for _ = 1, 2 do
-		local nextList = {}
-		for i, r in kept do
-			local p = r.p
-			local len = 0
-			for j = 2, #p // 2 do
-				len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
-			end
-			if len < stub and endFree(kept, i) then
-				removed += 1
-			else
-				table.insert(nextList, r)
-			end
-		end
-		kept = nextList
-	end
-	-- 2. islas: grupos de calles conectadas entre sí
-	local nb = neighbours(kept)
-	local parent = {}
-	for i = 1, #kept do
-		parent[i] = i
-	end
-	local function find(a: number): number
-		while parent[a] ~= a do
-			parent[a] = parent[parent[a]]
-			a = parent[a]
-		end
-		return a
-	end
-	for i, set in nb do
-		for o in set do
-			parent[find(o)] = find(i)
-		end
-	end
-	local size = {}
-	local best, bestN = 0, -1
-	for i = 1, #kept do
-		local c = find(i)
-		size[c] = (size[c] or 0) + 1
-		if size[c] > bestN then
-			best, bestN = c, size[c]
-		end
-	end
-	local final = {}
-	for i, r in kept do
-		if find(i) == best then
-			table.insert(final, r)
-		else
-			removed += 1
-		end
-	end
-	streets.roads = final
-	return byKind, removed
-end
-
 function RoadGraph.smoothGround(grid: any, streets: any): number
 	local nx, nz, cell = grid.nx, grid.nz, grid.cell
 	local h = grid.heights
