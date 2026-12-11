@@ -238,6 +238,58 @@ local function groundBelow(position: Vector3, ignore: { Instance }): Vector3?
 	return hit and hit.Position
 end
 
+-- "Traductor" para el coche A-Chassis: su carrocería y suspensión se quedan, pero se maneja con
+-- el mismo joystick clásico que el coche arcade (VehicleController empuja el asiento). La interfaz
+-- del A-Chassis (relojes, radar y botones) la quita el cliente.
+local function adaptLibraryCar(car: Model, flat: Vector3)
+	local seat = car:FindFirstChild("DriveSeat", true)
+	if not (seat and seat:IsA("VehicleSeat")) then
+		warn("[VehicleService] El coche de la tienda no tiene DriveSeat")
+		return
+	end
+	car:SetAttribute("ArcadeCar", true)
+	car:SetAttribute("CarModel", "marea")
+	car:SetAttribute("SeatDriven", true)
+	seat.HeadsUpDisplay = false
+
+	local attach = Instance.new("Attachment")
+	attach.Name = "Drive"
+	attach.Parent = seat
+
+	local move = Instance.new("LinearVelocity")
+	move.Name = "Move"
+	move.Attachment0 = attach
+	move.RelativeTo = Enum.ActuatorRelativeTo.World
+	move.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	move.PrimaryTangentAxis = Vector3.xAxis
+	move.SecondaryTangentAxis = Vector3.zAxis
+	move.PlaneVelocity = Vector2.zero
+	move.MaxForce = 4e5
+	move.Parent = seat
+
+	local align = Instance.new("AlignOrientation")
+	align.Name = "Upright"
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = attach
+	align.CFrame = CFrame.lookAt(Vector3.zero, flat)
+	align.Responsiveness = 25
+	align.MaxTorque = 4e6
+	align.Parent = seat
+
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local occupant = seat.Occupant
+		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+		if seat:CanSetNetworkOwnership() then
+			seat:SetNetworkOwner(player)
+		end
+		if not player then
+			move.PlaneVelocity = Vector2.zero
+			local look = seat.CFrame.LookVector
+			align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+		end
+	end)
+end
+
 local function spawnFor(player: Player, character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if not root then
@@ -274,6 +326,7 @@ local function spawnFor(player: Player, character: Model)
 		local leftSpot = root.Position - right * 16
 		local leftGround = groundBelow(leftSpot, { character, folder }) or (leftSpot - Vector3.new(0, 3, 0))
 		car:PivotTo(CFrame.lookAt(leftGround, leftGround + flat) + Vector3.new(0, size.Y / 2 + 1, 0))
+		adaptLibraryCar(car, flat)
 		car.Parent = folder
 		table.insert(owned[player], car)
 	end

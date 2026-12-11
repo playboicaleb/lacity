@@ -3,35 +3,55 @@
 -- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
-do -- coche A-Chassis montado: qué motores crea su Initialize (para manejarlo con el joystick)
+do -- traductor del A-Chassis: empujar el asiento con LinearVelocity, ¿avanza y sigue derecho?
 	local m = game:GetService("InsertService"):LoadAsset(13999609938)
 	local car = m:FindFirstChildWhichIsA("Model") :: Model
-	car:PivotTo(CFrame.new(0, 800, 0))
 	local base = Instance.new("Part")
 	base.Anchored = true
-	base.Size = Vector3.new(200, 2, 200)
+	base.Size = Vector3.new(2000, 2, 2000)
 	base.Position = Vector3.new(0, 790, 0)
 	base.Parent = workspace
+	car:PivotTo(CFrame.new(0, 796, 0))
 	car.Parent = workspace
-	task.wait(4)
+	task.wait(3)
+	local seat = car:FindFirstChild("DriveSeat", true) :: VehicleSeat
 	for _, d in car:GetDescendants() do
-		local interesting = d:IsA("Constraint")
-			and not d:IsA("SpringConstraint")
-			and not (
-				d:IsA("HingeConstraint") and (d :: HingeConstraint).ActuatorType == Enum.ActuatorType.None
-			)
-		if interesting or d:IsA("BodyMover") or d:IsA("Motor") or d:IsA("Motor6D") then
-			local extra = ""
-			if d:IsA("HingeConstraint") then
-				extra = ("%s maxTorque=%s"):format(tostring(d.ActuatorType), tostring(d.MotorMaxTorque))
-			elseif d:IsA("CylindricalConstraint") then
-				extra = ("ang=%s lin=%s"):format(tostring(d.AngularActuatorType), tostring(d.ActuatorType))
-			end
-			print("RUN", d.ClassName, d:GetFullName():sub(#car.Name + 2), extra)
+		if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
+			d.ActuatorType = Enum.ActuatorType.None
 		end
 	end
-	local seat = car:FindFirstChild("DriveSeat", true)
-	print("SEAT", seat and seat:GetFullName(), seat and seat.ClassName)
+	local a = Instance.new("Attachment", seat)
+	local mv = Instance.new("LinearVelocity")
+	mv.Attachment0 = a
+	mv.RelativeTo = Enum.ActuatorRelativeTo.World
+	mv.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	mv.PrimaryTangentAxis = Vector3.xAxis
+	mv.SecondaryTangentAxis = Vector3.zAxis
+	mv.MaxForce = math.max(4e5, seat.AssemblyMass * 220)
+	mv.Parent = seat
+	local al = Instance.new("AlignOrientation")
+	al.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	al.Attachment0 = a
+	al.CFrame = CFrame.lookAt(Vector3.zero, seat.CFrame.LookVector * Vector3.new(1, 0, 1))
+	al.Responsiveness = 25
+	al.MaxTorque = math.max(4e6, seat.AssemblyMass * 4000)
+	al.Parent = seat
+	local look = seat.CFrame.LookVector
+	local p0 = seat.Position
+	print("CARTEST mass", seat.AssemblyMass, "look", look, "y0", p0.Y)
+	mv.PlaneVelocity = Vector2.new(look.X, look.Z).Unit * 80
+	task.wait(3)
+	local d = seat.Position - p0
+	print(
+		"CARTEST moved",
+		d.Magnitude,
+		"dy",
+		d.Y,
+		"up",
+		seat.CFrame.UpVector,
+		"speed",
+		seat.AssemblyLinearVelocity.Magnitude
+	)
 	car:Destroy()
 	base:Destroy()
 end
