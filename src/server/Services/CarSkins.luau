@@ -140,7 +140,8 @@ local function prepare(key: string, assetId: number): Skin?
 		if d:IsA("BasePart") then
 			-- (las piezas invisibles se quedan: las ruedas del A-Chassis son invisibles y llevan
 			-- dentro las llantas y neumáticos)
-			if frame:PointToObjectSpace(d.Position).Magnitude > 22 then
+			local hidden = d.Transparency >= 1 and not d:FindFirstChildWhichIsA("BasePart", true)
+			if frame:PointToObjectSpace(d.Position).Magnitude > 22 or hidden then
 				d:Destroy()
 				continue
 			end
