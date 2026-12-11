@@ -92,13 +92,11 @@ function LibraryService.load()
 			continue
 		end
 		if entry.kind == "lighting" then
-			-- "shader" de la tienda: se usan sus efectos (cielo, atmósfera, bloom, color...) en Lighting
+			-- cielo de la tienda: solo se usa su Sky (fondo, sol, luna). La atmósfera y los efectos
+			-- los controla el sistema de cielo (SkyController), que los calcula según la hora y el clima.
 			local Lighting = game:GetService("Lighting")
 			for _, d in (result :: Instance):GetDescendants() do
-				if d:IsA("BlurEffect") or d:IsA("DepthOfFieldEffect") then
-					continue -- desenfocan toda la pantalla
-				end
-				if d:IsA("Sky") or d:IsA("Atmosphere") or d:IsA("PostEffect") then
+				if d:IsA("Sky") then
 					for _, old in Lighting:GetChildren() do
 						if old.ClassName == d.ClassName then
 							old:Destroy()

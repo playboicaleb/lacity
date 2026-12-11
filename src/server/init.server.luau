@@ -10,7 +10,7 @@ local order = {
 	"JobService",
 	"VehicleService",
 	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
-	"DayCycleService",
+	"SkyService", -- hora, clima y panel de pruebas del cielo
 }
 
 require(game:GetService("ReplicatedStorage").Shared.Net) -- crea los RemoteEvents antes que nada
