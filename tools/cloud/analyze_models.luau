@@ -3,6 +3,18 @@
 -- que faltan, calles sin salida, zócalos levantados y pasos de peatones encimados.
 local _ = { __IDS__ }
 local t0 = os.clock()
+do -- ¿hacia dónde sube una WedgePart? (cara alta en +Z o en -Z)
+	local w = Instance.new("WedgePart")
+	w.Anchored = true
+	w.Size = Vector3.new(4, 10, 10)
+	w.CFrame = CFrame.new(0, 500, 0)
+	w.Parent = workspace
+	for _, zz in { -4, 4 } do
+		local hit = workspace:Raycast(Vector3.new(0, 520, zz), Vector3.new(0, -40, 0))
+		print("WEDGE z=", zz, "top y=", hit and hit.Position.Y - 500)
+	end
+	w:Destroy()
+end
 local MapService = require(game.ServerScriptService.Server.Services.MapService)
 MapService.build()
 print("BUILD", os.clock() - t0)
