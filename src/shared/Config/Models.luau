@@ -43,12 +43,12 @@ local Models: { Entry } = {
 		},
 	},
 	-- Césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud.
-	-- Van en un modelo subido (tools/terrain/variants.project.json) y no en el archivo del juego:
-	-- el terreno solo dibuja variantes procesadas como las de un modelo publicado (en el archivo
-	-- construido con Rojo salían en blanco en el terreno). Va después del pack: estas mandan.
+	-- El terreno solo las dibuja si llevan el TexturePack que genera Roblox Studio (sin él salen
+	-- blancas en el terreno aunque en piezas se vean): por eso el modelo se guardó desde Studio
+	-- (tools/terrain/variants.project.json → Save to Roblox). Va después del pack: estas mandan.
 	-- La arena sigue siendo "Sand 1" del pack: las de Poly Haven son oscuras (arena mojada).
 	{
-		id = 70880543744761,
+		id = 103581471748300,
 		kind = "materials",
 		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
