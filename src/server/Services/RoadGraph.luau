@@ -389,25 +389,81 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 	end
 	local byKind = #roads - #kept
-	local function vkey(x: number, z: number): number
-		return math.floor(x + 0.5) * 1000003 + math.floor(z + 0.5)
-	end
-	local function build(list: { any }): { [number]: { number } }
-		local at: { [number]: { number } } = {}
+	-- vecinos de cada calle: comparten un punto, o un extremo queda a menos de NEAR studs de
+	-- otra calle (los datos de OSM no siempre cierran las uniones en T)
+	local NEAR, CELL = 8, 64
+	local function neighbours(list: { any }): { { [number]: boolean } }
+		local cells: { [number]: { { number } } } = {}
 		for i, r in list do
 			local p = r.p
-			for j = 1, #p // 2 do
-				local k = vkey(p[2 * j - 1], p[2 * j])
-				at[k] = at[k] or {}
-				table.insert(at[k], i)
+			for j = 2, #p // 2 do
+				local x1, z1, x2, z2 = p[2 * j - 3], p[2 * j - 2], p[2 * j - 1], p[2 * j]
+				for cx = (math.min(x1, x2) - NEAR) // CELL, (math.max(x1, x2) + NEAR) // CELL do
+					for cz = (math.min(z1, z2) - NEAR) // CELL, (math.max(z1, z2) + NEAR) // CELL do
+						local k = cx * 100000 + cz
+						cells[k] = cells[k] or {}
+						table.insert(cells[k], { x1, z1, x2, z2, i })
+					end
+				end
 			end
 		end
-		return at
+		local nb = {}
+		for i, r in list do
+			nb[i] = {}
+			local p = r.p
+			-- todos los puntos de la calle (no solo los extremos): así cuentan los cruces
+			for j = 1, #p // 2 do
+				local x, z = p[2 * j - 1], p[2 * j]
+				for _, sg in cells[(x // CELL) * 100000 + z // CELL] or {} do
+					if sg[5] ~= i then
+						local ax, az = sg[3] - sg[1], sg[4] - sg[2]
+						local l2 = ax * ax + az * az
+						local t = if l2 > 0
+							then math.clamp(((x - sg[1]) * ax + (z - sg[2]) * az) / l2, 0, 1)
+							else 0
+						local dx, dz = sg[1] + ax * t - x, sg[2] + az * t - z
+						if dx * dx + dz * dz < NEAR * NEAR then
+							nb[i][sg[5]] = true
+						end
+					end
+				end
+			end
+		end
+		return nb
+	end
+	local function endFree(list: { any }, i: number): boolean
+		-- ¿algún extremo no toca ninguna otra calle?
+		local r = list[i]
+		local p = r.p
+		for _, e in { 1, #p // 2 } do
+			local x, z = p[2 * e - 1], p[2 * e]
+			local touch = false
+			for k, o in list do
+				if k ~= i and not touch then
+					local q = o.p
+					for j = 2, #q // 2 do
+						local ax, az = q[2 * j - 1] - q[2 * j - 3], q[2 * j] - q[2 * j - 2]
+						local l2 = ax * ax + az * az
+						local t = if l2 > 0
+							then math.clamp(((x - q[2 * j - 3]) * ax + (z - q[2 * j - 2]) * az) / l2, 0, 1)
+							else 0
+						local dx, dz = q[2 * j - 3] + ax * t - x, q[2 * j - 2] + az * t - z
+						if dx * dx + dz * dz < NEAR * NEAR then
+							touch = true
+							break
+						end
+					end
+				end
+			end
+			if not touch then
+				return true
+			end
+		end
+		return false
 	end
 	local removed = 0
 	-- 1. ramales: calles cortas con un extremo que no toca ninguna otra (dos pasadas)
 	for _ = 1, 2 do
-		local at = build(kept)
 		local nextList = {}
 		for i, r in kept do
 			local p = r.p
@@ -415,19 +471,7 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 			for j = 2, #p // 2 do
 				len += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
 			end
-			local free = false
-			for _, e in { 1, #p // 2 } do
-				local others = 0
-				for _, o in at[vkey(p[2 * e - 1], p[2 * e])] do
-					if o ~= i then
-						others += 1
-					end
-				end
-				if others == 0 then
-					free = true
-				end
-			end
-			if free and len < stub then
+			if len < stub and endFree(kept, i) then
 				removed += 1
 			else
 				table.insert(nextList, r)
@@ -436,7 +480,7 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		kept = nextList
 	end
 	-- 2. islas: solo se queda la red conectada más grande
-	local at = build(kept)
+	local nb = neighbours(kept)
 	local parent = {}
 	for i = 1, #kept do
 		parent[i] = i
@@ -448,9 +492,9 @@ function RoadGraph.prune(streets: any, drop: { [string]: boolean }, stub: number
 		end
 		return a
 	end
-	for _, list in at do
-		for k = 2, #list do
-			parent[find(list[k])] = find(list[1])
+	for i, set in nb do
+		for o in set do
+			parent[find(o)] = find(i)
 		end
 	end
 	local size = {}
