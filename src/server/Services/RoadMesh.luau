@@ -155,11 +155,12 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					local sin = math.sqrt(1 - cos * cos)
 					if sin > 0.05 then
 						-- donde el borde de b corta el de a, medido sobre a
-						d = math.max(d, b.hw / sin + a.hw * math.abs(cos) / sin + 2)
+						-- también su acera: la acera de una calle no pisa la calzada de otra
+						d = math.max(d, (b.hw + sidewalk) / sin + a.hw * math.abs(cos) / sin + 1)
 					end
 				end
 			end
-			a.d = math.min(d, maxHw * 4 + 10)
+			a.d = math.min(d, maxHw * 4 + sidewalk + 10)
 		end
 	end
 	local cutOf: { [Chain]: { number } } = {}
@@ -174,7 +175,6 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 	-- 3. geometría de cada cinta
 	local mesh: Mesh = { quads = {}, tris = {}, segs = {}, arms = {}, junctions = {}, stats = {} }
 	-- punto a distancia s de una polilínea {x, z}: devuelve x, z, índice del tramo
-	local cutPoints: { [number]: { { any } } } = {} -- nodo de cruce -> puntos del polígono
 	local skipped = 0
 	for _, c in chains do
 		local cut = cutOf[c] or { 0, 0 }
@@ -264,11 +264,6 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			if isCross[node] and #verts > 0 then
 				local v = if e == 1 then verts[1] else verts[#verts]
 				local m = if e == 1 then nrm[1] else nrm[#verts]
-				local L = { v[1] + m[1] * v[4], v[3], v[2] + m[2] * v[4] }
-				local R = { v[1] - m[1] * v[4], v[3], v[2] - m[2] * v[4] }
-				cutPoints[node] = cutPoints[node] or {}
-				table.insert(cutPoints[node], { L })
-				table.insert(cutPoints[node], { R })
 				local sign = if e == 1 then 1 else -1
 				table.insert(mesh.arms, {
 					p = { v[1], v[3], v[2] },
@@ -328,29 +323,40 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 		end
 	end
 
-	-- 4. polígono de cada cruce: abanico desde el centro, puntos ordenados por ángulo
+	-- 4. polígono de cada cruce: los brazos ordenados por ángulo; cada brazo aporta su boca
+	-- (los dos vértices de su cinta) y entre dos brazos seguidos se cierra la esquina.
+	-- Todo en abanico desde el centro, así que no puede quedar ningún hueco dentro.
+	local byNode: { [number]: { Arm } } = {}
+	for _, arm in mesh.arms do
+		byNode[arm.node] = byNode[arm.node] or {}
+		table.insert(byNode[arm.node], arm)
+	end
 	local polys = 0
-	for node, list in cutPoints do
-		if #list < 4 then
+	for node, list in byNode do
+		if #list < 2 then
 			continue
 		end
-		local cx, cz, y = nx[node], nz[node], h[node]
-		local pts = {}
-		local r = 0
-		for _, item in list do
-			local p = item[1]
-			table.insert(pts, { math.atan2(p[3] - cz, p[1] - cx), p })
-			r = math.max(r, math.sqrt((p[1] - cx) ^ 2 + (p[3] - cz) ^ 2))
-		end
-		table.sort(pts, function(a, b)
-			return a[1] < b[1]
+		table.sort(list, function(a, b)
+			return math.atan2(a.u[2], a.u[1]) < math.atan2(b.u[2], b.u[1])
 		end)
+		local cx, cz, y = nx[node], nz[node], h[node]
 		local center = { cx, y, cz }
-		for k = 1, #pts do
-			local p, q = pts[k][2], pts[k % #pts + 1][2]
-			if (p[1] - q[1]) ^ 2 + (p[3] - q[3]) ^ 2 > 0.01 then
-				table.insert(mesh.tris, { kind = "road", p = { center, p, q } })
-			end
+		local r = 0
+		local mouths = {}
+		for k, arm in list do
+			-- lado derecho e izquierdo (giro antihorario) de la boca
+			local px, pz = -arm.u[2], arm.u[1]
+			local p = arm.p
+			mouths[k] = {
+				{ p[1] - px * arm.hw, y, p[3] - pz * arm.hw },
+				{ p[1] + px * arm.hw, y, p[3] + pz * arm.hw },
+			}
+			r = math.max(r, math.sqrt((p[1] - cx) ^ 2 + (p[3] - cz) ^ 2) + arm.hw)
+		end
+		for k = 1, #list do
+			local m, nextM = mouths[k], mouths[k % #list + 1]
+			table.insert(mesh.tris, { kind = "road", p = { center, m[1], m[2] } })
+			table.insert(mesh.tris, { kind = "road", p = { center, m[2], nextM[1] } })
 		end
 		table.insert(mesh.junctions, { p = center, r = r })
 		polys += 1
