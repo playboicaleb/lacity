@@ -41,6 +41,7 @@ type Chunk = {
 	near: { Plant },
 	nearOn: boolean,
 	retryAt: number,
+	fails: number?,
 }
 
 local chunks: { [number]: Chunk } = {}
@@ -149,7 +150,8 @@ local function plan(c: Chunk): boolean
 	local total = (Config.ChunkSize / Config.SampleSpacing) ^ 2
 	if missing > total * 0.3 then
 		-- el terreno de esta zona aún no ha llegado (streaming): se reintenta luego
-		c.retryAt = os.clock() + 2
+		c.fails = (c.fails or 0) + 1
+		c.retryAt = os.clock() + math.min(8, 2 * c.fails)
 		return false
 	end
 	c.plan = list
@@ -433,8 +435,10 @@ local function step(dt: number)
 		return a.d < b.d
 	end)
 	local pending = 0
+	local planned = 0
 	for _, job in todo do
-		if os.clock() - t0 > budget then
+		-- como mucho un plan (256 rayos) por frame: al conducir rápido, varios seguidos daban tirones
+		if os.clock() - t0 > budget or (planned >= 1 and not (job.c and job.c.plan)) then
 			pending += 1
 			continue
 		end
@@ -445,7 +449,11 @@ local function step(dt: number)
 		end
 		local chunk = c :: Chunk
 		if not chunk.plan then
-			if os.clock() < chunk.retryAt or not plan(chunk) then
+			if os.clock() < chunk.retryAt then
+				continue
+			end
+			planned += 1
+			if not plan(chunk) then
 				continue
 			end
 			buildFar(chunk)

@@ -20,7 +20,10 @@ local LibraryService = require(script.Parent.LibraryService)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
 local CHUNK = 64 -- columnas de voxels por bloque de escritura
-local CELL_SIZE = 512 -- celdas de streaming para edificios y puentes
+-- Celdas de streaming (Atomic: cada celda llega entera). Con 512 cada celda traía cientos de
+-- piezas de golpe y daba tirones al alejarse (Caleb, 2026-12-12); con 128 llegan en trozos
+-- pequeños y seguidos. No cambia lo que se construye.
+local CELL_SIZE = 128
 local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 -- La calzada son piezas lisas que siguen la rasante de RoadGraph (no el terreno punto a punto).
 local ROAD_TOP = 0.6 -- la superficie del asfalto queda a rasante + ROAD_TOP
