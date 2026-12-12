@@ -136,7 +136,6 @@ function Mirador.build(city, variant, asphalt)
 			a = b
 		end
 	end
-	path(0, 46, 0, 72, 16, stone)
 	path(0, 72, -165, 165, 16, stone)
 	path(-165, 165, -250, 96, 14, stone)
 	path(-250, 96, -254, 96, 14, stone)
@@ -192,7 +191,7 @@ function Mirador.build(city, variant, asphalt)
 		sign(cf * CFrame.new(0, 9, -depth / 2 - 0.4), title, 19, if h < 50 then clay else ink)
 	end
 	lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
-	lot("MERCADO 24 H", -99, 91, 59, 36, 38, 0)
+	lot("MERCADO 24 H", -99, 95, 59, 36, 38, 0)
 	lot("PANADERÍA", 53, 105, 64, 58, 38, 0)
 	lot("APARTAMENTOS", 86, 177, 68, 58, 65, math.pi / 2)
 	lot("RESIDENCIAS", 86, 251, 66, 58, 54, math.pi / 2)

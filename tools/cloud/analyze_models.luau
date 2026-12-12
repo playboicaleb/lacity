@@ -79,7 +79,9 @@ print("RAYOS sobre Road", hits, "de", n)
 local pilot = assert(workspace.City:FindFirstChild("Mirador"))
 local parts = 0
 for _, obj in pilot:GetDescendants() do
-	if obj:IsA("BasePart") then parts += 1 end
+	if obj:IsA("BasePart") then
+		parts += 1
+	end
 end
 print("MIRADOR", parts)
 assert(pilot:FindFirstChild("Balcón") and pilot:FindFirstChild("TAXI"))
@@ -89,4 +91,32 @@ for _, obj in pilot:GetChildren() do
 		print("LOTE", obj.Name, obj:GetExtentsSize())
 	end
 end
+local length, arms, samples = 0, 0, 0
+for _, arm in MapService.lastMesh.arms do
+	if arm.boulevard then
+		arms += 1
+		assert(arm.hw == 56 and arm.walkWidth == 16)
+	end
+end
+for _, s in MapService.lastMesh.segs do
+	if not s.boulevard then
+		continue
+	end
+	assert(s.hwA == 56 and s.hwB == 56 and s.walkWidth == 16)
+	length += s.s1 - s.s0
+	local a, b = Vector3.new(unpack(s.a)), Vector3.new(unpack(s.b))
+	local cf = CFrame.lookAt((a + b) / 2, b)
+	for _, offset in { -64, -51.5, -36.5, -15.5, 15.5, 36.5, 51.5, 64 } do
+		local hit =
+			workspace:Raycast(cf.Position + cf.RightVector * offset + Vector3.yAxis * 4, -Vector3.yAxis * 9)
+		local expected = if math.abs(offset) > 56 then "Sidewalk" else "Road"
+		if not hit or hit.Instance.Name ~= expected then
+			print("T1 desvío", offset, hit and hit.Instance.Name, cf.Position)
+		else
+			samples += 1
+		end
+	end
+end
+print("T1 longitud, bocas y muestras correctas", length, arms, samples)
+assert(length > 0 and arms == 2 and samples > 0)
 print("FIN")
