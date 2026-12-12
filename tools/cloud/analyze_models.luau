@@ -1,4 +1,4 @@
--- Prueba: manzana piloto (calle local nueva, edificios, plaza, parque, balcón, aparcamiento)
+-- Prueba: manzana piloto v2 (calle local nueva, edificios, plaza, parque, balcón, aparcamiento)
 local _inv = { __IDS__ }
 local SSS = game.ServerScriptService.Server.Services
 local t0 = os.clock()
