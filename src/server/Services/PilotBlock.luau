@@ -21,7 +21,6 @@ local OX, OZ = -1987, -2105
 local CU, SU = 0.720, -0.694 -- dirección u en (X, Z)
 local CV, SV = 0.694, 0.720 -- dirección v en (X, Z)
 local U_DIR = Vector3.new(CU, 0, SU)
-local V_DIR = Vector3.new(CV, 0, SV)
 
 -- límites de la reserva (studs locales)
 local U0, U1 = -254, 124
@@ -82,6 +81,9 @@ end
 -- "+u" calle nueva, "-u" acantilado
 local FACE_YAW = { ["-v"] = 0, ["+u"] = -math.pi / 2, ["+v"] = math.pi, ["-u"] = math.pi / 2 }
 
+-- altura buscada por uso (barrio mixto de 2-8 plantas: nada de rascacielos en el piloto)
+local TARGET_H = { shop = 60, apartment = 95 }
+
 type Lot = { u: { number }, v: { number }, face: string, use: string, kinds: { string } }
 
 -- solares del perímetro (fondo 60-70) y el bloque de apartamentos junto al aparcamiento
@@ -97,7 +99,7 @@ local LOTS: { Lot } = {
 		v = { 214, 296 },
 		face = "-u",
 		use = "apartment",
-		kinds = { "midrise", "tower", "shop" },
+		kinds = { "midrise", "shop" },
 	},
 	{ u = { -206, -150 }, v = { 230, 300 }, face = "-u", use = "apartment", kinds = { "midrise", "shop" } },
 }
@@ -113,9 +115,15 @@ function PilotBlock.build(city: Instance, ctx: Ctx)
 	folder.Name = "PilotBlock"
 	folder.Parent = city
 	local rng = Random.new(2026)
+	-- altura real del terreno ya esculpido (la rejilla queda 1-2 studs por debajo por los vóxeles)
+	task.wait()
+	local terrainOnly = RaycastParams.new()
+	terrainOnly.FilterType = Enum.RaycastFilterType.Include
+	terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 	local function h(u: number, v: number): number
 		local x, z = toWorld(u, v)
-		return ctx.heightAt(x, z)
+		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), terrainOnly)
+		return if hit then hit.Position.Y else ctx.heightAt(x, z)
 	end
 	local stats = { lots = 0, built = 0, props = 0 }
 
@@ -163,7 +171,7 @@ function PilotBlock.build(city: Instance, ctx: Ctx)
 				across * 0.92,
 				deep * 0.92,
 				Random.new(i * 31),
-				nil
+				TARGET_H[lot.use]
 			)
 			if model then
 				break
