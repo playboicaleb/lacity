@@ -1,168 +1,31 @@
--- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
+-- Medida: piezas por celda de streaming (rama de medición, no fusionar)
 local _inv = { __IDS__ }
-local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
-for _, d in MS:GetDescendants() do
-	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
-		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)
-	end
-end
 require(SSS.LibraryService).load()
-for _, d in MS:GetDescendants() do
-	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt and not d.Name:find("LaCity") then
-		print("PACK", d.Name, d.StudsPerTile, d.MaterialPattern)
-	end
-end
 local t0 = os.clock()
 require(SSS.MapService).build()
 print(("BUILD %.1f s"):format(os.clock() - t0))
 task.wait()
-local MapService = require(SSS.MapService)
-local count, byLook, total = {}, {}, 0
-for _, d in workspace:GetDescendants() do
-	if d:IsA("BasePart") then
-		assert(d.Name ~= "Manhole", "Queda una tapa de alcantarilla")
-		assert(
-			d.Name ~= "Detail" or d.Material ~= Enum.Material.DiamondPlate,
-			"Queda una rejilla metálica en un cruce"
-		)
-		total += 1
-		if d.Name == "Road" or d.Name == "Wear" then
-			count[d.Name] = (count[d.Name] or 0) + 1
-			local k = d.Name .. " " .. d.MaterialVariant .. " " .. tostring(d.Color)
-			byLook[k] = (byLook[k] or 0) + 1
+local city = workspace:FindFirstChild("City")
+local sizes, outside, total = {}, 0, 0
+for _, child in city:GetChildren() do
+	local n = 0
+	for _, d in child:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
 		end
 	end
-end
-print("Calles sin tapas ni rejillas")
-print("PIEZAS total", total, "Road", count.Road, "Wear", count.Wear)
-for k, n in byLook do
-	print("LOOK", n, k)
-end
--- alturas medias por tipo de OSM (para calibrar COAST_Y)
-local st = MapService.asphaltStats
-if st then
-	local Streets = nil
-	local hist = {}
-	for r, n in st.yN do
-		local y = st.ySum[r] / n
-		local b = math.floor(y / 10) * 10
-		hist[b] = (hist[b] or 0) + 1
-	end
-	local keys = {}
-	for b in hist do
-		table.insert(keys, b)
-	end
-	table.sort(keys)
-	for _, b in keys do
-		print("ALTURA", b, hist[b])
-	end
-	local s = {}
-	for _, v in st.styles do
-		s[v] = (s[v] or 0) + 1
-	end
-	for k, v in s do
-		print("ESTILO", k, v)
-	end
-	_ = Streets
-end
--- un coche sigue apoyado: rayo sobre la calzada en 200 puntos (CanQuery de Road intacto)
-local hits, n = 0, 0
-local mesh = MapService.lastMesh
-if mesh then
-	for i = 1, #mesh.segs, math.max(1, #mesh.segs // 200) do
-		local sg = mesh.segs[i]
-		local x, z = (sg.a[1] + sg.b[1]) / 2, (sg.a[3] + sg.b[3]) / 2
-		local y = (sg.a[2] + sg.b[2]) / 2
-		local r = workspace:Raycast(Vector3.new(x, y + 10, z), Vector3.new(0, -20, 0))
-		n += 1
-		if r and r.Instance.Name == "Road" then
-			hits += 1
-		end
+	total += n
+	if child.Name:sub(1, 5) == "Cell_" then
+		table.insert(sizes, n)
+	else
+		outside += n
+		print("FUERA", child.Name, child.ClassName, n)
 	end
 end
-print("RAYOS sobre Road", hits, "de", n)
-local pilot = assert(workspace.City:FindFirstChild("Mirador"))
-local parts = 0
-for _, obj in pilot:GetDescendants() do
-	if obj:IsA("BasePart") then
-		parts += 1
-	end
+table.sort(sizes)
+local function pct(p)
+	return sizes[math.max(1, math.ceil(#sizes * p))]
 end
-print("MIRADOR", parts)
-assert(pilot:FindFirstChild("Balcón") and pilot:FindFirstChild("TAXI"))
-assert(#pilot:GetChildren() > 50)
-assert(not pilot:FindFirstChild("Zócalo"), "Quedan edificios activos")
-for _, obj in workspace.City:GetDescendants() do
-	assert(not obj:GetAttribute("TrafficLight"), "Semáforo activo")
-end
-print("T1 sin solares construidos ni semáforos")
-local length, arms, samples = 0, 0, 0
-for _, arm in MapService.lastMesh.arms do
-	if arm.boulevard then
-		arms += 1
-		assert(arm.hw == 56 and arm.walkWidth == 16)
-	end
-end
-for _, s in MapService.lastMesh.segs do
-	if not s.boulevard then
-		continue
-	end
-	assert(s.hwA == 56 and s.hwB == 56 and s.walkWidth == 16)
-	length += s.s1 - s.s0
-	local a, b = Vector3.new(unpack(s.a)), Vector3.new(unpack(s.b))
-	local cf = CFrame.lookAt((a + b) / 2, b)
-	for _, offset in { -64, -51.5, -36.5, -15.5, 15.5, 36.5, 51.5, 64 } do
-		local hit =
-			workspace:Raycast(cf.Position + cf.RightVector * offset + Vector3.yAxis * 4, -Vector3.yAxis * 9)
-		local expected = if math.abs(offset) > 56 then "Sidewalk" else "Road"
-		if not hit or hit.Instance.Name ~= expected then
-			print("T1 desvío", offset, hit and hit.Instance.Name, cf.Position)
-		else
-			samples += 1
-		end
-	end
-end
-print("T1 longitud, bocas y muestras correctas", length, arms, samples)
-assert(length > 0 and arms == 2 and samples > 0)
-local Agile = require(game.ReplicatedStorage.Shared.Agile)
-local forward = Vector3.new(0, 0, -1)
-for _, hz in { 30, 60, 120 } do
-	local state = Agile.new()
-	state.fast = true
-	local function advance(seconds, velocity, ground, seated)
-		for _ = 1, math.round(seconds * hz) do
-			Agile.step(state, 1 / hz, velocity, forward, ground, seated)
-		end
-	end
-	advance(1, forward * 28, false, false)
-	assert(state.speed == 28 and state.energy == 1)
-	advance(18, forward * 28, true, false)
-	assert(state.tired and state.energy == 0)
-	advance(0.5, forward * 28, true, false)
-	assert(state.speed == 14 and state.energy == 0)
-	advance(3, Vector3.zero, true, false)
-	assert(not state.tired and state.energy >= 0.35)
-	advance(9, Vector3.zero, false, true)
-	assert(state.energy > 0.999)
-	state.locked = true
-	advance(1, -forward * 28, true, false)
-	assert(state.speed == 8)
-	advance(1, Vector3.xAxis * 28, true, false)
-	assert(state.speed == 13)
-	print("Agil OK", hz)
-end
-local views = require(game.ReplicatedStorage.Shared.Config.Movement).Views
-for _, mobile in { false, true } do
-	for i, view in views do
-		local extra = if mobile and i < 4 then 2 else 0
-		local back = view.back + extra + (if i == 4 then 35 else 2)
-		local rise = view.height + extra - (if i == 4 then 2.35 else 4.8)
-		local distance = math.sqrt(back ^ 2 + rise ^ 2)
-		if i == 1 then
-			assert(math.abs(distance - (if mobile then 32.913 else 30.537)) < 0.002)
-		end
-		print("Vista", view.name, mobile, distance, view.fov + (if mobile then 5 else 0))
-	end
-end
-print("FIN")
+print(("CELDAS %d  piezas %d (fuera de celdas %d)"):format(#sizes, total, outside))
+print(("POR CELDA mediana %d  p90 %d  p99 %d  max %d"):format(pct(0.5), pct(0.9), pct(0.99), sizes[#sizes]))
