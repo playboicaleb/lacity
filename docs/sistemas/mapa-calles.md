@@ -51,3 +51,18 @@ En Westside, Mirador conecta la calle local de 30 studs tras la poda, antes de c
 la rasante y el minimapa. El resto se coloca por rayos sobre Terrain. Origen T1 y ejes
 del [plano §9](https://github.com/playboicaleb/lacity/pull/46). Aparcamiento abierto al SE.
 Los locales, la vivienda y el taxi son referencias visuales sin mecánicas ni interiores.
+
+### Avenida de T1
+En el tramo de primaria entre los dos cruces de T1 se aplica la sección elegida
+en el [laboratorio](https://github.com/playboicaleb/lacity/pull/44). Son 144 studs
+con dos aceras de 16, aparcamiento de 9 por lado, cuatro carriles de 21 y mediana
+de 10. El minimapa recibe 112 de calzada. El resto mantiene su ancho original.
+
+Mientras se rediseña T1, SHOW_LOTS en Mirador mantiene ocultos los edificios,
+zócalos y rótulos. TRAFFIC_LIGHTS en MapService desactiva los semáforos de
+la red. Se mantienen los pasos, las señales ordinarias y los recorridos.
+
+En la [variante C con paseo B](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/manzana) la salida a pie del aparcamiento
+sigue el pasillo hasta (0,299). La ruta a la puerta sur prevista mide 65 studs
+y la lateral 140. Son reservas de acceso mientras no haya edificios. El camino
+de la plaza a la calle NE pasa entre los dos solares de viviendas.

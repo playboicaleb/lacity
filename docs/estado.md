@@ -1,10 +1,10 @@
 # Estado del juego
 
-Actualizado: 2026-12-11 (tras PR 39). Quien termine una tarea importante, actualiza este archivo.
+Actualizado: 2026-12-12 (base PR 55). Quien termine una tarea importante, actualiza este archivo.
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- Manzana piloto (#43), rama `codex/manzana-mirador`. Pendiente revisar las ocho cámaras y probar en iPhone antes de publicar.
+- T1 (#43), rama `codex/avenida-t1-pov`. Sección de 144 entre cruces. Edificios y semáforos pausados. [Vista y Ágil](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) recuperados. Pendiente probar en cliente Mac e iPhone.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —
@@ -31,8 +31,7 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Hierba (`GRASS = false` en `Config/Vegetation`).
 
 ## Manzana piloto
-- La versión de Claude se publicó (PR 51) y se quitó a petición de Caleb para que Codex haga la suya y
-  comparar. Queda guardada en la rama `claude/manzana-construida` (`PilotBlock.luau`).
+- En main está Mirador de Codex (#55). La alternativa de Claude se conserva en su rama.
 
 ## Pendiente (en orden aproximado de Caleb)
 1. Jugabilidad: Caleb no quiere más cambios de mapa hasta tenerla (robos, policía NPC, propiedades).

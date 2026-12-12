@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EVENT_NAMES = {
+	"Sprint", -- cliente -> servidor: (personaje actual, correr: boolean, órbita: boolean)
 	"JobStart", -- cliente -> servidor: (jobName: string)
 	"JobArrive", -- cliente -> servidor: ()
 	"JobUpdate", -- servidor -> cliente: (state: { active: boolean, target: Vector3?, reward: number? })

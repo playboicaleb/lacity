@@ -1,0 +1,351 @@
+--!strict
+-- Vista de #44 sobre personajes y coches reales. El módulo nativo conserva
+-- la órbita libre, el zoom y la detección de obstáculos en Seguimiento.
+local player = game:GetService("Players").LocalPlayer
+local input = game:GetService("UserInputService")
+local gui = game:GetService("GuiService")
+local actions = game:GetService("ContextActionService")
+local views = require(game:GetService("ReplicatedStorage").Shared.Config.Movement).Views
+local DrivingView = {}
+local mobile = input.TouchEnabled and not input.KeyboardEnabled
+local pov, style = 1, 1
+local locked, returning, reset = false, false, true
+local yaw, pitch, radius, last = 0, 0, 13, 0
+local seat: VehicleSeat? = nil
+local owner: Humanoid? = nil
+local camera: Camera? = nil
+local originalMin, originalMax, originalFov = 0, 0, 0
+local rotate, icon = true, true
+local mouse = Enum.MouseBehavior.Default
+local footStart = 0
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+params.RespectCanCollide = true
+local target = Instance.new("Part")
+target.Name = "DrivingFocus"
+target.Transparency = 1
+target.Anchored = true
+target.CanCollide = false
+target.CanTouch = false
+target.CanQuery = false
+target.Size = Vector3.one * 0.1
+local center = Vector3.zero
+local groundOffset = 0
+
+local function zoom(low: number, high: number)
+	if player.CameraMaxZoomDistance < low then
+		player.CameraMaxZoomDistance = high
+	end
+	player.CameraMinZoomDistance = low
+	player.CameraMaxZoomDistance = high
+end
+
+local function release(back: boolean)
+	local h = owner
+	if locked then
+		input.MouseBehavior = mouse
+		input.MouseIconEnabled = icon
+		if h then
+			h.AutoRotate = rotate
+			h:SetAttribute("OrbitLocked", false)
+		end
+	end
+	locked = false
+	returning = back and seat ~= nil
+	reset = true
+	local c = camera
+	if c and not returning then
+		c.CameraType = Enum.CameraType.Custom
+	end
+end
+
+local function clear()
+	local h, c = owner, camera
+	if not h then
+		return
+	end
+	release(false)
+	actions:UnbindAction("LaCityView")
+	actions:UnbindAction("LaCityMode")
+	target.Parent = nil
+	h.CameraOffset = Vector3.zero
+	if c then
+		c.FieldOfView = originalFov
+		if h.Parent then
+			c.CameraSubject = h
+		end
+	end
+	zoom(originalMin, originalMax)
+	owner, camera, seat = nil, nil, nil
+end
+
+local function changeView(action: string, state: Enum.UserInputState)
+	if state == Enum.UserInputState.Begin and not input:GetFocusedTextBox() then
+		release(false)
+		if action == "LaCityView" then
+			pov = pov % #views + 1
+		else
+			style = style % 3 + 1
+		end
+		actions:SetTitle("LaCityView", views[pov].name)
+		actions:SetTitle("LaCityMode", ({ "Seguir", "Libre", "Fija" })[style])
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
+	release(false)
+	seat = driver
+	params.FilterDescendantsInstances = { h.Parent }
+	if not driver then
+		actions:UnbindAction("LaCityView")
+		actions:UnbindAction("LaCityMode")
+		c.CameraSubject = h
+		target.Parent = nil
+		zoom(13, 13)
+		footStart = os.clock()
+		return
+	end
+	local model = driver.Parent :: Model
+	params.FilterDescendantsInstances = { h.Parent, model }
+	local chassis = model:FindFirstChild("Chassis")
+	-- Centro longitudinal del chasis, independiente del desplazamiento del asiento.
+	local box, size = model:GetBoundingBox()
+	local origin = if chassis and chassis:IsA("BasePart") then chassis.Position else box.Position
+	center = driver.CFrame:PointToObjectSpace(origin)
+	groundOffset = origin.Y - box.Position.Y + size.Y / 2
+	h.CameraOffset = Vector3.zero
+	target.Parent = workspace
+	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.ButtonR1)
+	actions:BindAction("LaCityMode", changeView, true, Enum.KeyCode.M)
+	actions:SetTitle("LaCityView", views[pov].name)
+	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre", "Fija" })[style])
+	actions:SetPosition("LaCityView", UDim2.new(1, -94, 0, 18))
+	actions:SetPosition("LaCityMode", UDim2.new(1, -168, 0, 18))
+end
+
+local function place(c: Camera, p: Vector3, rot: CFrame, distance: number)
+	local hit = workspace:Spherecast(p, 0.4, -rot.LookVector * distance, params)
+	local length = if hit then math.max(0.5, hit.Distance - 0.2) else distance
+	c.CFrame = CFrame.new(p) * rot * CFrame.new(0, 0, length)
+	c.Focus = CFrame.new(p)
+end
+
+local function orbit(c: Camera, root: BasePart, p: Vector3, dt: number)
+	input.MouseBehavior = Enum.MouseBehavior.LockCenter
+	local delta = input:GetMouseDelta()
+	yaw -= delta.X * 0.0038
+	pitch = math.clamp(pitch - delta.Y * 0.0035, if seat then -0.94 else -1.2, if seat then 0.13 else 0.76)
+	local spin = CFrame.Angles(0, yaw, 0)
+	if not seat then
+		root.CFrame = root.CFrame:Lerp(CFrame.new(root.Position) * spin, 1 - math.exp(-22 * dt))
+		p = root.Position + Vector3.yAxis * 1.8 + spin.RightVector * 1.55
+	end
+	c.CameraType = Enum.CameraType.Scriptable
+	place(c, p, spin * CFrame.Angles(pitch, 0, 0), radius)
+end
+
+local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number, manual: boolean)
+	local pos = driver.CFrame * center
+	local hit = workspace:Raycast(pos + Vector3.yAxis * 2, -Vector3.yAxis * 14, params)
+	if hit then
+		groundOffset += (pos.Y - hit.Position.Y - groundOffset) * (if reset then 1 else 1 - math.exp(-14 * dt))
+	end
+	local base = pos - Vector3.yAxis * groundOffset
+	local look = driver.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.001 then
+		return
+	end
+	local front = flat.Unit
+	local view = views[pov]
+	local extra = if mobile and pov ~= 4 then 2 else 0
+	local eye = base + Vector3.yAxis * (view.height + extra) - front * (view.back + extra)
+	local p = base + front * (if pov == 4 then 35 else 2) + Vector3.yAxis * (if pov == 4 then 2.35 else 4.8)
+	local desired = CFrame.lookAt(eye, p)
+	local distance = (eye - p).Magnitude
+	c.FieldOfView = view.fov + (if mobile then 5 else 0)
+	if locked then
+		orbit(c, root, p, dt)
+		return
+	end
+	if returning then
+		local t = 1 - math.exp(-8 * dt)
+		radius += (distance - radius) * t
+		local rot = c.CFrame.Rotation:Lerp(desired.Rotation, t)
+		place(c, p, rot, radius)
+		if math.abs(radius - distance) < 0.09 and rot.LookVector:Dot(desired.LookVector) > 0.99999 then
+			returning = false
+			reset = true
+		end
+		return
+	end
+	if pov == 4 or style == 3 then
+		c.CameraType = Enum.CameraType.Scriptable
+		if pov == 4 then
+			c.CFrame = desired
+			c.Focus = CFrame.new(p)
+		else
+			place(c, p, desired.Rotation, distance)
+		end
+		reset = false
+		return
+	end
+	target.Position = p
+	if reset or c.CameraSubject ~= target or c.CameraType ~= Enum.CameraType.Custom then
+		c.CameraSubject = target
+		c.CameraType = Enum.CameraType.Custom
+		zoom(distance, distance)
+		place(c, p, desired.Rotation, distance)
+		reset = false
+		last = os.clock()
+	else
+		zoom(12, 48)
+	end
+	if manual then
+		last = os.clock()
+	end
+	if style == 1 and driver.AssemblyLinearVelocity.Magnitude > 0.1 and os.clock() - last > 0.85 then
+		local rot = c.CFrame.Rotation:Lerp(desired.Rotation, 1 - math.exp(-7 * dt))
+		place(c, p, rot, (c.CFrame.Position - c.Focus.Position).Magnitude)
+	end
+end
+function DrivingView.start()
+	local drag: InputObject? = nil
+	local stick = false
+	local function cancel()
+		drag = nil
+		stick = false
+		if locked or returning then
+			release(false)
+		end
+	end
+	gui.MenuOpened:Connect(cancel)
+	input.WindowFocusReleased:Connect(cancel)
+	input.TextBoxFocused:Connect(cancel)
+	player.CharacterRemoving:Connect(clear)
+	input.InputBegan:Connect(function(i, processed)
+		if i.KeyCode == Enum.KeyCode.Escape then
+			cancel()
+			return
+		end
+		if processed or input:GetFocusedTextBox() or gui.MenuIsOpen then
+			return
+		end
+		if i.UserInputType == Enum.UserInputType.Touch then
+			drag = i
+		end
+		if i.KeyCode ~= Enum.KeyCode.LeftControl and i.KeyCode ~= Enum.KeyCode.RightControl then
+			return
+		end
+		local c, h = camera, owner
+		if not c or not h or (seat and pov == 4) then
+			return
+		end
+		if locked then
+			release(true)
+			return
+		end
+		local dir = c.CFrame.LookVector
+		yaw = math.atan2(-dir.X, -dir.Z)
+		pitch = math.asin(math.clamp(dir.Y, -1, 1))
+		radius = math.clamp(
+			(c.Focus.Position - c.CFrame.Position).Magnitude,
+			if seat then 17 else 5,
+			if seat then 46 else 28
+		)
+		mouse, icon, rotate = input.MouseBehavior, input.MouseIconEnabled, h.AutoRotate
+		locked, returning = true, false
+		input.MouseIconEnabled = false
+		if not seat then
+			h.AutoRotate = false
+			h:SetAttribute("OrbitLocked", true)
+		end
+		c.CameraType = Enum.CameraType.Scriptable
+	end)
+	input.InputChanged:Connect(function(i)
+		if i.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = i.Position.Magnitude > 0.14
+		end
+		if i.UserInputType == Enum.UserInputType.MouseWheel then
+			last = os.clock()
+			if locked then
+				radius =
+					math.clamp(radius * 0.89 ^ i.Position.Z, if seat then 17 else 5, if seat then 46 else 28)
+			end
+		end
+	end)
+	input.TouchPinch:Connect(function()
+		last = os.clock()
+	end)
+	input.InputEnded:Connect(function(i)
+		if drag == i then
+			drag = nil
+			last = os.clock()
+		end
+		if i.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = false
+		end
+	end)
+	game:GetService("RunService")
+		:BindToRenderStep("LaCityDrivingView", Enum.RenderPriority.Camera.Value + 1, function(dt)
+			local char = player.Character
+			local h = char and char:FindFirstChildOfClass("Humanoid")
+			local c = workspace.CurrentCamera
+			if not h or not c or h.Health <= 0 or not h.RootPart then
+				clear()
+				return
+			end
+			local root = h.RootPart
+			local part = h.SeatPart
+			local driver = if part
+					and part:IsA("VehicleSeat")
+					and part.Name == "DriveSeat"
+					and part.Parent
+					and part.Parent:GetAttribute("ArcadeCar")
+				then part
+				else nil
+			if h.Sit and not driver then
+				clear()
+				return
+			end
+			if h ~= owner or c ~= camera then
+				clear()
+				if c.CameraType ~= Enum.CameraType.Custom then
+					return
+				end
+				owner, camera = h, c
+				originalMin, originalMax, originalFov =
+					player.CameraMinZoomDistance, player.CameraMaxZoomDistance, c.FieldOfView
+				enter(h, c, driver)
+			elseif driver ~= seat then
+				enter(h, c, driver)
+			end
+			if driver then
+				drive(
+					c,
+					driver,
+					root,
+					dt,
+					stick or drag ~= nil or input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+				)
+				return
+			end
+			if os.clock() - footStart > 0.25 then
+				zoom(4, 30)
+			end
+			local v = root.AssemblyLinearVelocity
+			local speed = if h.MoveDirection.Magnitude > 0.02
+				then math.min(h.WalkSpeed, Vector3.new(v.X, 0, v.Z).Magnitude)
+				else 0
+			local fov = (if mobile then 70 else 65)
+				+ math.min(speed / 10, 1) * 1.5
+				+ math.clamp((speed - 12) / 16, 0, 1) * 5
+			c.FieldOfView += (fov - c.FieldOfView) * (1 - math.exp(-5 * dt))
+			h.CameraOffset = h.CameraOffset:Lerp(Vector3.new(0.65, 0.45, 0), 1 - math.exp(-6 * dt))
+			if locked then
+				orbit(c, root, root.Position, dt)
+			end
+		end)
+end
+return DrivingView

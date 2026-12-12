@@ -8,3 +8,12 @@
 - `EconomyService`: único sitio donde cambia el dinero. Precios en `Config/Economy.luau`.
 - `JobService`: trabajo de taxi (destinos en `Config/Locations.luau`).
 - Siguiente: robos (edificios con etiqueta "Special"), policía NPC, propiedades. Ver `docs/estado.md`.
+
+## Ágil
+Mantener Mayús o alternar con L3 o Correr. Ctrl alterna la órbita de hombro.
+SprintService aplica en servidor el ritmo de 12/28 studs/s, aceleración 44 y
+frenada 75. Agile usa velocidad horizontal observada, sin aceptar velocidades ni
+energía del cliente. La barra se consume en 18 segundos efectivos en suelo,
+descansa 0,65 s antes de recargar y vuelve a habilitar el sprint al 35 %.
+Al perder foco, abrir el menú o sentarse se interrumpe el sprint.
+[Fuente y controles del laboratorio](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio).

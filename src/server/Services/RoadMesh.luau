@@ -23,6 +23,8 @@ export type Seg = {
 	s1: number,
 	chainLen: number,
 	walk: boolean,
+	walkWidth: number,
+	boulevard: boolean,
 }
 
 export type Arm = {
@@ -33,6 +35,8 @@ export type Arm = {
 	node: number,
 	cross: boolean,
 	walk: boolean,
+	walkWidth: number,
+	boulevard: boolean,
 }
 
 export type Mesh = {
@@ -44,7 +48,15 @@ export type Mesh = {
 	stats: { [string]: number },
 }
 
-function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk: { [string]: boolean }): Mesh
+export type Boulevard = { x: number, z: number, width: number, walk: number }
+
+function RoadMesh.build(
+	graded: any,
+	streets: any,
+	sidewalk: number,
+	noSidewalk: { [string]: boolean },
+	pilot: Boulevard?
+): Mesh
 	local net = graded.net
 	local nx, nz, h, nbr, plateR = net.x, net.z, net.h, net.nbr, net.plateR
 	local n = #nx
@@ -69,14 +81,14 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 	end
 
 	-- 1. cintas: recorridos de nodo de cruce a nodo de cruce
-	type Chain = { nodes: { number }, w: { number }, road: { number } }
+	type Chain = { nodes: { number }, w: { number }, road: { number }, walkWidth: number, boulevard: boolean }
 	local chains: { Chain } = {}
 	local used: { [number]: boolean } = {}
 	local function ekey(a: number, b: number): number
 		return if a < b then a * 1000000 + b else b * 1000000 + a
 	end
 	local function walk(start: number, e: { number })
-		local c: Chain = { nodes = { start }, w = {}, road = {} }
+		local c: Chain = { nodes = { start }, w = {}, road = {}, walkWidth = sidewalk, boulevard = false }
 		local prev, cur, edge = start, e[1], e
 		while true do
 			used[ekey(prev, cur)] = true
@@ -113,6 +125,35 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 		for _, e in arms(id) do
 			if not used[ekey(id, e[1])] then
 				walk(id, e)
+			end
+		end
+	end
+
+	-- El piloto afecta solo a la cinta entre los dos cruces que rodean el punto.
+	-- Un mismo identificador OSM puede continuar por varias manzanas.
+	if pilot then
+		local best: Chain? = nil
+		local limit = 12 ^ 2
+		for _, chain in chains do
+			for i, r in chain.road do
+				if roads[r].k ~= "primary" then
+					continue
+				end
+				local a, b = chain.nodes[i], chain.nodes[i + 1]
+				local x, z = pilot.x - nx[a], pilot.z - nz[a]
+				local dx, dz = nx[b] - nx[a], nz[b] - nz[a]
+				local t = math.clamp((x * dx + z * dz) / math.max(dx * dx + dz * dz, 0.001), 0, 1)
+				local dist = (x - t * dx) ^ 2 + (z - t * dz) ^ 2
+				if dist < limit then
+					best, limit = chain, dist
+				end
+			end
+		end
+		if best and isCross[best.nodes[1]] and isCross[best.nodes[#best.nodes]] then
+			best.walkWidth = pilot.walk
+			best.boulevard = true
+			for i in best.w do
+				best.w[i] = pilot.width
 			end
 		end
 	end
@@ -156,7 +197,7 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					if sin > 0.05 then
 						-- donde el borde de b corta el de a, medido sobre a
 						-- también su acera: la acera de una calle no pisa la calzada de otra
-						d = math.max(d, (b.hw + sidewalk) / sin + a.hw * math.abs(cos) / sin + 1)
+						d = math.max(d, (b.hw + b.chain.walkWidth) / sin + a.hw * math.abs(cos) / sin + 1)
 					end
 				end
 			end
@@ -273,6 +314,8 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					node = node,
 					cross = #arms(node) >= 3,
 					walk = walkable,
+					walkWidth = c.walkWidth,
+					boulevard = c.boulevard,
 				})
 			end
 		end
@@ -298,10 +341,10 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 						kind = "walk",
 						road = c.road[math.clamp(b[5], 1, #c.road)],
 						p = {
-							off(a, na, a[4] + sidewalk),
+							off(a, na, a[4] + c.walkWidth),
 							off(a, na, a[4]),
 							off(b, nb, b[4]),
-							off(b, nb, b[4] + sidewalk),
+							off(b, nb, b[4] + c.walkWidth),
 						},
 					})
 				end
@@ -319,6 +362,8 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 				s1 = run + len,
 				chainLen = 0,
 				walk = walkable,
+				walkWidth = c.walkWidth,
+				boulevard = c.boulevard,
 			})
 			run += len
 		end
@@ -372,8 +417,8 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 			if gap <= math.rad(185) then
 				-- esquina interior: un triángulo de asfalto y un trozo de acera que une las dos aceras
 				table.insert(mesh.tris, { kind = "road", node = node, p = { center, m[2], nextM[1] } })
-				local B = { m[2][1] + pa[1] * sidewalk, y, m[2][3] + pa[2] * sidewalk }
-				local C = { nextM[1][1] + pb[1] * sidewalk, y, nextM[1][3] + pb[2] * sidewalk }
+				local B = { m[2][1] + pa[1] * a.walkWidth, y, m[2][3] + pa[2] * a.walkWidth }
+				local C = { nextM[1][1] + pb[1] * b.walkWidth, y, nextM[1][3] + pb[2] * b.walkWidth }
 				-- en cruces muy cerrados las dos aceras ya se tocan: no se añade una esquina cruzada
 				local open = (C[1] - B[1]) * (nextM[1][1] - m[2][1]) + (C[3] - B[3]) * (nextM[1][3] - m[2][3])
 					> 0
@@ -401,8 +446,11 @@ function RoadMesh.build(graded: any, streets: any, sidewalk: number, noSidewalk:
 					local p0, p1 = path[i - 1], path[i]
 					table.insert(mesh.tris, { kind = "road", node = node, p = { center, p0[1], p1[1] } })
 					if bothWalk then
-						local o0 = { p0[1][1] + p0[2][1] * sidewalk, y, p0[1][3] + p0[2][2] * sidewalk }
-						local o1 = { p1[1][1] + p1[2][1] * sidewalk, y, p1[1][3] + p1[2][2] * sidewalk }
+						local delta = (b.walkWidth - a.walkWidth) / (#path - 1)
+						local w0 = a.walkWidth + delta * (i - 2)
+						local w1 = w0 + delta
+						local o0 = { p0[1][1] + p0[2][1] * w0, y, p0[1][3] + p0[2][2] * w0 }
+						local o1 = { p1[1][1] + p1[2][1] * w1, y, p1[1][3] + p1[2][2] * w1 }
 						table.insert(
 							mesh.quads,
 							{ kind = "corner", src = "arco", node = node, p = { o0, p0[1], p1[1], o1 } }
@@ -567,7 +615,7 @@ function RoadMesh.flatten(grid: any, mesh: Mesh, sidewalk: number): number
 		return 1 - t * t * (3 - 2 * t)
 	end
 	for _, s in mesh.segs do
-		local core = math.max(s.hwA, s.hwB) + sidewalk + cell * 0.75
+		local core = math.max(s.hwA, s.hwB) + s.walkWidth + cell * 0.75
 		local reach = core + SHOULDER
 		local ax, ay, az, bx, by, bz = s.a[1], s.a[2], s.a[3], s.b[1], s.b[2], s.b[3]
 		local dx, dz = bx - ax, bz - az

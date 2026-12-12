@@ -12,3 +12,12 @@
 - Buscar modelos: workflow cars.yml (`tools/cars/search.sh`, `inventory.sh`), resultados en
   `claude/coches-datos`. El pack 9432856072 tiene marcas reales: renombrar antes de usar.
 - Física del A-Chassis solo se prueba en el juego (en Analizar modelos no corren sus scripts).
+
+## Encuadre de conducción
+[Vista de #44](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) adaptada a DriveSeat. La cámara toma el centro
+del coche y mide la calzada con un rayo. V o R1 alterna Paseo, Cerca, Panorama y
+Conductor. M cambia entre Seguimiento, Libre y Fija. En pantalla táctil hay dos
+botones. Ctrl alterna la órbita exterior. El seguimiento conserva el zoom y espera
+0,85 s desde la última intervención. Se conserva la física de VehicleController.
+Probar altura en los tres modelos, giros, reversa, puentes, salida y reaparición
+en Mac e iPhone. Comprobar especialmente el encuadre interior de cada carrocería.

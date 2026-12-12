@@ -1,6 +1,7 @@
 -- Coordenadas de la sección 9. +u hacia el interior, +v hacia la secundaria.
 local Library = require(script.Parent.LibraryService)
 local Mirador = {}
+local SHOW_LOTS = false -- pausar también zócalos y rótulos hasta rediseñar la manzana
 local frame = CFrame.new(-1987, 0, -2105) * CFrame.Angles(0, math.atan2(694, 720), 0)
 local function world(u, v)
 	return frame * Vector3.new(u, 0, v)
@@ -136,16 +137,21 @@ function Mirador.build(city, variant, asphalt)
 			a = b
 		end
 	end
-	path(0, 46, 0, 72, 16, stone)
 	path(0, 72, -165, 165, 16, stone)
 	path(-165, 165, -250, 96, 14, stone)
 	path(-250, 96, -254, 96, 14, stone)
 	path(-229, 113, -229, 365, 12, stone)
 	path(-165, 165, -54, 260, 12, stone)
-	path(-54, 295, -54, 305, 12, stone)
-	path(-54, 305, 0, 336, 10, stone)
-	path(-229, 295, -56, 295, 9, stone)
-	path(-54, 295, -54, 260, 9, stone)
+	-- Salida NE a la calle local entre los solares residenciales.
+	path(-132, 165, 36, 214, 10, stone)
+	path(36, 214, 124, 214, 8, stone)
+	-- C + paseo B. El tramo compartido sigue el pasillo, sin ocupar plazas.
+	path(0, 299, 0, 305, 8, clay)
+	path(0, 299, -54, 299, 8, stone)
+	path(-54, 299, -54, 260, 9, stone)
+	path(-54, 260, -44, 260, 8, stone)
+	path(-20, 299, -20, 291, 8, clay)
+	path(-229, 295, -54, 299, 9, stone)
 	path(-229, 180, -165, 165, 10, stone)
 	for _, v in { 133, 193, 253, 313, 353 } do
 		prop("palm", -244, v, 37)
@@ -191,15 +197,17 @@ function Mirador.build(city, variant, asphalt)
 		part("Zócalo", cf * CFrame.new(0, -3, 0), width + 1, 6, depth + 1, stone)
 		sign(cf * CFrame.new(0, 9, -depth / 2 - 0.4), title, 19, if h < 50 then clay else ink)
 	end
-	lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
-	lot("MERCADO 24 H", -99, 91, 59, 36, 38, 0)
-	lot("PANADERÍA", 53, 105, 64, 58, 38, 0)
-	lot("APARTAMENTOS", 86, 177, 68, 58, 65, math.pi / 2)
-	lot("RESIDENCIAS", 86, 251, 66, 58, 54, math.pi / 2)
-	lot("APARTAMENTOS", -10, 258, 66, 58, 60, math.pi / 2)
-	lot("BARBERÍA", -154, 252, 66, 58, 36, 0)
-	lot("APARTAMENTOS", -155, 337, 74, 62, 55, math.pi)
-	lot("TIENDAS", 83, 337, 62, 64, 40, math.pi)
+	if SHOW_LOTS then
+		lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
+		lot("MERCADO 24 H", -99, 95, 59, 36, 38, 0)
+		lot("PANADERÍA", 53, 105, 64, 58, 38, 0)
+		lot("APARTAMENTOS", 86, 174, 68, 58, 65, math.pi / 2)
+		lot("RESIDENCIAS", 86, 254, 66, 58, 54, math.pi / 2)
+		lot("APARTAMENTOS", -10, 258, 66, 58, 60, math.pi / 2)
+		lot("BARBERÍA", -154, 252, 66, 58, 36, 0)
+		lot("APARTAMENTOS", -155, 337, 74, 62, 55, math.pi)
+		lot("TIENDAS", 83, 337, 62, 64, 40, math.pi)
+	end
 	-- Acceso SE a cielo abierto con dos filas y pasillo central.
 	for i = 0, 5 do
 		local v = 305 + i * 14
@@ -210,6 +218,10 @@ function Mirador.build(city, variant, asphalt)
 			part("Parking", cf * CFrame.new(0, -0.55, 0), width, 1.8, (a - b).Magnitude + 0.15, asphalt)
 		slab.Material = Enum.Material.Asphalt
 		slab.MaterialVariant = variant
+		if i < 3 then
+			part("Paso peatonal", cf * CFrame.new(0, 0.38, 0), 3, 0.04, (a - b).Magnitude, clay).CanCollide =
+				false
+		end
 		if i < 4 then
 			for _, s in { -1, 1 } do
 				part("Marca", cf * CFrame.new(s * 26, 0.39, 6.6), 22, 0.08, 0.4, stone)
