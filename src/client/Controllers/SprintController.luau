@@ -7,18 +7,10 @@ local player = game:GetService("Players").LocalPlayer
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 local SprintController = {}
 local ACTION = "LaCitySprint"
-local PAD_ACTION = "LaCitySprintPad"
--- Stick izquierdo a fondo durante este tiempo = correr (no depende de botones que iOS o los
--- controles nativos pueden quedarse).
-local STICK_FULL = 0.9
-local STICK_RELEASE = 0.55
-local STICK_DELAY = 0.3
 
 function SprintController.start()
 	local remote = Net.get("Sprint")
 	local requested = false
-	local auto = false -- correr automático por stick a fondo
-	local fullSince: number? = nil
 	local cleanup: (() -> ())? = nil
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Energy"
@@ -51,7 +43,7 @@ function SprintController.start()
 	local listeners: { RBXScriptConnection } = {}
 	local function feedback()
 		local h = current
-		label.Visible = (requested or auto) and pad ~= nil and h ~= nil
+		label.Visible = requested and pad ~= nil and h ~= nil
 		if not label.Visible or not h then
 			return
 		end
@@ -65,11 +57,7 @@ function SprintController.start()
 	end
 	local function send()
 		if player.Character and current then
-			remote:FireServer(
-				player.Character,
-				requested or auto,
-				current:GetAttribute("OrbitLocked") == true
-			)
+			remote:FireServer(player.Character, requested, current:GetAttribute("OrbitLocked") == true)
 		end
 	end
 	local function set(enabled: boolean, controller: Enum.UserInputType?)
@@ -82,66 +70,32 @@ function SprintController.start()
 		Actions:SetTitle(ACTION, if enabled then "Andar" else "Correr")
 		send()
 	end
-	local function setAuto(enabled: boolean)
-		if auto == enabled then
-			return
-		end
-		auto = enabled
-		if enabled and not pad then
-			pad = Enum.UserInputType.Gamepad1
-		elseif not enabled and not requested then
-			pad = nil
-		end
-		feedback()
-		send()
-	end
 	local function reset()
-		fullSince = nil
-		setAuto(false)
 		set(false)
 	end
-	local function canRun(): boolean
-		local h = current
-		return h ~= nil
-			and h.Health > 0
-			and not h.Sit
-			and h.SeatPart == nil
-			and not h.PlatformStand
-			and not Gui.MenuIsOpen
-			and Input:GetFocusedTextBox() == nil
-	end
-	-- Mando: L3, cruceta arriba o B alternan correr. Van por ContextActionService con prioridad
-	-- alta para que los controles nativos no se queden la pulsación (antes se leían en InputBegan
-	-- y en el mando de Caleb no llegaban). Además, el stick a fondo corre solo.
-	local function padHandle(_: string, state: Enum.UserInputState, input: InputObject)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		if not canRun() then
-			return Enum.ContextActionResult.Pass
-		end
-		if input.KeyCode == Enum.KeyCode.DPadUp and Gui.SelectedObject then
-			return Enum.ContextActionResult.Pass
-		end
-		set(not requested, input.UserInputType)
-		return Enum.ContextActionResult.Sink
-	end
-	Input.InputChanged:Connect(function(key)
-		if key.KeyCode ~= Enum.KeyCode.Thumbstick1 then
+	-- Una sola ruta para el mando. L3 puede llegar marcado como procesado
+	-- por los controles nativos. La cruceta respeta la navegación de menús.
+	Input.InputBegan:Connect(function(key, processed)
+		local up = key.KeyCode == Enum.KeyCode.DPadUp
+		if key.KeyCode ~= Enum.KeyCode.ButtonL3 and not up then
 			return
 		end
-		local amount = Vector2.new(key.Position.X, key.Position.Y).Magnitude
-		if amount >= STICK_FULL then
-			fullSince = fullSince or os.clock()
-		elseif amount < STICK_RELEASE then
-			fullSince = nil
-			setAuto(false)
+		local h = current
+		if
+			not h
+			or h.Health <= 0
+			or h.Sit
+			or h.SeatPart
+			or h.PlatformStand
+			or Gui.MenuIsOpen
+			or Input:GetFocusedTextBox()
+		then
+			return
 		end
-	end)
-	game:GetService("RunService").Heartbeat:Connect(function()
-		if fullSince and not auto and os.clock() - fullSince >= STICK_DELAY and canRun() then
-			setAuto(true)
+		if up and (processed or Gui.SelectedObject) then
+			return
 		end
+		set(not requested, key.UserInputType)
 	end)
 	Input.GamepadDisconnected:Connect(function(device)
 		if device == pad then
@@ -172,7 +126,6 @@ function SprintController.start()
 	local function detach()
 		reset()
 		Actions:UnbindAction(ACTION)
-		Actions:UnbindAction(PAD_ACTION)
 		for _, listener in listeners do
 			listener:Disconnect()
 		end
@@ -209,18 +162,8 @@ function SprintController.start()
 		local function refresh()
 			reset()
 			Actions:UnbindAction(ACTION)
-			Actions:UnbindAction(PAD_ACTION)
 			if h.Health > 0 and not h.Sit and not h.PlatformStand then
 				Actions:BindAction(ACTION, handle, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
-				Actions:BindActionAtPriority(
-					PAD_ACTION,
-					padHandle,
-					false,
-					Enum.ContextActionPriority.High.Value + 10,
-					Enum.KeyCode.ButtonL3,
-					Enum.KeyCode.DPadUp,
-					Enum.KeyCode.ButtonB
-				)
 				Actions:SetTitle(ACTION, "Correr")
 				Actions:SetPosition(ACTION, UDim2.new(1, -150, 1, -100))
 			end
