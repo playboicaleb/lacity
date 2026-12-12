@@ -4,13 +4,13 @@ local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
 for _, d in MS:GetDescendants() do
 	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
-		print("VARIANTE", d.Name, d.ColorMap, d.StudsPerTile, d.MaterialPattern)
+		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)
 	end
 end
 require(SSS.LibraryService).load()
 for _, d in MS:GetDescendants() do
 	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt and not d.Name:find("LaCity") then
-		print("PACK", d.Name, d.ColorMap, d.StudsPerTile)
+		print("PACK", d.Name, d.StudsPerTile, d.MaterialPattern)
 	end
 end
 local t0 = os.clock()
