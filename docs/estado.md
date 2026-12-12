@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 55). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- T1 (#43), rama `codex/avenida-t1-pov`. Sección de 144 entre cruces y encuadre de conducción provisional. Pendiente validar en iPhone y Mac.
+- T1 (#43), rama `codex/avenida-t1-pov`. Sección de 144 entre cruces. Edificios y semáforos pausados. POV y sprint provisionales en Config/Movement. Pendiente recuperar el laboratorio y validar en Mac e iPhone.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —

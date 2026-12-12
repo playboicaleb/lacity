@@ -5,11 +5,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local DrivingView = {}
-local DISTANCE = 24
-local RISE = 8
-local FOV = 70
-local EXTRA = 6
-local FULL_SPEED = 120
+local settings = require(game:GetService("ReplicatedStorage").Shared.Config.Movement).Driving
+local DISTANCE, RISE = settings.Distance, settings.Rise
+local FOV, EXTRA, FULL_SPEED = settings.Fov, settings.ExtraFov, settings.FullSpeed
 local BINDING = "LaCityDrivingView"
 
 local function setDistance(distance: number, minimum: number, maximum: number)

@@ -57,3 +57,7 @@ En el tramo de primaria entre los dos cruces de T1 se aplica la sección elegida
 en el [laboratorio](https://github.com/playboicaleb/lacity/pull/44). Son 144 studs
 con dos aceras de 16, aparcamiento de 9 por lado, cuatro carriles de 21 y mediana
 de 10. El minimapa recibe 112 de calzada. El resto mantiene su ancho original.
+
+Mientras se rediseña T1, SHOW_LOTS en Mirador mantiene ocultos los edificios,
+zócalos y rótulos. TRAFFIC_LIGHTS en MapService desactiva los semáforos de
+la red. Se mantienen los pasos, las señales ordinarias y los recorridos.

@@ -8,3 +8,9 @@
 - `EconomyService`: único sitio donde cambia el dinero. Precios en `Config/Economy.luau`.
 - `JobService`: trabajo de taxi (destinos en `Config/Locations.luau`).
 - Siguiente: robos (edificios con etiqueta "Special"), policía NPC, propiedades. Ver `docs/estado.md`.
+
+## Sprint
+Mantener Mayús o alternar con L3 o el botón táctil Correr. SprintController
+envía solo el personaje y la intención. SprintService comprueba el personaje
+y aplica la velocidad de Config/Movement. Se cancela al sentarse, perder foco,
+abrir el chat o reaparecer. El ajuste inicial de 25 studs/s está por confirmar.
