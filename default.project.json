@@ -18,7 +18,9 @@
       }
     },
     "StarterPlayer": {
-      "$properties": { "EnableMouseLockOption": false },
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
@@ -120,6 +122,127 @@
           "NormalMap": "rbxassetid://89880424320297",
           "RoughnessMap": "rbxassetid://127560103454448",
           "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Sidewalk": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://115126237226138",
+          "NormalMap": "rbxassetid://114024537697683",
+          "RoughnessMap": "rbxassetid://116019675930733",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Sidewalk Pavement": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pavement",
+          "ColorMap": "rbxassetid://115126237226138",
+          "NormalMap": "rbxassetid://114024537697683",
+          "RoughnessMap": "rbxassetid://116019675930733",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Gutter": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://118551517627005",
+          "NormalMap": "rbxassetid://139637162918411",
+          "RoughnessMap": "rbxassetid://85770017083411",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Stucco Beige": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://74286436229672",
+          "NormalMap": "rbxassetid://82408854493343",
+          "RoughnessMap": "rbxassetid://84909862437426",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Stucco White": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://97802270743572",
+          "NormalMap": "rbxassetid://79469265976368",
+          "RoughnessMap": "rbxassetid://138446620133215",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Brick": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Brick",
+          "ColorMap": "rbxassetid://131156538492586",
+          "NormalMap": "rbxassetid://139428462623360",
+          "RoughnessMap": "rbxassetid://128464997541157",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Pavers": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pavement",
+          "ColorMap": "rbxassetid://115920217172385",
+          "NormalMap": "rbxassetid://110066912241835",
+          "RoughnessMap": "rbxassetid://115373379287964",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Pavers Cobble": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Cobblestone",
+          "ColorMap": "rbxassetid://115920217172385",
+          "NormalMap": "rbxassetid://110066912241835",
+          "RoughnessMap": "rbxassetid://115373379287964",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Boardwalk": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://95440562926831",
+          "NormalMap": "rbxassetid://102389313231476",
+          "RoughnessMap": "rbxassetid://118533433273569",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Roof Tiles": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://107931741299446",
+          "NormalMap": "rbxassetid://99522994264881",
+          "RoughnessMap": "rbxassetid://81994229491724",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LaCity Gravel": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pebble",
+          "ColorMap": "rbxassetid://88321538493242",
+          "NormalMap": "rbxassetid://85667688502890",
+          "RoughnessMap": "rbxassetid://125407763029152",
+          "StudsPerTile": 8,
           "MaterialPattern": "Organic"
         }
       }

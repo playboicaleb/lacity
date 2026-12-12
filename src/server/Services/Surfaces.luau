@@ -26,15 +26,24 @@ end
 function Surfaces.apply(root: Instance)
 	local t0 = os.clock()
 	local rng = Random.new(31)
-	local sidewalk = first({ "Concrete 1", "Concrete 2" })
-	local gutter = first({ "Old Concrete", "Concrete 3" })
+	local sidewalk = first({ "LaCity Sidewalk", "Concrete 1", "Concrete 2" })
+	local gutter = first({ "LaCity Gutter", "Old Concrete", "Concrete 3" })
 	local patch = first({ "Asphalt 2", "Asphalt 4" })
 	local plasters = {}
-	for _, n in { "Plaster 1", "Plaster 2" } do
+	-- estuco CC0 propio (beige y blanco); si no está, el del pack
+	for _, n in { "LaCity Stucco Beige", "LaCity Stucco White" } do
 		if has(n) then
 			table.insert(plasters, n)
 		end
 	end
+	if #plasters == 0 then
+		for _, n in { "Plaster 1", "Plaster 2" } do
+			if has(n) then
+				table.insert(plasters, n)
+			end
+		end
+	end
+	local pavers = has("LaCity Pavers") and "LaCity Pavers" or nil
 	local oldBrick = has("Old Brick")
 	-- la calzada y las aceras son muchas piezas en ángulos distintos: con el patrón normal
 	-- la textura cambia de dirección en cada una (mosaico). "Organic" la reparte según la
@@ -58,6 +67,8 @@ function Surfaces.apply(root: Instance)
 		local m = d.Material
 		if d.Name == "Sidewalk" and m == Enum.Material.Concrete and sidewalk then
 			d.MaterialVariant = sidewalk
+		elseif d.Name == "Plaza" and m == Enum.Material.Pavement and pavers then
+			d.MaterialVariant = pavers -- plazas de adoquín (el resto de Pavement usa la acera)
 		elseif d.Name == "Detail" and m == Enum.Material.Concrete and gutter then
 			d.MaterialVariant = gutter -- cunetas: hormigón sucio
 		elseif d.Name == "Detail" and m == Enum.Material.Asphalt and patch then

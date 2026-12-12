@@ -17,8 +17,31 @@ jobs:
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: bash upload.sh
+      - uses: CompeyDev/setup-rokit@v0.1.2
+        if: ${{ hashFiles('tools/textures/probar') != '' }}
+      - name: Probar en una versión GUARDADA (no publicada)
+        if: ${{ hashFiles('tools/textures/probar') != '' }}
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          rojo build -o build.rbxl
+          curl -sS -X POST "https://apis.roblox.com/universes/v1/8161362986/places/122314625297538/versions?versionType=Saved" \
+            -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" --data-binary @build.rbxl > saved.json
+          cat saved.json; echo
+          V=$(jq -r '.versionNumber' saved.json)
+          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538/versions/$V
+          R=$(jq -n --rawfile s tools/textures/check.luau '{script:$s, timeout:"290s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 60); do
+            sleep 5
+            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
+            ST=$(echo "$S" | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
+          done
+          echo "$S" | jq -c '{state, error}'
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
       - name: Texturas actuales del pack (servidor de Roblox)
-        if: ${{ hashFiles('tools/textures/subir') == '' }}
+        if: ${{ hashFiles('tools/textures/subir') == '' && hashFiles('tools/textures/probar') == '' }}
         working-directory: tools/textures
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
@@ -42,10 +65,11 @@ jobs:
           done
           cat out/current.json
       - name: Candidatas CC0 y hoja de comparación
-        if: ${{ hashFiles('tools/textures/subir') == '' }}
+        if: ${{ hashFiles('tools/textures/subir') == '' && hashFiles('tools/textures/probar') == '' }}
         working-directory: tools/textures
         run: bash fetch.sh && python3 sheet.py
       - name: Guardar resultados
+        if: ${{ hashFiles('tools/textures/probar') == '' }}
         working-directory: tools/textures/out
         run: |
           git init -q && git checkout -q -b claude/texturas-datos
