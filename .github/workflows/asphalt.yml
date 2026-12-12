@@ -7,18 +7,22 @@ permissions:
   contents: write
 jobs:
   asphalt:
-    # ya subidas (subido.txt): solo corre si alguien vuelve a crear upload.txt o pide vistas previas (preview)
-    if: ${{ hashFiles('tools/asphalt/upload.txt', 'tools/asphalt/preview') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pillow
+        # ya subidas (subido.txt): solo corre si alguien vuelve a crear upload.txt o pide vistas previas (preview)
+        if: ${{ hashFiles('tools/asphalt/upload.txt', 'tools/asphalt/preview') != '' }}
       - name: Vistas previas o subida de texturas de asfalto
+        # ya subidas (subido.txt): solo corre si alguien vuelve a crear upload.txt o pide vistas previas (preview)
+        if: ${{ hashFiles('tools/asphalt/upload.txt', 'tools/asphalt/preview') != '' }}
         working-directory: tools/asphalt
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: bash run.sh
       - name: Guardar resultados en claude/asfalto-datos
+        # ya subidas (subido.txt): solo corre si alguien vuelve a crear upload.txt o pide vistas previas (preview)
+        if: ${{ hashFiles('tools/asphalt/upload.txt', 'tools/asphalt/preview') != '' }}
         working-directory: tools/asphalt
         run: |
           cd out && git init -q && git checkout -q -b claude/asfalto-datos
