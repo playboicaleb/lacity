@@ -1273,21 +1273,10 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				wear(cell, cf * CFrame.new(px, 0, pz) * CFrame.Angles(0, yaw, 0), 0.35, sl, W.seal, 0.07)
 			end
 		end
+		-- Conservar la secuencia de desgaste y mobiliario tras retirar las tapas.
 		if rng:NextNumber() < len / 180 then
-			makePart({
-				Name = "Manhole",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(0.12, 4.2, 4.2),
-				CFrame = cf
-					* CFrame.new(rng:NextNumber(-hw / 2, hw / 2), 0.03, rng:NextNumber(-len / 2, len / 2))
-					* CFrame.Angles(0, 0, math.pi / 2),
-				Color = Color3.fromRGB(58, 56, 52),
-				Material = Enum.Material.DiamondPlate,
-				CanCollide = false,
-				CanQuery = false,
-				CastShadow = false,
-				Parent = cell,
-			})
+			rng:NextNumber()
+			rng:NextNumber()
 		end
 		-- borde de césped a ras de la acera (o del asfalto) hasta la calle de al lado
 		local edge = if s.walk then hw + s.walkWidth else hw
@@ -1366,7 +1355,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		end
 	end
 
-	-- 3. cruces: pasos de peatones, línea de detención, rejilla y semáforo en cada brazo
+	-- 3. cruces: pasos de peatones, línea de detención y semáforo en cada brazo
 	local signals = 0
 	local signalDone: { [number]: boolean } = {}
 	local painted: { [number]: { Vector3 } } = {}
@@ -1424,8 +1413,6 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				end
 			end
 		end
-		local g = p + u * 16 + rightIn * (hw - 1.2)
-		detail(cell, CFrame.lookAt(g, g + u), 2.2, 4, Color3.fromRGB(35, 35, 35), Enum.Material.DiamondPlate)
 		if not signalDone[arm.node] then
 			signalDone[arm.node] = true
 			local kindAt = if LINED[road.k] and signals < 120 then "traffic" else "sign"
