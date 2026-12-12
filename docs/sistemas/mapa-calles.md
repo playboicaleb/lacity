@@ -33,7 +33,7 @@
   (+3.5 %); 225/226 rayos dan en Road (la física no cambia: Road sigue siendo la misma pieza).
 - Texturas: workflow `asphalt.yml` (`tools/asphalt/run.sh`). Sin `upload.txt` baja vistas previas y
   medias de color (106 candidatas, hoja en `docs/asfalto/candidatos.jpg`); con `upload.txt` sube.
-  OJO: cualquier push a `tools/asphalt/**` vuelve a subir lo de `upload.txt`. Ids en la rama
+  Ya subidas (`subido.txt`): el workflow solo corre si existe `upload.txt` o `preview`. Ids en la rama
   `claude/asfalto-datos`. El pack Realistic City trae Asphalt 1-4 con patrón Regular (mosaico);
   no se pudieron ver sus imágenes (leer ColorMap pide capacidad Plugin), quedan solo como respaldo.
 

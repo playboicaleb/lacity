@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Asfalto realista (workflow asphalt.yml). Dos pasos:
-#  1. Sin upload.txt: baja vistas previas (512 px) de los asfaltos CC0 de Poly Haven y ambientCG y de
+#  1. Con el archivo preview (sin upload.txt): baja vistas previas (512 px) de los asfaltos CC0 de Poly Haven y ambientCG y de
 #     las variantes de asfalto del Realistic City Pack (modelo 99479110531330), para elegir sin subir nada.
 #  2. Con upload.txt (líneas "polyhaven <id>" o "ambientcg <id>"): sube color, normal y rugosidad a 1024
 #     como Image por Open Cloud y guarda los ids en out/textures.json.
