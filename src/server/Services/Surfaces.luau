@@ -69,6 +69,8 @@ function Surfaces.apply(root: Instance)
 			d.MaterialVariant = sidewalk
 		elseif d.Name == "Plaza" and m == Enum.Material.Pavement and pavers then
 			d.MaterialVariant = pavers -- plazas de adoquín (el resto de Pavement usa la acera)
+		elseif d.Name == "PlotEdge" and m == Enum.Material.Concrete and gutter then
+			d.MaterialVariant = gutter -- bordillos de las parcelas (~45 000 piezas)
 		elseif d.Name == "Detail" and m == Enum.Material.Concrete and gutter then
 			d.MaterialVariant = gutter -- cunetas: hormigón sucio
 		elseif d.Name == "Detail" and m == Enum.Material.Asphalt and patch then
