@@ -1,0 +1,56 @@
+name: Ojos en la nube
+on:
+  push:
+    branches: ['codex/**', 'claude/**']
+    paths: ['tools/eyes/**', '.github/workflows/eyes.yml']
+  workflow_dispatch:
+    inputs:
+      x: {description: Centro X, default: '-1987'}
+      z: {description: Centro Z, default: '-2105'}
+      size: {description: Lado en studs, default: '1500'}
+      interval: {description: Paso de cámara, default: '240'}
+permissions:
+  contents: write
+concurrency: mapa-datos
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.1.2
+      - run: |
+          rojo build -o build.rbxl
+          pip install -q requests zstandard
+      - name: Exportar versión guardada
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          X: ${{ inputs.x }}
+          Z: ${{ inputs.z }}
+          SIZE: ${{ inputs.size }}
+          INTERVAL: ${{ inputs.interval }}
+        run: python tools/eyes/capture.py
+      - name: Capturas con SwiftShader
+        run: |
+          if ! test -f docs/rutas/ida.csv; then
+            git fetch --depth 1 origin 78aec4acd93dc7cf29ae3df67e43b285e22152bc
+            git archive FETCH_HEAD docs/rutas | tar -x
+          fi
+          npm install --no-save three@0.179.1 playwright@1.55.1
+          npx playwright install chromium
+          node tools/eyes/render.mjs
+      - name: Guardar solo los resultados
+        run: |
+          if git ls-remote --exit-code origin refs/heads/codex/mapa-datos; then
+            git fetch --depth 1 origin codex/mapa-datos
+            git worktree add --detach data FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout data HEAD
+            git -C data switch --orphan mapa-datos
+          fi
+          mkdir -p data/inspector
+          rsync -a --delete out/ data/inspector/
+          cd data
+          git add inspector
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Mapa de $GITHUB_SHA"
+          git push origin HEAD:refs/heads/codex/mapa-datos
