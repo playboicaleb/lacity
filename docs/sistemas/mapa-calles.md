@@ -125,3 +125,7 @@ En la copia local de Studio se alternaron 18 y 21 studs con la misma cámara y e
 - Proponer dónde cabe esta avenida conservando elevaciones, cercanía a la playa y vistas al mar. Señalar conflictos con parcelas, fachadas, cruces y pendientes. Cuestionar la sección donde quite demasiado espacio a los edificios.
 - Diferenciar avenidas, secundarias y residenciales. Comparar recorridos puerta a puerta en coche y a pie, con prioridad al coche y acceso peatonal útil desde el estacionamiento. Considerar la variedad de vehículos sin fijar la escala por el modelo temporal.
 - Entregar alternativas y una recomendación a Caleb. Codex puede revisar la geometría con Map Inspector. Mantener la propuesta en documentación hasta recibir autorización.
+
+## Revisión de T1 del 12 de diciembre
+
+[Planos A, B y C con recorridos desde el aparcamiento](../manzana/README.md) y [cámara y movimiento originales del laboratorio](../laboratorio/README.md). El acuerdo posterior está en el PR #46.

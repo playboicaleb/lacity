@@ -1,6 +1,6 @@
 # Estado del juego
 
-Actualizado: 2026-12-11 (inspección visual #43). Quien termine una tarea importante, actualiza este archivo.
+Actualizado: 2026-12-12 (documentación #43 y #44). Quien termine una tarea importante, actualiza este archivo.
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
@@ -9,7 +9,8 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Rama / PR: codex/map-inspector, borrador #44. Independiente del PR #42 de vegetación.
 - Hecho: piloto C3/C4 y visor 3D reutilizable con auditoría de tableros. Ver docs/sistemas/mapa-calles.md.
 - Caleb eligió la [sección de avenida principal](sistemas/mapa-calles.md#avenida-principal-del-laboratorio) en Studio. Laboratorio en pausa.
-- Siguiente paso para Claude: proponer jerarquía vial y trazado sobre las [rutas](rutas/README.md), con alternativas para secundarias y residenciales. Revisar con Caleb antes de implementar.
+- [Laboratorio recuperado](laboratorio/README.md) con Vista original, POV y Ágil. Comparar con avenida-t1-pov antes de integrar.
+- [Planos para móvil](manzana/README.md). Caleb eligió C con paseo B según #46. Revisar acceso a pie desde P con Claude. Solo propuesta.
 - Cómo comprobarlo: seguir la sección 3D de docs/sistemas/mapa-calles.md.
 
 ## Qué hay publicado en Roblox (main)

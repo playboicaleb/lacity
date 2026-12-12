@@ -1,0 +1,19 @@
+opcion,uso,u_min,v_min,ancho_u,fondo_v
+A,Café,-234,80,68,65
+A,Concesionario,-152,80,164,65
+A,Joyería,30,80,80,65
+A,Taller,-234,172,88,98
+A,Detalle,32,179,78,95
+B,Terraza,-138,83,98,63
+B,Café,14,83,92,63
+B,Hotel,-95,177,196,93
+B,Club,-147,295,65,63
+C,Café,-195,76,60,50
+C,24 h,-128.5,73,59,36
+C,Pan,21,76,64,58
+C,Casa,57,143,58,68
+C,Casa,57,218,58,66
+C,Casa,-39,225,58,66
+C,Barbería,-187,223,66,58
+C,Casa,-192,306,74,62
+C,Tienda,52,305,62,64

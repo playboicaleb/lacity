@@ -1,0 +1,1239 @@
+if game.PlaceId ~= 0 then
+	return
+end
+pcall(function()
+	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+end)
+local style = 1
+local walking = false
+local walkUpdate
+local last = os.clock()
+local resetNative = true
+local target = Instance.new("Part")
+target.Name = "CentroVista"
+target.Anchored = true
+target.CanCollide = false
+target.CanTouch = false
+target.CanQuery = false
+target.Transparency = 1
+target.Parent = workspace
+local pl = game.Players.LocalPlayer
+local cf, focus
+local input = game:GetService("UserInputService")
+local mobile = input.TouchEnabled and not input.KeyboardEnabled
+local yaw, pitch, zoom, fov = 0, 0, 1, 43
+local pov = 1
+local coast, moving = false, false
+local rig, active = {}, nil
+for _, g in workspace.Escala.Costa:GetChildren() do
+	if g:IsA("Model") then
+		local a = g:WaitForChild("Sedán")
+		rig[g] = { a, a:GetPivot() }
+	end
+end
+local function center()
+	yaw, pitch, zoom = 0, 0, 1
+end
+local circuit = Instance.new("Folder", workspace)
+circuit.Name = "Circuito"
+local function block(x, y, z, w, h, l, color, angle)
+	local b = Instance.new("Part")
+	b.Anchored = true
+	b.Size = Vector3.new(w, h, l)
+	b.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, angle or 0, 0)
+	b.Color = Color3.fromHex(color)
+	b.Material = Enum.Material.SmoothPlastic
+	b.Parent = circuit
+	if h < 0.2 then
+		b.CanCollide = false
+		b.CanQuery = false
+	end
+	return b
+end
+for _, v in workspace.Escala.Costa:GetChildren() do
+	if v:IsA("BasePart") then
+		v:Destroy()
+	elseif v:IsA("Model") then
+		for _, m in v:GetChildren() do
+			if m.Name ~= "Sedán" then
+				local slot = ({ Pickup = 0, ["Autobús"] = 1, Deportivo = 2 })[m.Name] or 0
+				m:PivotTo(
+					m:GetPivot() + Vector3.new(690, 0, -30 + slot * 38) - Vector3.new(m:GetPivot().X, 0, m:GetPivot().Z)
+				)
+			end
+		end
+	end
+end
+block(640, -1, 0, 480, 1, 970, "869767")
+block(914, -1, 0, 148, 1, 1200, "EAD19A")
+block(1338, -2, 0, 700, 1, 1900, "319FB9")
+local asphalt = "414D59"
+local function strip(x, z, w, l, a, mark)
+	local f = CFrame.new(x, 0, z) * CFrame.Angles(0, a, 0)
+	local function line(offset, y, height, len, width, color, along)
+		local p = f * Vector3.new(offset, 0, along or 0)
+		block(p.X, y, p.Z, width, height, len, color, a)
+	end
+	line(0, -0.25, 0.5, l, w, asphalt)
+	if not mark then
+		return
+	end
+	for _, side in { -1, 1 } do
+		line(side * 0.43, 0.02, 0.03, l, 0.32, "FFC452")
+		local sw = if w == 72 then 16 else 12
+		line(side * (w / 2 + sw / 2), -0.04, 0.72, l, sw, "C5C4BD")
+		line(side * (w / 2 + 0.33), 0.33, 0.025, l, 0.66, "E6E0D5")
+		if x == 800 and side == 1 then
+			line(side * (w / 2 + 1.8), 0.33, 0.02, l, 3.55, "B8B09D")
+		end
+		for q = 5, l - 1, 10 do
+			line(side * (w / 2 + sw / 2), 0.34, 0.014, 0.065, sw, "A9AAA2", q - l / 2)
+		end
+		line(side * (w / 2 - 1.1), 0.012, 0.02, l, 2.2, "75828A")
+		for d = -l / 2 + 5, l / 2 - 2, 12 do
+			line(side * w / 4, 0.035, 0.03, 4, 0.25, "FFFFFF", d)
+		end
+	end
+end
+for _, x in { 480 } do
+	local w = x == 800 and 72 or 57
+	for _, range in { { -300, -156 }, { -84, 84 }, { 156, 300 } } do
+		strip(x, (range[1] + range[2]) / 2, w, range[2] - range[1], 0, true)
+	end
+	for _, z in { -120, 120 } do
+		strip(x, z, w, 72, 0, false)
+		for i = -3, 3 do
+			for _, s in { -1, 1 } do
+				block(x + i * w / 8, 0.045, z + 30 * s, w / 13, 0.03, 6, "EBEDE2")
+			end
+		end
+	end
+end
+for _, s in { -1, 1 } do
+	strip(617.75, s * 120, 57, 218.5, math.pi / 2, true)
+	strip(640, s * 400, 72, 120, math.pi / 2, true)
+	for _, side in { -1, 1 } do
+		for j = 0, 31 do
+			local t = (j + 0.5) * math.pi / 64
+			local a = -side * s * t
+			local w = side == 1 and 72 or 57 + 15 * math.sin(t)
+			local x, z = 640 + side * (60 + 100 * math.cos(t)), s * (300 + 100 * math.sin(t))
+			local function arc(r, y, b, h, c)
+				block(
+					x + side * r * math.cos(t),
+					y,
+					z + s * r * math.sin(t),
+					b,
+					h,
+					(100 + r + b / 2) * math.pi / 64 + 0.09,
+					c,
+					a
+				)
+			end
+			arc(0, -0.25, w, 0.5, asphalt)
+			for _, d in { -1, 1 } do
+				arc(d * 0.43, 0.025, 0.32, 0.035, "FFC452")
+				local sw = 12 + 4 * (w - 57) / 15
+				arc(d * (w / 2 + sw / 2), -0.04, sw, 0.72, "C5C4BD")
+				arc(d * (w / 2 + 0.33), 0.33, 0.66, 0.025, "E6E0D5")
+				if j % 2 == 0 then
+					arc(d * w / 4, 0.03, 0.26, 0.03, "FFFFFF")
+				end
+			end
+		end
+	end
+end
+for _, x in { 556, 415 } do
+	for j = -6, 6 do
+		local z = j * 42
+		if math.abs(math.abs(z) - 120) > 60 then
+			local h = 20 + ((j + 10) * 17 + x) % 41
+			block(x, h / 2, z, 48, h, 38, j % 2 == 0 and "F0D9BC" or "CC9782")
+			for y = 5, h - 2, 9 do
+				block(x, y, z, 48.4, 4, 34, "335068")
+			end
+		end
+	end
+end
+local lane=21
+local avenue=Instance.new("Folder",circuit)
+avenue.Name="Avenida"
+local function edge(v)
+ return 36+(2*lane+15-36)*math.clamp((300-v)/60,0,1)
+end
+local function build()
+ avenue:ClearAllChildren()
+ local parent=circuit
+ circuit=avenue
+ local e=edge(0)
+ local function palm(x,z)
+ block(x,11,z,1,22,1,"946649")
+ for i=1,5 do local a=i*math.pi/5
+ block(x,22+i*.15,z,1.9,.75,14,i%2==0 and "578445" or "769F54",a)
+ end
+ end
+ block(800,-.25,0,e*2,.5,480,asphalt)
+ for _,d in {-1,1} do
+ for j=1,30 do
+ local z=239+j*2
+ local w=edge(z)
+ block(800,-.25,d*z,w*2,.5,2,asphalt)
+ for _,r in {-1,1} do
+ block(800+r*(w+8),-.04,d*z,16,.72,2,"C5C4BD")
+ if j%6<2 then block(800+r*(w-9)/2,.03,d*z,.3,.03,2,"FFFFFF") end
+ end
+ end
+ local function side(x,y,z,b,h,l,col) block(800+d*x,y,z,b,h,l,col) end
+ for _,range in {{-240,-148.5},{-91.5,91.5},{148.5,240}} do
+ local a,b=range[1],range[2]
+ local z=(a+b)/2
+ side(e+8,-.04,z,16,.72,b-a,"CBC7BE")
+ side(e+.32,.34,z,.64,.04,b-a,"F4E9D5")
+ side(e-9,.015,z,.24,.025,b-a,"DFE5DE")
+ side(5.35,.02,z,.32,.03,b-a,"FFC453")
+ for k=a+6,b-3,12 do side(5+lane,.025,k,.32,.03,5,"F7F5EF") end
+ for k=a+9,b-6,23 do side(e-4.5,.024,k,9,.025,.26,"FFFFFF") end
+ for k=a+15,b-10,42 do palm(800+d*(e+2.5),k) end
+ if d==1 then
+ block(800,.19,z,10,.38,b-a-8,"E1DCCF")
+ block(800,.42,z,9,.16,b-a-9,"6F9248")
+ for k=a+20,b-14,38 do palm(800,k) end
+ end
+ end
+ for _,s in {-1,1} do
+ side(e/2,.02,120*s+d*32,e,.02,.4,"F3F1DF")
+ for k=8,e-2,5 do side(k,.03,120*s+d*32,2.6,.03,6,"ECEBE6") end
+ end
+ if d==1 then
+ side(e+8,-.04,120,16,.72,57,"CBC7BE")
+ side(e+8,-.04,-120,16,.72,57,"CBC7BE") end
+ end
+ for _,z in {-120,120} do
+ block((727+800-e)/2,-.25,z,73-e,.5,57,asphalt)
+ for _,d in {-1,1} do block((727+800-e)/2,-.04,z+d*34.5,73-e,.72,12,"CBC7BE") end
+ end
+ for j=-5,5 do
+ local z=j*41
+ if math.abs(math.abs(z)-120)>55 then
+ local x=800-e-18
+ local h=40+((j+6)*17)%55
+ block(x-10,h/2,z,20,h,39,j%2==0 and "EDD9BD" or "CB9078")
+ for y=5,h-3,9 do
+ block(x+.1,y,z,.25,5.5,36,"325269")
+ block(x+.6,y+3,z,1.4,.55,38,"F4E6D2")
+ end
+ for k=-18,18,6 do block(x+.3,h/2,z+k,.7,h,.6,"EBE2D3") end
+ block(x+2,8,z,5,.6,31,j%2==0 and "228780" or "B44E40")
+ end
+ end
+ circuit=parent
+end
+build()
+for _, z in { -120, 120 } do
+	block(445.5, -0.04, z, 12, 0.72, 72, "C5C4BD")
+	block(451.17, 0.33, z, 0.66, 0.025, 72, "E6E0D5")
+end
+local velocity, steering, heading = 0, 0, 0
+local px, pz = 795-lane/2, 0
+local origin = CFrame.new(791, 0, 0)
+local carFrame = origin
+local driveOffset = CFrame.identity
+local meterSpeed
+local pad = {}
+local function roadAt(x, z)
+	local u, v = math.abs(x - 640), math.abs(z)
+	if v <= 300 then
+		return math.abs(x - 480) <= 28.5
+			or (math.abs(x - 800) <= edge(v) and (math.abs(x-800)>=5 or math.abs(v-120)<=32.5 or v>=236))
+			or (x >= 480 and x <= 800 and math.abs(v - 120) <= 28.5)
+	end
+	if u <= 60 then
+		return math.abs(v - 400) <= 36
+	end
+	local d = math.sqrt((u - 60) ^ 2 + (v - 300) ^ 2)
+	local w = x > 640 and 72 or 57 + 15 * (v - 300) / math.max(1, d)
+	return math.abs(d - 100) <= w / 2
+end
+local function pose()
+	if not active then
+		return
+	end
+	local a = rig[active]
+	carFrame = CFrame.new(px, 0, pz) * CFrame.Angles(0, heading, 0)
+	driveOffset = carFrame * origin:Inverse()
+	a[1]:PivotTo(driveOffset * a[2])
+end
+local function home()
+	px, pz, velocity, heading, steering = 795-lane/2, 0, 0, 0, 0
+	moving = false
+	resetNative = true
+	pose()
+end
+local function on(k)
+	return input:IsKeyDown(Enum.KeyCode[k]) or pad[k]
+end
+local function drive(dt)
+	if not active then
+		return
+	end
+	local accel = (on("W") and 1 or 0) - (on("S") and 1 or 0)
+	local turn = (on("A") and 1 or 0) - (on("D") and 1 or 0)
+	local braking = on("Space")
+	local stickX = 0
+	if input.GamepadEnabled then
+		for _, g in input:GetGamepadState(Enum.UserInputType.Gamepad1) do
+			if g.KeyCode == Enum.KeyCode.Thumbstick1 and math.abs(g.Position.X) > 0.13 then
+				stickX = -g.Position.X
+			end
+			if g.KeyCode == Enum.KeyCode.ButtonR2 then
+				accel += g.Position.Z
+			end
+			if g.KeyCode == Enum.KeyCode.ButtonL2 then
+				accel -= g.Position.Z
+			end
+		end
+	end
+	turn = math.clamp(turn + stickX, -1, 1)
+	if input:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then
+		braking = true
+	end
+	local size = rig[active][1]:GetAttribute("Medidas")
+	local remain = math.min(dt, 0.12)
+	while remain > 0 do
+		local h = math.min(remain, 1 / 90)
+		remain -= h
+		local goal = braking and 0 or math.clamp(accel, -1, 1) * (accel < 0 and 32 or 105)
+		local rate = braking and 145 or accel == 0 and 23 or velocity * goal < 0 and 106 or 46
+		velocity += math.clamp(goal - velocity, -h * rate, h * rate)
+		steering += (turn - steering) * (1 - math.exp(-h * (turn == 0 and 12 or 8)))
+		local a = heading + steering * velocity * h / (15 + 0.32 * math.abs(velocity))
+		local sx, cz = math.sin(a), math.cos(a)
+		local x, z = px + sx * velocity * h, pz + cz * velocity * h
+		local valid = true
+		for _, dx in { -size.X / 2, size.X / 2 } do
+			for _, dz in { -size.Z / 2, 0, size.Z / 2 } do
+				if not roadAt(x + dx * cz + dz * sx, z - dx * sx + dz * cz) then
+					valid = false
+				end
+			end
+		end
+		if valid then
+			px, pz, heading = x, z, a
+		else
+			velocity = 0
+			break
+		end
+	end
+	moving = math.abs(velocity) > 0.1
+	pose()
+	if meterSpeed then
+		meterSpeed.Text =
+			string.format("%s %03d  ·  km/h", velocity < -0.1 and "R" or "D", math.round(math.abs(velocity) * 1.008))
+	end
+end
+
+local function rotate(x, y)
+	yaw -= x * 0.006
+	pitch = math.clamp(pitch + y * 0.004, -0.22, 0.9)
+end
+local drag
+local stick = Vector2.zero
+input.InputBegan:Connect(function(i, e)
+	if
+		not e and (i.UserInputType == Enum.UserInputType.MouseButton2 or i.UserInputType == Enum.UserInputType.Touch)
+	then
+		drag = i
+	end
+end)
+input.InputEnded:Connect(function(i)
+	if i == drag then
+		last = os.clock()
+		drag = nil
+	end
+	if i.KeyCode == Enum.KeyCode.Thumbstick2 then
+		stick = Vector2.zero
+	end
+end)
+input.InputChanged:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseWheel then
+		last = os.clock()
+		zoom = math.clamp(zoom * 0.88 ^ i.Position.Z, 0.67, 1.5)
+	elseif i.KeyCode == Enum.KeyCode.Thumbstick2 then
+		stick = Vector2.new(i.Position.X, -i.Position.Y)
+	elseif drag and (i == drag or i.UserInputType == Enum.UserInputType.MouseMovement) then
+		rotate(i.Delta.X, i.Delta.Y)
+	end
+end)
+local locked, returning = false, false
+local angle, elevation, radius = 0, 0, 13
+local badge
+local function unlock(back)
+	if not locked then
+		return
+	end
+	locked = false
+	returning = back and not walking
+	input.MouseBehavior = Enum.MouseBehavior.Default
+	input.MouseIconEnabled = true
+	local h = pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+	if h then
+		h.AutoRotate = true
+	end
+	local c = workspace.CurrentCamera
+	if walking and h then
+		c.CameraSubject = h
+		c.CameraType = Enum.CameraType.Custom
+	end
+	if badge then
+		badge.Visible = false
+	end
+end
+local function flip()
+	if locked then
+		unlock(true)
+		return
+	end
+	if not walking and (not coast or pov == 4) then
+		return
+	end
+	if input:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then
+		return
+	end
+	local c = workspace.CurrentCamera
+	local v = c.CFrame.LookVector
+	angle = math.atan2(-v.X, -v.Z)
+	elevation = math.asin(math.clamp(v.Y, -1, 1))
+	radius = math.clamp((c.Focus.Position - c.CFrame.Position).Magnitude, walking and 5 or 17, walking and 28 or 46)
+	locked = true
+	returning = false
+	input.MouseBehavior = Enum.MouseBehavior.LockCenter
+	input.MouseIconEnabled = false
+	c.CameraType = Enum.CameraType.Scriptable
+	badge.Visible = true
+	badge.Text = walking and "CTRL   /   Soltar vista" or "CTRL   /   Volver al frente"
+end
+input.InputChanged:Connect(function(i)
+	if locked and i.UserInputType == Enum.UserInputType.MouseWheel then
+		radius = math.clamp(radius * 0.89 ^ i.Position.Z, walking and 5 or 17, walking and 28 or 46)
+	end
+end)
+local function release()
+	unlock(false)
+	returning = false
+	resetNative = true
+end
+input.WindowFocusReleased:Connect(release)
+input.TextBoxFocused:Connect(release)
+game:GetService("GuiService").MenuOpened:Connect(release)
+local function orbit(dt, p)
+	local c = workspace.CurrentCamera
+	input.MouseBehavior = Enum.MouseBehavior.LockCenter
+	local d = input:GetMouseDelta()
+	angle -= d.X * 0.0038
+	elevation = math.clamp(elevation - d.Y * 0.0035, walking and -1.2 or -0.94, walking and 0.76 or 0.13)
+	local spin = CFrame.Angles(0, angle, 0)
+	local rot = spin * CFrame.Angles(elevation, 0, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	if walking then
+		local ch = pl.Character
+		local h = ch and ch:FindFirstChildOfClass("Humanoid")
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not h or not root or h.Health <= 0 then
+			release()
+			return
+		end
+		h.AutoRotate = false
+		root.CFrame = root.CFrame:Lerp(CFrame.new(root.Position) * spin, 1 - math.exp(-22 * dt))
+		p = root.Position + Vector3.yAxis * 1.8 + spin.RightVector * 1.55
+		params.FilterDescendantsInstances = { ch }
+	else
+		params.FilterDescendantsInstances =
+			{ workspace.Escala.Costa.A, workspace.Escala.Costa.B, workspace.Escala.Costa.C }
+	end
+	local hit = workspace:Spherecast(p, 0.4, -rot.LookVector * radius, params)
+	local length = hit and math.max(0.5, hit.Distance - 0.2) or radius
+	c.CameraType = Enum.CameraType.Scriptable
+	c.CFrame = CFrame.new(p) * rot * CFrame.new(0, 0, length)
+	c.Focus = CFrame.new(p)
+end
+local base = 1
+input.TouchPinch:Connect(function(_, s, _, state)
+	drag = nil
+	last = os.clock()
+	if state == Enum.UserInputState.Begin then
+		base = zoom
+	end
+	zoom = math.clamp(base / math.max(s, 0.01), 0.67, 1.5)
+end)
+game:GetService("RunService"):BindToRenderStep("VistaEscala", 2001, function(dt)
+	if walking then
+		if walkUpdate then
+			walkUpdate(dt)
+		end
+		if locked then
+			orbit(dt)
+		end
+		return
+	end
+	if not cf then
+		return
+	end
+	if stick.Magnitude > 0.14 then
+		rotate(stick.X * dt * 370, stick.Y * dt * 370)
+	end
+	if coast then
+		drive(dt)
+	end
+	local c = workspace.CurrentCamera
+	local trans = coast and driveOffset or CFrame.identity
+	local pivot = trans * focus.Position
+	local desired = trans * cf
+	if locked then
+		orbit(dt, pivot)
+		return
+	end
+	if returning then
+		local dest = desired
+		local t = 1 - math.exp(-8 * dt)
+		local rot = c.CFrame.Rotation:Lerp(dest.Rotation, t)
+		radius += ((cf.Position - focus.Position).Magnitude - radius) * t
+		c.CFrame = CFrame.new(pivot) * rot * CFrame.new(0, 0, radius)
+		c.Focus = CFrame.new(pivot)
+		if (c.CFrame.Position - dest.Position).Magnitude < 0.09 then
+			returning = false
+			resetNative = true
+		end
+		return
+	end
+	if coast and pov ~= 4 and style ~= 3 then
+		target.Position = pivot
+		c.FieldOfView = fov
+		if resetNative or c.CameraType ~= Enum.CameraType.Custom or c.CameraSubject ~= target then
+			c.CameraSubject = target
+			c.CameraType = Enum.CameraType.Custom
+			c.CFrame = desired
+			c.Focus = CFrame.new(pivot)
+			local distance = (cf.Position - focus.Position).Magnitude
+			pl.CameraMaxZoomDistance = distance
+			pl.CameraMinZoomDistance = distance
+			resetNative = false
+			last = os.clock()
+		else
+			pl.CameraMinZoomDistance = 12
+			pl.CameraMaxZoomDistance = 48
+		end
+		if stick.Magnitude > 0.14 or drag or input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			last = os.clock()
+		end
+		if style == 1 and moving and os.clock() - last > 0.85 then
+			local f = c.Focus.Position
+			local length = (c.CFrame.Position - f).Magnitude
+			local rot = c.CFrame.Rotation:Lerp(desired.Rotation, 1 - math.exp(-dt * 7))
+			c.CFrame = CFrame.new(f) * rot * CFrame.new(0, 0, length)
+		end
+		return
+	end
+	local dist = (cf.Position - focus.Position).Magnitude * zoom
+	if coast and pov == 4 then
+		pivot = desired.Position
+		dist = 0
+	end
+	c.CameraType = Enum.CameraType.Scriptable
+	c.FieldOfView = fov
+	if coast and style == 3 then
+		yaw = 0
+		pitch = 0
+		dist = (cf.Position - focus.Position).Magnitude
+	end
+	c.CFrame = CFrame.new(pivot)
+		* CFrame.Angles(0, yaw, 0)
+		* desired.Rotation
+		* CFrame.Angles(-pitch, 0, 0)
+		* CFrame.new(0, 0, dist)
+	c.Focus = CFrame.new(pivot)
+end)
+local player = game.Players.LocalPlayer
+task.spawn(function()
+	require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls():Disable()
+end)
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn = false
+gui.Name = "Comparador"
+local V = Vector3.new
+local cam = workspace.CurrentCamera
+local function button(s, x, y, w, h)
+	local b = Instance.new("TextButton", gui)
+	b.Size = UDim2.fromScale(w, h)
+	b.Position = UDim2.fromScale(x, y)
+	b.Text = s
+	b.TextScaled = true
+	b.Font = Enum.Font.GothamBold
+	b.BackgroundColor3 = Color3.fromRGB(18, 35, 53)
+	b.TextColor3 = Color3.fromRGB(237, 245, 255)
+	Instance.new("UICorner", b)
+	local c = Instance.new("UITextSizeConstraint", b)
+	c.MaxTextSize = 19
+	return b
+end
+badge = button("", 0.31, 0.29, 0.38, 0.06)
+badge.Visible = false
+local title = button("", 0.12, 0.02, 0.76, 0.069)
+local subtitle = button("", 0.12, 0.094, 0.76, 0.055)
+local sc, car, mode = 2, 3, 6
+local names = {
+	"Moto",
+	"Compacto",
+	"Sedán",
+	"Deportivo",
+	"Superdeportivo",
+	"SUV",
+	"Pickup",
+	"Furgón",
+	"Reparto",
+	"Autobús",
+	"Tráiler",
+}
+local bs, vs = {}, {}
+local door = button("Bajar  [E]", 0.72, 0.68, 0.25, 0.078)
+local compact = true
+local toggle = button("−", 0.895, 0.02, 0.085, 0.068)
+local profile = button("", 0.02, 0.17, 0.22, 0.075)
+local reset = button("Centrar", 0.76, 0.17, 0.22, 0.075)
+local view = button("", 0.25, 0.17, 0.24, 0.075)
+local run = button("Reiniciar", 0.51, 0.17, 0.23, 0.075)
+local function compactUI()
+	table.clear(pad)
+	for _, b in gui:GetChildren() do
+		if b:IsA("TextButton") and b ~= toggle and b ~= badge and b.Name ~= "Ritmo" then
+			b.Visible = not compact
+		end
+	end
+	door.Visible = coast and not compact
+	for _, b in gui:GetChildren() do
+		if b.Name == "Velocidad" then
+			b.Visible = coast and compact
+		end
+		if b.Name == "Pedal" then
+			b.Visible = mobile and coast and compact
+		end
+	end
+	toggle.Text = compact and "+" or "−"
+	view.Visible = not compact and coast
+	run.Visible = view.Visible
+end
+toggle.Activated:Connect(function()
+	compact = not compact
+	compactUI()
+end)
+local function draw()
+	release()
+	resetNative = true
+	local key = ("ABC"):sub(sc, sc)
+	local k = ({ 5.5 / 1.75, 1 / 0.28, 4 })[sc]
+	local z = (sc - 2) * 155
+	local x = (car - 6) * 27
+	local size = workspace.Escala[key][names[car]]:GetAttribute("Medidas")
+	local p = V(x - 1.8, math.max(2.8, size.Y / k * 2), z)
+	local road = mode == 4 or mode == 5
+	local d = math.max(18, ({ 1.17, 1.456, 1.445, 1.302, 1.14, 1.94, 1.97, 2.72, 3.45, 3.2, 4.1 })[car] * 10)
+	local pos = p + V(0, 0, d + size.Z / k * 2)
+	if mode == 2 then
+		pos = p + V(d * 0.88, d * 0.36, d + size.Z / k * 1.8)
+	end
+	if mode == 3 then
+		p = V(x - 1, 0, z)
+		pos = p + V(0, math.max(26, size.Z / k * 6.2), 0.01)
+	end
+	if road then
+		p = V(mode == 4 and 194 or 278, 2, z)
+		pos = p + V(0, 53, 53)
+	end
+	coast = mode == 6
+	fov = 43
+	profile.Text = mobile and "Móvil" or "PC / Consola"
+	view.Visible = coast
+	run.Visible = coast
+	view.Text = ({ "Paseo", "Cerca", "Panorama", "Conductor" })[pov]
+	if active then
+		rig[active][1]:PivotTo(rig[active][2])
+	end
+	for g in rig do
+		if g.Name == key then
+			active = g
+		end
+		for _, b in g:GetDescendants() do
+			if b:IsA("BasePart") then
+				b.CanCollide = g.Name == key
+				b.LocalTransparencyModifier = (g.Name ~= key or (pov == 4 and b:IsDescendantOf(rig[g][1]))) and 1 or 0
+			end
+		end
+	end
+	if coast then
+		pose()
+		local eye = ({ 10.5, 8, 15, 4.35 })[pov]
+		local back = ({ 28, 23, 36, -0.9 })[pov]
+		fov = ({ 55, 50, 60, 65 })[pov] + (mobile and 5 or 0)
+		if mobile and pov < 4 then
+			eye += 2
+			back += 2
+		end
+		pos = V(791, eye, -back)
+		p = V(791, pov == 4 and eye - 2 or 4.8, pov == 4 and 35 or 2)
+	else
+		moving = false
+	end
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfView = 43
+	cf = CFrame.lookAt(pos, p)
+	focus = CFrame.new(p)
+	title.Text = string.format(
+		"  %s   /   %.2f studs por m    •    %s  ",
+		key,
+		k,
+		road and "Tráfico mixto" or mode == 6 and "Costa   /   sedán" or names[car]
+	)
+	subtitle.Text = road and "  Autobús   /   pickup   /   sedán   /   reparto  "
+		or mode == 6 and "  Cambiar modo  "
+		or string.format("  R15  5,50    |    ancho %.2f    alto %.2f    largo %.2f   ", size.X, size.Y, size.Z)
+	if coast then
+		subtitle.Text = pov == 4 and "Vista del conductor"
+			or ({ "Seguimiento   ·   cambiar modo", "Roblox libre   ·   cambiar modo", "Fija   ·   cambiar modo" })[style]
+		subtitle.BackgroundColor3 = Color3.fromRGB(12, 105, 102)
+	else
+		subtitle.BackgroundColor3 = Color3.fromRGB(18, 35, 53)
+	end
+	compactUI()
+	for j, b in bs do
+		b.BackgroundColor3 = j == sc and Color3.fromRGB(12, 129, 119) or Color3.fromRGB(18, 35, 53)
+	end
+	for j, b in vs do
+		b.BackgroundColor3 = j == mode and Color3.fromRGB(12, 129, 119) or Color3.fromRGB(18, 35, 53)
+	end
+end
+subtitle.Activated:Connect(function()
+	if coast and pov ~= 4 then
+		style = style % 3 + 1
+		center()
+		draw()
+	end
+end)
+profile.Activated:Connect(function()
+	mobile = not mobile
+	draw()
+end)
+reset.Activated:Connect(function()
+	center()
+	velocity = 0
+	moving = false
+	draw()
+end)
+view.Activated:Connect(function()
+	pov = pov % 4 + 1
+	center()
+	draw()
+end)
+run.Activated:Connect(function()
+	home()
+	draw()
+end)
+meterSpeed = button("", 0.37, 0.91, 0.26, 0.063)
+meterSpeed.Name = "Velocidad"
+local function pedal(k, label, x, y)
+	local b = button(label, x, y, 0.11, 0.115)
+	b.Name = "Pedal"
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			pad[k] = true
+			i.Changed:Connect(function()
+				if i.UserInputState == Enum.UserInputState.End or i.UserInputState == Enum.UserInputState.Cancel then
+					pad[k] = nil
+				end
+			end)
+		end
+	end)
+end
+pedal("A", "◀", 0.02, 0.8)
+pedal("D", "▶", 0.14, 0.8)
+pedal("W", "Gas", 0.87, 0.8)
+pedal("S", "Freno", 0.75, 0.8)
+input.WindowFocusReleased:Connect(function()
+	table.clear(pad)
+end)
+for i, n in { "A  Humana", "B  Roblox", "C  Amplia" } do
+	local b = button(n, 0.2 + (i - 1) * 0.2, 0.79, 0.19, 0.077)
+	bs[i] = b
+	b.Activated:Connect(function()
+		sc = i
+		draw()
+	end)
+end
+for i, n in { "Frente", "Volumen", "Cenital", "Vía 57", "Vía 72", "Cámara" } do
+	local b = button(n, 0.025 + (i - 1) * 0.16, 0.885, 0.15, 0.082)
+	vs[i] = b
+	b.Activated:Connect(function()
+		mode = i
+		center()
+		draw()
+	end)
+end
+for _, s in { -1, 1 } do
+	button(s < 0 and "◀" or "▶", s < 0 and 0.02 or 0.90, 0.42, 0.08, 0.115).Activated:Connect(function()
+		car = (car - 1 + s) % #names + 1
+		if mode > 3 then
+			mode = 1
+		end
+		draw()
+	end)
+end
+local controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls()
+local sign = Instance.new("Part")
+sign.Anchored = true
+sign.CanCollide = false
+sign.Size = V(12, 3, 0.3)
+sign.Position = V(800+edge(0)+3, 6, 52)
+sign.Color = Color3.fromRGB(13, 79, 83)
+sign.Parent = workspace
+for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+	local s = Instance.new("SurfaceGui", sign)
+	s.Face = side
+	local t = Instance.new("TextLabel", s)
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = "PASEO  /  01"
+	t.TextScaled = true
+	t.Font = Enum.Font.GothamBold
+	t.TextColor3 = Color3.new(1, 1, 1)
+end
+local fast = false
+local speed = 0
+local owner, baseSpeed, walkTrack, runTrack
+local previous = Vector3.zero
+local compare=button("B · 21 studs",.022,.025,.21,.06)
+compare.Name="Ritmo"
+compare.Activated:Connect(function()
+ if walking then return end
+ lane=39-lane
+ build()
+ sign.Position=V(803+edge(0),6,52)
+ compare.Text=lane==21 and "B · 21 studs" or "A · 18 studs"
+ home()
+end)
+local motion = button("Correr", 0.72, 0.575, 0.25, 0.078)
+motion.Name = "Ritmo"
+motion.Visible = false
+-- Paseo costero. La fase sigue el clip R15, sin oscilador independiente.
+local stamina = 1
+local tired = false
+local delayLeft = 0
+local function energy(dt, effort, recovery)
+	if effort and not tired then
+		stamina = math.max(0, stamina - dt / 18)
+		delayLeft = 0.65
+		if stamina <= 0.000001 then
+			stamina = 0
+			tired = true
+		end
+	else
+		local live = math.max(0, dt - delayLeft)
+		delayLeft = math.max(0, delayLeft - dt)
+		stamina = math.min(1, stamina + live / recovery)
+		if stamina >= 0.35 then
+			tired = false
+		end
+	end
+end
+local profiles = { { "Anterior", 7.6, 24 }, { "Ágil", 12, 28 }, { "Rápido", 14, 30 } }
+local pick = 2
+local profileButton = button("", 0.72, 0.47, 0.25, 0.078)
+profileButton.Name = "Ritmo"
+profileButton.Visible = false
+local function nextSpeed()
+	if walking then
+		pick = pick % #profiles + 1
+	end
+end
+profileButton.Activated:Connect(nextSpeed)
+local panel = Instance.new("Frame", gui)
+panel.Position = UDim2.fromScale(0.31, 0.135)
+panel.Size = UDim2.fromScale(0.38, 0.051)
+panel.BackgroundColor3 = Color3.fromRGB(19, 34, 49)
+panel.BorderSizePixel = 0
+panel.Visible = false
+local bar = Instance.new("Frame", panel)
+bar.BorderSizePixel = 0
+local caption = Instance.new("TextLabel", panel)
+caption.Size = UDim2.fromScale(1, 1)
+caption.BackgroundTransparency = 1
+caption.Font = Enum.Font.GothamBold
+caption.TextColor3 = Color3.new(1, 1, 1)
+caption.TextScaled = true
+Instance.new("UITextSizeConstraint", caption).MaxTextSize = 15
+local function meter()
+	panel.Visible = stamina < 1
+	bar.Size = UDim2.fromScale(stamina, 1)
+	bar.BackgroundColor3 = stamina < 0.2 and Color3.fromRGB(181, 72, 48) or Color3.fromRGB(9, 123, 108)
+	caption.Text = (tired and "Recuperando" or "Energía") .. "   " .. math.floor(stamina * 100 + 0.001) .. "%"
+end
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	if not walking and stamina < 1 then
+		energy(dt, false, 9)
+		meter()
+	end
+end)
+local joints = {}
+local targetPose, poseWeight = 0, 0
+local function bindPose(h)
+	table.clear(joints)
+	poseWeight = 0
+	targetPose = 0
+	for _, v in h.Parent:GetDescendants() do
+		if v:IsA("AnimationConstraint") or v:IsA("Motor6D") then
+			joints[v.Name] = v
+		end
+	end
+end
+game:GetService("RunService").PreSimulation:Connect(function(dt)
+	if not walking or not owner or not walkTrack or not walkTrack.IsPlaying or walkTrack.Length <= 0 then
+		poseWeight = 0
+		return
+	end
+	poseWeight += (targetPose - poseWeight) * (1 - math.exp(-dt * 12))
+	if poseWeight < 0.001 then
+		return
+	end
+	local wave = math.sin(2 * math.pi * walkTrack.TimePosition / walkTrack.Length)
+	local function adjust(name, x, y, z, weight)
+		local j = joints[name]
+		if not j or not j.Parent then
+			return
+		end
+		local t = j.Transform
+		local rest = CFrame.new(t.Position) * CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+		j.Transform = t:Lerp(rest, weight * poseWeight)
+	end
+	adjust("Waist", tired and -12 or 1, 4 * wave, 1.4 * wave, 0.46)
+	adjust("Neck", tired and -6 or 0, -2 * wave, -wave, 0.42)
+	for _, s in { "Left", "Right" } do
+		local sign = s == "Left" and -1 or 1
+		adjust(s .. "Shoulder", 0, 0, sign * 4, 0.22)
+		adjust(s .. "Elbow", 9, 0, 0, 0.35)
+	end
+end)
+
+local function resetMotion()
+	fast = false
+	speed = 0
+	previous = Vector3.zero
+	motion.Visible = false
+	profileButton.Visible = false
+	if owner and owner.Parent then
+		owner.WalkSpeed = baseSpeed
+		owner:SetAttribute("Ritmo", nil)
+	end
+	for _, track in { walkTrack, runTrack } do
+		track:Stop(0.12)
+		track:Destroy()
+	end
+	owner = nil
+	walkTrack = nil
+	runTrack = nil
+end
+local function togglePace()
+	if walking and not input:GetFocusedTextBox() then
+		fast = not fast
+	end
+end
+motion.Activated:Connect(togglePace)
+input.InputEnded:Connect(function(i)
+	if i.KeyCode == Enum.KeyCode.LeftShift or i.KeyCode == Enum.KeyCode.RightShift then
+		fast = false
+	end
+end)
+input.WindowFocusReleased:Connect(function()
+	fast = false
+end)
+game:GetService("GuiService").MenuOpened:Connect(function()
+	fast = false
+end)
+local function beginMotion(h)
+	resetMotion()
+	owner = h
+	bindPose(h)
+	baseSpeed = h.WalkSpeed
+	local animator = h:FindFirstChildOfClass("Animator")
+	local animate = h.Parent:FindFirstChild("Animate")
+	local function loadTrack(group, name)
+		local anim = animate and animate:FindFirstChild(group)
+		local clip = anim and anim:FindFirstChild(name)
+		if not animator or not clip or not clip:IsA("Animation") then
+			return
+		end
+		local ok, t = pcall(function()
+			return animator:LoadAnimation(clip)
+		end)
+		if not ok then
+			return
+		end
+		t.Priority = Enum.AnimationPriority.Movement
+		t.Looped = true
+		return t
+	end
+	walkTrack = loadTrack("walk", "WalkAnim")
+	runTrack = loadTrack("run", "RunAnim")
+	motion.Visible = true
+	h.WalkSpeed = 6
+end
+local function stepMotion(dt, h, root)
+	if
+		owner ~= h
+		or (
+			(not walkTrack or not runTrack)
+			and h.Parent:FindFirstChild("WalkAnim", true)
+			and h.Parent:FindFirstChild("RunAnim", true)
+			and h:FindFirstChildOfClass("Animator")
+		)
+	then
+		beginMotion(h)
+	end
+	local move = h.MoveDirection
+	local amount = move.Magnitude
+	local going = amount > 0.02
+	local cfg = profiles[pick]
+	profileButton.Visible = true
+	profileButton.Text = string.format("%s  %g / %g", cfg[1], cfg[2], cfg[3])
+	local targetSpeed = fast and (tired and math.max(14, cfg[2]) or cfg[3]) or cfg[2]
+	if going then
+		local dir = move.Unit
+		if previous:Dot(dir) < -0.4 then
+			speed = math.min(speed, 7)
+		end
+		previous = dir
+		if locked then
+			local dot = dir:Dot(root.CFrame.LookVector)
+			targetSpeed = math.min(targetSpeed, dot < -0.3 and 8 or dot < 0.45 and 13 or cfg[3])
+		end
+		speed = math.max(5, speed)
+	else
+		targetSpeed = 0
+		previous = Vector3.zero
+	end
+	speed += math.clamp(targetSpeed - speed, -75 * dt, 44 * dt)
+	h.WalkSpeed = math.max(speed, 5)
+	local vel = root.AssemblyLinearVelocity
+	local measured = Vector3.new(vel.X, 0, vel.Z).Magnitude
+	local actual = going and math.min(measured, speed) or 0
+	local effort = fast and going and actual > 14 and h.FloorMaterial ~= Enum.Material.Air
+	energy(dt, effort, not going and 8 or actual > 12 and 15 or 11)
+	meter()
+	local alpha = math.clamp((actual - 7.8) / 5.5, 0, 1)
+	local ground = h:GetState() == Enum.HumanoidStateType.Running and actual > 1
+	targetPose = ground and (tired and 0.85 or 1 - alpha) * math.min(actual / 5, 1) or 0
+	local function blend(t, weight, rate)
+		if not t then
+			return
+		end
+		if not ground then
+			if t.IsPlaying then
+				t:Stop(0.12)
+			end
+			return
+		end
+		if not t.IsPlaying then
+			t:Play(0.14, 0.001, rate)
+		end
+		t:AdjustWeight(math.max(0.001, weight), 0.09)
+		t:AdjustSpeed(rate)
+	end
+	if walkTrack and runTrack then
+		blend(walkTrack, 1 - alpha, math.clamp(actual / 5.82, 0.45, 1.34))
+		blend(runTrack, alpha, math.clamp(actual / 13.5, 0.76, 1.63))
+	end
+	local state = not going and "Quieto"
+		or tired and "Recuperación"
+		or actual > 16 and "Sprint"
+		or alpha > 0.1 and "Trote"
+		or "Paso"
+	if h:GetAttribute("Ritmo") ~= state then
+		h:SetAttribute("Ritmo", state)
+	end
+	motion.Text = mobile and (fast and "Caminar" or "Correr") or (fast and "Sprint  •  Shift" or "Correr  •  Shift")
+	motion.BackgroundColor3 = fast and Color3.fromRGB(12, 129, 119) or Color3.fromRGB(18, 35, 53)
+	return (mobile and 70 or 65) + math.min(actual / 10, 1) * 1.5 + math.clamp((actual - 12) / 16, 0, 1) * 5
+end
+
+local footStart = 0
+local function exitPos()
+	return carFrame * V(6, 4, 0)
+end
+local function toggleWalk()
+	release()
+	if mode ~= 6 then
+		return
+	end
+	local ch = player.Character
+	local h = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not h or not root or h.Health <= 0 then
+		return
+	end
+	if walking then
+		if (root.Position - (carFrame.Position + V(0, 4, 0))).Magnitude > 15 then
+			return
+		end
+		walking = false
+		resetMotion()
+		controls:Disable()
+		ch:PivotTo(CFrame.new(-165, 4, 0))
+		h.CameraOffset = Vector3.zero
+		toggle.Visible = true
+		compact = true
+		center()
+		draw()
+	else
+		if math.abs(velocity) > 2 then
+			return
+		end
+		velocity = 0
+		moving = false
+		walking = true
+		table.clear(pad)
+		for _, b in rig[active][1]:GetDescendants() do
+			if b:IsA("BasePart") then
+				b.LocalTransparencyModifier = 0
+			end
+		end
+		local pos = exitPos()
+		ch:PivotTo(CFrame.lookAt(pos, pos - carFrame.LookVector))
+		root.AssemblyLinearVelocity = Vector3.zero
+		for _, b in gui:GetChildren() do
+			if b:IsA("TextButton") then
+				b.Visible = false
+			end
+		end
+		door.Visible = true
+		title.Visible = true
+		title.Text = "A pie   •   Paseo 01"
+		controls:Enable()
+		beginMotion(h)
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = h
+		cam.CFrame = CFrame.lookAt(pos + carFrame.LookVector * 12 + V(0, 4, 0), pos + V(0, 1, 0))
+		cam.Focus = CFrame.new(pos + V(0, 1, 0))
+		player.CameraMaxZoomDistance = 13
+		player.CameraMinZoomDistance = 13
+		footStart = os.clock()
+	end
+end
+door.Activated:Connect(toggleWalk)
+walkUpdate = function(dt)
+	local ch = player.Character
+	local h = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root or not h then
+		return
+	end
+	local d = (root.Position - (carFrame.Position + V(0, 4, 0))).Magnitude
+	door.Text = d <= 15 and "Subir  [E]" or string.format("Coche · %.0f", d)
+	local dist = (root.Position - sign.Position).Magnitude
+	title.Text = dist < 10 and "Paseo 01   •   Llegaste"
+		or string.format("Ctrl · Cámara    /    Paseo 01   •   %.0f studs", dist)
+	if os.clock() - footStart > 0.25 then
+		player.CameraMinZoomDistance = 4
+		player.CameraMaxZoomDistance = 30
+	end
+	local targetFov = stepMotion(dt, h, root)
+	cam.FieldOfView += (targetFov - cam.FieldOfView) * (1 - math.exp(-dt * 5))
+	h.CameraOffset = h.CameraOffset:Lerp(V(0.65, 0.45, 0), 1 - math.exp(-dt * 6))
+end
+player.CharacterAdded:Connect(function(ch)
+	stamina = 1
+	tired = false
+	delayLeft = 0
+	meter()
+	release()
+	if walking then
+		walking = false
+		resetMotion()
+		controls:Disable()
+		toggle.Visible = true
+		compact = true
+		draw()
+	end
+end)
+game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+	if processed and game:GetService("UserInputService"):GetFocusedTextBox() then
+		return
+	end
+	local n = input.KeyCode.Name
+	if walking and n == "P" then
+		nextSpeed()
+		return
+	end
+	if walking and (n == "LeftShift" or n == "RightShift") then
+		fast = true
+		return
+	end
+	if walking and n == "ButtonL3" then
+		togglePace()
+		return
+	end
+	if n == "LeftControl" or n == "RightControl" then
+		flip()
+		return
+	end
+	if n == "Escape" then
+		release()
+		return
+	end
+	if not walking and coast then
+		if n == "R" then
+			home()
+			draw()
+			return
+		end
+		if n == "V" then
+			pov = pov % 4 + 1
+			center()
+			draw()
+			return
+		end
+		if n == "W" or n == "S" or n == "A" or n == "D" or n == "Space" then
+			return
+		end
+	end
+	if n == "E" or n == "ButtonB" then
+		toggleWalk()
+		return
+	end
+	if walking then
+		return
+	end
+	if n == "M" or n == "ButtonX" then
+		style = style % 3 + 1
+		mode = 6
+		pov = 1
+		center()
+	elseif n == "H" or n == "ButtonY" then
+		compact = not compact
+		compactUI()
+		return
+	elseif n == "ButtonR1" then
+		pov = pov % 4 + 1
+		mode = 6
+		center()
+	elseif n == "ButtonL1" then
+		sc = sc % 3 + 1
+	elseif n == "Left" or n == "Right" then
+		car = (car - 1 + (n == "Left" and -1 or 1)) % 11 + 1
+		mode = 1
+	elseif n == "A" or n == "B" or n == "C" then
+		sc = string.find("ABC", n)
+	else
+		return
+	end
+	draw()
+end)
+task.wait(1)
+draw()
