@@ -2,6 +2,11 @@
 local _inv = { __IDS__ }
 local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
+-- Comprobar el arranque real del servicio antes de las pruebas de Ágil.
+require(SSS.SprintService).start()
+local sprint = require(game.ReplicatedStorage.Shared.Net).get("Sprint")
+assert(sprint:IsA("RemoteEvent") and sprint:IsDescendantOf(game.ReplicatedStorage))
+print("SprintService listo", sprint:GetFullName())
 for _, d in MS:GetDescendants() do
 	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
 		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)

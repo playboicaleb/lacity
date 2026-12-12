@@ -20,3 +20,9 @@ energía del cliente. La barra se consume en 18 segundos efectivos en suelo,
 descansa 0,65 s antes de recargar y vuelve a habilitar el sprint al 35 %.
 Al perder foco, abrir el menú o sentarse se interrumpe el sprint.
 [Fuente y controles del laboratorio](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio).
+
+El servidor conserva el estado de Ágil si CharacterAdded se adelanta a la entrada
+del modelo en Workspace. Una petición válida del personaje actual también puede
+inicializarlo. CharacterRemoving y PlayerRemoving liberan el estado y la conexión
+del asiento. Para comprobarlo en PS5, pulsar L3 al caminar, soltar, volver a pulsar
+para andar y repetir con ↑ al reaparecer y después de salir del coche.
