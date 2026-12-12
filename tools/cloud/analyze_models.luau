@@ -1,21 +1,79 @@
--- Prueba: sin hierba (matas, maleza, trébol, interactiva y pasto nativo)
+-- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
 local _inv = { __IDS__ }
-local RS = game:GetService("ReplicatedStorage")
-local Config = require(RS.Shared.Config.Vegetation)
+local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
-require(SSS.LibraryService).load()
-require(SSS.MapService).build()
-print("DECORATION", workspace.Terrain.Decoration, "GRASS", Config.Grass)
-for name, b in Config.Biomes do
-	local s = {}
-	for _, e in b.species do
-		table.insert(s, e.species)
+for _, d in MS:GetDescendants() do
+	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
+		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)
 	end
-	print("BIOME", name, table.concat(s, ","))
 end
-for q, v in Config.Qualities do
-	print("Q", q, v.interaction)
+require(SSS.LibraryService).load()
+for _, d in MS:GetDescendants() do
+	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt and not d.Name:find("LaCity") then
+		print("PACK", d.Name, d.StudsPerTile, d.MaterialPattern)
+	end
 end
-local Scatter = require(RS.Shared.Vegetation.Scatter)
-print("SCATTER ok", Scatter ~= nil)
+local t0 = os.clock()
+require(SSS.MapService).build()
+print(("BUILD %.1f s"):format(os.clock() - t0))
+task.wait()
+local MapService = require(SSS.MapService)
+local count, byLook, total = {}, {}, 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") then
+		total += 1
+		if d.Name == "Road" or d.Name == "Wear" then
+			count[d.Name] = (count[d.Name] or 0) + 1
+			local k = d.Name .. " " .. d.MaterialVariant .. " " .. tostring(d.Color)
+			byLook[k] = (byLook[k] or 0) + 1
+		end
+	end
+end
+print("PIEZAS total", total, "Road", count.Road, "Wear", count.Wear)
+for k, n in byLook do
+	print("LOOK", n, k)
+end
+-- alturas medias por tipo de OSM (para calibrar COAST_Y)
+local st = MapService.asphaltStats
+if st then
+	local Streets = nil
+	local hist = {}
+	for r, n in st.yN do
+		local y = st.ySum[r] / n
+		local b = math.floor(y / 10) * 10
+		hist[b] = (hist[b] or 0) + 1
+	end
+	local keys = {}
+	for b in hist do
+		table.insert(keys, b)
+	end
+	table.sort(keys)
+	for _, b in keys do
+		print("ALTURA", b, hist[b])
+	end
+	local s = {}
+	for _, v in st.styles do
+		s[v] = (s[v] or 0) + 1
+	end
+	for k, v in s do
+		print("ESTILO", k, v)
+	end
+	_ = Streets
+end
+-- un coche sigue apoyado: rayo sobre la calzada en 200 puntos (CanQuery de Road intacto)
+local hits, n = 0, 0
+local mesh = MapService.lastMesh
+if mesh then
+	for i = 1, #mesh.segs, math.max(1, #mesh.segs // 200) do
+		local sg = mesh.segs[i]
+		local x, z = (sg.a[1] + sg.b[1]) / 2, (sg.a[3] + sg.b[3]) / 2
+		local y = (sg.a[2] + sg.b[2]) / 2
+		local r = workspace:Raycast(Vector3.new(x, y + 10, z), Vector3.new(0, -20, 0))
+		n += 1
+		if r and r.Instance.Name == "Road" then
+			hits += 1
+		end
+	end
+end
+print("RAYOS sobre Road", hits, "de", n)
 print("FIN")

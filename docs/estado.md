@@ -4,6 +4,7 @@ Actualizado: 2026-12-11 (tras PR 39). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —
 - Rama / PR: —
@@ -33,7 +34,8 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
    Concepto: RP + policías/ladrones con policía NPC + coches valiosos con suerte e identidad única
    (nº de serie, historial) + propiedades/negocios con ingreso con tope. Sin casino de apuestas.
 2. "Calle viva": postes, cables, semáforos, señales (Road Signs Pack 3), coches aparcados.
-3. Asfalto gastado: faltan decals de grietas/suciedad (Caleb tiene que descargar un pack).
+3. Asfalto realista: PR de `claude/asfalto-realista` (estilos por calle, desgaste sin decals), pendiente de
+   revisar en el iPhone e integrar con la playa de Codex en una sola actualización.
 4. Edificios en las parcelas (de la tienda; más adelante un builder contratado).
 5. Lluvia: falta una partícula de gotas de la tienda (Caleb tiene que descargarla).
 6. Plan de mejora de calles (en pausa por decisión de Caleb).

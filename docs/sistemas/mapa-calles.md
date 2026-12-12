@@ -13,8 +13,29 @@
   antes de `buildTerrain`. `smoothGround`: un solo suelo suavizado para la ciudad.
 - `RoadMesh`: cintas de cruce a cruce con inglete + abanico por cruce (arco si >180°). Rectángulos o
   pares de WedgePart (cara alta en +Z).
-- Aceras, bordillo bajo, piezas "Verge" de césped, parcelas "Plot". Playa: `widenBeach` (+280 studs).
-- Asfalto con MaterialPattern Organic para que no parezca mosaico.
+- Aceras, bordillo bajo, piezas "Verge" de césped, parcelas "Plot". Playa de ancho variable ([perfil y pruebas](terreno-vegetacion.md#playa-urbana)).
+- Asfalto: ver "Asfalto realista" abajo.
+
+## Asfalto realista (PR de `claude/asfalto-realista`)
+- `Config/Asphalt.luau`: estilo por tipo de calle = MaterialVariant + tono de la pieza. El Color de la
+  pieza MULTIPLICA la textura: el antiguo 52,52,55 la dejaba al ~20 % (negro). Tonos ahora claros.
+- Solo 2 juegos PBR compartidos (6 imágenes, 1024, CC0), en `default.project.json` > MaterialService
+  (en piezas funcionan sin Studio): `LaCity Asphalt Worn` = Poly Haven asphalt_04 (media 134,129,126,
+  12 studs/tile) y `LaCity Asphalt Fresh` = ambientCG Asphalt031 (media 120, 10 studs/tile). Organic.
+- Estilos: avenue (primary), secondary, coastal (trunk o altura media < `COAST_Y` = 24), motorway,
+  fresh (14 % de avenidas/secundarias por calle, determinista), parking (reservado: aún no hay solares).
+  Un cruce toma el estilo de la calle de más rango que llega (`Rank`).
+- Desgaste (piezas `Wear` de 0.04, sin colisión, consulta ni sombra, cada tipo a su altura para no
+  parpadear): suciedad lateral junto a la cuneta (0.03), parches nuevos/viejos (0.05), grietas
+  selladas (0.07), frenadas en la llegada a cruces de avenidas (0.085). Pintura sigue a 0.1.
+- RoadMesh: los quads de calzada llevan `road` y los triángulos de cruce `node` (o `road` en remates).
+- Medido en servidor (versión guardada 113): build 9.0 s, 84.6k piezas, 7 252 Road + 2 931 Wear
+  (+3.5 %); 225/226 rayos dan en Road (la física no cambia: Road sigue siendo la misma pieza).
+- Texturas: workflow `asphalt.yml` (`tools/asphalt/run.sh`). Sin `upload.txt` baja vistas previas y
+  medias de color (106 candidatas, hoja en `docs/asfalto/candidatos.jpg`); con `upload.txt` sube.
+  Ya subidas (`subido.txt`): el workflow solo corre si existe `upload.txt` o `preview`. Ids en la rama
+  `claude/asfalto-datos`. El pack Realistic City trae Asphalt 1-4 con patrón Regular (mosaico);
+  no se pudieron ver sus imágenes (leer ColorMap pide capacidad Plugin), quedan solo como respaldo.
 
 ## Medir (Analizar modelos)
 `analyze_models.luau` compara `MapService.lastMesh` con lo construido cada 2 studs: saltos >1.5,

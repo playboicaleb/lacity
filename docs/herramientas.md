@@ -50,3 +50,34 @@ Leer logs: `gh api repos/playboicaleb/lacity/actions/runs?branch=<rama>` y luego
 1. PR con CI en verde y prueba en "Analizar modelos" si toca gameplay o mapa.
 2. Pedir permiso a Caleb citando el PR. 3. Tras su "sí", fusionar: `publish.yml` publica solo.
 4. Caleb lo prueba en el iPhone (Roblox) y manda capturas.
+
+## Ojos en la nube · inspección de geometría (#43)
+
+El workflow `eyes.yml` se activa al cambiar `tools/eyes/**` o el workflow en una
+rama codex o claude. Usa la versión **guardada** de esa rama y no publica el juego.
+Configurar `tools/eyes/zone.json` antes de subir. Si el workflow ya existe en la
+rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
+1500 studs (múltiplo de 4 entre 64 y 2000) e intervalo de cámara de 240 studs.
+
+- `capture.py` ensambla los bloques Zstd/Base64 numerados emitidos por
+  `export.luau`. Si falta un bloque repite la parte correspondiente contra la
+  misma versión. Un fallo impide sustituir la última escena. Cada ejecución
+  reconstruye el mapa, por lo que la decoración no determinista puede variar.
+- En la rama `codex/mapa-datos`, consultar `inspector/scene.json` (versión y
+  commit), `cameras.json`, `planta.png` y `alertas.png`. El norte es −Z.
+  Las marcas rojas son muestras sospechosas, no diagnósticos concluyentes.
+  Revisar `issues` y los PNG de cruce y conductor más cercanos. Las juntas,
+  pasos a distinto nivel y objetos interpuestos pueden dar falsos positivos.
+- Cada pieza contiene nombre, clase, forma, CFrame (XYZ y matriz por filas),
+  tamaño, color hex, material, variante y transparencia. El terreno se lee
+  de NO a SE por filas de 4 studs. Altura = floor(valor / 2) / 10. Bit bajo
+  = agua. El booleano false indica que el rayo no devolvió superficie.
+- Para redibujar sin clave, copiar la escena en `out/scene.json`, disponer de
+  `docs/rutas/{ida,A,B}.csv` de #44, instalar las versiones de Three.js y
+  Playwright de `eyes.yml`, instalar Chromium con `npx playwright install chromium`
+  y ejecutar `node tools/eyes/render.mjs`. La cámara sigue las alturas viales
+  de los CSV a +6 studs. Si la red cambia hay que actualizar esas trazas.
+- Las vistas de 1280 × 720 reconstruyen cajas, cuñas, cilindros y esferas.
+  MeshParts y uniones se representan por sus cajas. No reproducen los
+  materiales, el renderizado ni la iluminación de Studio. No usar para juzgar
+  el color del asfalto o el rendimiento del cliente.
