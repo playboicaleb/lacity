@@ -76,4 +76,17 @@ if mesh then
 	end
 end
 print("RAYOS sobre Road", hits, "de", n)
+local pilot = assert(workspace.City:FindFirstChild("Mirador"))
+local parts = 0
+for _, obj in pilot:GetDescendants() do
+	if obj:IsA("BasePart") then parts += 1 end
+end
+print("MIRADOR", parts)
+assert(pilot:FindFirstChild("Balcón") and pilot:FindFirstChild("TAXI"))
+assert(#pilot:GetChildren() > 50)
+for _, obj in pilot:GetChildren() do
+	if obj:IsA("Model") then
+		print("LOTE", obj.Name, obj:GetExtentsSize())
+	end
+end
 print("FIN")

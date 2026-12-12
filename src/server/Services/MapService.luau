@@ -15,6 +15,7 @@ local Architecture = require(script.Parent.Architecture)
 local AsphaltConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Asphalt)
 local RoadGraph = require(script.Parent.RoadGraph)
 local RoadMesh = require(script.Parent.RoadMesh)
+local Mirador = require(script.Parent.Mirador)
 local LibraryService = require(script.Parent.LibraryService)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
@@ -1283,7 +1284,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 							tree:PivotTo(
 								CFrame.new(tpos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 							)
-							tree.Parent = cell
+							Mirador.placeProp(tree, cell, tpos)
 						end
 					end
 					t += every
@@ -1303,19 +1304,19 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 							local pos = at(t, lampSide * (hw + 2), CURB)
 							local side = right * lampSide
 							lamp:PivotTo(CFrame.fromMatrix(pos, -side, Vector3.yAxis))
-							lamp.Parent = cell
+							Mirador.placeProp(lamp, cell, pos)
 							local extra = LibraryService.prop("furniture", rng:NextNumber(4, 7), rng)
 							if extra and rng:NextNumber() < 0.6 and t + 8 < len then
 								local fpos = at(t + 8, lampSide * (hw + 4), CURB)
 								extra:PivotTo(CFrame.lookAt(fpos, fpos - side))
-								extra.Parent = cell
+								Mirador.placeProp(extra, cell, fpos)
 							end
 							if road.k == "primary" and rng:NextNumber() < 0.15 and t + 25 < len then
 								local stop = LibraryService.prop("busstop", 12, rng)
 								if stop then
 									local spos = at(t + 25, lampSide * (hw + 4.5), CURB)
 									stop:PivotTo(CFrame.lookAt(spos, spos - side))
-									stop.Parent = cell
+									Mirador.placeProp(stop, cell, spos)
 								end
 							end
 							lampSide = -lampSide
@@ -1531,6 +1532,9 @@ function MapService.build()
 			)
 			RoadGraph.connectCrossings(streets)
 			local byKind, loose = RoadGraph.prune(streets, DROP_ROADS, 320)
+			if zone.Name == "Westside" then
+				Mirador.connect(streets)
+			end
 			print(
 				("[MapService] trazado: %d calles de barrio fuera, %d ramales o islas fuera"):format(
 					byKind,
@@ -1601,6 +1605,10 @@ function MapService.build()
 			value.Value = table.concat(mini, ";")
 			value.Parent = game:GetService("ReplicatedStorage")
 			stage("calles")
+			if zone.Name == "Westside" then
+				local variant, color = asphaltLook(AsphaltConfig.Styles.parking)
+				Mirador.build(city, variant, color)
+			end
 			progress(0.78)
 			progress(0.78)
 			local sites = findSites(grid, streets)
