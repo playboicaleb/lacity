@@ -52,6 +52,20 @@ function Mirador.connect(streets)
 	table.insert(streets.roads, { k = "residential", w = 30, p = { a.X, a.Z, b.X, b.Z } })
 end
 
+-- Reservar huecos en las aceras sin alterar la secuencia aleatoria del resto de la ciudad.
+function Mirador.placeProp(model, cell, pos)
+	local q = frame:PointToObjectSpace(pos)
+	if
+		(math.abs(q.X) < 20 and q.Z > 22 and q.Z < 80)
+		or (math.abs(q.X) < 24 and q.Z > 365 and q.Z < 410)
+		or (math.abs(q.Z - 96) < 13 and q.X < -248 and q.X > -330)
+	then
+		model:Destroy()
+	else
+		model.Parent = cell
+	end
+end
+
 function Mirador.build(city, variant, asphalt)
 	task.wait()
 	local root = Instance.new("Folder")
@@ -122,13 +136,16 @@ function Mirador.build(city, variant, asphalt)
 			a = b
 		end
 	end
+	path(0, 46, 0, 72, 16, stone)
 	path(0, 72, -165, 165, 16, stone)
 	path(-165, 165, -250, 96, 14, stone)
 	path(-250, 96, -254, 96, 14, stone)
 	path(-229, 113, -229, 365, 12, stone)
 	path(-165, 165, -54, 260, 12, stone)
-	path(-54, 260, -54, 305, 12, stone)
+	path(-54, 295, -54, 305, 12, stone)
 	path(-54, 305, 0, 336, 10, stone)
+	path(-229, 295, -56, 295, 9, stone)
+	path(-54, 295, -54, 260, 9, stone)
 	path(-229, 180, -165, 165, 10, stone)
 	for _, v in { 133, 193, 253, 313, 353 } do
 		prop("palm", -244, v, 37)
@@ -168,6 +185,10 @@ function Mirador.build(city, variant, asphalt)
 		model.Parent = root
 		local depth = math.abs(cf.LookVector:Dot(box.LookVector)) * size.Z
 			+ math.abs(cf.LookVector:Dot(box.RightVector)) * size.X
+		-- Zócalo de pavimento para cerrar el hueco que deja la pendiente bajo cada modelo.
+		local width = math.abs(cf.RightVector:Dot(box.LookVector)) * size.Z
+			+ math.abs(cf.RightVector:Dot(box.RightVector)) * size.X
+		part("Zócalo", cf * CFrame.new(0, -3, 0), width + 1, 6, depth + 1, stone)
 		sign(cf * CFrame.new(0, 9, -depth / 2 - 0.4), title, 19, if h < 50 then clay else ink)
 	end
 	lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
@@ -205,6 +226,9 @@ function Mirador.build(city, variant, asphalt)
 	prop("busstop", -47, 79, 12)
 	marker(-194, 161, "MAR", ink)
 	-- Voladizo sobre el corte, sin pilares en la playa.
+	for _, v in { 220, 266, 326 } do
+		prop("tree", -207, v, 25)
+	end
 	local deck = CFrame.new(world(-323, 96) + Vector3.yAxis * (ground(-305, 96).Y + 0.45)) * frame.Rotation
 	part("Balcón", deck * CFrame.new(0, -1, 0), 38, 2, 36, clay).Material = Enum.Material.WoodPlanks
 	for _, s in { -1, 1 } do
