@@ -38,6 +38,7 @@ local SEA_LEVEL = 0
 local MAP_SCALE = 2
 -- Caleb (2026-12-11): sin edificios por ahora; solo parcelas marcadas hasta que las calles queden bien.
 -- Los edificios especiales (banco, joyería...) sí se construyen porque el juego los usa.
+local TRAFFIC_LIGHTS = false -- modelo de semáforo en revisión
 local BUILDINGS = false
 -- Caleb (2026-12-11): por ahora tampoco banco, joyería, concesionario... (se vuelven a poner con true)
 local BUILD_SPECIALS = false
@@ -1428,12 +1429,14 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		if not signalDone[arm.node] then
 			signalDone[arm.node] = true
 			local kindAt = if LINED[road.k] and signals < 120 then "traffic" else "sign"
-			local post = if kindAt == "sign" and rng:NextNumber() > 0.25
+			local post = if (kindAt == "traffic" and not TRAFFIC_LIGHTS)
+					or (kindAt == "sign" and rng:NextNumber() > 0.25)
 				then nil
 				else LibraryService.prop(kindAt, if kindAt == "traffic" then 26 else 12, rng)
 			if post then
 				if kindAt == "traffic" then
 					signals += 1
+					post:SetAttribute("TrafficLight", true)
 				end
 				local ppos = p + u * 4 + rightIn * (hw + 3) + Vector3.new(0, CURB, 0)
 				post:PivotTo(CFrame.lookAt(ppos, ppos + u))

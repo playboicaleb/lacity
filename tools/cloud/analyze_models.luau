@@ -86,11 +86,11 @@ end
 print("MIRADOR", parts)
 assert(pilot:FindFirstChild("Balcón") and pilot:FindFirstChild("TAXI"))
 assert(#pilot:GetChildren() > 50)
-for _, obj in pilot:GetChildren() do
-	if obj:IsA("Model") then
-		print("LOTE", obj.Name, obj:GetExtentsSize())
-	end
+assert(not pilot:FindFirstChild("Zócalo"), "Quedan edificios activos")
+for _, obj in workspace.City:GetDescendants() do
+	assert(not obj:GetAttribute("TrafficLight"), "Semáforo activo")
 end
+print("T1 sin solares construidos ni semáforos")
 local length, arms, samples = 0, 0, 0
 for _, arm in MapService.lastMesh.arms do
 	if arm.boulevard then

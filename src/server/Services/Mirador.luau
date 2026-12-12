@@ -1,6 +1,7 @@
 -- Coordenadas de la sección 9. +u hacia el interior, +v hacia la secundaria.
 local Library = require(script.Parent.LibraryService)
 local Mirador = {}
+local SHOW_LOTS = false -- pausar también zócalos y rótulos hasta rediseñar la manzana
 local frame = CFrame.new(-1987, 0, -2105) * CFrame.Angles(0, math.atan2(694, 720), 0)
 local function world(u, v)
 	return frame * Vector3.new(u, 0, v)
@@ -190,15 +191,17 @@ function Mirador.build(city, variant, asphalt)
 		part("Zócalo", cf * CFrame.new(0, -3, 0), width + 1, 6, depth + 1, stone)
 		sign(cf * CFrame.new(0, 9, -depth / 2 - 0.4), title, 19, if h < 50 then clay else ink)
 	end
-	lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
-	lot("MERCADO 24 H", -99, 95, 59, 36, 38, 0)
-	lot("PANADERÍA", 53, 105, 64, 58, 38, 0)
-	lot("APARTAMENTOS", 86, 177, 68, 58, 65, math.pi / 2)
-	lot("RESIDENCIAS", 86, 251, 66, 58, 54, math.pi / 2)
-	lot("APARTAMENTOS", -10, 258, 66, 58, 60, math.pi / 2)
-	lot("BARBERÍA", -154, 252, 66, 58, 36, 0)
-	lot("APARTAMENTOS", -155, 337, 74, 62, 55, math.pi)
-	lot("TIENDAS", 83, 337, 62, 64, 40, math.pi)
+	if SHOW_LOTS then
+		lot("CAFÉ", -165, 101, 60, 50, 36, math.pi)
+		lot("MERCADO 24 H", -99, 95, 59, 36, 38, 0)
+		lot("PANADERÍA", 53, 105, 64, 58, 38, 0)
+		lot("APARTAMENTOS", 86, 177, 68, 58, 65, math.pi / 2)
+		lot("RESIDENCIAS", 86, 251, 66, 58, 54, math.pi / 2)
+		lot("APARTAMENTOS", -10, 258, 66, 58, 60, math.pi / 2)
+		lot("BARBERÍA", -154, 252, 66, 58, 36, 0)
+		lot("APARTAMENTOS", -155, 337, 74, 62, 55, math.pi)
+		lot("TIENDAS", 83, 337, 62, 64, 40, math.pi)
+	end
 	-- Acceso SE a cielo abierto con dos filas y pasillo central.
 	for i = 0, 5 do
 		local v = 305 + i * 14
