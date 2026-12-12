@@ -4,24 +4,50 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Agile = require(Shared.Agile)
 local Net = require(Shared.Net)
 local SprintService = {}
-local states: { [Humanoid]: Agile.State } = {}
+type Entry = { humanoid: Humanoid, state: Agile.State, seated: RBXScriptConnection }
+local entries: { [Player]: Entry } = {}
 
-local function attach(character: Model)
-	local h = character:WaitForChild("Humanoid", 10)
-	if not h or not h:IsA("Humanoid") or not character.Parent then
-		return
+local function detach(player: Player)
+	local entry = entries[player]
+	if entry then
+		entry.seated:Disconnect()
+		entries[player] = nil
 	end
+end
+
+-- CharacterAdded puede adelantarse a la entrada en Workspace. El primer
+-- evento de sprint también puede llegar mientras se inicializa el personaje.
+local function ensure(player: Player, h: Humanoid): Agile.State
+	local entry = entries[player]
+	if entry and entry.humanoid == h then
+		return entry.state
+	end
+	detach(player)
 	local state = Agile.new()
-	states[h] = state
-	h:SetAttribute("Energy", 100)
-	h:SetAttribute("Tired", false)
-	h:SetAttribute("SprintRequested", false)
-	h.Seated:Connect(function()
+	local seated = h.Seated:Connect(function()
 		state.fast = false
 		state.locked = false
 	end)
+	entries[player] = { humanoid = h, state = state, seated = seated }
+	h:SetAttribute("Energy", 100)
+	h:SetAttribute("Tired", false)
+	h:SetAttribute("SprintRequested", false)
+	return state
 end
+
 local function watch(player: Player)
+	local function attach(character: Model)
+		local h = character:WaitForChild("Humanoid", 10)
+		if h and h:IsA("Humanoid") and player.Parent == Players and player.Character == character then
+			ensure(player, h)
+		end
+	end
+	player.CharacterRemoving:Connect(function(character)
+		local entry = entries[player]
+		if entry and entry.humanoid.Parent == character then
+			detach(player)
+		end
+	end)
 	player.CharacterAdded:Connect(attach)
 	if player.Character then
 		task.spawn(attach, player.Character)
@@ -29,6 +55,7 @@ local function watch(player: Player)
 end
 
 function SprintService.start()
+	Players.PlayerRemoving:Connect(detach)
 	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
 		watch(player)
@@ -43,17 +70,21 @@ function SprintService.start()
 			return
 		end
 		local h = character:FindFirstChildOfClass("Humanoid")
-		local state = h and states[h]
-		if not state or not h or h.Health <= 0 or h.Sit or h.PlatformStand then
+		if not h or h.Health <= 0 or h.Sit or h.PlatformStand then
 			return
 		end
+		local state = ensure(player, h)
 		state.fast = enabled
 		state.locked = locked
 	end)
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
-		for h, state in states do
-			if not h:IsDescendantOf(workspace) or h.Health <= 0 then
-				states[h] = nil
+		for player, entry in entries do
+			local h, state = entry.humanoid, entry.state
+			if h.Health <= 0 or not player.Character or h.Parent ~= player.Character then
+				detach(player)
+				continue
+			end
+			if not h:IsDescendantOf(workspace) then
 				continue
 			end
 			local root = h.RootPart
