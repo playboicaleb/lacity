@@ -65,7 +65,7 @@ def main():
         cfg[key] = int(os.environ.get(key.upper()) or cfg[key])
     if not (64 <= cfg["size"] <= 2000 and cfg["size"] % 4 == 0 and cfg["interval"] >= 20):
         raise ValueError(cfg)
-    version = call("POST", f"/universes/v1/{place}/versions?versionType=Saved",
+    version = call("POST", f"/universes/v1/{place.removeprefix('universes/')}/versions?versionType=Saved",
                    data=Path("build.rbxl").read_bytes(),
                    headers={"Content-Type": "application/octet-stream"})["versionNumber"]
     print("Versión guardada", version, cfg, flush=True)
