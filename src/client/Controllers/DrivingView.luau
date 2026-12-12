@@ -145,23 +145,42 @@ local function orbit(c: Camera, root: BasePart, p: Vector3, dt: number)
 	place(c, p, spin * CFrame.Angles(pitch, 0, 0), radius)
 end
 
-local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number, manual: boolean)
-	local pos = driver.CFrame * center
+-- Roblox lee CameraSubject en prioridad Camera. Preparar el foco antes y
+-- reutilizar la misma pose al aplicar la órbita después de la cámara nativa.
+local sampled: VehicleSeat? = nil
+local carBase = Vector3.zero
+local front = Vector3.zero
+local function sample(driver: VehicleSeat, dt: number)
+	local pose = driver.CFrame
+	local pos = pose * center
 	local hit = workspace:Raycast(pos + Vector3.yAxis * 2, -Vector3.yAxis * 14, params)
 	if hit then
 		groundOffset += (pos.Y - hit.Position.Y - groundOffset) * (if reset then 1 else 1 - math.exp(-14 * dt))
 	end
-	local base = pos - Vector3.yAxis * groundOffset
-	local look = driver.CFrame.LookVector
+	carBase = pos - Vector3.yAxis * groundOffset
+	local look = pose.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude < 0.001 then
 		return
 	end
-	local front = flat.Unit
+	front = flat.Unit
+	target.Position = carBase
+		+ front * (if pov == 4 then 35 else 2)
+		+ Vector3.yAxis * (if pov == 4 then 2.35 else 4.8)
+	sampled = driver
+end
+
+local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number, manual: boolean)
+	if sampled ~= driver then
+		sample(driver, dt)
+	end
+	if sampled ~= driver then
+		return
+	end
+	local p = target.Position
 	local view = views[pov]
 	local extra = if mobile and pov ~= 4 then 2 else 0
-	local eye = base + Vector3.yAxis * (view.height + extra) - front * (view.back + extra)
-	local p = base + front * (if pov == 4 then 35 else 2) + Vector3.yAxis * (if pov == 4 then 2.35 else 4.8)
+	local eye = carBase + Vector3.yAxis * (view.height + extra) - front * (view.back + extra)
 	local desired = CFrame.lookAt(eye, p)
 	local distance = (eye - p).Magnitude
 	c.FieldOfView = view.fov + (if mobile then 5 else 0)
@@ -191,7 +210,6 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 		reset = false
 		return
 	end
-	target.Position = p
 	if reset or c.CameraSubject ~= target or c.CameraType ~= Enum.CameraType.Custom then
 		c.CameraSubject = target
 		c.CameraType = Enum.CameraType.Custom
@@ -287,65 +305,72 @@ function DrivingView.start()
 			stick = false
 		end
 	end)
-	game:GetService("RunService")
-		:BindToRenderStep("LaCityDrivingView", Enum.RenderPriority.Camera.Value + 1, function(dt)
-			local char = player.Character
-			local h = char and char:FindFirstChildOfClass("Humanoid")
-			local c = workspace.CurrentCamera
-			if not h or not c or h.Health <= 0 or not h.RootPart then
-				clear()
+	local run = game:GetService("RunService")
+	run:BindToRenderStep("LaCityDrivingFocus", Enum.RenderPriority.Camera.Value - 1, function(dt)
+		sampled = nil
+		local driver = seat
+		if driver and driver.Parent and owner and owner.SeatPart == driver then
+			sample(driver, dt)
+		end
+	end)
+	run:BindToRenderStep("LaCityDrivingView", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local char = player.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		local c = workspace.CurrentCamera
+		if not h or not c or h.Health <= 0 or not h.RootPart then
+			clear()
+			return
+		end
+		local root = h.RootPart
+		local part = h.SeatPart
+		local driver = if part
+				and part:IsA("VehicleSeat")
+				and part.Name == "DriveSeat"
+				and part.Parent
+				and part.Parent:GetAttribute("ArcadeCar")
+			then part
+			else nil
+		if h.Sit and not driver then
+			clear()
+			return
+		end
+		if h ~= owner or c ~= camera then
+			clear()
+			if c.CameraType ~= Enum.CameraType.Custom then
 				return
 			end
-			local root = h.RootPart
-			local part = h.SeatPart
-			local driver = if part
-					and part:IsA("VehicleSeat")
-					and part.Name == "DriveSeat"
-					and part.Parent
-					and part.Parent:GetAttribute("ArcadeCar")
-				then part
-				else nil
-			if h.Sit and not driver then
-				clear()
-				return
-			end
-			if h ~= owner or c ~= camera then
-				clear()
-				if c.CameraType ~= Enum.CameraType.Custom then
-					return
-				end
-				owner, camera = h, c
-				originalMin, originalMax, originalFov =
-					player.CameraMinZoomDistance, player.CameraMaxZoomDistance, c.FieldOfView
-				enter(h, c, driver)
-			elseif driver ~= seat then
-				enter(h, c, driver)
-			end
-			if driver then
-				drive(
-					c,
-					driver,
-					root,
-					dt,
-					stick or drag ~= nil or input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-				)
-				return
-			end
-			if os.clock() - footStart > 0.25 then
-				zoom(4, 30)
-			end
-			local v = root.AssemblyLinearVelocity
-			local speed = if h.MoveDirection.Magnitude > 0.02
-				then math.min(h.WalkSpeed, Vector3.new(v.X, 0, v.Z).Magnitude)
-				else 0
-			local fov = (if mobile then 70 else 65)
-				+ math.min(speed / 10, 1) * 1.5
-				+ math.clamp((speed - 12) / 16, 0, 1) * 5
-			c.FieldOfView += (fov - c.FieldOfView) * (1 - math.exp(-5 * dt))
-			h.CameraOffset = h.CameraOffset:Lerp(Vector3.new(0.65, 0.45, 0), 1 - math.exp(-6 * dt))
-			if locked then
-				orbit(c, root, root.Position, dt)
-			end
-		end)
+			owner, camera = h, c
+			originalMin, originalMax, originalFov =
+				player.CameraMinZoomDistance, player.CameraMaxZoomDistance, c.FieldOfView
+			enter(h, c, driver)
+		elseif driver ~= seat then
+			enter(h, c, driver)
+		end
+		if driver then
+			drive(
+				c,
+				driver,
+				root,
+				dt,
+				stick or drag ~= nil or input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+			)
+			return
+		end
+		if os.clock() - footStart > 0.25 then
+			zoom(4, 30)
+		end
+		local v = root.AssemblyLinearVelocity
+		local speed = if h.MoveDirection.Magnitude > 0.02
+			then math.min(h.WalkSpeed, Vector3.new(v.X, 0, v.Z).Magnitude)
+			else 0
+		local fov = (if mobile then 70 else 65)
+			+ math.min(speed / 10, 1) * 1.5
+			+ math.clamp((speed - 12) / 16, 0, 1) * 5
+		c.FieldOfView += (fov - c.FieldOfView) * (1 - math.exp(-5 * dt))
+		h.CameraOffset = h.CameraOffset:Lerp(Vector3.new(0.65, 0.45, 0), 1 - math.exp(-6 * dt))
+		if locked then
+			orbit(c, root, root.Position, dt)
+		end
+	end)
 end
 return DrivingView

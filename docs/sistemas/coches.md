@@ -21,3 +21,11 @@ botones. Ctrl alterna la órbita exterior. El seguimiento conserva el zoom y esp
 0,85 s desde la última intervención. Se conserva la física de VehicleController.
 Probar altura en los tres modelos, giros, reversa, puentes, salida y reaparición
 en Mac e iPhone. Comprobar especialmente el encuadre interior de cada carrocería.
+
+### Sincronización del seguimiento
+DrivingView toma la pose del asiento y actualiza el foco antes de la cámara
+nativa (prioridad Camera − 1). La órbita y el retorno usan esa misma muestra
+en Camera + 1. Para probar, acelerar en recta, frenar y girar la cámara con
+el coche en marcha. Comparar Seguimiento, Libre y Fija al soltar la órbita.
+Comprobar que el coche mantiene la distancia en pantalla en una recta sin
+obstáculos, incluso cuando cambia la tasa de fotogramas.

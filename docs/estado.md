@@ -1,10 +1,11 @@
 # Estado del juego
 
-Actualizado: 2026-12-12 (base PR 55). Quien termine una tarea importante, actualiza este archivo.
+Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actualiza este archivo.
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- T1 (#43), rama `codex/avenida-t1-pov`. Sección de 144 entre cruces. Edificios y semáforos pausados. [Vista y Ágil](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) recuperados. Pendiente probar en cliente Mac e iPhone.
+- Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
+- T1 (#43), PR #56. Sección de 144 entre cruces. Edificios y semáforos pausados. [Vista y Ágil](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) recuperados. Pendiente probar en cliente Mac e iPhone.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —
