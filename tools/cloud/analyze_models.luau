@@ -22,9 +22,11 @@ local function run(label, fast, seconds)
 	local t0, p0 = os.clock(), root.Position
 	local maxWs = 0
 	while os.clock() - t0 < seconds do
-		h:Move(Vector3.new(0, 0, -1))
+		-- la sesión de pruebas no simula física: mover el personaje a mano a su WalkSpeed
+		local dt = task.wait()
+		root.Anchored = true
+		rig:PivotTo(rig:GetPivot() + Vector3.new(0, 0, -h.WalkSpeed * dt))
 		maxWs = math.max(maxWs, h.WalkSpeed)
-		task.wait()
 	end
 	local d = (root.Position - p0) * Vector3.new(1, 0, 1)
 	print(("%s: velocidad media %.1f studs/s, WalkSpeed máx %.1f, energía %s"):format(label, d.Magnitude / seconds, maxWs, tostring(h:GetAttribute("Energy"))))
