@@ -85,10 +85,10 @@ local function changeView(action: string, state: Enum.UserInputState)
 		if action == "LaCityView" then
 			pov = pov % #views + 1
 		else
-			style = style % 3 + 1
+			style = style % 2 + 1 -- «Fija» descartada por Caleb (2026-12-12)
 		end
 		actions:SetTitle("LaCityView", views[pov].name)
-		actions:SetTitle("LaCityMode", ({ "Seguir", "Libre", "Fija" })[style])
+		actions:SetTitle("LaCityMode", ({ "Seguir", "Libre" })[style])
 	end
 	return Enum.ContextActionResult.Sink
 end
@@ -139,7 +139,7 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.ButtonR1)
 	actions:BindAction("LaCityMode", changeView, true, Enum.KeyCode.M)
 	actions:SetTitle("LaCityView", views[pov].name)
-	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre", "Fija" })[style])
+	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre" })[style])
 	actions:SetPosition("LaCityView", UDim2.new(1, -94, 0, 18))
 	actions:SetPosition("LaCityMode", UDim2.new(1, -168, 0, 18))
 	actions:BindAction("LaCityBack", backAction, true, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
@@ -237,14 +237,10 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 		end
 		return
 	end
-	if pov == 4 or style == 3 then
+	if pov == 4 then
 		c.CameraType = Enum.CameraType.Scriptable
-		if pov == 4 then
-			c.CFrame = desired
-			c.Focus = CFrame.new(p)
-		else
-			place(c, p, desired.Rotation, distance)
-		end
+		c.CFrame = desired
+		c.Focus = CFrame.new(p)
 		reset = false
 		return
 	end
