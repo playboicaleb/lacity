@@ -120,6 +120,9 @@ try {
       next=+s+data.interval;
     }
   }
+  // vistas fijas pedidas en tools/eyes/zone.json ("shots": [{name, from, to}])
+  const zone=JSON.parse(fs.readFileSync('tools/eyes/zone.json','utf8'));
+  for(const v of zone.shots||[]) await shot(v.name,{from:v.from,to:v.to});
   fs.writeFileSync('out/cameras.json',JSON.stringify(shots,null,2));
   console.log(shots.length,'capturas');
 } finally {
