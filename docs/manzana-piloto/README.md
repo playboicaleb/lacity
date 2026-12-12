@@ -98,6 +98,8 @@ Studio). La geometría, los planos a escala y los recorridos son trabajo de Code
 | Riesgo técnico | Garaje en el desnivel | Bajada a la playa | Piezas en el móvil |
 
 ## 8. Recomendación
+**Decisión de Caleb (11-12-2026): C**, con el borde costero de B como recomienda Claude.
+
 **C, con el borde SO de B** (parque y balcón al mar en el lado del acantilado, sin hotel por ahora).
 C es la manzana tipo que se repetirá en la ciudad, así que conviene probarla primero. El borde de B es
 barato (palmeras, bancos y una escalera) y le da la identidad costera.
