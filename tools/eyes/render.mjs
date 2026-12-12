@@ -30,6 +30,8 @@ try {
     const shapes = {WedgePart:wedge.toNonIndexed(),Block:new T.BoxGeometry(),
       Ball:new T.SphereGeometry(.5,12,8),Cylinder:new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2)};
     shapes.WedgePart.computeVertexNormals();
+    // color medio de las texturas propias (docs/sistemas/mapa-calles.md, asfalto realista)
+    const TEXTURE_MEAN={'LaCity Asphalt Worn':[134,129,126],'LaCity Asphalt Fresh':[120,120,120]};
     const groups=new Map();
     for(const part of d.parts){
       if(part[8]>=1) continue;
@@ -46,7 +48,14 @@ try {
         const [x,y,z,a,b,f,g,h,j,k,l,m]=c;
         const matrix=new T.Matrix4().set(a,b,f,x,g,h,j,y,k,l,m,z,0,0,0,1);
         batch.setMatrixAt(i,matrix.scale(new T.Vector3(...s)));
-        batch.setColorAt(i,new T.Color('#'+color));
+        // en Roblox el Color de la pieza tiñe (multiplica) la textura de su MaterialVariant
+        const tint=TEXTURE_MEAN[parts[i][7]];
+        const col=new T.Color('#'+color);
+        if(tint){
+          const h=parseInt(color,16);
+          col.setRGB((h>>16&255)*tint[0]/65025,(h>>8&255)*tint[1]/65025,(h&255)*tint[2]/65025,T.SRGBColorSpace);
+        }
+        batch.setColorAt(i,col);
       });
       scene.add(batch);
     }
