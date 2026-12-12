@@ -1,0 +1,25 @@
+name: Asfalto realista
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/asphalt/**", ".github/workflows/asphalt.yml"]
+permissions:
+  contents: write
+jobs:
+  asphalt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - name: Vistas previas o subida de texturas de asfalto
+        working-directory: tools/asphalt
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash run.sh
+      - name: Guardar resultados en claude/asfalto-datos
+        working-directory: tools/asphalt
+        run: |
+          cd out && git init -q && git checkout -q -b claude/asfalto-datos
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Asfalto: resultados"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/asfalto-datos

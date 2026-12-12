@@ -16,3 +16,4 @@ Formato: fecha · decisión · motivo. Añade al final; si una se revoca, muéve
 - 2026-12-11 · Texturas CC0 propias (Poly Haven / ambientCG) subidas por Open Cloud; para el terreno, pasar por Studio. Presupuesto $0.
 - 2026-12-11 · HUD con la distribución de GTA 6 pero piezas propias; minimapa con ViewportFrame.
 - 2026-12-11 · Ningún agente fusiona ni publica sin permiso explícito de Caleb. Documentación compartida en AGENTS.md + docs/.
+- 2026-12-12 · Asfalto claro y cálido por tipo de calle con 2 texturas CC0 compartidas + tono por pieza (no un juego de texturas por tipo: memoria del iPhone).

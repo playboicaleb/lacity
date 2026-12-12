@@ -1,55 +1,79 @@
--- Prueba: sin hierba (matas, maleza, trébol, interactiva y pasto nativo)
+-- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
 local _inv = { __IDS__ }
-local RS = game:GetService("ReplicatedStorage")
-local Config = require(RS.Shared.Config.Vegetation)
+local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
+for _, d in MS:GetDescendants() do
+	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
+		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)
+	end
+end
 require(SSS.LibraryService).load()
+for _, d in MS:GetDescendants() do
+	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt and not d.Name:find("LaCity") then
+		print("PACK", d.Name, d.StudsPerTile, d.MaterialPattern)
+	end
+end
+local t0 = os.clock()
 require(SSS.MapService).build()
--- Medir la mayor franja continua de arena desde el mar tras construir los vóxeles.
-local terrain = RaycastParams.new()
-terrain.FilterType = Enum.RaycastFilterType.Include
-terrain.FilterDescendantsInstances = { workspace.Terrain }
-terrain.IgnoreWater = false
-local sum, count, minWidth, maxWidth = 0, 0, math.huge, 0
-for along = 450, 6450, 100 do
-	local width, run = 0, 0
-	for u = -700, 500, 10 do
-		local x = -3800 + 0.63 * along + 0.7766 * u
-		local z = -2800 + 0.7766 * along - 0.63 * u
-		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -700, 0), terrain)
-		if hit and hit.Material == Enum.Material.Sand then
-			run += 10
-			width = math.max(width, run)
-		else
-			run = 0
+print(("BUILD %.1f s"):format(os.clock() - t0))
+task.wait()
+local MapService = require(SSS.MapService)
+local count, byLook, total = {}, {}, 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") then
+		total += 1
+		if d.Name == "Road" or d.Name == "Wear" then
+			count[d.Name] = (count[d.Name] or 0) + 1
+			local k = d.Name .. " " .. d.MaterialVariant .. " " .. tostring(d.Color)
+			byLook[k] = (byLook[k] or 0) + 1
 		end
 	end
-	print("CORTE", along, width)
-	sum += width
-	count += 1
-	minWidth = math.min(minWidth, width)
-	maxWidth = math.max(maxWidth, width)
 end
-print("PLAYA cortes/media/min/max", count, sum / count, minWidth, maxWidth)
-local eye = Vector3.new(-2152.936, 87.5, -1811.718)
-for _, angle in { 0.7, 1, 1.3 } do
-	for _, distance in { 900, 1400 } do
-		local ray = Vector3.new(-math.cos(angle) * distance, -eye.Y, math.sin(angle) * distance)
-		local hit = workspace:Raycast(eye, ray + ray.Unit * 5)
-		print("BALCON", angle, distance, hit and hit.Material, hit and hit.Instance:GetFullName())
+print("PIEZAS total", total, "Road", count.Road, "Wear", count.Wear)
+for k, n in byLook do
+	print("LOOK", n, k)
+end
+-- alturas medias por tipo de OSM (para calibrar COAST_Y)
+local st = MapService.asphaltStats
+if st then
+	local Streets = nil
+	local hist = {}
+	for r, n in st.yN do
+		local y = st.ySum[r] / n
+		local b = math.floor(y / 10) * 10
+		hist[b] = (hist[b] or 0) + 1
 	end
-end
-print("DECORATION", workspace.Terrain.Decoration, "GRASS", Config.Grass)
-for name, b in Config.Biomes do
+	local keys = {}
+	for b in hist do
+		table.insert(keys, b)
+	end
+	table.sort(keys)
+	for _, b in keys do
+		print("ALTURA", b, hist[b])
+	end
 	local s = {}
-	for _, e in b.species do
-		table.insert(s, e.species)
+	for _, v in st.styles do
+		s[v] = (s[v] or 0) + 1
 	end
-	print("BIOME", name, table.concat(s, ","))
+	for k, v in s do
+		print("ESTILO", k, v)
+	end
+	_ = Streets
 end
-for q, v in Config.Qualities do
-	print("Q", q, v.interaction)
+-- un coche sigue apoyado: rayo sobre la calzada en 200 puntos (CanQuery de Road intacto)
+local hits, n = 0, 0
+local mesh = MapService.lastMesh
+if mesh then
+	for i = 1, #mesh.segs, math.max(1, #mesh.segs // 200) do
+		local sg = mesh.segs[i]
+		local x, z = (sg.a[1] + sg.b[1]) / 2, (sg.a[3] + sg.b[3]) / 2
+		local y = (sg.a[2] + sg.b[2]) / 2
+		local r = workspace:Raycast(Vector3.new(x, y + 10, z), Vector3.new(0, -20, 0))
+		n += 1
+		if r and r.Instance.Name == "Road" then
+			hits += 1
+		end
+	end
 end
-local Scatter = require(RS.Shared.Vegetation.Scatter)
-print("SCATTER ok", Scatter ~= nil)
+print("RAYOS sobre Road", hits, "de", n)
 print("FIN")
