@@ -15,6 +15,7 @@ local Architecture = require(script.Parent.Architecture)
 local AsphaltConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Asphalt)
 local RoadGraph = require(script.Parent.RoadGraph)
 local RoadMesh = require(script.Parent.RoadMesh)
+local Mirador = require(script.Parent.Mirador)
 local LibraryService = require(script.Parent.LibraryService)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
@@ -1531,6 +1532,9 @@ function MapService.build()
 			)
 			RoadGraph.connectCrossings(streets)
 			local byKind, loose = RoadGraph.prune(streets, DROP_ROADS, 320)
+			if zone.Name == "Westside" then
+				Mirador.connect(streets)
+			end
 			print(
 				("[MapService] trazado: %d calles de barrio fuera, %d ramales o islas fuera"):format(
 					byKind,
@@ -1601,6 +1605,10 @@ function MapService.build()
 			value.Value = table.concat(mini, ";")
 			value.Parent = game:GetService("ReplicatedStorage")
 			stage("calles")
+			if zone.Name == "Westside" then
+				local variant, color = asphaltLook(AsphaltConfig.Styles.parking)
+				Mirador.build(city, variant, color)
+			end
 			progress(0.78)
 			progress(0.78)
 			local sites = findSites(grid, streets)

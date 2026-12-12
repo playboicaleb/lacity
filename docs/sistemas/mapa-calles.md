@@ -45,3 +45,9 @@ para dibujar el trazado. Cuidado: un rayo justo en la junta de dos cuñas da fal
 
 ## Estado
 En pausa por decisión de Caleb. Si vuelve: pedir capturas concretas antes de cambiar nada.
+
+## Manzana piloto (#43)
+En Westside, Mirador conecta la calle local de 30 studs tras la poda, antes de calcular
+la rasante y el minimapa. El resto se coloca por rayos sobre Terrain. Origen T1 y ejes
+del [plano §9](https://github.com/playboicaleb/lacity/pull/46). Aparcamiento abierto al SE.
+Los locales, la vivienda y el taxi son referencias visuales sin mecánicas ni interiores.
