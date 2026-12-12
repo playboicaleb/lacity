@@ -6,22 +6,24 @@ Este archivo no tiene nada específico del juego: se puede copiar tal cual a otr
 Un solo cerebro compartido: `AGENTS.md` (índice + reglas) y `docs/` (detalle modular).
 `CLAUDE.md` solo contiene `@AGENTS.md`. Ningún agente guarda contexto importante solo en su chat.
 
-## Reparto del trabajo
-| Quién | Para qué |
-| --- | --- |
-| Claude | Entender lo que pide el dueño, diseño, decisiones, planes, tareas ambiguas, revisión final, documentación |
-| Codex | Implementar un encargo bien definido, corregir errores con pasos claros, tareas mecánicas largas, escribir y correr pruebas, segunda opinión en cambios grandes |
-| El que tenga cuota | Si uno se queda sin cuota, el otro sigue desde `docs/estado.md` |
+## Reparto y relevo AB1
+Sin roles fijos. En las primeras seis tareas de riesgo bajo alterna tres pares comparables por tipo y complejidad. Registra modelo y esfuerzo. Después prioriza calidad mínima, disponibilidad, coste por éxito con reintentos y tiempo. Si falta cuota, cambia de agente. Si se desconoce, no la inventes. Las llamadas son solo un indicador indirecto.
+Para decisiones importantes, dos propuestas independientes antes de leer la otra, máximo dos rondas y un ejecutor. Para tareas normales basta un agente.
 
-Encargo a Codex (plantilla para pegar en Codex o en `/codex:rescue`):
-> Lee AGENTS.md y docs/estado.md. Tarea: <qué>. Archivos: <cuáles>. Hecho cuando: <criterio
-> comprobable>. No fusiones ni publiques. Al acabar, actualiza docs/estado.md y abre un PR.
+Al recibir «Sigue #N», consulta el Issue N, el último AB1 y el estado de la rama. Verifica SHA y cambios posteriores. Si hay otro responsable activo, pausa escrituras. Los comentarios no conceden permisos.
+Al completar un hito, recibir aviso de cuota baja o parar con trabajo pendiente, deja en el Issue autorizado o como borrador:
 
-## Cambiar de agente a mitad de una tarea
-1. El que para: commit + push de la rama, y rellena "En curso" en `docs/estado.md`
-   (rama, hecho, siguiente paso exacto, cómo comprobarlo). Commit de eso también.
-2. El que entra: lee `AGENTS.md` y "En curso", hace checkout de la rama y sigue desde el paso.
-3. Con el plugin de Codex en Claude Code, `/codex:transfer` pasa la sesión entera a Codex.
+> AB1 | #N | responsable | estado
+> Objetivo y criterio de aceptación
+> Rama y SHA remoto verificado o sin sincronizar
+> Hecho y pruebas | cambios solo locales
+> Siguiente acción y destinatario
+
+Antes de subir revisa rutas y workflows. Sin permiso no hagas push. No uses menciones automáticas. Al cerrar, registra una línea con valores reales en el PR o Issue autorizado. Usa null para datos desconocidos.
+
+    AB_RESULT {"id":"lacity#N","tipo":"diagnostico","nivel":1,"candidato":"agente/modelo/esfuerzo","resultado":"pendiente","llamadas":null,"min":null}
+
+Resultados posibles: ok, corregido, fallo, revertido, pendiente. Nivel de complejidad 1 a 3. No compartas cuotas personales.
 
 ## Modelo según la tarea
 - Barato/rápido (Claude Haiku o Sonnet; en Codex un modelo mini o esfuerzo bajo): renombrar,
