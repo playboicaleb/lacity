@@ -1,0 +1,46 @@
+name: Texturas de la ciudad
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/textures/**", ".github/workflows/textures.yml"]
+permissions:
+  contents: write
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - name: Texturas actuales del pack (servidor de Roblox)
+        working-directory: tools/textures
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          mkdir -p out/cur
+          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          R=$(jq -n --rawfile s current.luau '{script:$s, timeout:"120s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 40); do
+            sleep 5
+            ST=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
+          done
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?' > out/current.txt
+          cat out/current.txt
+          echo '{}' > out/current.json
+          grep '^CUR|' out/current.txt | while IFS='|' read -r _ NAME BASEM SPT C; do
+            ID=$(echo "$C" | grep -o '[0-9]\+' | head -1); [ -z "$ID" ] && continue
+            U=$(curl -s "https://thumbnails.roblox.com/v1/assets?assetIds=$ID&size=420x420&format=Png" | jq -r '.data[0].imageUrl // empty')
+            [ -n "$U" ] && curl -sL -o "out/cur/$ID.png" "$U" && jq --arg k "$NAME" --arg v "out/cur/$ID.png" '.[$k]=$v' out/current.json > t && mv t out/current.json
+          done
+          cat out/current.json
+      - name: Candidatas CC0 y hoja de comparación
+        working-directory: tools/textures
+        run: bash fetch.sh && python3 sheet.py
+      - name: Guardar resultados
+        working-directory: tools/textures/out
+        run: |
+          git init -q && git checkout -q -b claude/texturas-datos
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Texturas de la ciudad"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/texturas-datos

@@ -1,0 +1,11 @@
+# superficie|textura actual del pack|candidatas (ph:slug de Poly Haven, acg:id de ambientCG)
+Acera|Concrete 1|ph:brushed_concrete ph:concrete_pavement acg:Concrete034
+Cuneta / hormigón sucio|Old Concrete|ph:concrete_floor_worn_001 acg:Concrete031 ph:dirty_concrete
+Estuco (fachadas)|Plaster 1|ph:beige_wall_001 ph:beige_wall_002 ph:painted_plaster_wall ph:patterned_clay_wall
+Ladrillo|Brick 1|ph:brick_wall_02 ph:red_brick_03 ph:brick_wall_001
+Adoquín / plaza|Pavement 1|ph:brick_pavement_02 ph:cobblestone_floor_001 acg:PavingStones070
+Madera (muelle)|Wood 4|ph:brown_planks_03 ph:weathered_planks acg:WoodFloor041
+Tejado|Slate 1|acg:RoofingTiles006 acg:RoofingTiles013 ph:clay_roof_tiles
+Grava|Gravel 1|ph:gravel_floor acg:Gravel022 ph:gravel_concrete
+Arena (terreno)|Sand 1|acg:Ground054 ph:aerial_beach_01 ph:coast_sand_01
+Roca (acantilado, terreno)|Rock|ph:rock_face ph:coast_sand_rocks_02 acg:Rock030
