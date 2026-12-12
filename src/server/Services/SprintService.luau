@@ -8,8 +8,13 @@ local states: { [Humanoid]: Agile.State } = {}
 
 local function attach(character: Model)
 	local h = character:WaitForChild("Humanoid", 10)
-	if not h or not h:IsA("Humanoid") or not character.Parent then
+	if not h or not h:IsA("Humanoid") then
 		return
+	end
+	-- CharacterAdded puede llegar antes de que el personaje esté en workspace. Antes aquí se
+	-- salía sin crear el estado y el sprint no funcionaba nunca (andar = correr).
+	while not character.Parent do
+		character.AncestryChanged:Wait()
 	end
 	local state = Agile.new()
 	states[h] = state
