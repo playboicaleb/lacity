@@ -4,6 +4,7 @@
 -- todos a tamaño original, con su número y cuántas piezas tienen: pisa el letrero "GALERÍA"
 -- junto al punto de aparición para ir, y el de "VOLVER" para regresar.
 
+local CollectionService = game:GetService("CollectionService")
 local InsertService = game:GetService("InsertService")
 local Models = require(game:GetService("ReplicatedStorage").Shared.Config.Models)
 
@@ -273,6 +274,10 @@ function LibraryService.prop(kind: string, height: number, rng: Random): Model?
 	local clone = t.model:Clone()
 	if not t.native then
 		clone:ScaleTo(clone:GetScale() * height / math.max(t.size.Y, 1))
+	end
+	if kind == "lamp" then
+		-- StreetLightController enciende de noche las farolas cercanas
+		CollectionService:AddTag(clone, "StreetLamp")
 	end
 	return clone
 end

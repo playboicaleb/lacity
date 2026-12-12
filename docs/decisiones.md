@@ -17,3 +17,4 @@ Formato: fecha · decisión · motivo. Añade al final; si una se revoca, muéve
 - 2026-12-11 · HUD con la distribución de GTA 6 pero piezas propias; minimapa con ViewportFrame.
 - 2026-12-11 · Ningún agente fusiona ni publica sin permiso explícito de Caleb. Documentación compartida en AGENTS.md + docs/.
 - 2026-12-12 · Asfalto claro y cálido por tipo de calle con 2 texturas CC0 compartidas + tono por pieza (no un juego de texturas por tipo: memoria del iPhone).
+- 2026-12-12 · Modelos glTF/glb subidos por Open Cloud conservan el PBR (SurfaceAppearance con color, normal, rugosidad y metal): probado con Barrel_01 y coast_rocks_01 de Poly Haven (1,27 M → ~15 k triángulos con gltf-transform). Escala: 1 m del glTF = 1 stud (hay que escalar ×~3,5). Ver `recursos-externos` en la memoria del proyecto.

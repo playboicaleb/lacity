@@ -32,14 +32,15 @@ local Models: { Entry } = {
 		overrides = {
 			Asphalt = "Asphalt 1",
 			Sand = "Sand 1",
-			Pavement = "Pavement 1",
-			Brick = "Brick 1",
+			-- texturas CC0 propias (default.project.json, "LaCity ..."): elegidas por Caleb 2026-12-12
+			Pavement = "LaCity Sidewalk Pavement",
+			Brick = "LaCity Brick",
 			Ground = "Ground 1",
 			Mud = "Mud 1",
-			Pebble = "Gravel 1",
-			Cobblestone = "Cobblestone 1",
-			WoodPlanks = "Wood 4",
-			Slate = "Slate 1",
+			Pebble = "LaCity Gravel",
+			Cobblestone = "LaCity Pavers Cobble",
+			WoodPlanks = "LaCity Boardwalk",
+			Slate = "LaCity Roof Tiles",
 		},
 	},
 	-- Césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud.

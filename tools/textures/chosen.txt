@@ -1,0 +1,12 @@
+# nombre de la variante|fuente:id  (elegidas por Caleb el 2026-12-12: "las tuyas")
+Sidewalk|ph:concrete_pavement
+Gutter|ph:concrete_floor_worn_001
+StuccoBeige|ph:beige_wall_001
+StuccoWhite|ph:painted_plaster_wall
+Brick|ph:red_brick_03
+Pavers|acg:PavingStones070
+Boardwalk|ph:brown_planks_03
+RoofTiles|ph:clay_roof_tiles
+Gravel|acg:Gravel022
+Sand|acg:Ground054
+Rock|ph:rock_face

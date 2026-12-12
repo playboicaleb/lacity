@@ -20,6 +20,8 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
   (PR 24), calles como superficie continua (PR 17/20), playa ancha (PR 23).
 - Parcelas vacías con bordillo en lugar de edificios (`BUILDINGS = false`, PR 23).
 - Mobiliario de Fallstreet en aceras (PR 21), materiales PBR por superficie (PR 22).
+- (PR pendiente, rama `claude/project-thread-fm0jab`) Texturas CC0 propias para aceras, bordillos,
+  estuco, ladrillo, adoquín, madera, tejas y grava; farolas que alumbran de noche. Falta arena/roca en Studio.
 - Cielo con ciclo de 24 h, dispersión física, 6 climas, 4 calidades y panel ☀ de pruebas solo
   para el dueño (PR 32/33). Luz cálida tipo atardecer de LA (PR 30/31).
 - Terreno con texturas CC0 propias guardadas desde Studio (PR 38). Vegetación 3D por chunks con

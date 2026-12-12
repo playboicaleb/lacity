@@ -12,6 +12,7 @@ for _, name in
 		"SprintController",
 		"SpeedController",
 		"SkyController",
+		"StreetLightController",
 	}
 do
 	local controller = require(Controllers:FindFirstChild(name) :: ModuleScript) :: any
