@@ -15,6 +15,7 @@ local function attach(character: Model)
 	states[h] = state
 	h:SetAttribute("Energy", 100)
 	h:SetAttribute("Tired", false)
+	h:SetAttribute("SprintRequested", false)
 	h.Seated:Connect(function()
 		state.fast = false
 		state.locked = false
@@ -79,6 +80,9 @@ function SprintService.start()
 				if h.WalkSpeed ~= rounded then
 					h.WalkSpeed = rounded
 				end
+			end
+			if state.fast ~= h:GetAttribute("SprintRequested") then
+				h:SetAttribute("SprintRequested", state.fast)
 			end
 			local pct = math.floor(state.energy * 100 + 0.5)
 			if pct ~= h:GetAttribute("Energy") then

@@ -2,6 +2,7 @@
 local Stride = require(script.Parent.Stride)
 local Actions = game:GetService("ContextActionService")
 local Input = game:GetService("UserInputService")
+local Gui = game:GetService("GuiService")
 local player = game:GetService("Players").LocalPlayer
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 local SprintController = {}
@@ -25,34 +26,98 @@ function SprintController.start()
 	local fill = Instance.new("Frame")
 	fill.BorderSizePixel = 0
 	fill.Parent = bar
+	local label = Instance.new("TextLabel")
+	label.Name = "GamepadSprint"
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 1, -70)
+	label.Size = UDim2.fromOffset(168, 24)
+	label.BackgroundColor3 = bar.BackgroundColor3
+	label.BackgroundTransparency = 0.2
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextSize = 14
+	label.Font = Enum.Font.GothamBold
+	label.Visible = false
+	label.Parent = gui
+	local pad: Enum.UserInputType? = nil
 	local current: Humanoid? = nil
 	local listeners: { RBXScriptConnection } = {}
+	local function feedback()
+		local h = current
+		label.Visible = requested and pad ~= nil and h ~= nil
+		if not label.Visible or not h then
+			return
+		end
+		if not h:GetAttribute("SprintRequested") then
+			label.Text = "Sprint…"
+		elseif h:GetAttribute("Tired") then
+			label.Text = "Recuperando energía"
+		else
+			label.Text = "Sprint activado"
+		end
+	end
 	local function send()
 		if player.Character and current then
 			remote:FireServer(player.Character, requested, current:GetAttribute("OrbitLocked") == true)
 		end
 	end
-	local function set(enabled: boolean)
+	local function set(enabled: boolean, controller: Enum.UserInputType?)
 		if requested == enabled then
 			return
 		end
 		requested = enabled
+		pad = if enabled then controller else nil
+		feedback()
 		Actions:SetTitle(ACTION, if enabled then "Andar" else "Correr")
 		send()
 	end
 	local function reset()
 		set(false)
 	end
+	-- Una sola ruta para el mando. L3 puede llegar marcado como procesado
+	-- por los controles nativos. La cruceta respeta la navegación de menús.
+	Input.InputBegan:Connect(function(key, processed)
+		local up = key.KeyCode == Enum.KeyCode.DPadUp
+		if key.KeyCode ~= Enum.KeyCode.ButtonL3 and not up then
+			return
+		end
+		local h = current
+		if
+			not h
+			or h.Health <= 0
+			or h.Sit
+			or h.SeatPart
+			or h.PlatformStand
+			or Gui.MenuIsOpen
+			or Input:GetFocusedTextBox()
+		then
+			return
+		end
+		if up and (processed or Gui.SelectedObject) then
+			return
+		end
+		set(not requested, key.UserInputType)
+	end)
+	Input.GamepadDisconnected:Connect(function(device)
+		if device == pad then
+			reset()
+		end
+	end)
 	local function handle(_: string, state: Enum.UserInputState, input: InputObject)
 		local h = current
 		if not h or h.Health <= 0 or h.Sit or h.PlatformStand or Input:GetFocusedTextBox() then
 			reset()
 			return Enum.ContextActionResult.Pass
 		end
+		if state == Enum.UserInputState.Cancel then
+			if not pad then
+				reset()
+			end
+			return Enum.ContextActionResult.Pass
+		end
 		local hold = input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift
 		if state == Enum.UserInputState.Begin then
 			set(hold or not requested)
-		elseif state == Enum.UserInputState.Cancel or (hold and state == Enum.UserInputState.End) then
+		elseif hold and state == Enum.UserInputState.End and not pad then
 			reset()
 		end
 		return Enum.ContextActionResult.Sink
@@ -81,6 +146,7 @@ function SprintController.start()
 		current = h
 		cleanup = Stride.bind(h, character)
 		local function energy()
+			feedback()
 			local amount = h:GetAttribute("Energy") or 100
 			bar.Visible = amount < 100
 			fill.Size = UDim2.fromScale(amount / 100, 1)
@@ -90,21 +156,14 @@ function SprintController.start()
 		end
 		energy()
 		table.insert(listeners, h:GetAttributeChangedSignal("OrbitLocked"):Connect(send))
-		for _, key in { "Energy", "Tired" } do
+		for _, key in { "Energy", "Tired", "SprintRequested" } do
 			table.insert(listeners, h:GetAttributeChangedSignal(key):Connect(energy))
 		end
 		local function refresh()
 			reset()
 			Actions:UnbindAction(ACTION)
 			if h.Health > 0 and not h.Sit and not h.PlatformStand then
-				Actions:BindAction(
-					ACTION,
-					handle,
-					true,
-					Enum.KeyCode.LeftShift,
-					Enum.KeyCode.RightShift,
-					Enum.KeyCode.ButtonL3
-				)
+				Actions:BindAction(ACTION, handle, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
 				Actions:SetTitle(ACTION, "Correr")
 				Actions:SetPosition(ACTION, UDim2.new(1, -150, 1, -100))
 			end
@@ -114,7 +173,7 @@ function SprintController.start()
 		table.insert(listeners, h.Died:Connect(detach))
 		refresh()
 	end
-	game:GetService("GuiService").MenuOpened:Connect(reset)
+	Gui.MenuOpened:Connect(reset)
 	Input.WindowFocusReleased:Connect(reset)
 	Input.TextBoxFocused:Connect(reset)
 	player.CharacterRemoving:Connect(detach)
