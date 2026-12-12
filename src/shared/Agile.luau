@@ -10,6 +10,7 @@ function Agile.new()
 		previous = Vector3.zero,
 		fast = false,
 		locked = false,
+		lastPos = nil :: Vector3?, -- lo usa SprintService para medir la velocidad
 	}
 end
 export type State = typeof(Agile.new())

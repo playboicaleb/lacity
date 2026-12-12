@@ -8,11 +8,24 @@ local states: { [Humanoid]: Agile.State } = {}
 
 local function attach(character: Model)
 	local h = character:WaitForChild("Humanoid", 10)
-	if not h or not h:IsA("Humanoid") or not character.Parent then
+	if not h or not h:IsA("Humanoid") then
 		return
+	end
+	-- CharacterAdded puede llegar antes de que el personaje esté en workspace. Antes aquí se
+	-- salía sin crear el estado y el sprint no funcionaba nunca (andar = correr).
+	while not character.Parent do
+		character.AncestryChanged:Wait()
 	end
 	local state = Agile.new()
 	states[h] = state
+	-- Borrar el estado solo cuando el personaje desaparece de verdad. Antes se borraba en el
+	-- primer Heartbeat si el personaje aún no estaba en workspace (CharacterAdded puede llegar
+	-- antes), y entonces el sprint no funcionaba nunca: andar y correr iban igual.
+	h.AncestryChanged:Connect(function()
+		if not h:IsDescendantOf(game) then
+			states[h] = nil
+		end
+	end)
 	h:SetAttribute("Energy", 100)
 	h:SetAttribute("Tired", false)
 	h:SetAttribute("SprintRequested", false)
@@ -25,6 +38,15 @@ local function watch(player: Player)
 	player.CharacterAdded:Connect(attach)
 	if player.Character then
 		task.spawn(attach, player.Character)
+	end
+end
+
+-- Para pruebas en servidor (tools/cloud): seguir un personaje sin jugador y pedir sprint.
+SprintService.attach = attach
+function SprintService.request(h: Humanoid, enabled: boolean)
+	local state = states[h]
+	if state then
+		state.fast = enabled
 	end
 end
 
@@ -52,16 +74,26 @@ function SprintService.start()
 	end)
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
 		for h, state in states do
-			if not h:IsDescendantOf(workspace) or h.Health <= 0 then
+			if not h:IsDescendantOf(game) or h.Health <= 0 then
 				states[h] = nil
 				continue
 			end
 			local root = h.RootPart
-			if not root then
+			if not root or not h:IsDescendantOf(workspace) then
 				continue
 			end
-			-- MoveDirection no se replica. Usar velocidad horizontal observada por el servidor.
-			local v = root.AssemblyLinearVelocity
+			-- MoveDirection no se replica. Velocidad horizontal observada por el servidor: la de la
+			-- física y, si llega a 0 (personaje simulado por el cliente), la del cambio de posición.
+			local pos = root.Position
+			local moved = if state.lastPos
+				then (pos - state.lastPos) / math.max(dt, 1 / 240)
+				else Vector3.zero
+			state.lastPos = pos
+			if moved.Magnitude > 80 then -- teletransporte o reaparición
+				moved = Vector3.zero
+			end
+			local physics = root.AssemblyLinearVelocity
+			local v = if Vector3.new(physics.X, 0, physics.Z).Magnitude > 0.5 then physics else moved
 			local seated = h.Sit or h.SeatPart ~= nil or h.PlatformStand
 			if seated then
 				state.fast = false
