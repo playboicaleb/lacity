@@ -20,6 +20,7 @@
 | `cars.yml` "Buscar coches" | push que toque `tools/cars/**` | busca en la tienda; resultados en la rama `claude/coches-datos` |
 | `sky.yml` "Recursos del cielo" | push que toque `tools/sky/**` | HDRI de Poly Haven → skybox subido; resultados en `claude/cielo-datos` |
 | `terrain.yml` "Texturas del terreno" | push que toque `tools/terrain/**` | baja/sube texturas CC0 o el modelo de variantes; resultados en `claude/terreno-datos` |
+| `import.yml` "Importar modelos" | push que toque `tools/import/**` | baja modelos glTF CC0 de Poly Haven (`models.txt`: slug y ratio), los simplifica con gltf-transform (sin Blender), los sube como Model y comprueba en un servidor que conservan el PBR. `solo_comprobar` = no sube, solo comprueba |
 
 Los artefactos de Actions no se pueden bajar desde los contenedores: por eso los resultados van a
 ramas `*-datos` (leer con `git fetch origin claude/coches-datos` o `gh api`).
