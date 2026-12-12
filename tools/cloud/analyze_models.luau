@@ -146,4 +146,17 @@ for _, hz in { 30, 60, 120 } do
 	assert(state.speed == 13)
 	print("Agil OK", hz)
 end
+local views = require(game.ReplicatedStorage.Shared.Config.Movement).Views
+for _, mobile in { false, true } do
+	for i, view in views do
+		local extra = if mobile and i < 4 then 2 else 0
+		local back = view.back + extra + (if i == 4 then 35 else 2)
+		local rise = view.height + extra - (if i == 4 then 2.35 else 4.8)
+		local distance = math.sqrt(back ^ 2 + rise ^ 2)
+		if i == 1 then
+			assert(math.abs(distance - (if mobile then 32.913 else 30.537)) < 0.002)
+		end
+		print("Vista", view.name, mobile, distance, view.fov + (if mobile then 5 else 0))
+	end
+end
 print("FIN")

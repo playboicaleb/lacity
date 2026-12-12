@@ -2,7 +2,15 @@
 local cfg = require(script.Parent.Config.Movement)
 local Agile = {}
 function Agile.new()
-	return { speed = 0, energy = 1, delay = 0, tired = false, previous = Vector3.zero, fast = false, locked = false }
+	return {
+		speed = 0, -- aceleración desde reposo
+		energy = 1,
+		delay = 0,
+		tired = false,
+		previous = Vector3.zero,
+		fast = false,
+		locked = false,
+	}
 end
 export type State = typeof(Agile.new())
 

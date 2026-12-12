@@ -14,9 +14,10 @@
 - Física del A-Chassis solo se prueba en el juego (en Analizar modelos no corren sus scripts).
 
 ## Encuadre de conducción
-DrivingView se activa con DriveSeat de un ArcadeCar. Encuadre provisional en tercera
-persona a 24 studs del foco y 8 por encima. FOV de 70° a 76° al llegar a 120 studs/s.
-El módulo de cámara de Roblox gestiona la órbita y las colisiones. Las cifras son de
-prueba, el laboratorio de #44 solo documentó la sección vial.
-Probar en cliente con los tres coches, girar y ajustar zoom, pasar bajo un puente,
-bajar, reaparecer y verificar que se recuperan la vista y el FOV previos.
+[Vista de #44](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) adaptada a DriveSeat. La cámara toma el centro
+del coche y mide la calzada con un rayo. V o R1 alterna Paseo, Cerca, Panorama y
+Conductor. M cambia entre Seguimiento, Libre y Fija. En pantalla táctil hay dos
+botones. Ctrl alterna la órbita exterior. El seguimiento conserva el zoom y espera
+0,85 s desde la última intervención. Se conserva la física de VehicleController.
+Probar altura en los tres modelos, giros, reversa, puentes, salida y reaparición
+en Mac e iPhone. Comprobar especialmente el encuadre interior de cada carrocería.
