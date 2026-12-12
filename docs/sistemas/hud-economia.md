@@ -10,8 +10,10 @@
 - Siguiente: robos (edificios con etiqueta "Special"), policía NPC, propiedades. Ver `docs/estado.md`.
 
 ## Ágil
-Mantener Mayús o alternar con L3, cruceta arriba o Correr. Ctrl alterna la órbita de hombro.
-L3 se lee directamente en InputBegan. La cruceta respeta la selección de menús.
+Mantener Mayús o alternar con L3, cruceta arriba, B o Correr. Ctrl alterna la órbita de hombro.
+Mando: el stick izquierdo a fondo (≥0,9 durante 0,3 s) corre solo y se para al soltar (<0,55).
+L3, cruceta arriba y B van por ContextActionService con prioridad alta (en InputBegan no le
+llegaban a Caleb, 2026-12-12). La cruceta respeta la selección de menús.
 Al pulsar en mando, «Sprint…» indica la petición. «Sprint activado» confirma
 que el servidor la recibió. Al agotarse se muestra «Recuperando energía».
 SprintService aplica en servidor el ritmo de 12/28 studs/s, aceleración 44 y
