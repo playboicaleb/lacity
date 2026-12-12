@@ -47,3 +47,5 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 - Busca con `grep -n`/`rg` y lee rangos de líneas; no vuelques archivos enteros ni logs largos
   (`| tail -50`, `jq` con filtros).
 - No repitas una revisión que ya hizo el otro agente (mira el PR y `docs/estado.md`).
+
+«Sigue #N» activa el relevo AB1 de `docs/agentes.md`. Un solo responsable. No dupliques investigaciones ya verificadas.
