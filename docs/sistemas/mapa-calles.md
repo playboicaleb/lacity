@@ -66,3 +66,6 @@ En la [variante C con paseo B](https://github.com/playboicaleb/lacity/tree/7349b
 sigue el pasillo hasta (0,299). La ruta a la puerta sur prevista mide 65 studs
 y la lateral 140. Son reservas de acceso mientras no haya edificios. El camino
 de la plaza a la calle NE pasa entre los dos solares de viviendas.
+
+Las calles se generan sin tapas de alcantarilla ni rejillas metálicas en los cruces.
+Se conservan las cunetas de hormigón y la distribución del mobiliario.

@@ -21,6 +21,11 @@ local MapService = require(SSS.MapService)
 local count, byLook, total = {}, {}, 0
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") then
+		assert(d.Name ~= "Manhole", "Queda una tapa de alcantarilla")
+		assert(
+			d.Name ~= "Detail" or d.Material ~= Enum.Material.DiamondPlate,
+			"Queda una rejilla metálica en un cruce"
+		)
 		total += 1
 		if d.Name == "Road" or d.Name == "Wear" then
 			count[d.Name] = (count[d.Name] or 0) + 1
@@ -29,6 +34,7 @@ for _, d in workspace:GetDescendants() do
 		end
 	end
 end
+print("Calles sin tapas ni rejillas")
 print("PIEZAS total", total, "Road", count.Road, "Wear", count.Wear)
 for k, n in byLook do
 	print("LOOK", n, k)
