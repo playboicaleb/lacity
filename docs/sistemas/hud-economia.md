@@ -10,7 +10,10 @@
 - Siguiente: robos (edificios con etiqueta "Special"), policía NPC, propiedades. Ver `docs/estado.md`.
 
 ## Ágil
-Mantener Mayús o alternar con L3 o Correr. Ctrl alterna la órbita de hombro.
+Mantener Mayús o alternar con L3, cruceta arriba o Correr. Ctrl alterna la órbita de hombro.
+L3 se lee directamente en InputBegan. La cruceta respeta la selección de menús.
+Al pulsar en mando, «Sprint…» indica la petición. «Sprint activado» confirma
+que el servidor la recibió. Al agotarse se muestra «Recuperando energía».
 SprintService aplica en servidor el ritmo de 12/28 studs/s, aceleración 44 y
 frenada 75. Agile usa velocidad horizontal observada, sin aceptar velocidades ni
 energía del cliente. La barra se consume en 18 segundos efectivos en suelo,
