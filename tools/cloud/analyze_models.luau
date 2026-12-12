@@ -5,24 +5,26 @@ local Config = require(RS.Shared.Config.Vegetation)
 local SSS = game.ServerScriptService.Server.Services
 require(SSS.LibraryService).load()
 require(SSS.MapService).build()
--- Medir la primera franja continua de arena desde el mar tras construir los vóxeles.
+-- Medir la mayor franja continua de arena desde el mar tras construir los vóxeles.
 local terrain = RaycastParams.new()
 terrain.FilterType = Enum.RaycastFilterType.Include
 terrain.FilterDescendantsInstances = { workspace.Terrain }
 terrain.IgnoreWater = false
 local sum, count, minWidth, maxWidth = 0, 0, math.huge, 0
 for along = 450, 6450, 100 do
-	local width = 0
+	local width, run = 0, 0
 	for u = -700, 500, 10 do
 		local x = -3800 + 0.63 * along + 0.7766 * u
 		local z = -2800 + 0.7766 * along - 0.63 * u
 		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -700, 0), terrain)
 		if hit and hit.Material == Enum.Material.Sand then
-			width += 10
-		elseif width > 0 then
-			break
+			run += 10
+			width = math.max(width, run)
+		else
+			run = 0
 		end
 	end
+	print("CORTE", along, width)
 	sum += width
 	count += 1
 	minWidth = math.min(minWidth, width)
@@ -33,7 +35,7 @@ local eye = Vector3.new(-2152.936, 87.5, -1811.718)
 for _, angle in { 0.7, 1, 1.3 } do
 	for _, distance in { 900, 1400 } do
 		local ray = Vector3.new(-math.cos(angle) * distance, -eye.Y, math.sin(angle) * distance)
-		local hit = workspace:Raycast(eye, ray + ray.Unit)
+		local hit = workspace:Raycast(eye, ray + ray.Unit * 5)
 		print("BALCON", angle, distance, hit and hit.Material, hit and hit.Instance:GetFullName())
 	end
 end

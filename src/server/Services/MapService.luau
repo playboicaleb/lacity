@@ -236,7 +236,7 @@ end
 -- perpendicular de arena. Atenuar frente al balcón y volver al perfil original
 -- antes de la bocana. Las transiciones suaves evitan escalones entre zonas.
 local ORIGINAL_WIDTH = 280
-local MAX_WIDTH = 620
+local MAX_WIDTH = 590
 local SHORE_FADE = 90
 
 local function blend(distance: number, start: number, finish: number): number
@@ -251,7 +251,7 @@ local function beachWidth(x: number, z: number): number
 	local balcony = blend(along, 850, 1350) * (1 - blend(along, 2140, 2900))
 	-- No prolongar bancos de arena aislados en el límite oeste de la malla.
 	local coast = urban * (1 - blend(offshore, 530, 700))
-	return ORIGINAL_WIDTH + coast * (MAX_WIDTH - ORIGINAL_WIDTH - 200 * balcony)
+	return ORIGINAL_WIDTH + coast * (MAX_WIDTH - ORIGINAL_WIDTH - 230 * balcony)
 end
 
 local function widenBeach(grid: Grid): { Vector3 }
@@ -320,10 +320,13 @@ local function widenBeach(grid: Grid): { Vector3 }
 		local x, z = grid.originX + i * cell, grid.originZ + k * cell
 		local m = d * cell
 		local width = beachWidth(x, z)
-		if d <= math.ceil((width + SHORE_FADE) / cell) and open(x, z) then
+		-- En los vóxeles de 4 studs, el fondo somero aún aflora como arena.
+		-- Acortar la transición solo donde se amplió la costa.
+		local fade = SHORE_FADE - 45 * blend(width, ORIGINAL_WIDTH, 360)
+		if d <= math.ceil((width + fade) / cell) and open(x, z) then
 			local h = if m <= width
 				then 3.5 - 3.0 * m / width
-				else 0.5 - 4.5 * math.min(1, (m - width) / SHORE_FADE)
+				else 0.5 - 4.5 * math.min(1, (m - width) / fade)
 			table.insert(raised, { j, h })
 			if m <= width - 20 then
 				table.insert(sand, Vector3.new(x, h, z))
