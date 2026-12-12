@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1340" height="1440" viewBox="-460 -156 670 720">
+<rect x="-460" y="-156" width="670" height="720" fill="#f4f1e7"/>
+<style>text{font:12px sans-serif;text-anchor:middle;fill:#16344a}.head{font:bold 21px sans-serif}.s{font:bold 10px sans-serif}</style>
+<text class="head" x="-125" y="-121">T1   /   Barrio mixto y balcón al mar</text>
+<text x="-125" y="-98">SO ← mar　 ·　 +u hacia el NE　 ·　 +v hacia el SE ↓</text>
+<path stroke="#c1d2db" stroke-width="57" fill="none" d="M-287 -80L-294 450M-294 415L206 412"/>
+<path stroke="#c1d2db" stroke-width="78" fill="none" d="M-373 -80L-383 99 M-251 459L-184 479L-51 491L63 524"/>
+<path stroke="#98b6c6" stroke-width="144" d="M-450 0H205"/>
+<path stroke="#fff" stroke-dasharray="9 6" d="M-450 0H205"/>
+<path stroke="#566e80" stroke-dasharray="3 3" fill="none" d="M-254 44H124M-254 -44H124"/>
+<text x="-117" y="-17">NO   /   Avenida 144</text>
+<rect x="124" y="72" width="46" height="304" fill="#e2d5bd" stroke="#997641" stroke-dasharray="5 3"/>
+<text transform="translate(151 225) rotate(90)">NE   /   Local nueva · 46</text>
+<text transform="translate(-287 249) rotate(-90)">SO   /   Calle del acantilado</text>
+<text transform="translate(-380 14) rotate(-90)">Costanera</text>
+<text x="-123" y="432">SE   /   Secundaria</text>
+<path fill="#a9d6b4" d="M-254 72H124V376H-254Z"/>
+<path fill="#eab991" d="M-158 72H-118V127H-158Z M-64 72H-20V96H-64Z M14 72H124V376H62V132H14Z M-191 315H-58V376H-191Z M-44 237H62V296H-44Z"/>
+<rect x="-50" y="310" width="100" height="66" fill="#879da9"/>
+<circle cx="-165" cy="165" r="39" fill="#ffedba"/>
+<path fill="#fff5da" stroke="#986d39" d="M-333 85H-319V107H-333Z"/>
+<path fill="none" stroke="#b34321" stroke-width="5" d="M-251 459L-246 415L0 413V336"/>
+<path stroke="white" stroke-width="2" stroke-dasharray="4 3" d="M-251 459L-246 415"/>
+<path fill="none" stroke="#006661" stroke-width="4" d="M0 336L-54 305V260H-44H-54L-165 165L-250 96H-323M-165 165L0 72"/>
+<path stroke="#fff" stroke-width="9" d="M-22 67H22"/>
+
+<circle cx="0" cy="72" r="5" fill="#17334a" stroke="white"/><text x="0" y="52">T1 · taxi</text>
+<circle cx="-323" cy="96" r="5" fill="#17334a" stroke="white"/><text x="-327" y="125">Balcón</text>
+<circle cx="-165" cy="165" r="5" fill="#17334a" stroke="white"/><text x="-165" y="185">Plaza</text>
+<circle cx="-44" cy="260" r="5" fill="#17334a" stroke="white"/><text x="-11" y="265">Casa</text>
+<circle cx="0" cy="336" r="5" fill="#17334a" stroke="white"/><text x="0" y="358">Garaje</text>
+<circle cx="-251" cy="459" r="5" fill="#17334a" stroke="white"/><text x="-298" y="481">Autopista</text>
+<text x="-215" y="254">Parque</text><text x="-124" y="348">Tienda 24 h</text>
+<text x="94" y="196" transform="rotate(90 94 196)">Comercio y pisos</text>
+<text x="-418" y="171" transform="rotate(-90 -418 171)">Hacia el agua</text>
+<path stroke="#17334a" stroke-width="3" d="M-431 517v6h100v-6"/>
+<text x="-381" y="510">100 studs</text>
+<path stroke="#b34321" stroke-width="4" d="M-260 541h32"/><text x="-194" y="545">Coche</text>
+<path stroke="#006661" stroke-width="4" d="M-145 541h32"/><text x="-84" y="545">A pie</text>
+<text x="79" y="545">Punteado NO · sección actual</text></svg>

@@ -38,7 +38,7 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 5. Lluvia: falta una partícula de gotas de la tienda (Caleb tiene que descargarla).
 6. Plan de mejora de calles (en pausa por decisión de Caleb).
 7. Caleb: añadir colaboradores en Roblox y GitHub.
-8. Manzana piloto (#43): tres alternativas y recomendación de Claude en `docs/manzana-piloto/` (solo propuesta).
+8. Manzana piloto (#43) · Caleb eligió C con borde de B. [Plano y mediciones](manzana-piloto/README.md#9-c-con-parque-y-balcón-de-b--12-de-diciembre-de-2026). Pendiente en Studio comprobar enlace, desembarco, garaje y vista al agua.
 
 ## Errores conocidos
 - Salen plantas encima del asfalto de algunas avenidas (el rayo del Sampler probablemente
