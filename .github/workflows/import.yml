@@ -1,0 +1,36 @@
+name: Importar modelos
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/import/**", ".github/workflows/import.yml"]
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Bajar, simplificar y subir
+        working-directory: tools/import
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash import.sh
+      - name: Comprobar en un servidor de Roblox
+        working-directory: tools/import
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          sleep 20
+          PAIRS=$(awk '{printf "{\"%s\",%s},", $1, $2}' out/ids.txt)
+          SCRIPT=$(sed "s/__PAIRS__/$PAIRS/" check.luau)
+          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"120s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 40); do
+            sleep 5
+            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
+            ST=$(echo "$S" | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
+          done
+          echo "$S" | jq -c '{state, error}'
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
