@@ -55,7 +55,8 @@ Leer logs: `gh api repos/playboicaleb/lacity/actions/runs?branch=<rama>` y luego
 
 El workflow `eyes.yml` se activa al cambiar `tools/eyes/**` o el workflow en una
 rama codex o claude. Usa la versión **guardada** de esa rama y no publica el juego.
-Configurar `tools/eyes/zone.json` antes de subir. Si el workflow ya existe en la
+Configurar `tools/eyes/zone.json` (solo números) antes de subir. Vistas fijas opcionales en
+`tools/eyes/shots.json` (`[{name, from, to}]`, coordenadas del mundo). Si el workflow ya existe en la
 rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
 1500 studs (múltiplo de 4 entre 64 y 2000) e intervalo de cámara de 240 studs.
 

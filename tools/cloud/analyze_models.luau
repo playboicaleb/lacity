@@ -1,79 +1,48 @@
--- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
+-- Prueba: manzana piloto v2 (calle local nueva, edificios, plaza, parque, balcón, aparcamiento)
 local _inv = { __IDS__ }
-local MS = game:GetService("MaterialService")
 local SSS = game.ServerScriptService.Server.Services
-for _, d in MS:GetDescendants() do
-	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt then
-		print("VARIANTE", d.Name, d.StudsPerTile, d.MaterialPattern)
-	end
-end
-require(SSS.LibraryService).load()
-for _, d in MS:GetDescendants() do
-	if d:IsA("MaterialVariant") and d.BaseMaterial == Enum.Material.Asphalt and not d.Name:find("LaCity") then
-		print("PACK", d.Name, d.StudsPerTile, d.MaterialPattern)
-	end
-end
 local t0 = os.clock()
 require(SSS.MapService).build()
 print(("BUILD %.1f s"):format(os.clock() - t0))
 task.wait()
-local MapService = require(SSS.MapService)
-local count, byLook, total = {}, {}, 0
+local P = require(SSS.PilotBlock)
+local function down(u, v)
+	local x, z = P.toWorld(u, v)
+	local r = workspace:Raycast(Vector3.new(x, 500, z), Vector3.new(0, -1000, 0))
+	return r and r.Instance.Name or "nada", r and r.Position.Y or 0
+end
+-- calle nueva: eje u = 147 de la avenida (v 0) a la secundaria (v 413)
+for v = -10, 420, 30 do
+	local n, y = down(147, v)
+	print("CALLE_NE", v, n, ("%.1f"):format(y))
+end
+for _, q in { { 0, 0, "avenida T1" }, { -291, 200, "acantilado" }, { 0, 413, "secundaria" }, { -342, 96, "balcon" }, { -165, 165, "plaza" }, { 0, 344, "parking" }, { -238, 200, "parque" }, { -80, 116, "pasaje" } } do
+	local n, y = down(q[1], q[2])
+	print("PUNTO", q[3], n, ("%.1f"):format(y))
+end
+local city = workspace:FindFirstChild("City")
+local pb = city and city:FindFirstChild("PilotBlock")
+if pb then
+	local parts, models = 0, {}
+	for _, d in pb:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	for _, m in pb:GetChildren() do
+		if m:IsA("Model") and m:GetAttribute("PilotLot") then
+			local cf, size = m:GetBoundingBox()
+			local u, v = P.toLocal(cf.X, cf.Z)
+			print("EDIFICIO", m:GetAttribute("PilotLot"), m.Name, m:GetAttribute("Use"), ("u=%.0f v=%.0f %.0fx%.0fx%.0f"):format(u, v, size.X, size.Z, size.Y))
+		end
+	end
+	print("PILOTO piezas", parts)
+end
+local total = 0
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") then
 		total += 1
-		if d.Name == "Road" or d.Name == "Wear" then
-			count[d.Name] = (count[d.Name] or 0) + 1
-			local k = d.Name .. " " .. d.MaterialVariant .. " " .. tostring(d.Color)
-			byLook[k] = (byLook[k] or 0) + 1
-		end
 	end
 end
-print("PIEZAS total", total, "Road", count.Road, "Wear", count.Wear)
-for k, n in byLook do
-	print("LOOK", n, k)
-end
--- alturas medias por tipo de OSM (para calibrar COAST_Y)
-local st = MapService.asphaltStats
-if st then
-	local Streets = nil
-	local hist = {}
-	for r, n in st.yN do
-		local y = st.ySum[r] / n
-		local b = math.floor(y / 10) * 10
-		hist[b] = (hist[b] or 0) + 1
-	end
-	local keys = {}
-	for b in hist do
-		table.insert(keys, b)
-	end
-	table.sort(keys)
-	for _, b in keys do
-		print("ALTURA", b, hist[b])
-	end
-	local s = {}
-	for _, v in st.styles do
-		s[v] = (s[v] or 0) + 1
-	end
-	for k, v in s do
-		print("ESTILO", k, v)
-	end
-	_ = Streets
-end
--- un coche sigue apoyado: rayo sobre la calzada en 200 puntos (CanQuery de Road intacto)
-local hits, n = 0, 0
-local mesh = MapService.lastMesh
-if mesh then
-	for i = 1, #mesh.segs, math.max(1, #mesh.segs // 200) do
-		local sg = mesh.segs[i]
-		local x, z = (sg.a[1] + sg.b[1]) / 2, (sg.a[3] + sg.b[3]) / 2
-		local y = (sg.a[2] + sg.b[2]) / 2
-		local r = workspace:Raycast(Vector3.new(x, y + 10, z), Vector3.new(0, -20, 0))
-		n += 1
-		if r and r.Instance.Name == "Road" then
-			hits += 1
-		end
-	end
-end
-print("RAYOS sobre Road", hits, "de", n)
+print("PIEZAS total", total)
 print("FIN")

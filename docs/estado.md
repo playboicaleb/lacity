@@ -29,6 +29,12 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Edificios normales (`BUILDINGS = false`) y especiales (`BUILD_SPECIALS = false`) en `MapService`.
 - Hierba (`GRASS = false` en `Config/Vegetation`).
 
+## Manzana piloto (rama `claude/manzana-construida`)
+- `PilotBlock.luau`: calle local nueva (NE), 8 edificios del City building kit (etiqueta `Property`,
+  atributo `Use` = shop/apartment), plaza, pasaje desde T1, parque con palmeras, balcón al mar,
+  aparcamiento (asfalto "parking") y parada de taxi en T1 (etiqueta `TaxiStop`). La avenida aún no
+  pasa a 144: la franja v 44-72 queda reservada. Vistas fijas en `tools/eyes/shots.json`.
+
 ## Pendiente (en orden aproximado de Caleb)
 1. Jugabilidad: Caleb no quiere más cambios de mapa hasta tenerla (robos, policía NPC, propiedades).
    Concepto: RP + policías/ladrones con policía NPC + coches valiosos con suerte e identidad única

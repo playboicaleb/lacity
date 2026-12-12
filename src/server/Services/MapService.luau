@@ -16,6 +16,7 @@ local AsphaltConfig = require(game:GetService("ReplicatedStorage").Shared.Config
 local RoadGraph = require(script.Parent.RoadGraph)
 local RoadMesh = require(script.Parent.RoadMesh)
 local LibraryService = require(script.Parent.LibraryService)
+local PilotBlock = require(script.Parent.PilotBlock)
 
 local VOXEL = 4 -- resolución del Terrain de Roblox
 local CHUNK = 64 -- columnas de voxels por bloque de escritura
@@ -851,7 +852,12 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 			end
 		end
 		-- tras comprimir el mapa, algunos solares pisan la calzada: esos no se construyen
-		if taken or roadClearance(streets, cx, cz) < math.min(sx, sz) / 2 then
+		-- (ni las huellas de OSM dentro de la manzana piloto, que tiene su propia distribución)
+		if
+			taken
+			or roadClearance(streets, cx, cz) < math.min(sx, sz) / 2
+			or PilotBlock.inside(cx, cz, 10)
+		then
 			continue
 		end
 		local angle = math.rad(-rot)
@@ -1521,6 +1527,7 @@ function MapService.build()
 		local graded: RoadGraph.Graded? = nil
 		local mesh: RoadMesh.Mesh? = nil
 		if streets then
+			PilotBlock.addStreets(streets) -- calle local nueva de la manzana piloto
 			-- calles que se cruzan sin punto común: se les da uno, para que compartan altura
 			local removed, snapped = RoadGraph.clean(streets)
 			print(
@@ -1606,6 +1613,17 @@ function MapService.build()
 			local sites = findSites(grid, streets)
 			stage("sitios")
 			buildBuildings(city, grid, streets, sites)
+			PilotBlock.build(city, {
+				heightAt = function(x: number, z: number): number
+					return heightAt(grid, x, z)
+				end,
+				makePart = makePart,
+				cellFor = function(x: number, z: number): Instance
+					return cellFor(city, x, z)
+				end,
+				LibraryService = LibraryService,
+				paint = paint,
+			})
 			stage("edificios")
 			progress(0.93)
 			if BUILD_SPECIALS then
