@@ -1,4 +1,5 @@
 --!strict
+local Stride = require(script.Parent.Stride)
 local Actions = game:GetService("ContextActionService")
 local Input = game:GetService("UserInputService")
 local player = game:GetService("Players").LocalPlayer
@@ -9,17 +10,35 @@ local ACTION = "LaCitySprint"
 function SprintController.start()
 	local remote = Net.get("Sprint")
 	local requested = false
+	local cleanup: (() -> ())? = nil
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Energy"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromOffset(138, 5)
+	bar.Position = UDim2.new(0.5, -69, 1, -64)
+	bar.BackgroundColor3 = Color3.fromRGB(18, 35, 53)
+	bar.BorderSizePixel = 0
+	bar.Visible = false
+	bar.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
 	local current: Humanoid? = nil
 	local listeners: { RBXScriptConnection } = {}
+	local function send()
+		if player.Character and current then
+			remote:FireServer(player.Character, requested, current:GetAttribute("OrbitLocked") == true)
+		end
+	end
 	local function set(enabled: boolean)
 		if requested == enabled then
 			return
 		end
 		requested = enabled
 		Actions:SetTitle(ACTION, if enabled then "Andar" else "Correr")
-		if player.Character then
-			remote:FireServer(player.Character, enabled)
-		end
+		send()
 	end
 	local function reset()
 		set(false)
@@ -46,6 +65,11 @@ function SprintController.start()
 			listener:Disconnect()
 		end
 		table.clear(listeners)
+		if cleanup then
+			cleanup()
+			cleanup = nil
+		end
+		bar.Visible = false
 		current = nil
 	end
 	local function watch(character: Model)
@@ -55,6 +79,20 @@ function SprintController.start()
 		end
 		detach()
 		current = h
+		cleanup = Stride.bind(h, character)
+		local function energy()
+			local amount = h:GetAttribute("Energy") or 100
+			bar.Visible = amount < 100
+			fill.Size = UDim2.fromScale(amount / 100, 1)
+			fill.BackgroundColor3 = if h:GetAttribute("Tired")
+				then Color3.fromRGB(255, 160, 79)
+				else Color3.fromRGB(62, 217, 182)
+		end
+		energy()
+		table.insert(listeners, h:GetAttributeChangedSignal("OrbitLocked"):Connect(send))
+		for _, key in { "Energy", "Tired" } do
+			table.insert(listeners, h:GetAttributeChangedSignal(key):Connect(energy))
+		end
 		local function refresh()
 			reset()
 			Actions:UnbindAction(ACTION)
@@ -76,6 +114,7 @@ function SprintController.start()
 		table.insert(listeners, h.Died:Connect(detach))
 		refresh()
 	end
+	game:GetService("GuiService").MenuOpened:Connect(reset)
 	Input.WindowFocusReleased:Connect(reset)
 	Input.TextBoxFocused:Connect(reset)
 	player.CharacterRemoving:Connect(detach)

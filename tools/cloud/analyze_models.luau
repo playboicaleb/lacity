@@ -119,4 +119,31 @@ for _, s in MapService.lastMesh.segs do
 end
 print("T1 longitud, bocas y muestras correctas", length, arms, samples)
 assert(length > 0 and arms == 2 and samples > 0)
+local Agile = require(game.ReplicatedStorage.Shared.Agile)
+local forward = Vector3.new(0, 0, -1)
+for _, hz in { 30, 60, 120 } do
+	local state = Agile.new()
+	state.fast = true
+	local function advance(seconds, velocity, ground, seated)
+		for _ = 1, math.round(seconds * hz) do
+			Agile.step(state, 1 / hz, velocity, forward, ground, seated)
+		end
+	end
+	advance(1, forward * 28, false, false)
+	assert(state.speed == 28 and state.energy == 1)
+	advance(18, forward * 28, true, false)
+	assert(state.tired and state.energy == 0)
+	advance(0.5, forward * 28, true, false)
+	assert(state.speed == 14 and state.energy == 0)
+	advance(3, Vector3.zero, true, false)
+	assert(not state.tired and state.energy >= 0.35)
+	advance(9, Vector3.zero, false, true)
+	assert(state.energy > 0.999)
+	state.locked = true
+	advance(1, -forward * 28, true, false)
+	assert(state.speed == 8)
+	advance(1, Vector3.xAxis * 28, true, false)
+	assert(state.speed == 13)
+	print("Agil OK", hz)
+end
 print("FIN")

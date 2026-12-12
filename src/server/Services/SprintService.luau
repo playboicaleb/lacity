@@ -1,74 +1,93 @@
 --!strict
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Agile = require(Shared.Agile)
 local Net = require(Shared.Net)
-local Movement = require(Shared.Config.Movement)
 local SprintService = {}
-type Run = { humanoid: Humanoid, walk: number, connections: { RBXScriptConnection } }
-local running: { [Player]: Run } = {}
-local lastStart: { [Player]: number } = {}
+local states: { [Humanoid]: Agile.State } = {}
 
-local function stop(player: Player)
-	local run = running[player]
-	if not run then
+local function attach(character: Model)
+	local h = character:WaitForChild("Humanoid", 10)
+	if not h or not h:IsA("Humanoid") or not character.Parent then
 		return
 	end
-	running[player] = nil
-	for _, connection in run.connections do
-		connection:Disconnect()
-	end
-	local h = run.humanoid
-	if h.Parent and h.WalkSpeed == Movement.SprintSpeed then
-		h.WalkSpeed = run.walk
-	end
+	local state = Agile.new()
+	states[h] = state
+	h:SetAttribute("Energy", 100)
+	h:SetAttribute("Tired", false)
+	h.Seated:Connect(function()
+		state.fast = false
+		state.locked = false
+	end)
 end
-
-local function request(player: Player, character: any, enabled: any)
-	if typeof(enabled) ~= "boolean" or not character or character ~= player.Character then
-		return
+local function watch(player: Player)
+	player.CharacterAdded:Connect(attach)
+	if player.Character then
+		task.spawn(attach, player.Character)
 	end
-	if not enabled then
-		stop(player)
-		return
-	end
-	local now = os.clock()
-	if running[player] or now - (lastStart[player] or -1) < 0.1 then
-		return
-	end
-	lastStart[player] = now
-	local h = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
-	if
-		not h
-		or h.Health <= 0
-		or h.Sit
-		or h.SeatPart
-		or h.PlatformStand
-		or h.WalkSpeed <= 0
-		or h.WalkSpeed >= Movement.SprintSpeed
-	then
-		return
-	end
-	local function cancel()
-		stop(player)
-	end
-	running[player] = {
-		humanoid = h,
-		walk = h.WalkSpeed,
-		connections = {
-			h.Died:Connect(cancel),
-			h:GetPropertyChangedSignal("Sit"):Connect(cancel),
-			h:GetPropertyChangedSignal("PlatformStand"):Connect(cancel),
-			player.CharacterRemoving:Connect(cancel),
-		},
-	}
-	h.WalkSpeed = Movement.SprintSpeed
 end
 
 function SprintService.start()
-	Net.get("Sprint").OnServerEvent:Connect(request)
-	Players.PlayerRemoving:Connect(function(player)
-		stop(player)
-		lastStart[player] = nil
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Net.get("Sprint").OnServerEvent:Connect(function(player, character, enabled, locked)
+		if
+			not character
+			or character ~= player.Character
+			or typeof(enabled) ~= "boolean"
+			or typeof(locked) ~= "boolean"
+		then
+			return
+		end
+		local h = character:FindFirstChildOfClass("Humanoid")
+		local state = h and states[h]
+		if not state or not h or h.Health <= 0 or h.Sit or h.PlatformStand then
+			return
+		end
+		state.fast = enabled
+		state.locked = locked
+	end)
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		for h, state in states do
+			if not h:IsDescendantOf(workspace) or h.Health <= 0 then
+				states[h] = nil
+				continue
+			end
+			local root = h.RootPart
+			if not root then
+				continue
+			end
+			-- MoveDirection no se replica. Usar velocidad horizontal observada por el servidor.
+			local v = root.AssemblyLinearVelocity
+			local seated = h.Sit or h.SeatPart ~= nil or h.PlatformStand
+			if seated then
+				state.fast = false
+				state.locked = false
+			end
+			local speed = Agile.step(
+				state,
+				dt,
+				Vector3.new(v.X, 0, v.Z),
+				root.CFrame.LookVector,
+				h.FloorMaterial ~= Enum.Material.Air,
+				seated
+			)
+			if h.WalkSpeed > 0 and not seated then
+				local rounded = math.round(speed * 10) / 10
+				if h.WalkSpeed ~= rounded then
+					h.WalkSpeed = rounded
+				end
+			end
+			local pct = math.floor(state.energy * 100 + 0.5)
+			if pct ~= h:GetAttribute("Energy") then
+				h:SetAttribute("Energy", pct)
+			end
+			if state.tired ~= h:GetAttribute("Tired") then
+				h:SetAttribute("Tired", state.tired)
+			end
+		end
 	end)
 end
 return SprintService

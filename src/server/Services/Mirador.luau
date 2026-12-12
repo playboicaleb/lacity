@@ -142,10 +142,13 @@ function Mirador.build(city, variant, asphalt)
 	path(-250, 96, -254, 96, 14, stone)
 	path(-229, 113, -229, 365, 12, stone)
 	path(-165, 165, -54, 260, 12, stone)
-	path(-54, 295, -54, 305, 12, stone)
-	path(-54, 305, 0, 336, 10, stone)
-	path(-229, 295, -56, 295, 9, stone)
-	path(-54, 295, -54, 260, 9, stone)
+	-- C + paseo B. El tramo compartido sigue el pasillo, sin ocupar plazas.
+	path(0, 299, 0, 305, 8, clay)
+	path(0, 299, -54, 299, 8, stone)
+	path(-54, 299, -54, 260, 9, stone)
+	path(-54, 260, -44, 260, 8, stone)
+	path(-20, 299, -20, 291, 8, clay)
+	path(-229, 295, -54, 299, 9, stone)
 	path(-229, 180, -165, 165, 10, stone)
 	for _, v in { 133, 193, 253, 313, 353 } do
 		prop("palm", -244, v, 37)
@@ -212,6 +215,10 @@ function Mirador.build(city, variant, asphalt)
 			part("Parking", cf * CFrame.new(0, -0.55, 0), width, 1.8, (a - b).Magnitude + 0.15, asphalt)
 		slab.Material = Enum.Material.Asphalt
 		slab.MaterialVariant = variant
+		if i < 3 then
+			part("Paso peatonal", cf * CFrame.new(0, 0.38, 0), 3, 0.04, (a - b).Magnitude, clay).CanCollide =
+				false
+		end
 		if i < 4 then
 			for _, s in { -1, 1 } do
 				part("Marca", cf * CFrame.new(s * 26, 0.39, 6.6), 22, 0.08, 0.4, stone)
