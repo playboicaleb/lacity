@@ -13,7 +13,7 @@
   antes de `buildTerrain`. `smoothGround`: un solo suelo suavizado para la ciudad.
 - `RoadMesh`: cintas de cruce a cruce con inglete + abanico por cruce (arco si >180°). Rectángulos o
   pares de WedgePart (cara alta en +Z).
-- Aceras, bordillo bajo, piezas "Verge" de césped, parcelas "Plot". Playa: `widenBeach` (+280 studs).
+- Aceras, bordillo bajo, piezas "Verge" de césped, parcelas "Plot". Playa de ancho variable ([perfil y pruebas](terreno-vegetacion.md#playa-urbana)).
 - Asfalto con MaterialPattern Organic para que no parezca mosaico.
 
 ## Medir (Analizar modelos)

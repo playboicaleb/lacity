@@ -231,14 +231,32 @@ local function carveWater(grid: Grid, polygons: { { number } })
 	end
 end
 
--- Playa ancha: la arena real de Santa Mónica y Venice mide 150-250 m, pero el relieve de satélite
--- la deja casi sin arena. Se gana terreno al mar (no a la ciudad): las celdas de mar abierto
--- cercanas a la costa suben en una pendiente suave de arena. Solo mar abierto: el puerto de la
--- marina queda igual (desde dentro, mirando al oeste, enseguida hay tierra).
-local BEACH_WIDTH = 280
+-- Westside: distancia longitudinal desde el extremo NO hacia la marina.
+-- Los anchos son distancias de la inundación en cuatro direcciones, no el ancho
+-- perpendicular de arena. Atenuar frente al balcón y volver al perfil original
+-- antes de la bocana. Las transiciones suaves evitan escalones entre zonas.
+local ORIGINAL_WIDTH = 280
+local MAX_WIDTH = 620
+local SHORE_FADE = 90
+
+local function blend(distance: number, start: number, finish: number): number
+	local t = math.clamp((distance - start) / (finish - start), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local function beachWidth(x: number, z: number): number
+	local along = (x + 3800) * 0.63 + (z + 2800) * 0.7766
+	local offshore = (z + 2800) * 0.63 - (x + 3800) * 0.7766
+	local urban = blend(along, 0, 850) * (1 - blend(along, 5550, 6450))
+	local balcony = blend(along, 850, 1350) * (1 - blend(along, 2140, 2900))
+	-- No prolongar bancos de arena aislados en el límite oeste de la malla.
+	local coast = urban * (1 - blend(offshore, 530, 700))
+	return ORIGINAL_WIDTH + coast * (MAX_WIDTH - ORIGINAL_WIDTH - 200 * balcony)
+end
+
 local function widenBeach(grid: Grid): { Vector3 }
 	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
-	local maxD = math.ceil((BEACH_WIDTH + 90) / cell)
+	local maxD = math.ceil((MAX_WIDTH + SHORE_FADE) / cell)
 	local dist: { [number]: number } = {}
 	local queue, head = {}, 1
 	for k = 0, nz - 1 do
@@ -301,12 +319,13 @@ local function widenBeach(grid: Grid): { Vector3 }
 		local i, k = (j - 1) % nx, (j - 1) // nx
 		local x, z = grid.originX + i * cell, grid.originZ + k * cell
 		local m = d * cell
-		if open(x, z) then
-			local h = if m <= BEACH_WIDTH
-				then 3.5 - 3.0 * m / BEACH_WIDTH
-				else 0.5 - 4.5 * math.min(1, (m - BEACH_WIDTH) / 90)
+		local width = beachWidth(x, z)
+		if d <= math.ceil((width + SHORE_FADE) / cell) and open(x, z) then
+			local h = if m <= width
+				then 3.5 - 3.0 * m / width
+				else 0.5 - 4.5 * math.min(1, (m - width) / SHORE_FADE)
 			table.insert(raised, { j, h })
-			if m <= BEACH_WIDTH - 20 then
+			if m <= width - 20 then
 				table.insert(sand, Vector3.new(x, h, z))
 			end
 		end
@@ -779,11 +798,13 @@ local function buildBeach(city: Model, grid: Grid?, streets: Streets, sand: { Ve
 	-- sombrillas y torres de socorrista repartidas por la arena ancha (widenBeach)
 	local rng = Random.new(5)
 	local umbrellas, towers = 0, 0
+	-- Mantener el presupuesto de intentos de la playa original al crecer la arena.
+	local chance = math.min(0.12, 390 / math.max(1, #sand))
 	for k, p in sand do
 		if k % 200 == 0 then
 			maybeYield()
 		end
-		if umbrellas > 220 or rng:NextNumber() > 0.12 or roadClearance(streets, p.X, p.Z) < 30 then
+		if umbrellas >= 220 or rng:NextNumber() > chance or roadClearance(streets, p.X, p.Z) < 30 then
 			continue
 		end
 		local y = heightAt(grid, p.X, p.Z)
