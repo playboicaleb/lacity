@@ -93,6 +93,17 @@ local function changeView(action: string, state: Enum.UserInputState)
 	return Enum.ContextActionResult.Sink
 end
 
+-- Mirar atrás mientras se conduce (como en GTA: mantener C / R3; en móvil el botón «Atrás»).
+local lookBack = false
+local function backAction(_: string, state: Enum.UserInputState, _input: InputObject)
+	local held = state == Enum.UserInputState.Begin
+	if lookBack ~= held then
+		lookBack = held
+		reset = true
+	end
+	return Enum.ContextActionResult.Sink
+end
+
 local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	release(false)
 	seat = driver
@@ -100,6 +111,8 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	if not driver then
 		actions:UnbindAction("LaCityView")
 		actions:UnbindAction("LaCityMode")
+		actions:UnbindAction("LaCityBack")
+		lookBack = false
 		c.CameraSubject = h
 		target.Parent = nil
 		zoom(13, 13)
@@ -122,6 +135,9 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre", "Fija" })[style])
 	actions:SetPosition("LaCityView", UDim2.new(1, -94, 0, 18))
 	actions:SetPosition("LaCityMode", UDim2.new(1, -168, 0, 18))
+	actions:BindAction("LaCityBack", backAction, true, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
+	actions:SetTitle("LaCityBack", "Atrás")
+	actions:SetPosition("LaCityBack", UDim2.new(1, -242, 0, 18))
 end
 
 local function place(c: Camera, p: Vector3, rot: CFrame, distance: number)
@@ -180,6 +196,21 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	local p = target.Position
 	local view = views[pov]
 	local extra = if mobile and pov ~= 4 then 2 else 0
+	if lookBack then
+		c.CameraType = Enum.CameraType.Scriptable
+		c.FieldOfView = view.fov + (if mobile then 5 else 0)
+		if pov == 4 then
+			local eye = carBase + Vector3.yAxis * view.height - front * view.back
+			c.CFrame = CFrame.lookAt(eye, eye - front * 35 - Vector3.yAxis * 2)
+			c.Focus = c.CFrame
+		else
+			-- la misma vista de persecución, pero delante del coche mirando hacia atrás
+			local focus = carBase - front * 2 + Vector3.yAxis * 4.8
+			local eye = carBase + Vector3.yAxis * (view.height + extra) + front * (view.back + extra)
+			place(c, focus, CFrame.lookAt(eye, focus).Rotation, (eye - focus).Magnitude)
+		end
+		return
+	end
 	local eye = carBase + Vector3.yAxis * (view.height + extra) - front * (view.back + extra)
 	local desired = CFrame.lookAt(eye, p)
 	local distance = (eye - p).Magnitude
