@@ -12,6 +12,7 @@ local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 
 local Architecture = require(script.Parent.Architecture)
+local AsphaltConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Asphalt)
 local RoadGraph = require(script.Parent.RoadGraph)
 local RoadMesh = require(script.Parent.RoadMesh)
 local LibraryService = require(script.Parent.LibraryService)
@@ -24,7 +25,6 @@ local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 local ROAD_TOP = 0.6 -- la superficie del asfalto queda a rasante + ROAD_TOP
 local CURB = 0.8 -- altura del bordillo sobre el asfalto
 local SIDEWALK = 8
-local ASPHALT = Color3.fromRGB(52, 52, 55)
 local ROAD_CLEARANCE = 16 -- altura despejada sobre cada calle
 local SEA_LEVEL = 0
 -- Los datos salen de Python a 1.5 studs por metro, pero un avatar de Roblox mide ~5 studs
@@ -41,6 +41,7 @@ local DROP_ROADS = { residential = true, tertiary = true }
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
+MapService.asphaltStats = nil :: any -- estilo y altura media por calle (para tools/cloud)
 
 type Grid = {
 	originX: number,
@@ -935,7 +936,42 @@ local function paint(parent: Instance, cf: CFrame, sx: number, sz: number, color
 end
 
 local GUTTER = Color3.fromRGB(150, 147, 140)
-local PATCH = Color3.fromRGB(40, 40, 43)
+
+-- Asfalto por tipo de calle (Config/Asphalt): MaterialVariant compartida + tono de la pieza.
+-- Si la variante no está cargada se deja vacía (manda el override "Asphalt 1" del pack) con el tono
+-- antiguo, para no ver el asfalto blanco.
+local function asphaltLook(style: AsphaltConfig.Style): (string, Color3)
+	if game:GetService("MaterialService"):FindFirstChild(style.variant) then
+		return style.variant, style.color
+	end
+	return "", Color3.fromRGB(52, 52, 55)
+end
+
+-- desgaste: lámina fina de asfalto con otro tono a la altura `top` sobre la calzada
+-- (cada tipo a su altura para que no parpadeen al solaparse)
+local function wear(
+	parent: Instance,
+	cf: CFrame,
+	sx: number,
+	sz: number,
+	style: AsphaltConfig.Style,
+	top: number
+)
+	local variant, color = asphaltLook(style)
+	makePart({
+		Name = "Wear",
+		Size = Vector3.new(sx, 0.04, sz),
+		CFrame = cf * CFrame.new(0, top - 0.02, 0),
+		Color = color,
+		Material = Enum.Material.Asphalt,
+		MaterialVariant = variant,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+end
 
 -- capa fina sobre el asfalto con material propio (cuneta, parches)
 local function detail(
@@ -968,7 +1004,57 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 	local function v3(p: { number }, up: number): Vector3
 		return Vector3.new(p[1], p[2] + up, p[3])
 	end
-	local roadProps = { Name = "Road", Color = ASPHALT, Material = Enum.Material.Asphalt }
+	-- estilo de asfalto por calle de OSM: tipo, tramos recién asfaltados y calles junto al mar
+	local ySum, yN = {}, {}
+	for _, s in mesh.segs do
+		ySum[s.road] = (ySum[s.road] or 0) + s.a[2] + s.b[2]
+		yN[s.road] = (yN[s.road] or 0) + 2
+	end
+	local styleOf: { [number]: string } = {}
+	local styleCount: { [string]: number } = {}
+	local function roadStyle(r: number?): string
+		if not r then
+			return "secondary"
+		end
+		local cached = styleOf[r]
+		if cached then
+			return cached
+		end
+		local road = streets.roads[r]
+		local st = AsphaltConfig.ByKind[road and road.k or ""] or "secondary"
+		local y = if yN[r] then ySum[r] / yN[r] else math.huge
+		if st ~= "motorway" and y < AsphaltConfig.COAST_Y then
+			st = "coastal"
+		elseif
+			(st == "avenue" or st == "secondary")
+			and Random.new(r * 7919):NextNumber() < AsphaltConfig.FRESH_SHARE
+		then
+			st = "fresh"
+		end
+		styleOf[r] = st
+		styleCount[st] = (styleCount[st] or 0) + 1
+		return st
+	end
+	local propsByStyle: { [string]: { [string]: any } } = {}
+	local function roadPropsFor(st: string): { [string]: any }
+		local props = propsByStyle[st]
+		if not props then
+			local variant, color = asphaltLook(AsphaltConfig.Styles[st])
+			props =
+				{ Name = "Road", Color = color, Material = Enum.Material.Asphalt, MaterialVariant = variant }
+			propsByStyle[st] = props
+		end
+		return props
+	end
+	-- un cruce toma el asfalto de la calle más importante que llega a él
+	local nodeStyle: { [number]: string } = {}
+	for _, arm in mesh.arms do
+		local st = roadStyle(arm.road)
+		local cur = nodeStyle[arm.node]
+		if not cur or AsphaltConfig.Rank[st] > AsphaltConfig.Rank[cur] then
+			nodeStyle[arm.node] = st
+		end
+	end
 	local walkProps =
 		{ Name = "Sidewalk", Color = Color3.fromRGB(196, 192, 184), Material = Enum.Material.Concrete }
 	local clearOps: { () -> () } = {}
@@ -982,7 +1068,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				c,
 				{ v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), v3(p[4], ROAD_TOP) },
 				SURFACE_T,
-				roadProps
+				roadPropsFor(roadStyle(q.road))
 			)
 		elseif q.road or q.kind == "corner" then
 			-- la acera no se pone si pisa la calzada de otra calle (las esquinas ya encajan en su cruce)
@@ -1012,7 +1098,8 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 	for k, t in mesh.tris do
 		local p = t.p
 		local c = cellFor(city, p[1][1], p[1][3])
-		triangle(c, v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), SURFACE_T, roadProps)
+		local st = if t.node and nodeStyle[t.node] then nodeStyle[t.node] else roadStyle(t.road)
+		triangle(c, v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), SURFACE_T, roadPropsFor(st))
 		if k % 40 == 0 then
 			maybeYield()
 		end
@@ -1094,12 +1181,38 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				paint(cell, cf * CFrame.new(side * (hw - 2), 0, 0), 0.6, len, WHITE)
 			end
 		end
-		-- parches y tapas de alcantarilla al azar
-		if rng:NextNumber() < len / 260 then
-			local pl = rng:NextNumber(8, math.max(8.1, math.min(30, len)))
-			local px = rng:NextNumber(-hw + 6, math.max(-hw + 6.1, hw - 6))
-			local pz = rng:NextNumber(-math.max(0, len - pl) / 2, math.max(0, len - pl) / 2 + 0.01)
-			detail(cell, cf * CFrame.new(px, 0, pz), rng:NextNumber(5, 12), pl, PATCH, Enum.Material.Asphalt)
+		-- desgaste del asfalto (Config/Asphalt): suciedad junto al bordillo, parches y grietas selladas
+		local st = roadStyle(s.road)
+		local W = AsphaltConfig.Wear
+		if len > 6 then
+			local dirtW = if s.walk then 2.5 else 1.6
+			local dirtX = if s.walk then hw - 3.65 else hw - 0.8
+			for _, side in { -1, 1 } do
+				wear(cell, cf * CFrame.new(side * dirtX, 0, 0), dirtW, len, W.dirt, 0.03)
+			end
+		end
+		if st ~= "fresh" then
+			if rng:NextNumber() < len * AsphaltConfig.PATCH_PER_STUD then
+				local pl = rng:NextNumber(8, math.max(8.1, math.min(30, len)))
+				local px = rng:NextNumber(-hw + 6, math.max(-hw + 6.1, hw - 6))
+				local pz = rng:NextNumber(-math.max(0, len - pl) / 2, math.max(0, len - pl) / 2 + 0.01)
+				local look = if rng:NextNumber() < 0.6 then W.patch else W.patchOld
+				wear(cell, cf * CFrame.new(px, 0, pz), rng:NextNumber(5, 12), pl, look, 0.05)
+			end
+			if rng:NextNumber() < len * AsphaltConfig.SEAL_PER_STUD then
+				local across = rng:NextNumber() < 0.35
+				local sl = if across
+					then rng:NextNumber(hw * 0.5, hw * 1.4)
+					else rng:NextNumber(10, math.max(10.1, math.min(34, len)))
+				local px = if across
+					then rng:NextNumber(-hw / 3, hw / 3)
+					else rng:NextNumber(-hw + 4, math.max(-hw + 4.1, hw - 4))
+				local pz = rng:NextNumber(-len / 2 + 2, math.max(-len / 2 + 2.1, len / 2 - 2))
+				local yaw = if across
+					then math.pi / 2 + rng:NextNumber(-0.3, 0.3)
+					else rng:NextNumber(-0.25, 0.25)
+				wear(cell, cf * CFrame.new(px, 0, pz) * CFrame.Angles(0, yaw, 0), 0.35, sl, W.seal, 0.07)
+			end
 		end
 		if rng:NextNumber() < len / 180 then
 			makePart({
@@ -1234,6 +1347,21 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		local rightIn = Vector3.new(u.Z, 0, -u.X)
 		local sl = p + u * 13 + rightIn * hw / 2
 		paint(cell, CFrame.lookAt(sl, sl + u), hw - 1, 1.2, WHITE)
+		-- marcas de frenada sutiles en los carriles que llegan a cruces de avenidas
+		local armStyle = roadStyle(arm.road)
+		if
+			(armStyle == "avenue" or armStyle == "coastal" or armStyle == "motorway")
+			and rng:NextNumber() < AsphaltConfig.TIRE_SHARE
+		then
+			local lanes = if hw * 2 >= 56 then { hw / 4, hw * 3 / 4 } else { hw / 2 }
+			for _, lc in lanes do
+				for _, wheel in { -2.6, 2.6 } do
+					local mlen = rng:NextNumber(12, 22)
+					local m = p + u * (15 + mlen / 2) + rightIn * (lc + wheel + rng:NextNumber(-0.3, 0.3))
+					wear(cell, CFrame.lookAt(m, m + u), 1.1, mlen, AsphaltConfig.Wear.tire, 0.085)
+				end
+			end
+		end
 		local g = p + u * 16 + rightIn * (hw - 1.2)
 		detail(cell, CFrame.lookAt(g, g + u), 2.2, 4, Color3.fromRGB(35, 35, 35), Enum.Material.DiamondPlate)
 		if not signalDone[arm.node] then
@@ -1260,6 +1388,12 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 			maybeYield()
 		end
 	end
+	local parts = {}
+	for st, n in styleCount do
+		table.insert(parts, ("%s=%d"):format(st, n))
+	end
+	print("[MapService] asfalto por calle: " .. table.concat(parts, " "))
+	MapService.asphaltStats = { styles = styleOf, ySum = ySum, yN = yN }
 end
 
 -- Puntos de interés: un marcador con etiqueta "POI" (para misiones, mapa y HUD) y un letrero

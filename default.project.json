@@ -97,6 +97,31 @@
           ]
         }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "LaCity Asphalt Worn": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "ColorMap": "rbxassetid://135096234876094",
+          "NormalMap": "rbxassetid://134135454344902",
+          "RoughnessMap": "rbxassetid://77330409345618",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Asphalt Fresh": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "ColorMap": "rbxassetid://104731045519370",
+          "NormalMap": "rbxassetid://89880424320297",
+          "RoughnessMap": "rbxassetid://127560103454448",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      }
     }
   }
 }
