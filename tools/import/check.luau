@@ -19,7 +19,7 @@ for _, pair in { __PAIRS__ } do
 			end
 			print(("  SurfaceAppearance color=%s normal=%s rough=%s metal=%s"):format(
 				g("ColorMap"), g("NormalMap"), g("RoughnessMap"), g("MetalnessMap")))
-			print(("  content color=%s"):format(g("ColorMapContent")))
+			print(("  content color=%s normal=%s rough=%s metal=%s"):format(g("ColorMapContent"), g("NormalMapContent"), g("RoughnessMapContent"), g("MetalnessMapContent")))
 		elseif not d:IsA("Model") then
 			print("  " .. d.ClassName .. " " .. d.Name)
 		end

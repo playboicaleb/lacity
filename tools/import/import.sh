@@ -3,6 +3,8 @@
 # y los sube a Roblox como Model por Open Cloud. Escribe out/ids.txt (slug id).
 set -u
 mkdir -p out work
+# solo_comprobar: no sube nada, usa los ids ya subidos
+if [ -f solo_comprobar ]; then cp solo_comprobar out/ids.txt; exit 0; fi
 UA="lacity-import/1.0"
 OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-Type: application/json" -d '{"usernames":["Calepi19"]}' | jq -r '.data[0].id')
 : > out/ids.txt
