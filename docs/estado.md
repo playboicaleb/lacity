@@ -4,6 +4,7 @@ Actualizado: 2026-12-11 (tras PR 39). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Manzana piloto (#43), rama `codex/manzana-mirador`. Pendiente revisar las ocho cámaras y probar en iPhone antes de publicar.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —
@@ -29,11 +30,9 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Edificios normales (`BUILDINGS = false`) y especiales (`BUILD_SPECIALS = false`) en `MapService`.
 - Hierba (`GRASS = false` en `Config/Vegetation`).
 
-## Manzana piloto (rama `claude/manzana-construida`)
-- `PilotBlock.luau`: calle local nueva (NE), 8 edificios del City building kit (etiqueta `Property`,
-  atributo `Use` = shop/apartment), plaza, pasaje desde T1, parque con palmeras, balcón al mar,
-  aparcamiento (asfalto "parking") y parada de taxi en T1 (etiqueta `TaxiStop`). La avenida aún no
-  pasa a 144: la franja v 44-72 queda reservada. Vistas fijas en `tools/eyes/shots.json`.
+## Manzana piloto
+- La versión de Claude se publicó (PR 51) y se quitó a petición de Caleb para que Codex haga la suya y
+  comparar. Queda guardada en la rama `claude/manzana-construida` (`PilotBlock.luau`).
 
 ## Pendiente (en orden aproximado de Caleb)
 1. Jugabilidad: Caleb no quiere más cambios de mapa hasta tenerla (robos, policía NPC, propiedades).
