@@ -7,6 +7,8 @@ Studio). La geometría, los planos a escala y los recorridos son trabajo de Code
 
 ![Contexto](contexto.png)
 
+![Esquema de las tres alternativas](alternativas.png)
+
 ## 1. Dónde y por qué
 - **Medido:** T1 (−1987, −2105) no cae dentro de una manzana: está sobre el eje de la avenida, entre
   dos supermanzanas de ~1100 × 400 studs netos (desde #24 no quedan calles de barrio).
