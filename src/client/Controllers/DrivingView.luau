@@ -95,10 +95,10 @@ end
 
 -- Mirar atrás mientras se conduce (como en GTA: mantener C / R3; en móvil el botón «Atrás»).
 local lookBack = false
-local function backAction(_: string, state: Enum.UserInputState, input: InputObject)
+local function backAction(_: string, state: Enum.UserInputState, inputObject: InputObject)
 	-- En el móvil el botón alterna (se pulsa otra vez para volver); con teclado y mando se mantiene.
 	local held = state == Enum.UserInputState.Begin
-	if input.UserInputType == Enum.UserInputType.Touch then
+	if inputObject.UserInputType == Enum.UserInputType.Touch then
 		if state ~= Enum.UserInputState.Begin then
 			return Enum.ContextActionResult.Sink
 		end
