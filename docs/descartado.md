@@ -19,3 +19,4 @@
 - Bajar .rbxm con la clave de Open Cloud: sin permiso (asset-delivery).
 - Rojo 7.4.4 + .rbxm escrito con Lune 0.10: pierde MeshId/texturas.
 - Instalar plugin de Codex, RTK o Context Mode: aplazado hasta conectar la Mac (ver `docs/agentes.md`).
+- Cámara «Fija» del coche: se veía mal (Caleb, 2026-12-12).
