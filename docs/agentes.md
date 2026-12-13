@@ -53,7 +53,7 @@ Desde el móvil puedes decir en privado «Codex 40 % restante, renueva en 2 día
 
 Para calcularlo con Python 3, ejecuta desde la raíz del proyecto
 
-    python3 tools/metricas.py diagnostico 1 --candidatos codex/modelo claude/modelo --semanal
+    python3 docs/metricas.py diagnostico 1 --candidatos codex/modelo claude/modelo --semanal
 
 Introduce dos líneas en orden Codex, Claude, por ejemplo `40 2` y `55 6` (días decimales permitidos). Usa `?` para excluir una lectura desconocida. Termina con Ctrl+D si no añades registros AB_RESULT. El ejemplo favorece a Codex por margen diario. Usa `--prioridad importante` o `--prioridad emergencia` según corresponda. Riesgo 3 exige dos opiniones. Sin `--semanal` se conserva el análisis histórico sin estimar cuota. La sugerencia solo indica quién podría ejecutar.
 
