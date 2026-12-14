@@ -5,7 +5,8 @@ local player = game:GetService("Players").LocalPlayer
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
 local actions = game:GetService("ContextActionService")
-local views = require(game:GetService("ReplicatedStorage").Shared.Config.Movement).Views
+local movement = require(game:GetService("ReplicatedStorage").Shared.Config.Movement)
+local views, chase = movement.Views, movement.Chase
 local DrivingView = {}
 local mobile = input.TouchEnabled and not input.KeyboardEnabled
 local pov, style = 1, 1
@@ -197,8 +198,8 @@ local function sample(driver: VehicleSeat, dt: number)
 	end
 	front = flat.Unit
 	target.Position = carBase
-		+ front * (if pov == 4 then 35 else 3.5)
-		+ Vector3.yAxis * (if pov == 4 then 2.35 else 4.25)
+		+ front * (if pov == 4 then 35 else chase.ahead)
+		+ Vector3.yAxis * (if pov == 4 then 2.35 else chase.height)
 	sampled = driver
 end
 
@@ -211,7 +212,7 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	end
 	local p = target.Position
 	local view = views[pov]
-	local extra = if mobile and pov ~= 4 then 1 else 0
+	local extra = if mobile and pov ~= 4 then chase.mobileExtra else 0
 	if lookBack then
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)

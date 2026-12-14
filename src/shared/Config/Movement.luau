@@ -10,6 +10,7 @@ return {
 	Effort = 18,
 	Delay = 0.65,
 	Resume = 0.35,
+	Chase = { ahead = 3.5, height = 4.25, mobileExtra = 1 },
 	Views = {
 		{ name = "Paseo", height = 9, back = 25, fov = 59 },
 		{ name = "Cerca", height = 8, back = 23, fov = 50 },
