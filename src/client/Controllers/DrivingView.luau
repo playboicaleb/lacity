@@ -136,7 +136,7 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	groundOffset = origin.Y - box.Position.Y + size.Y / 2
 	h.CameraOffset = Vector3.zero
 	target.Parent = workspace
-	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.ButtonR1)
+	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.DPadRight)
 	actions:BindAction("LaCityMode", changeView, true, Enum.KeyCode.M)
 	actions:SetTitle("LaCityView", views[pov].name)
 	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre" })[style])

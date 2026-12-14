@@ -3,12 +3,13 @@ local Players = game:GetService("Players")
 local Actions = game:GetService("ContextActionService")
 local Input = game:GetService("UserInputService")
 local player = Players.LocalPlayer
+local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
 local Radio = {}
 
 function Radio.start()
 	local sound = Instance.new("Sound")
 	sound.Name = "RaspaFM"
-	sound.SoundId = "rbxassetid://94370401634465"
+	sound.SoundId = Dial.stations[1].audio
 	sound.Looped = true
 	sound.Volume = 0.42
 	sound.Parent = game:GetService("SoundService")
@@ -20,141 +21,220 @@ function Radio.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local mint = Color3.fromRGB(99, 247, 192)
-	local function button(y: number, width: number)
+	local panel = Instance.new("Frame")
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.new(0.5, 0, 0, 8)
+	panel.Size = UDim2.fromOffset(310, 164)
+	panel.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	panel.BackgroundTransparency = 0.13
+	panel.Visible = false
+	panel.Parent = gui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 16)
+
+	local function button(parent: Instance, x: number, y: number, w: number, h: number)
 		local b = Instance.new("TextButton")
 		b.AnchorPoint = Vector2.new(0.5, 0)
-		b.Position = UDim2.new(0.5, 0, 0, y)
-		b.Size = UDim2.fromOffset(width, 46)
-		b.BackgroundColor3 = Color3.fromRGB(16, 21, 30)
-		b.BackgroundTransparency = 0.08
+		b.Position = UDim2.new(0.5, x, 0, y)
+		b.Size = UDim2.fromOffset(w, h)
+		b.BackgroundColor3 = Color3.fromRGB(48, 55, 69)
 		b.Font = Enum.Font.GothamBold
 		b.TextSize = 14
 		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Text = ""
 		b.Selectable = false
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 14)
-		b.Parent = gui
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+		b.Parent = parent
 		return b
 	end
-	local badge = button(5, 172)
-	local station = button(57, 214)
-	local off = button(109, 214)
+
+	local function line(y: number, size: number)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(0, y)
+		label.Size = UDim2.new(1, 0, 0, size + 5)
+		label.TextSize = size
+		label.Font = Enum.Font.GothamBold
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Parent = panel
+		return label
+	end
+
+	local arrow = button(gui, 0, 6, 48, 44)
+	arrow.Text = "←"
+	arrow.TextSize = 24
+	arrow.Visible = Input.TouchEnabled
+	local prev = button(panel, -119, 22, 52, 44)
+	local nextButton = button(panel, 119, 22, 52, 44)
+	local off = button(panel, 0, 114, 150, 44)
+	local title = line(78, 16)
+	title.TextColor3 = mint
+	local track = line(97, 12)
+	local outlines = {}
+	local tiles = {}
+	for i, station in ipairs(Dial.stations) do
+		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * 74, 11, 62, 62)
+		tile.Name = station.name
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = mint
+		stroke.Thickness = 3
+		stroke.Parent = tile
+		outlines[i] = stroke
+		tiles[i] = tile
+	end
+
+	local dial = Dial.new()
+	local selected = 0
 	local seat: BasePart? = nil
-	local enabled = false
 	local held: Enum.KeyCode? = nil
 	local timeoutAt = 0
 
 	local function refresh()
-		local ready = sound.IsLoaded and sound.TimeLength > 0
-		if not enabled then
-			sound:Stop()
-			badge.Text = "RADIO   ·   OFF"
-		elseif ready then
-			-- El mismo instante UTC da el mismo punto del bucle en cualquier servidor.
-			local length = sound.TimeLength
-			local target = workspace:GetServerTimeNow() % length
-			local drift = (sound.TimePosition - target + length / 2) % length - length / 2
-			if not sound.IsPlaying then
-				sound.TimePosition = target
-				sound:Play()
-			elseif math.abs(drift) > 0.35 then
-				sound.TimePosition = target
-			end
-			badge.Text = "●  RASPA FM   ・   ▾"
-		else
-			badge.Text = if os.clock() < timeoutAt then "RASPA FM   ·   …" else "SIN SEÑAL   ▾"
+		local station = Dial.stations[selected]
+		for i, stroke in ipairs(outlines) do
+			stroke.Enabled = i == selected
 		end
-		badge.TextColor3 = if enabled then mint else Color3.new(1, 1, 1)
-		station.TextColor3 = badge.TextColor3
-		off.TextColor3 = if enabled then Color3.new(1, 1, 1) else mint
+		title.Text = if station then station.name else "RADIO APAGADA"
+		if not station or station.audio == "" then
+			sound:Stop()
+			track.Text = if station then station.track else ""
+			return
+		end
+		if sound.SoundId ~= station.audio then
+			sound:Stop()
+			sound.SoundId = station.audio
+		end
+		local length = sound.TimeLength
+		if not sound.IsLoaded or length <= 0 then
+			track.Text = if os.clock() < timeoutAt then "Sintonizando…" else "Sin señal"
+			return
+		end
+		track.Text = station.track .. "  ·  " .. station.artist
+		local target = workspace:GetServerTimeNow() % length
+		local drift = (sound.TimePosition - target + length / 2) % length - length / 2
+		if not sound.IsPlaying then
+			sound.TimePosition = target
+			sound:Play()
+		elseif math.abs(drift) > 0.35 then
+			sound.TimePosition = target
+		end
 	end
 
 	local function close()
 		held = nil
-		station.Visible = false
-		off.Visible = false
+		panel.Visible = false
+		arrow.Position = UDim2.new(0.5, 0, 0, 6)
 		Actions:UnbindAction("RadioChoice")
 	end
 
-	local function choose(on: boolean)
-		close()
+	local function choose(index: number)
 		if not seat then
 			return
 		end
-		enabled = on
+		selected = index
 		timeoutAt = os.clock() + 10
 		refresh()
+	end
+
+	local function switch(direction: number)
+		choose(dial.step(if selected == 0 then 0 else direction))
+	end
+
+	local function turnOff()
+		choose(0)
+		close()
 	end
 
 	local function open(key: Enum.KeyCode?)
 		held = key
 		local pad = key == Enum.KeyCode.DPadLeft
-		station.Text = if pad then "→    RASPA FM" elseif key then ".    RASPA FM" else "RASPA FM"
-		off.Text = if key then "X    APAGAR RADIO" else "APAGAR RADIO"
-		station.Visible = true
-		off.Visible = true
-		Actions:BindActionAtPriority("RadioChoice", function(_, state, input)
-			if state == Enum.UserInputState.Begin then
-				choose(input.KeyCode == Enum.KeyCode.DPadRight)
-			end
-			return Enum.ContextActionResult.Sink
-		end, false, 3100, Enum.KeyCode.ButtonX, Enum.KeyCode.X, Enum.KeyCode.DPadRight)
+		prev.Text = if pad then "L1" elseif key then "," else "‹"
+		nextButton.Text = if pad then "R1" elseif key then "." else "›"
+		off.Text = if pad then "○  APAGAR" elseif key then "F  APAGAR" else "APAGAR"
+		panel.Visible = true
+		arrow.Position = UDim2.new(0.5, 0, 0, 177)
+		Actions:BindActionAtPriority(
+			"RadioChoice",
+			function(_, state, input)
+				if state == Enum.UserInputState.Begin then
+					local k = input.KeyCode
+					if k == Enum.KeyCode.ButtonB or k == Enum.KeyCode.F then
+						turnOff()
+					else
+						switch(if k == Enum.KeyCode.ButtonL1 or k == Enum.KeyCode.Comma then -1 else 1)
+					end
+				end
+				return Enum.ContextActionResult.Sink
+			end,
+			false,
+			3100,
+			Enum.KeyCode.ButtonL1,
+			Enum.KeyCode.ButtonR1,
+			Enum.KeyCode.ButtonB,
+			Enum.KeyCode.Comma,
+			Enum.KeyCode.Period,
+			Enum.KeyCode.F
+		)
 	end
 
 	local function control(_, state, input)
 		if Input:GetFocusedTextBox() then
 			return Enum.ContextActionResult.Pass
 		end
-		local key = input.KeyCode
 		if state == Enum.UserInputState.Begin then
-			if key == Enum.KeyCode.Period then
-				choose(true)
-			else
-				open(key)
-			end
-		elseif held == key and (state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel) then
+			open(input.KeyCode)
+		elseif
+			held == input.KeyCode
+			and (state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel)
+		then
 			close()
 		end
 		return Enum.ContextActionResult.Sink
 	end
 
-	badge.Activated:Connect(function()
-		if station.Visible then
+	arrow.Activated:Connect(function()
+		if panel.Visible then
 			close()
 		else
 			open(nil)
 		end
 	end)
-	station.Activated:Connect(function()
-		choose(true)
+	prev.Activated:Connect(function()
+		switch(-1)
 	end)
-	off.Activated:Connect(function()
-		choose(false)
+	nextButton.Activated:Connect(function()
+		switch(1)
 	end)
+	for i, tile in ipairs(tiles) do
+		tile.Activated:Connect(function()
+			choose(dial.tune(i))
+		end)
+	end
+	off.Activated:Connect(turnOff)
 	Input.WindowFocusReleased:Connect(close)
 	Input.TextBoxFocused:Connect(close)
 	sound.Loaded:Connect(refresh)
 
-	local function setSeat(part: BasePart?)
+	local function setSeat(part: BasePart?, car: Instance?)
 		if seat == part then
 			return
 		end
+		close()
 		seat = part
 		gui.Enabled = part ~= nil
 		Actions:UnbindAction("RadioMenu")
-		if part then
+		if part and car then
 			Actions:BindActionAtPriority(
 				"RadioMenu",
 				control,
 				false,
 				3100,
 				Enum.KeyCode.DPadLeft,
-				Enum.KeyCode.Q,
-				Enum.KeyCode.Period
+				Enum.KeyCode.Q
 			)
-			choose(true)
+			choose(dial.enter(car))
 		else
-			close()
-			enabled = false
+			selected = 0
 			sound:Stop()
 		end
 	end
@@ -170,14 +250,14 @@ function Radio.start()
 			while ancestor and not ancestor:GetAttribute("ArcadeCar") do
 				ancestor = ancestor.Parent
 			end
-			setSeat(if ancestor and h.Health > 0 then part else nil)
+			setSeat(if ancestor and h.Health > 0 then part else nil, ancestor)
 		end
 		h:GetPropertyChangedSignal("SeatPart"):Connect(update)
 		h.Died:Connect(update)
 		update()
 	end
 	player.CharacterRemoving:Connect(function()
-		setSeat(nil)
+		setSeat(nil, nil)
 	end)
 	player.CharacterAdded:Connect(watch)
 	if player.Character then
@@ -186,7 +266,7 @@ function Radio.start()
 	task.spawn(function()
 		while gui.Parent do
 			task.wait(4)
-			if enabled then
+			if selected > 0 then
 				refresh()
 			end
 		end
