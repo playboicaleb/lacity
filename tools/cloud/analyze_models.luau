@@ -56,6 +56,7 @@ do
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local milan, astro = table.unpack(Dial.stations[1].songs)
 	assert(Dial.stations[1].songs[3].track == "Old Nav" and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299")
+	assert(Dial.stations[1].songs[4].track == "Poles 1469" and Dial.stations[1].songs[4].audio == "rbxassetid://92042216365018")
 	local measured = Dial.durationKey(astro.audio)
 	local blocked = Dial.statusKey(astro.audio)
 	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)

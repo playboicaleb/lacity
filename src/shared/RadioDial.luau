@@ -26,6 +26,12 @@ Dial.stations = {
 				audio = "rbxassetid://102252479049299",
 				duration = 175.15102040816328,
 			},
+			{
+				track = "Poles 1469",
+				artist = "Pierre Bourne",
+				audio = "rbxassetid://92042216365018",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 	{
