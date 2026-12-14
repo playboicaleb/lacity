@@ -11,12 +11,14 @@ Dial.stations = {
 				artist = "Young Caleb",
 				audio = "rbxassetid://94370401634465",
 				duration = 155.29666666666665,
+				gain = 2.2,
 			},
 			{
 				track = "AstroBoy",
 				artist = "Devis V",
 				audio = "rbxassetid://92041593562967",
 				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				gain = 2.2,
 			},
 		},
 	},
