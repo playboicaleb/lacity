@@ -18,17 +18,17 @@ do
 end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
-do
+for _, id in { "94370401634465", "112791021679473", "142376088" } do
 	local radio = Instance.new("Sound")
-	radio.SoundId = "rbxassetid://94370401634465"
+	radio.SoundId = "rbxassetid://" .. id
 	radio.Parent = game:GetService("SoundService")
 	local ok, err = pcall(function()
 		game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
-			print("Raspa FM", status.Name)
+			print(id, status.Name)
 		end)
 	end)
 	if ok and radio.TimeLength > 0 then
-		print("Raspa FM duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
+		print(id, "duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
 	else
 		warn("Raspa FM sin duración disponible", err)
 	end
