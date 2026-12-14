@@ -1,9 +1,59 @@
 --!strict
 local Dial = {}
+-- Duraciones medidas en Roblox, en segundos. La emisión no depende del tiempo de carga local.
 Dial.stations = {
-	{ name = "RASPA FM", track = "Milán", artist = "Young Caleb", audio = "rbxassetid://94370401634465" },
-	{ name = "PRUEBA FM", track = "Sin audio", artist = "", audio = "" },
+	{
+		name = "RASPA FM",
+		songs = {
+			{
+				track = "Milán",
+				artist = "Young Caleb",
+				audio = "rbxassetid://94370401634465",
+				duration = 155.29666666666665,
+			},
+		},
+	},
+	{
+		name = "ROBLOX CLASICS FM",
+		songs = {
+			{
+				track = "Candyland (Remix)",
+				artist = "Tobu",
+				audio = "rbxassetid://112791021679473",
+				duration = 206.7187528,
+			},
+			{
+				track = "Raining Tacos",
+				artist = "Parry Gripp",
+				audio = "rbxassetid://142376088",
+				duration = 94.90285714285714,
+			},
+			{
+				track = "Crab Rave",
+				artist = "Noisestorm",
+				audio = "rbxassetid://5410086218",
+				duration = 161.32934240,
+			},
+		},
+	},
 }
+
+function Dial.nowPlaying(index: number, now: number)
+	local songs = Dial.stations[index].songs
+	local total = 0
+	for _, song in ipairs(songs) do
+		total += song.duration
+	end
+	local offset = now % total
+	local start = 0
+	for _, song in ipairs(songs) do
+		if offset < start + song.duration then
+			return song, offset - start
+		end
+		start += song.duration
+	end
+	return songs[1], 0
+end
 
 function Dial.new()
 	local lastCar: Instance? = nil

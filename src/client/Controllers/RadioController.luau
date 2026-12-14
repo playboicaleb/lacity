@@ -7,12 +7,15 @@ local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
 local Radio = {}
 
 function Radio.start()
-	local sound = Instance.new("Sound")
-	sound.Name = "RaspaFM"
-	sound.SoundId = Dial.stations[1].audio
-	sound.Looped = true
-	sound.Volume = 0.42
-	sound.Parent = game:GetService("SoundService")
+	local sounds: { [string]: Sound } = {}
+	local current: Sound? = nil
+
+	local function stop()
+		if current then
+			current:Stop()
+			current = nil
+		end
+	end
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Radio"
@@ -89,33 +92,36 @@ function Radio.start()
 	local held: Enum.KeyCode? = nil
 	local timeoutAt = 0
 
+	local nextChange = math.huge
 	local function refresh()
 		local station = Dial.stations[selected]
 		for i, stroke in ipairs(outlines) do
 			stroke.Enabled = i == selected
 		end
 		title.Text = if station then station.name else "RADIO APAGADA"
-		if not station or station.audio == "" then
-			sound:Stop()
-			track.Text = if station then station.track else ""
+		if not station then
+			stop()
+			track.Text = ""
 			return
 		end
-		if sound.SoundId ~= station.audio then
-			sound:Stop()
-			sound.SoundId = station.audio
+		local now = workspace:GetServerTimeNow()
+		local song, target = Dial.nowPlaying(selected, now)
+		nextChange = now + song.duration - target
+		local sound = sounds[song.audio]
+		if current ~= sound then
+			stop()
+			current = sound
+			timeoutAt = os.clock() + 10
 		end
-		local length = sound.TimeLength
-		if not sound.IsLoaded or length <= 0 then
+		if not sound.IsLoaded or sound.TimeLength <= 0 then
 			track.Text = if os.clock() < timeoutAt then "Sintonizando…" else "Sin señal"
 			return
 		end
-		track.Text = station.track .. "  ·  " .. station.artist
-		local target = workspace:GetServerTimeNow() % length
-		local drift = (sound.TimePosition - target + length / 2) % length - length / 2
+		track.Text = song.track .. "  ·  " .. song.artist
 		if not sound.IsPlaying then
 			sound.TimePosition = target
 			sound:Play()
-		elseif math.abs(drift) > 0.35 then
+		elseif math.abs(sound.TimePosition - target) > 0.35 then
 			sound.TimePosition = target
 		end
 	end
@@ -213,7 +219,18 @@ function Radio.start()
 	off.Activated:Connect(turnOff)
 	Input.WindowFocusReleased:Connect(close)
 	Input.TextBoxFocused:Connect(close)
-	sound.Loaded:Connect(refresh)
+	-- Preparar las pistas antes del cambio para evitar esperas entre canciones.
+	for _, station in ipairs(Dial.stations) do
+		for _, song in ipairs(station.songs) do
+			local sound = Instance.new("Sound")
+			sounds[song.audio] = sound
+			sound.Name = song.track
+			sound.Volume = 0.42
+			sound.SoundId = song.audio
+			sound.Loaded:Connect(refresh)
+			sound.Parent = game:GetService("SoundService")
+		end
+	end
 
 	local function setSeat(part: BasePart?, car: Instance?)
 		if seat == part then
@@ -235,7 +252,7 @@ function Radio.start()
 			choose(dial.enter(car))
 		else
 			selected = 0
-			sound:Stop()
+			stop()
 		end
 	end
 
@@ -264,9 +281,11 @@ function Radio.start()
 		task.spawn(watch, player.Character)
 	end
 	task.spawn(function()
+		local checkAt = 0
 		while gui.Parent do
-			task.wait(4)
-			if selected > 0 then
+			task.wait(0.1)
+			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or os.clock() >= checkAt) then
+				checkAt = os.clock() + 4
 				refresh()
 			end
 		end
