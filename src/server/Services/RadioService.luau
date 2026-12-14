@@ -1,0 +1,56 @@
+--!strict
+-- El servidor decide la disponibilidad. Una conexión lenta de un jugador no retira canciones.
+local Content = game:GetService("ContentProvider")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Dial = require(Shared.RadioDial)
+local RadioService = {}
+
+local function available(audio: string): boolean
+	local probe = Instance.new("Sound")
+	probe.SoundId = audio
+	probe.Parent = game:GetService("SoundService")
+	local success = false
+	local ok = pcall(function()
+		Content:PreloadAsync({ probe }, function(_, status)
+			success = status == Enum.AssetFetchStatus.Success
+		end)
+	end)
+	local loaded = ok and success and probe.IsLoaded and probe.TimeLength > 0
+	probe:Destroy()
+	return loaded
+end
+
+function RadioService.start()
+	for _, station in ipairs(Dial.stations) do
+		for _, song in ipairs(station.songs) do
+			task.spawn(function()
+				local key = Dial.statusKey(song.audio)
+				while true do
+					local ok = available(song.audio)
+					for attempt = 1, 2 do
+						if ok then
+							break
+						end
+						task.wait(5 * attempt)
+						ok = available(song.audio)
+					end
+					if (Shared.RadioDial:GetAttribute(key) == true) ~= not ok then
+						Shared.RadioDial:SetAttribute(key, if ok then nil else true)
+						warn(
+							("[Radio] %s | %s | %s - %s | %s"):format(
+								if ok then "Restaurada" else "Fuera de emisión tras 3 fallos",
+								station.name,
+								song.artist,
+								song.track,
+								song.audio
+							)
+						)
+					end
+					task.wait(if ok then 1800 else 300)
+				end
+			end)
+		end
+	end
+end
+
+return RadioService

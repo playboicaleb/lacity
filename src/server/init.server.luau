@@ -5,6 +5,7 @@ local Services = script.Services
 
 local order = {
 	"SprintService",
+	"RadioService",
 	"MapService",
 	"DataService",
 	"EconomyService",

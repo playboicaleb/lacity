@@ -17,12 +17,6 @@ Dial.stations = {
 		name = "ROBLOX CLASICS FM",
 		songs = {
 			{
-				track = "Candyland (Remix)",
-				artist = "Tobu",
-				audio = "rbxassetid://112791021679473",
-				duration = 206.7187528,
-			},
-			{
 				track = "Raining Tacos",
 				artist = "Parry Gripp",
 				audio = "rbxassetid://142376088",
@@ -34,25 +28,140 @@ Dial.stations = {
 				audio = "rbxassetid://5410086218",
 				duration = 161.32934240,
 			},
+			{
+				track = "Relaxed Scene",
+				artist = "Themes International",
+				audio = "rbxassetid://1848354536",
+				duration = 97.02496598639456,
+			},
+			{
+				track = "Life",
+				artist = "Tobu",
+				audio = "rbxassetid://111531789034719",
+				duration = 204.43269841269841,
+			},
+			{
+				track = "Infectious",
+				artist = "Tobu",
+				audio = "rbxassetid://79451196298919",
+				duration = 300.0146485260771,
+			},
+			{
+				track = "Candyland (Remix)",
+				artist = "Tobu",
+				audio = "rbxassetid://112791021679473",
+				duration = 206.7187528,
+			},
 		},
 	},
 }
 
-function Dial.nowPlaying(index: number, now: number)
-	local songs = Dial.stations[index].songs
-	local total = 0
+type Song = { track: string, artist: string, audio: string, duration: number }
+local ROUNDS = 128
+local ARTIST_DISTANCE = 3
+
+-- Cada fila recibe como máximo un tema de cada artista. Al leer las filas
+-- seguidas, el artista más frecuente queda espaciado lo mejor posible.
+function Dial.schedule(songs: { Song }, seed: number): { Song }
+	local counts: { [string]: number } = {}
+	local rows = 0
 	for _, song in ipairs(songs) do
-		total += song.duration
+		counts[song.artist] = (counts[song.artist] or 0) + 1
+		rows = math.max(rows, counts[song.artist])
 	end
-	local offset = now % total
-	local start = 0
-	for _, song in ipairs(songs) do
-		if offset < start + song.duration then
-			return song, offset - start
+	local n = #songs
+	if n <= 1 then
+		return table.clone(songs)
+	end
+	local sorted = table.clone(songs)
+	table.sort(sorted, function(a, b)
+		if counts[a.artist] ~= counts[b.artist] then
+			return counts[a.artist] > counts[b.artist]
 		end
-		start += song.duration
+		if a.artist ~= b.artist then
+			return a.artist < b.artist
+		end
+		return a.audio < b.audio
+	end)
+	local order: { Song } = {}
+	for row = 1, rows do
+		for i = row, n, rows do
+			table.insert(order, sorted[i])
+		end
 	end
-	return songs[1], 0
+	-- Incluir los vecinos de la última ronda al mezclar la primera.
+	for i = n + 1, ROUNDS * n do
+		order[i] = order[i - n]
+	end
+	local random = Random.new(seed)
+	local enough = n >= rows * ARTIST_DISTANCE
+	local function fits(pos: number)
+		local artist = order[pos].artist
+		for d = 1, ARTIST_DISTANCE - 1 do
+			if
+				order[(pos - 1 + d) % #order + 1].artist == artist
+				or order[(pos - 1 - d) % #order + 1].artist == artist
+			then
+				return false
+			end
+		end
+		return true
+	end
+	for base = 0, #order - n, n do
+		for i = base + n, base + 2, -1 do
+			local j = random:NextInteger(base + 1, i)
+			local a, b = order[i], order[j]
+			if a.artist == b.artist then
+				order[i], order[j] = b, a
+			elseif enough or (counts[a.artist] == 1 and counts[b.artist] == 1) then
+				order[i], order[j] = b, a
+				if not fits(i) or not fits(j) then
+					order[i], order[j] = a, b
+				end
+			end
+		end
+	end
+	return order
+end
+
+function Dial.statusKey(audio: string): string
+	return "Unavailable_" .. string.sub(audio, #"rbxassetid://" + 1)
+end
+
+local schedules: { [number]: { order: { Song }, duration: number, size: number } } = {}
+function Dial.rebuild()
+	for index, station in ipairs(Dial.stations) do
+		local total = 0
+		local songs = {}
+		for _, song in ipairs(station.songs) do
+			if not script:GetAttribute(Dial.statusKey(song.audio)) then
+				total += song.duration
+				table.insert(songs, song)
+			end
+		end
+		-- La misma semilla y el mismo reloj en todos los servidores.
+		schedules[index] = { order = Dial.schedule(songs, 7319 + index), duration = total, size = #songs }
+	end
+end
+Dial.rebuild()
+
+function Dial.nowPlaying(index: number, now: number): (Song?, number)
+	local schedule = schedules[index]
+	local n = schedule.size
+	if n == 0 then
+		return nil, 0
+	end
+	local round = math.floor(now / schedule.duration)
+	local base = (round % (#schedule.order / n)) * n
+	local offset = now % schedule.duration
+	for i = base + 1, base + n do
+		local song = schedule.order[i]
+		if offset < song.duration then
+			return song, offset
+		end
+		offset -= song.duration
+	end
+	return schedule.order[(base + n) % #schedule.order + 1], 0
 end
 
 function Dial.new()

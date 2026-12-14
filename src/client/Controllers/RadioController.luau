@@ -34,7 +34,7 @@ function Radio.start()
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 16)
 
-	local function button(parent: Instance, x: number, y: number, w: number, h: number)
+	local function button(parent: Instance, x: number, y: number, w: number, h: number, radius: number?)
 		local b = Instance.new("TextButton")
 		b.AnchorPoint = Vector2.new(0.5, 0)
 		b.Position = UDim2.new(0.5, x, 0, y)
@@ -45,7 +45,7 @@ function Radio.start()
 		b.TextColor3 = Color3.new(1, 1, 1)
 		b.Text = ""
 		b.Selectable = false
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, radius or 8)
 		b.Parent = parent
 		return b
 	end
@@ -62,10 +62,17 @@ function Radio.start()
 		return label
 	end
 
-	local arrow = button(gui, 0, 6, 48, 44)
-	arrow.Text = "←"
-	arrow.TextSize = 24
-	arrow.Visible = Input.TouchEnabled
+	local radioButton = button(gui, 0, 0, 44, 44, 22)
+	radioButton.AnchorPoint = Vector2.zero
+	radioButton.Position = UDim2.new(0, 8, 0.42, 0)
+	radioButton.ZIndex = 2
+	radioButton.Name = "RadioToggle"
+	radioButton.BackgroundColor3 = Color3.fromRGB(18, 20, 24)
+	radioButton.BackgroundTransparency = 0.2
+	radioButton.TextColor3 = Color3.fromRGB(255, 196, 92)
+	radioButton.Text = "♫"
+	radioButton.TextSize = 24
+	radioButton.Visible = Input.TouchEnabled
 	local prev = button(panel, -119, 22, 52, 44)
 	local nextButton = button(panel, 119, 22, 52, 44)
 	local off = button(panel, 0, 114, 150, 44)
@@ -106,6 +113,12 @@ function Radio.start()
 		end
 		local now = workspace:GetServerTimeNow()
 		local song, target = Dial.nowPlaying(selected, now)
+		if not song then
+			stop()
+			nextChange = math.huge
+			track.Text = "Sin señal"
+			return
+		end
 		nextChange = now + song.duration - target
 		local sound = sounds[song.audio]
 		if current ~= sound then
@@ -129,7 +142,6 @@ function Radio.start()
 	local function close()
 		held = nil
 		panel.Visible = false
-		arrow.Position = UDim2.new(0.5, 0, 0, 6)
 		Actions:UnbindAction("RadioChoice")
 	end
 
@@ -158,7 +170,6 @@ function Radio.start()
 		nextButton.Text = if pad then "R1" elseif key then "." else "›"
 		off.Text = if pad then "○  APAGAR" elseif key then "F  APAGAR" else "APAGAR"
 		panel.Visible = true
-		arrow.Position = UDim2.new(0.5, 0, 0, 177)
 		Actions:BindActionAtPriority(
 			"RadioChoice",
 			function(_, state, input)
@@ -198,7 +209,7 @@ function Radio.start()
 		return Enum.ContextActionResult.Sink
 	end
 
-	arrow.Activated:Connect(function()
+	radioButton.Activated:Connect(function()
 		if panel.Visible then
 			close()
 		else
@@ -219,18 +230,35 @@ function Radio.start()
 	off.Activated:Connect(turnOff)
 	Input.WindowFocusReleased:Connect(close)
 	Input.TextBoxFocused:Connect(close)
-	-- Preparar las pistas antes del cambio para evitar esperas entre canciones.
-	for _, station in ipairs(Dial.stations) do
-		for _, song in ipairs(station.songs) do
-			local sound = Instance.new("Sound")
-			sounds[song.audio] = sound
-			sound.Name = song.track
-			sound.Volume = 0.42
-			sound.SoundId = song.audio
-			sound.Loaded:Connect(refresh)
-			sound.Parent = game:GetService("SoundService")
+	local radioModule = game:GetService("ReplicatedStorage").Shared.RadioDial
+	local function updatePlaylist()
+		Dial.rebuild()
+		for _, station in ipairs(Dial.stations) do
+			for _, song in ipairs(station.songs) do
+				local existing = sounds[song.audio]
+				if radioModule:GetAttribute(Dial.statusKey(song.audio)) then
+					if existing then
+						if current == existing then
+							stop()
+						end
+						existing:Destroy()
+						sounds[song.audio] = nil
+					end
+				elseif not existing then
+					local sound = Instance.new("Sound")
+					sounds[song.audio] = sound
+					sound.Name = song.track
+					sound.Volume = 0.42
+					sound.Loaded:Connect(refresh)
+					sound.SoundId = song.audio
+					sound.Parent = game:GetService("SoundService")
+				end
+			end
 		end
+		refresh()
 	end
+	radioModule.AttributeChanged:Connect(updatePlaylist)
+	updatePlaylist()
 
 	local function setSeat(part: BasePart?, car: Instance?)
 		if seat == part then
