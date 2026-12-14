@@ -5,7 +5,8 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
+	assert(dial.tune(1) == 1 and dial.step(-1) == 3)
+	assert(dial.step(-1) == 2 and dial.enter(a) == 2 and dial.step(1) == 3)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -87,12 +88,31 @@ do
 	end
 	assert(restored)
 	print("Playlist OK", #songs)
-	local counts = { 0, 0 }
+	local red = Dial.stations[3]
+	local song = red.songs[1]
+	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
+	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
+	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
+	module:SetAttribute(keyRed, true)
+	Dial.rebuild()
+	assert(Dial.nowPlaying(3, 1) == nil)
+	dial.tune(3)
+	assert(dial.enter(a) ~= 3)
+	module:SetAttribute(durationRed, 100)
+	module:SetAttribute(keyRed, nil)
+	Dial.rebuild()
+	local live, offset = Dial.nowPlaying(3, 213)
+	assert(live.audio == song.audio and offset == 13)
+	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
+	local counts = { 0, 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
 		counts[choice] += 1
 	end
-	print("Selector OK", counts[1], counts[2])
+	print("Selector OK", counts[1], counts[2], counts[3])
+	module:SetAttribute(keyRed, oldStatus)
+	module:SetAttribute(durationRed, oldLength)
+	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()
 end

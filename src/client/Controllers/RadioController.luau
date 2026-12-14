@@ -73,8 +73,8 @@ function Radio.start()
 	radioButton.Text = "♫"
 	radioButton.TextSize = 24
 	radioButton.Visible = Input.TouchEnabled
-	local prev = button(panel, -119, 22, 52, 44)
-	local nextButton = button(panel, 119, 22, 52, 44)
+	local prev = button(panel, -126, 22, 44, 44)
+	local nextButton = button(panel, 126, 22, 44, 44)
 	local off = button(panel, 0, 114, 150, 44)
 	local title = line(78, 16)
 	title.TextColor3 = mint
@@ -82,7 +82,7 @@ function Radio.start()
 	local outlines = {}
 	local tiles = {}
 	for i, station in ipairs(Dial.stations) do
-		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * 74, 11, 62, 62)
+		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * 66, 15, 56, 56)
 		tile.Name = station.name
 		local stroke = Instance.new("UIStroke")
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border

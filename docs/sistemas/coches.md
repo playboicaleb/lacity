@@ -33,8 +33,9 @@ obstáculos, incluso cuando cambia la tasa de fotogramas.
 ## Radio
 Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
 
-Al cambiar de ArcadeCar, RadioDial sortea entre Raspa FM (Milán de Young Caleb, 94370401634465)
-y Roblox Clasics FM. Puede repetirse. Al volver al mismo coche se enciende la última selección.
+RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame).
+Al cambiar de ArcadeCar, RadioDial sortea entre las emisoras con audio disponible. Puede repetirse.
+Al volver al mismo coche se conserva la selección si tiene señal. El menú permite visitar las tres.
 Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,
 con corrección cada cuatro segundos si el desfase supera 350 ms.
 
