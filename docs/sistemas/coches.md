@@ -30,13 +30,17 @@ el coche en marcha. Comparar Seguimiento y Libre al soltar la órbita.
 Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
-## Raspa FM
+## Radio
 
 Al cambiar de ArcadeCar, RadioDial sortea entre Raspa FM (Milán de Young Caleb, 94370401634465)
-y Prueba FM (silenciosa). Puede repetirse. Al volver al mismo coche se enciende la última selección.
-Cada ocupante elige localmente. GetServerTimeNow() módulo TimeLength sincroniza la emisión,
+y Roblox Clasics FM. Puede repetirse. Al volver al mismo coche se enciende la última selección.
+Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,
 con corrección cada cuatro segundos si el desfase supera 350 ms.
 
 Mantener ← o Q abre el selector. L1/R1 o coma/punto recorren las estaciones. Círculo (B) o F
 apaga. Al soltar se oculta el menú. En móvil, tocar ← para abrir o cerrar y tocar el cuadro
 para sintonizar. No hay indicador permanente de la emisora.
+
+Roblox Clasics FM alterna [Candyland (Remix) de Tobu](https://create.roblox.com/store/asset/112791021679473)
+del álbum Candyland (Remixes), distribuido por DistroKid, y [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088).
+Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el servidor de prueba.

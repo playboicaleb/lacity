@@ -6,7 +6,16 @@ do
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
 	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
-	assert(Dial.stations[2].audio == "" and dial.step(1) == 1)
+	assert(dial.step(1) == 1)
+	local songs = Dial.stations[2].songs
+	local change = songs[1].duration
+	local cycle = change + songs[2].duration
+	assert(Dial.nowPlaying(2, change - 0.01) == songs[1])
+	assert(Dial.nowPlaying(2, change) == songs[2])
+	assert(Dial.nowPlaying(2, cycle) == songs[1])
+	local song, offset = Dial.nowPlaying(2, cycle * 5000000 + change + 12)
+	assert(song == songs[2] and math.abs(offset - 12) < 0.001)
+	print("Playlist OK", cycle)
 	local counts = { 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
@@ -18,21 +27,24 @@ do
 end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
-for _, id in { "94370401634465", "112791021679473", "142376088" } do
-	local radio = Instance.new("Sound")
-	radio.SoundId = "rbxassetid://" .. id
-	radio.Parent = game:GetService("SoundService")
-	local ok, err = pcall(function()
-		game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
-			print(id, status.Name)
+for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
+	for _, song in ipairs(station.songs) do
+		local id = song.audio
+		local radio = Instance.new("Sound")
+		radio.SoundId = id
+		radio.Parent = game:GetService("SoundService")
+		local ok, err = pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
+				print(id, status.Name)
+			end)
 		end)
-	end)
-	if ok and radio.TimeLength > 0 then
-		print(id, "duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
-	else
-		warn("Raspa FM sin duración disponible", err)
+		if ok and radio.TimeLength > 0 then
+			print(id, "duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
+		else
+			warn(id, "sin duración disponible", err)
+		end
+		radio:Destroy()
 	end
-	radio:Destroy()
 end
 
 -- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
