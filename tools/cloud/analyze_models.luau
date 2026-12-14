@@ -5,8 +5,8 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 3)
-	assert(dial.step(-1) == 2 and dial.enter(a) == 2 and dial.step(1) == 3)
+	assert(dial.tune(1) == 1 and dial.step(-1) == 4)
+	assert(dial.step(-1) == 3 and dial.enter(a) == 3 and dial.step(1) == 4)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
