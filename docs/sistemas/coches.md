@@ -15,7 +15,7 @@
 
 ## Encuadre de conducción
 [Vista de #44](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) adaptada a DriveSeat. La cámara toma el centro
-del coche y mide la calzada con un rayo. V o R1 alterna Paseo, Cerca, Panorama y
+del coche y mide la calzada con un rayo. V o → alterna Paseo, Cerca, Panorama y
 Conductor. M cambia entre Seguimiento y Libre (Fija descartada por Caleb, 2026-12-12). En pantalla táctil hay dos
 botones. Ctrl alterna la órbita exterior. El seguimiento conserva el zoom y espera
 0,85 s desde la última intervención. Se conserva la física de VehicleController.
@@ -32,9 +32,11 @@ obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Raspa FM
 
-RadioController activa el sonido local 94370401634465 al ocupar cualquier asiento de ArcadeCar.
-El punto de emisión es GetServerTimeNow() módulo TimeLength. Corrige desfases mayores de 350 ms
-cada cuatro segundos. Cada ocupante decide si escucha y la radio se vuelve a encender al subir.
-Mantener ← de la cruceta o Q abre el menú. X (ButtonX en mando) apaga, → o punto sintoniza.
-En pantalla se toca la cabecera y luego la opción. Probar con dos servidores, carga tardía,
-salida, reentrada y muerte. Si aparece SIN SEÑAL, verificar permisos de audio del universo.
+Al cambiar de ArcadeCar, RadioDial sortea entre Raspa FM (Milán de Young Caleb, 94370401634465)
+y Prueba FM (silenciosa). Puede repetirse. Al volver al mismo coche se enciende la última selección.
+Cada ocupante elige localmente. GetServerTimeNow() módulo TimeLength sincroniza la emisión,
+con corrección cada cuatro segundos si el desfase supera 350 ms.
+
+Mantener ← o Q abre el selector. L1/R1 o coma/punto recorren las estaciones. Círculo (B) o F
+apaga. Al soltar se oculta el menú. En móvil, tocar ← para abrir o cerrar y tocar el cuadro
+para sintonizar. No hay indicador permanente de la emisora.

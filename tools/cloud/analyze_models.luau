@@ -1,3 +1,22 @@
+-- Comprobar selección, cambio circular y memoria por coche con el módulo del cliente.
+do
+	local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
+	local dial = Dial.new()
+	local a, b = Instance.new("Model"), Instance.new("Model")
+	local first = dial.enter(a)
+	assert(Dial.stations[first] and dial.enter(a) == first)
+	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
+	assert(Dial.stations[2].audio == "" and dial.step(1) == 1)
+	local counts = { 0, 0 }
+	for i = 1, 100 do
+		local choice = dial.enter(if i % 2 == 1 then b else a)
+		counts[choice] += 1
+	end
+	print("Selector OK", counts[1], counts[2])
+	a:Destroy()
+	b:Destroy()
+end
+
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 do
 	local radio = Instance.new("Sound")
