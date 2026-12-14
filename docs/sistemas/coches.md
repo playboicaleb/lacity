@@ -35,7 +35,7 @@ Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). Con duration = 0
 
 RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame) y Going Outta Style de Playboi Carti (81620533051484, 103,4 s medidos). El 2026-12-14 Talkative fallaba con "Asset has not been reviewed": está en moderación y RadioService la reintenta cada cinco minutos.
 
-EL UNDER es la cuarta emisora, con Freezer de Talented Broke Boys (111213470830732). Con 4+ emisoras las casillas del menú se achican. Dura 154,6 s medidos en un servidor real. Pony (100929743155686) también está en EL UNDER; el 2026-12-14 Roblox decía "Asset is not approved for the requester" (moderación pendiente) y se omite hasta que cargue.
+EL UNDER es la cuarta emisora, con Freezer de Talented Broke Boys (111213470830732). Con 4+ emisoras las casillas del menú se achican. Dura 154,6 s medidos en un servidor real. El Sol Brilla de Polimá Westcoast (103649716056872) también está en EL UNDER. Pony se quitó (Roblox no lo aprobó).
 Al cambiar de ArcadeCar, RadioDial sortea entre las emisoras con audio disponible. Puede repetirse.
 Al volver al mismo coche se conserva la selección si tiene señal. El menú permite visitar las tres.
 Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,
