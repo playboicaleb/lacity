@@ -41,5 +41,16 @@ Mantener ← o Q abre el selector. L1/R1 o coma/punto recorren las estaciones. C
 apaga. Al soltar se oculta el menú. En móvil, tocar ♫ en el lateral izquierdo para abrir o cerrar y tocar el cuadro
 para sintonizar. No hay indicador permanente de la emisora.
 
-Roblox Clasics FM reproduce [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088), [Crab Rave de Noisestorm](https://create.roblox.com/store/asset/5410086218) de Monstercat y [Relaxed Scene de Themes International](https://create.roblox.com/store/asset/1848354536).
+Roblox Clasics FM reproduce [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088), [Crab Rave de Noisestorm](https://create.roblox.com/store/asset/5410086218) de Monstercat, [Relaxed Scene de Themes International](https://create.roblox.com/store/asset/1848354536), [Life](https://create.roblox.com/store/asset/111531789034719) e [Infectious](https://create.roblox.com/store/asset/79451196298919) de Tobu.
 Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el servidor de prueba.
+
+RadioDial genera 128 rondas con semilla fija por emisora. Cada tema suena una vez por ronda.
+Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres veces
+tantos temas como los del artista más frecuente. Con cinco temas y dos de Tobu se intercalan
+dos dentro de la ronda y uno entre rondas. Una emisora con un solo tema lo repite.
+
+RadioService prueba los audios al arrancar cada servidor y cada 30 minutos. Tras tres fallos
+marca Unavailable_ID en ReplicatedStorage.Shared.RadioDial. Los clientes recalculan la lista.
+Reintenta cada cinco minutos y restaura la pista al cargar. Buscar [Radio] en Salida de Studio
+durante una prueba o en los registros del servidor. El estado es local a cada servidor y puede
+variar temporalmente entre servidores. Si no queda ninguna pista la emisora indica Sin señal.

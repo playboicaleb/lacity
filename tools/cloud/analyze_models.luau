@@ -8,18 +8,51 @@ do
 	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
-	assert(#songs == 3 and songs[3].audio == "rbxassetid://1848354536")
-	local cycle = 0
-	for i, song in ipairs(songs) do
-		assert(Dial.nowPlaying(2, cycle) == song)
-		cycle += song.duration
-		assert(Dial.nowPlaying(2, cycle - 0.01) == songs[i])
+	local function verify(list, distance)
+		local order = Dial.schedule(list, 7321)
+		local second = Dial.schedule(list, 7321)
+		local seen = {}
+		local different = false
+		for i, song in ipairs(order) do
+			if (i-1) % #list == 0 then table.clear(seen) end
+			assert(not seen[song.audio] and second[i] == song)
+			seen[song.audio] = true
+			if i > #list and song ~= order[i-#list] then different = true end
+			for d = 1, distance-1 do
+				assert(order[(i-1+d) % #order+1].artist ~= song.artist)
+			end
+			if #list == 5 and song.artist == "Tobu" then
+				assert((i-1) % 5 == 0 or (i-1) % 5 == 3)
+			end
+		end
+		assert(different)
+		print("Shuffle OK", #list, #order, distance)
 	end
-	local change = songs[1].duration
-	assert(Dial.nowPlaying(2, cycle) == songs[1])
-	local song, offset = Dial.nowPlaying(2, cycle * 5000000 + change + 12)
-	assert(song == songs[2] and math.abs(offset - 12) < 0.001)
-	print("Playlist OK", #songs, cycle)
+	verify(songs, 2)
+	local six = table.clone(songs)
+	table.insert(six, Dial.stations[1].songs[1])
+	verify(six, 3)
+	local t = 0
+	for _, song in ipairs(Dial.schedule(songs,7321)) do
+		local playing, pos = Dial.nowPlaying(2, t+1)
+		assert(playing == song and math.abs(pos-1) < 0.001)
+		t += song.duration
+	end
+	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
+	local key = Dial.statusKey(songs[1].audio)
+	module:SetAttribute(key,true)
+	Dial.rebuild()
+	for time = 0, 5000, 15 do
+		assert(Dial.nowPlaying(2,time) ~= songs[1])
+	end
+	module:SetAttribute(key,nil)
+	Dial.rebuild()
+	local restored = false
+	for time = 0, 1000, 15 do
+		if Dial.nowPlaying(2,time) == songs[1] then restored = true end
+	end
+	assert(restored)
+	print("Playlist OK", #songs)
 	local counts = { 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)

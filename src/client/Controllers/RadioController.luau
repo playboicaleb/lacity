@@ -113,6 +113,12 @@ function Radio.start()
 		end
 		local now = workspace:GetServerTimeNow()
 		local song, target = Dial.nowPlaying(selected, now)
+		if not song then
+			stop()
+			nextChange = math.huge
+			track.Text = "Sin señal"
+			return
+		end
 		nextChange = now + song.duration - target
 		local sound = sounds[song.audio]
 		if current ~= sound then
@@ -224,18 +230,35 @@ function Radio.start()
 	off.Activated:Connect(turnOff)
 	Input.WindowFocusReleased:Connect(close)
 	Input.TextBoxFocused:Connect(close)
-	-- Preparar las pistas antes del cambio para evitar esperas entre canciones.
-	for _, station in ipairs(Dial.stations) do
-		for _, song in ipairs(station.songs) do
-			local sound = Instance.new("Sound")
-			sounds[song.audio] = sound
-			sound.Name = song.track
-			sound.Volume = 0.42
-			sound.SoundId = song.audio
-			sound.Loaded:Connect(refresh)
-			sound.Parent = game:GetService("SoundService")
+	local radioModule = game:GetService("ReplicatedStorage").Shared.RadioDial
+	local function updatePlaylist()
+		Dial.rebuild()
+		for _, station in ipairs(Dial.stations) do
+			for _, song in ipairs(station.songs) do
+				local existing = sounds[song.audio]
+				if radioModule:GetAttribute(Dial.statusKey(song.audio)) then
+					if existing then
+						if current == existing then
+							stop()
+						end
+						existing:Destroy()
+						sounds[song.audio] = nil
+					end
+				elseif not existing then
+					local sound = Instance.new("Sound")
+					sounds[song.audio] = sound
+					sound.Name = song.track
+					sound.Volume = 0.42
+					sound.Loaded:Connect(refresh)
+					sound.SoundId = song.audio
+					sound.Parent = game:GetService("SoundService")
+				end
+			end
 		end
+		refresh()
 	end
+	radioModule.AttributeChanged:Connect(updatePlaylist)
+	updatePlaylist()
 
 	local function setSeat(part: BasePart?, car: Instance?)
 		if seat == part then
