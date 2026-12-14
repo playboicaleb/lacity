@@ -151,7 +151,7 @@ local function plan(c: Chunk): boolean
 	if missing > total * 0.3 then
 		-- el terreno de esta zona aún no ha llegado (streaming): se reintenta luego
 		c.fails = (c.fails or 0) + 1
-		c.retryAt = os.clock() + math.min(8, 2 * c.fails)
+		c.retryAt = os.clock() + math.min(2, 0.25 * c.fails)
 		return false
 	end
 	c.plan = list
@@ -179,12 +179,6 @@ local function buildNear(c: Chunk)
 		end
 	end
 	c.nearOn = true
-end
-
-local function clearAll()
-	for _, c in chunks do
-		unload(c)
-	end
 end
 
 -- ===== hierba interactiva (SkinnedGrass) =====
@@ -353,7 +347,13 @@ local function focusPoint(): (Vector3, Vector3)
 	if hrp then
 		-- mira un poco hacia delante cuando va rápido (en coche se genera antes de llegar)
 		local v = hrp.AssemblyLinearVelocity
-		return hrp.Position, hrp.Position + Vector3.new(v.X, 0, v.Z) * 1.2
+		local delta = Vector3.new(v.X, 0, v.Z) * 1.2
+		-- No separar la zona prevista del radio que rodea al jugador.
+		local limit = quality.radius * 0.85
+		if delta.Magnitude > limit then
+			delta = delta.Unit * limit
+		end
+		return hrp.Position, hrp.Position + delta
 	end
 	local cam = workspace.CurrentCamera
 	return cam.Focus.Position, cam.Focus.Position
@@ -394,7 +394,7 @@ local function updateQuality(dt: number)
 		quality = Config.Qualities[name] or Config.Qualities.High
 		planDensity = quality.density * autoScale
 		WindShake.RenderDistance = quality.nearRadius
-		clearAll() -- se vuelve a plantar poco a poco con la nueva densidad
+		-- Conservar los árboles visibles. La nueva densidad se aplica al entrar en otras zonas.
 	end
 end
 
@@ -417,10 +417,11 @@ local function step(dt: number)
 	end
 	-- cargar lo cercano, del más cercano al más lejano, con un tiempo máximo por frame
 	local todo: { { c: Chunk?, cx: number, cz: number, d: number } } = {}
-	local ci, ck = math.floor(ahead.X / size), math.floor(ahead.Z / size)
+	local ci, ck = math.floor(pos.X / size), math.floor(pos.Z / size)
+	local ai, ak = math.floor(ahead.X / size), math.floor(ahead.Z / size)
 	local span = math.ceil(r / size) + 1
-	for i = ci - span, ci + span do
-		for k = ck - span, ck + span do
+	for i = math.min(ci, ai) - span, math.max(ci, ai) + span do
+		for k = math.min(ck, ak) - span, math.max(ck, ak) + span do
 			local center = Vector3.new((i + 0.5) * size, pos.Y, (k + 0.5) * size)
 			local d = math.min((center - pos).Magnitude, (center - ahead).Magnitude)
 			if d <= r then

@@ -29,7 +29,10 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": true
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 256,
+        "StreamingTargetRadius": 1280,
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea"
       }
     },
     "Lighting": {

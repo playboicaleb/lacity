@@ -54,3 +54,8 @@ marca Unavailable_ID en ReplicatedStorage.Shared.RadioDial. Los clientes recalcu
 Reintenta cada cinco minutos y restaura la pista al cargar. Buscar [Radio] en Salida de Studio
 durante una prueba o en los registros del servidor. El estado es local a cada servidor y puede
 variar temporalmente entre servidores. Si no queda ninguna pista la emisora indica Sin señal.
+
+### Perspectiva
+Paseo usa altura 9, distancia 25 y campo de visión 59° antes del ajuste móvil. El foco
+filtra baches verticales y sigue el desplazamiento horizontal sin retraso. A pie se
+inicia a 10 studs con el hombro desplazado según la orientación de la cámara.

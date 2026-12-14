@@ -6,7 +6,7 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 ## En curso (para cambiar de agente a mitad de tarea)
 - Radio con mezcla sincronizada, seis temas en Roblox Clasics FM y avisos de disponibilidad. Verificar transición en dos clientes. Ver coches.
 - Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
-- Sprint en mando: no funcionaba con el mando de Caleb tras #58. Rama `claude/sprint-mando-fix`: stick a fondo corre solo + L3/cruceta/B con prioridad alta. Probar con mando físico.
+- Conducción y sprint (`codex/conduccion-terreno-sprint`). Probar en PS5 L3, cámara, carga de la costa y árboles a máxima velocidad. Ver terreno y coches.
 - T1 (#43), PR #56. Sección de 144 entre cruces. Edificios y semáforos pausados. [Vista y Ágil](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) recuperados. Pendiente probar en cliente Mac e iPhone.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
