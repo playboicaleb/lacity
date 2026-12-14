@@ -42,6 +42,7 @@ Dial.stations = {
 				artist = "Themes International",
 				audio = "rbxassetid://1848354536",
 				duration = 97.02496598639456,
+				gain = 1.5,
 			},
 			{
 				track = "Life",
