@@ -47,7 +47,7 @@ Roblox Clasics FM reproduce [Raining Tacos de Parry Gripp](https://create.roblox
 Alone (71081898119547) se muestra sin artista. El catálogo identifica el audio como Ronaldo 7 de erraako. En RadioDial, duration es la duración íntegra y startAt indica el segundo inicial opcional (15 para Alone, 0 por defecto). El reloj descuenta la introducción en cada vuelta.
 Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el servidor de prueba.
 
-Volumen: Dial.VOLUME (0,42) es el base. Cada pista puede llevar gain (multiplicador, 1 por defecto) si el archivo viene bajo o alto; Going Outta Style, Milán y AstroBoy llevan 2,2.
+Volumen: Dial.VOLUME (0,42) es el base. Cada pista puede llevar gain (multiplicador, 1 por defecto) si el archivo viene bajo o alto; Going Outta Style, Milán y AstroBoy llevan 2,2 y Relaxed Scene 1,5.
 
 RadioDial genera 128 rondas con semilla fija por emisora. Cada tema suena una vez por ronda.
 Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres veces
