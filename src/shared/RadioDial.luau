@@ -99,9 +99,9 @@ Dial.stations = {
 				duration = 154.64596371882087,
 			},
 			{
-				track = "Pony",
-				artist = "Talented Broke Boys",
-				audio = "rbxassetid://100929743155686",
+				track = "El Sol Brilla",
+				artist = "Polimá Westcoast",
+				audio = "rbxassetid://103649716056872",
 				duration = 0, -- Esperar la medición del servidor antes de emitir.
 			},
 		},
