@@ -67,6 +67,17 @@ Dial.stations = {
 			},
 		},
 	},
+	{
+		name = "RED",
+		songs = {
+			{
+				track = "Talkative",
+				artist = "Playboi Carti",
+				audio = "rbxassetid://82657217102757",
+				duration = 0,
+			},
+		},
+	},
 }
 
 type Song = { track: string, artist: string, audio: string, duration: number, startAt: number? }
@@ -210,9 +221,17 @@ function Dial.new()
 	local index = 1
 	local random = Random.new()
 	local function enter(car: Instance)
-		if car ~= lastCar then
+		if car ~= lastCar or schedules[index].size == 0 then
 			lastCar = car
-			index = random:NextInteger(1, #Dial.stations)
+			local available = {}
+			for i, schedule in ipairs(schedules) do
+				if schedule.size > 0 then
+					table.insert(available, i)
+				end
+			end
+			if #available > 0 then
+				index = available[random:NextInteger(1, #available)]
+			end
 		end
 		return index
 	end
