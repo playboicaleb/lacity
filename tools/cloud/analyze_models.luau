@@ -90,9 +90,14 @@ do
 	print("Playlist OK", #songs)
 	local red = Dial.stations[3]
 	local song = red.songs[1]
+	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
+	-- Aislar Talkative: la otra pista de RED queda fuera mientras se mide el reloj.
+	local keyStyle = Dial.statusKey(red.songs[2].audio)
+	local oldStyle = module:GetAttribute(keyStyle)
+	module:SetAttribute(keyStyle, true)
 	module:SetAttribute(keyRed, true)
 	Dial.rebuild()
 	assert(Dial.nowPlaying(3, 1) == nil)
@@ -112,6 +117,7 @@ do
 	print("Selector OK", counts[1], counts[2], counts[3])
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
+	module:SetAttribute(keyStyle, oldStyle)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()
