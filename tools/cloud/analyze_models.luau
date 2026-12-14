@@ -5,7 +5,10 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
+	assert(dial.tune(1) == 1 and dial.step(-1) == 3)
+	assert(Dial.stations[3].pending.track == "Miss the Rage" and Dial.nowPlaying(3,0) == nil)
+	assert(dial.enter(a) ~= 3)
+	assert(dial.tune(2) == 2 and dial.enter(a) == 2 and dial.step(1) == 3)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -58,6 +61,7 @@ do
 	local counts = { 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
+		assert(choice ~= 3)
 		counts[choice] += 1
 	end
 	print("Selector OK", counts[1], counts[2])

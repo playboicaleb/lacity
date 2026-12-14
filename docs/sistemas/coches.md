@@ -32,6 +32,8 @@ obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
 
+Rage es la tercera emisora. El ID 108623775420449 figura como judah y La City no tiene acceso. Hasta verificar la pista, solo aparece en el selector manual como no disponible. Para activarla, sustituir pending por una entrada en songs con duración medida y artista vacío.
+
 Al cambiar de ArcadeCar, RadioDial sortea entre Raspa FM (Milán de Young Caleb, 94370401634465)
 y Roblox Clasics FM. Puede repetirse. Al volver al mismo coche se enciende la última selección.
 Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,

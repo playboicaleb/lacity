@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Rage pendiente de un ID autorizado para Miss the Rage. Sin artista en pantalla.
 - Radio con mezcla sincronizada, seis temas en Roblox Clasics FM y avisos de disponibilidad. Verificar transición en dos clientes. Ver coches.
 - Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
 - Sprint en mando: no funcionaba con el mando de Caleb tras #58. Rama `claude/sprint-mando-fix`: stick a fondo corre solo + L3/cruceta/B con prioridad alta. Probar con mando físico.
