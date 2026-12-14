@@ -130,7 +130,7 @@ function Radio.start()
 			track.Text = if os.clock() < timeoutAt then "Sintonizando…" else "Sin señal"
 			return
 		end
-		track.Text = song.track .. "  ·  " .. song.artist
+		track.Text = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
 		if not sound.IsPlaying then
 			sound.TimePosition = target
 			sound:Play()
@@ -236,7 +236,7 @@ function Radio.start()
 		for _, station in ipairs(Dial.stations) do
 			for _, song in ipairs(station.songs) do
 				local existing = sounds[song.audio]
-				if radioModule:GetAttribute(Dial.statusKey(song.audio)) then
+				if not Dial.playable(song) then
 					if existing then
 						if current == existing then
 							stop()

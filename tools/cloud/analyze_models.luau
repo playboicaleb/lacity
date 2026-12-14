@@ -30,17 +30,49 @@ do
 	end
 	verify(songs, 2)
 	local nine = table.clone(songs)
-	for i = 1, 3 do
+	for i = 1, 9 - #songs do
 		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
 	end
 	verify(nine, 3)
+	local trimmed = 0
 	local t = 0
 	for _, song in ipairs(Dial.schedule(songs,7321)) do
-		local playing, pos = Dial.nowPlaying(2, t+1)
-		assert(playing == song and math.abs(pos-1) < 0.001)
-		t += song.duration
+		local start = song.startAt or 0
+		if song.audio == "rbxassetid://71081898119547" then
+			assert(start == 15 and song.track == "Alone" and song.artist == "")
+			trimmed += 1
+		end
+		local length = song.duration - start
+		for _, elapsed in {0.001, length / 2, length - 0.001} do
+			local playing, pos = Dial.nowPlaying(2, t + elapsed)
+			assert(playing == song and math.abs(pos - start - elapsed) < 0.0001)
+		end
+		t += length
 	end
+	assert(trimmed == 128)
+	print("Intro OK", trimmed)
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
+	-- Simular permiso concedido y retirado, sin reproducir audio.
+	local milan, astro = table.unpack(Dial.stations[1].songs)
+	local measured = Dial.durationKey(astro.audio)
+	local blocked = Dial.statusKey(astro.audio)
+	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
+	module:SetAttribute(blocked, nil)
+	module:SetAttribute(measured, nil)
+	Dial.rebuild()
+	assert(Dial.nowPlaying(1, milan.duration + 1) == milan)
+	module:SetAttribute(measured, 100)
+	Dial.rebuild()
+	local firstSong = Dial.nowPlaying(1, 0)
+	local secondSong = Dial.nowPlaying(1, firstSong.duration + 1)
+	assert(firstSong.track ~= secondSong.track and (firstSong.track == "AstroBoy" or secondSong.track == "AstroBoy"))
+	module:SetAttribute(blocked, true)
+	Dial.rebuild()
+	assert(Dial.nowPlaying(1, 0) == milan and Dial.nowPlaying(1, milan.duration + 1) == milan)
+	module:SetAttribute(measured, previous)
+	module:SetAttribute(blocked, unavailable)
+	Dial.rebuild()
+	print("Raspa OK")
 	local key = Dial.statusKey(songs[1].audio)
 	module:SetAttribute(key,true)
 	Dial.rebuild()
@@ -50,7 +82,7 @@ do
 	module:SetAttribute(key,nil)
 	Dial.rebuild()
 	local restored = false
-	for time = 0, 1000, 15 do
+	for time = 0, 2000, 15 do
 		if Dial.nowPlaying(2,time) == songs[1] then restored = true end
 	end
 	assert(restored)

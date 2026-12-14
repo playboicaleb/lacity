@@ -11,6 +11,12 @@ Dial.stations = {
 				audio = "rbxassetid://94370401634465",
 				duration = 155.29666666666665,
 			},
+			{
+				track = "AstroBoy",
+				artist = "Devis V",
+				audio = "rbxassetid://92041593562967",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 	{
@@ -52,11 +58,18 @@ Dial.stations = {
 				audio = "rbxassetid://112791021679473",
 				duration = 206.7187528,
 			},
+			{
+				track = "Alone",
+				artist = "",
+				audio = "rbxassetid://71081898119547",
+				duration = 182.237125,
+				startAt = 15,
+			},
 		},
 	},
 }
 
-type Song = { track: string, artist: string, audio: string, duration: number }
+type Song = { track: string, artist: string, audio: string, duration: number, startAt: number? }
 local ROUNDS = 128
 local ARTIST_DISTANCE = 3
 
@@ -128,15 +141,42 @@ function Dial.statusKey(audio: string): string
 	return "Unavailable_" .. string.sub(audio, #"rbxassetid://" + 1)
 end
 
+function Dial.durationKey(audio: string): string
+	return "Duration_" .. string.sub(audio, #"rbxassetid://" + 1)
+end
+
+function Dial.playable(song: Song): Song?
+	if script:GetAttribute(Dial.statusKey(song.audio)) then
+		return nil
+	end
+	local item = song
+	if song.duration == 0 then
+		local duration = script:GetAttribute(Dial.durationKey(song.audio))
+		if type(duration) ~= "number" or duration <= 0 then
+			return nil
+		end
+		item = table.clone(song)
+		item.duration = duration
+	end
+	local start = item.startAt or 0
+	return if start >= 0 and start < item.duration then item else nil
+end
+
+-- duration mide el archivo completo. Solo el tramo emitido cuenta para el reloj.
+local function airtime(song: Song): number
+	return song.duration - (song.startAt or 0)
+end
+
 local schedules: { [number]: { order: { Song }, duration: number, size: number } } = {}
 function Dial.rebuild()
 	for index, station in ipairs(Dial.stations) do
 		local total = 0
 		local songs = {}
 		for _, song in ipairs(station.songs) do
-			if not script:GetAttribute(Dial.statusKey(song.audio)) then
-				total += song.duration
-				table.insert(songs, song)
+			local item = Dial.playable(song)
+			if item then
+				total += airtime(item)
+				table.insert(songs, item)
 			end
 		end
 		-- La misma semilla y el mismo reloj en todos los servidores.
@@ -156,12 +196,13 @@ function Dial.nowPlaying(index: number, now: number): (Song?, number)
 	local offset = now % schedule.duration
 	for i = base + 1, base + n do
 		local song = schedule.order[i]
-		if offset < song.duration then
-			return song, offset
+		if offset < airtime(song) then
+			return song, (song.startAt or 0) + offset
 		end
-		offset -= song.duration
+		offset -= airtime(song)
 	end
-	return schedule.order[(base + n) % #schedule.order + 1], 0
+	local following = schedule.order[(base + n) % #schedule.order + 1]
+	return following, following.startAt or 0
 end
 
 function Dial.new()

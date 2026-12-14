@@ -31,6 +31,7 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
+Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
 
 Al cambiar de ArcadeCar, RadioDial sortea entre Raspa FM (Milán de Young Caleb, 94370401634465)
 y Roblox Clasics FM. Puede repetirse. Al volver al mismo coche se enciende la última selección.
@@ -42,11 +43,12 @@ apaga. Al soltar se oculta el menú. En móvil, tocar ♫ en el lateral izquierd
 para sintonizar. No hay indicador permanente de la emisora.
 
 Roblox Clasics FM reproduce [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088), [Crab Rave de Noisestorm](https://create.roblox.com/store/asset/5410086218) de Monstercat, [Relaxed Scene de Themes International](https://create.roblox.com/store/asset/1848354536), [Life](https://create.roblox.com/store/asset/111531789034719), [Infectious](https://create.roblox.com/store/asset/79451196298919) y [Candyland (Remix)](https://create.roblox.com/store/asset/112791021679473) de Tobu.
+Alone (71081898119547) se muestra sin artista. El catálogo identifica el audio como Ronaldo 7 de erraako. En RadioDial, duration es la duración íntegra y startAt indica el segundo inicial opcional (15 para Alone, 0 por defecto). El reloj descuenta la introducción en cada vuelta.
 Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el servidor de prueba.
 
 RadioDial genera 128 rondas con semilla fija por emisora. Cada tema suena una vez por ronda.
 Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres veces
-tantos temas como los del artista más frecuente. Con seis temas y tres de Tobu se intercala
+tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
 uno de otro artista entre cada par de temas de Tobu. Una emisora con un solo tema lo repite.
 
 RadioService prueba los audios al arrancar cada servidor y cada 30 minutos. Tras tres fallos
