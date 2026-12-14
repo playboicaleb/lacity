@@ -24,7 +24,7 @@ Dial.stations = {
 				track = "Old Nav",
 				artist = "Young Caleb",
 				audio = "rbxassetid://102252479049299",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 175.15102040816328,
 			},
 		},
 	},
