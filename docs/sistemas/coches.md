@@ -33,7 +33,7 @@ obstáculos, incluso cuando cambia la tasa de fotogramas.
 ## Radio
 Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
 
-RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame) y Going Outta Style de Playboi Carti (81620533051484, 103,4 s medidos). El 2026-12-14 Talkative fallaba con "Asset has not been reviewed": está en moderación y RadioService la reintenta cada cinco minutos.
+RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame) y Going Outta Style de Playboi Carti (81620533051484, 103,4 s medidos). El 2026-12-14 Talkative fallaba con "Asset has not been reviewed": está en moderación y RadioService la reintenta cada cinco minutos. Freezer de Talented Broke Boys (111213470830732) también está en RED.
 Al cambiar de ArcadeCar, RadioDial sortea entre las emisoras con audio disponible. Puede repetirse.
 Al volver al mismo coche se conserva la selección si tiene señal. El menú permite visitar las tres.
 Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,

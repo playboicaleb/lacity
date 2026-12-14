@@ -87,6 +87,12 @@ Dial.stations = {
 				duration = 103.39845804988663,
 				gain = 2.2, -- El archivo viene bajo: sube el volumen solo de esta pista.
 			},
+			{
+				track = "Freezer",
+				artist = "Talented Broke Boys",
+				audio = "rbxassetid://111213470830732",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 }

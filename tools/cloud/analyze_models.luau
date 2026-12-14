@@ -90,6 +90,7 @@ do
 	print("Playlist OK", #songs)
 	local red = Dial.stations[3]
 	local song = red.songs[1]
+	assert(red.songs[3].track == "Freezer" and red.songs[3].audio == "rbxassetid://111213470830732")
 	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
