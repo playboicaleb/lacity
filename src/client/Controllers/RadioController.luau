@@ -248,7 +248,7 @@ function Radio.start()
 					local sound = Instance.new("Sound")
 					sounds[song.audio] = sound
 					sound.Name = song.track
-					sound.Volume = 0.42
+					sound.Volume = math.clamp(Dial.VOLUME * (song.gain or 1), 0, 10)
 					sound.Loaded:Connect(refresh)
 					sound.SoundId = song.audio
 					sound.Parent = game:GetService("SoundService")

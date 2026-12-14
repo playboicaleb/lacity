@@ -1,5 +1,6 @@
 --!strict
 local Dial = {}
+Dial.VOLUME = 0.42
 -- Duraciones medidas en Roblox, en segundos. La emisión no depende del tiempo de carga local.
 Dial.stations = {
 	{
@@ -81,12 +82,14 @@ Dial.stations = {
 				artist = "Playboi Carti",
 				audio = "rbxassetid://81620533051484",
 				duration = 103.39845804988663,
+				gain = 2.2, -- El archivo viene bajo: sube el volumen solo de esta pista.
 			},
 		},
 	},
 }
 
-type Song = { track: string, artist: string, audio: string, duration: number, startAt: number? }
+-- gain multiplica el volumen base de la radio para una pista concreta (1 por defecto).
+type Song = { track: string, artist: string, audio: string, duration: number, startAt: number?, gain: number? }
 local ROUNDS = 128
 local ARTIST_DISTANCE = 3
 
