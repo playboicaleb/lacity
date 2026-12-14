@@ -28,7 +28,9 @@ end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
-	for _, song in ipairs(station.songs) do
+	local tracks = table.clone(station.songs)
+	if station.name == "ROBLOX CLASICS FM" then table.insert(tracks, { audio = "rbxassetid://5410086218" }) end
+	for _, song in ipairs(tracks) do
 		local id = song.audio
 		local radio = Instance.new("Sound")
 		radio.SoundId = id
