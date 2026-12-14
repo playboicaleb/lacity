@@ -96,7 +96,7 @@ Dial.stations = {
 				track = "Freezer",
 				artist = "Talented Broke Boys",
 				audio = "rbxassetid://111213470830732",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 154.64596371882087,
 			},
 		},
 	},
