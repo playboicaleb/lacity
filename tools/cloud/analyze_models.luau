@@ -3,9 +3,16 @@ do
 	local radio = Instance.new("Sound")
 	radio.SoundId = "rbxassetid://94370401634465"
 	radio.Parent = game:GetService("SoundService")
-	game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
-		print("Raspa FM", status.Name, radio.TimeLength)
+	local ok, err = pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
+			print("Raspa FM", status.Name)
+		end)
 	end)
+	if ok and radio.TimeLength > 0 then
+		print("Raspa FM duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
+	else
+		warn("Raspa FM sin duración disponible", err)
+	end
 	radio:Destroy()
 end
 
