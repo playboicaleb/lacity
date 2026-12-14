@@ -51,6 +51,8 @@ Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el s
 
 Volumen: Dial.VOLUME (0,42) es el base. Cada pista puede llevar gain (multiplicador, 1 por defecto) si el archivo viene bajo o alto; Going Outta Style, Milán y AstroBoy llevan 2,2 y Relaxed Scene 1,5.
 
+Regla: una canción nunca suena dos veces seguidas, tampoco entre rondas (Dial.schedule lo corrige al final; prueba "Sin repetidas" en Analizar modelos). Si un artista tiene más de la mitad de los temas de una emisora, sus canciones pueden ir juntas (distintas).
+
 RadioDial genera 128 rondas con semilla fija por emisora. Cada tema suena una vez por ronda.
 Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres veces
 tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
