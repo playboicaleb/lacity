@@ -18,7 +18,7 @@ do
 	assert(Dial.nowPlaying(2, cycle) == songs[1])
 	local song, offset = Dial.nowPlaying(2, cycle * 5000000 + change + 12)
 	assert(song == songs[2] and math.abs(offset - 12) < 0.001)
-	print("Playlist OK", cycle)
+	print("Playlist OK", #songs, cycle)
 	local counts = { 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
@@ -42,7 +42,7 @@ for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.Rad
 			end)
 		end)
 		if ok and radio.TimeLength > 0 then
-			print(id, "duración y posición", radio.TimeLength, workspace:GetServerTimeNow() % radio.TimeLength)
+			print(song.track, id, "duración y diferencia", radio.TimeLength, radio.TimeLength - song.duration)
 		else
 			warn(id, "sin duración disponible", err)
 		end

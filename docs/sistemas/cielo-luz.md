@@ -3,7 +3,7 @@
 - `src/shared/Sky`: `SkyConfig` (momentos del día, climas, calidades), `Scattering` (Rayleigh/Mie/ozono),
   `SkyModel` (función pura), `SkyClock`. `SkyService` guarda hora y clima en atributos de
   `ReplicatedStorage.SkyState`; cada cliente calcula la hora con `GetServerTimeNow`.
-- `SkyController` + `client/Sky/WeatherFX` + `DevPanel` (☀, solo el dueño del juego).
+- `SkyController` + `client/Sky/WeatherFX` + `DevPanel` (☀, solo el dueño del juego). En táctil, ☀ queda junto a la radio, a su derecha.
 - En Roblox el sol sale a las 6, cenit 79.5° a mediodía, se pone a las 18.
 - Skybox del HDRI Poly Haven `kloofendal_43d_clear_puresky` (`tools/sky/`, workflow sky.yml).
   Sol: disco liso 6196665106.

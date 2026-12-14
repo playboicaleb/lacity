@@ -62,7 +62,10 @@ function Radio.start()
 		return label
 	end
 
-	local arrow = button(gui, 0, 6, 48, 44)
+	local arrow = button(gui, 0, 0, 44, 44)
+	arrow.AnchorPoint = Vector2.zero
+	arrow.Position = UDim2.new(0, 8, 0.42, 0)
+	arrow.ZIndex = 2
 	arrow.Text = "←"
 	arrow.TextSize = 24
 	arrow.Visible = Input.TouchEnabled
@@ -129,7 +132,6 @@ function Radio.start()
 	local function close()
 		held = nil
 		panel.Visible = false
-		arrow.Position = UDim2.new(0.5, 0, 0, 6)
 		Actions:UnbindAction("RadioChoice")
 	end
 
@@ -158,7 +160,6 @@ function Radio.start()
 		nextButton.Text = if pad then "R1" elseif key then "." else "›"
 		off.Text = if pad then "○  APAGAR" elseif key then "F  APAGAR" else "APAGAR"
 		panel.Visible = true
-		arrow.Position = UDim2.new(0.5, 0, 0, 177)
 		Actions:BindActionAtPriority(
 			"RadioChoice",
 			function(_, state, input)

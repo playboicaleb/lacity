@@ -28,6 +28,12 @@ Dial.stations = {
 				audio = "rbxassetid://5410086218",
 				duration = 161.32934240,
 			},
+			{
+				track = "Relaxed Scene",
+				artist = "Themes International",
+				audio = "rbxassetid://1848354536",
+				duration = 97.02496598639456,
+			},
 		},
 	},
 }
