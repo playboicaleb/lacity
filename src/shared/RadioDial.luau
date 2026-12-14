@@ -28,6 +28,12 @@ Dial.stations = {
 				audio = "rbxassetid://142376088",
 				duration = 94.90285714285714,
 			},
+			{
+				track = "Crab Rave",
+				artist = "Noisestorm",
+				audio = "rbxassetid://5410086218",
+				duration = 161.32934240,
+			},
 		},
 	},
 }
@@ -39,11 +45,12 @@ function Dial.nowPlaying(index: number, now: number)
 		total += song.duration
 	end
 	local offset = now % total
+	local start = 0
 	for _, song in ipairs(songs) do
-		if offset < song.duration then
-			return song, offset
+		if offset < start + song.duration then
+			return song, offset - start
 		end
-		offset -= song.duration
+		start += song.duration
 	end
 	return songs[1], 0
 end

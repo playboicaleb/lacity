@@ -42,5 +42,5 @@ apaga. Al soltar se oculta el menú. En móvil, tocar ← para abrir o cerrar y 
 para sintonizar. No hay indicador permanente de la emisora.
 
 Roblox Clasics FM alterna [Candyland (Remix) de Tobu](https://create.roblox.com/store/asset/112791021679473)
-del álbum Candyland (Remixes), distribuido por DistroKid, y [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088).
+del álbum Candyland (Remixes), distribuido por DistroKid, [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088) y [Crab Rave de Noisestorm](https://create.roblox.com/store/asset/5410086218) de Monstercat.
 Usar dentro de Roblox. Al añadir pistas a RadioDial, medir su duración en el servidor de prueba.

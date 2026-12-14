@@ -9,9 +9,13 @@ do
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local change = songs[1].duration
-	local cycle = change + songs[2].duration
+	local third = change + songs[2].duration
+	local cycle = third + songs[3].duration
 	assert(Dial.nowPlaying(2, change - 0.01) == songs[1])
 	assert(Dial.nowPlaying(2, change) == songs[2])
+	assert(Dial.nowPlaying(2, third - 0.01) == songs[2])
+	assert(Dial.nowPlaying(2, third) == songs[3])
+	assert(Dial.nowPlaying(2, cycle - 0.01) == songs[3])
 	assert(Dial.nowPlaying(2, cycle) == songs[1])
 	local song, offset = Dial.nowPlaying(2, cycle * 5000000 + change + 12)
 	assert(song == songs[2] and math.abs(offset - 12) < 0.001)
@@ -28,9 +32,7 @@ end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
-	local tracks = table.clone(station.songs)
-	if station.name == "ROBLOX CLASICS FM" then table.insert(tracks, { audio = "rbxassetid://5410086218" }) end
-	for _, song in ipairs(tracks) do
+	for _, song in ipairs(station.songs) do
 		local id = song.audio
 		local radio = Instance.new("Sound")
 		radio.SoundId = id
