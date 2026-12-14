@@ -21,17 +21,19 @@ do
 			for d = 1, distance-1 do
 				assert(order[(i-1+d) % #order+1].artist ~= song.artist)
 			end
-			if #list == 5 and song.artist == "Tobu" then
-				assert((i-1) % 5 == 0 or (i-1) % 5 == 3)
+			if #list == 6 and song.artist == "Tobu" then
+				assert(i % 2 == 1)
 			end
 		end
 		assert(different)
 		print("Shuffle OK", #list, #order, distance)
 	end
 	verify(songs, 2)
-	local six = table.clone(songs)
-	table.insert(six, Dial.stations[1].songs[1])
-	verify(six, 3)
+	local nine = table.clone(songs)
+	for i = 1, 3 do
+		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
+	end
+	verify(nine, 3)
 	local t = 0
 	for _, song in ipairs(Dial.schedule(songs,7321)) do
 		local playing, pos = Dial.nowPlaying(2, t+1)

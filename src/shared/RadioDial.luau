@@ -46,6 +46,12 @@ Dial.stations = {
 				audio = "rbxassetid://79451196298919",
 				duration = 300.0146485260771,
 			},
+			{
+				track = "Candyland (Remix)",
+				artist = "Tobu",
+				audio = "rbxassetid://112791021679473",
+				duration = 206.7187528,
+			},
 		},
 	},
 }
