@@ -236,7 +236,7 @@ function Radio.start()
 		for _, station in ipairs(Dial.stations) do
 			for _, song in ipairs(station.songs) do
 				local existing = sounds[song.audio]
-				if radioModule:GetAttribute(Dial.statusKey(song.audio)) then
+				if not Dial.playable(song) then
 					if existing then
 						if current == existing then
 							stop()

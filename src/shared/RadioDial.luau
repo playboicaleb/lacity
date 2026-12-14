@@ -11,6 +11,12 @@ Dial.stations = {
 				audio = "rbxassetid://94370401634465",
 				duration = 155.29666666666665,
 			},
+			{
+				track = "AstroBoy",
+				artist = "Devis V",
+				audio = "rbxassetid://92041593562967",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 	{
@@ -135,6 +141,27 @@ function Dial.statusKey(audio: string): string
 	return "Unavailable_" .. string.sub(audio, #"rbxassetid://" + 1)
 end
 
+function Dial.durationKey(audio: string): string
+	return "Duration_" .. string.sub(audio, #"rbxassetid://" + 1)
+end
+
+function Dial.playable(song: Song): Song?
+	if script:GetAttribute(Dial.statusKey(song.audio)) then
+		return nil
+	end
+	local item = song
+	if song.duration == 0 then
+		local duration = script:GetAttribute(Dial.durationKey(song.audio))
+		if type(duration) ~= "number" or duration <= 0 then
+			return nil
+		end
+		item = table.clone(song)
+		item.duration = duration
+	end
+	local start = item.startAt or 0
+	return if start >= 0 and start < item.duration then item else nil
+end
+
 -- duration mide el archivo completo. Solo el tramo emitido cuenta para el reloj.
 local function airtime(song: Song): number
 	return song.duration - (song.startAt or 0)
@@ -146,13 +173,10 @@ function Dial.rebuild()
 		local total = 0
 		local songs = {}
 		for _, song in ipairs(station.songs) do
-			if
-				(song.startAt or 0) >= 0
-				and airtime(song) > 0
-				and not script:GetAttribute(Dial.statusKey(song.audio))
-			then
-				total += airtime(song)
-				table.insert(songs, song)
+			local item = Dial.playable(song)
+			if item then
+				total += airtime(item)
+				table.insert(songs, item)
 			end
 		end
 		-- La misma semilla y el mismo reloj en todos los servidores.

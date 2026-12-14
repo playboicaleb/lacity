@@ -5,7 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Dial = require(Shared.RadioDial)
 local RadioService = {}
 
-local function available(audio: string): boolean
+local function available(audio: string): (boolean, number)
 	local probe = Instance.new("Sound")
 	probe.SoundId = audio
 	probe.Parent = game:GetService("SoundService")
@@ -16,8 +16,9 @@ local function available(audio: string): boolean
 		end)
 	end)
 	local loaded = ok and success and probe.IsLoaded and probe.TimeLength > 0
+	local duration = probe.TimeLength
 	probe:Destroy()
-	return loaded
+	return loaded, duration
 end
 
 function RadioService.start()
@@ -26,13 +27,16 @@ function RadioService.start()
 			task.spawn(function()
 				local key = Dial.statusKey(song.audio)
 				while true do
-					local ok = available(song.audio)
+					local ok, duration = available(song.audio)
 					for attempt = 1, 2 do
 						if ok then
 							break
 						end
 						task.wait(5 * attempt)
-						ok = available(song.audio)
+						ok, duration = available(song.audio)
+					end
+					if ok and song.duration == 0 then
+						Shared.RadioDial:SetAttribute(Dial.durationKey(song.audio), duration)
 					end
 					if (Shared.RadioDial:GetAttribute(key) == true) ~= not ok then
 						Shared.RadioDial:SetAttribute(key, if ok then nil else true)
