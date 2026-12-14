@@ -1,0 +1,42 @@
+name: Medir sonoridad (servidor)
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/loudness/**", ".github/workflows/loud2.yml"]
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.1.2
+      # el código de la rama se sube como versión GUARDADA (no publicada: el juego en vivo no cambia)
+      # y el análisis se ejecuta sobre esa versión
+      - name: Guardar versión de prueba
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          rojo build -o build.rbxl
+          curl -sS -X POST "https://apis.roblox.com/universes/v1/8161362986/places/122314625297538/versions?versionType=Saved" \
+            -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" --data-binary @build.rbxl > saved.json
+          cat saved.json; echo
+      - name: Ejecutar análisis en un servidor de Roblox
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          IDS=$(cut -d" " -f1 tools/loudness/ids.txt | paste -sd,)
+          SCRIPT=$(sed "s/__IDS__/$IDS/" tools/loudness/measure.luau)
+          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          V=$(jq -r '.versionNumber // empty' saved.json)
+          if [ -n "$V" ]; then BASE=$BASE/versions/$V; fi
+          echo "Versión analizada: ${V:-publicada}"
+          R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"290s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          echo "$R" | jq -c 'del(.script)'
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 60); do
+            sleep 5
+            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
+            ST=$(echo "$S" | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
+          done
+          echo "$S" | jq -c '{state, error}'
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
