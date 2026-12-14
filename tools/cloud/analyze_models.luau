@@ -137,6 +137,34 @@ local t0 = os.clock()
 require(SSS.MapService).build()
 print(("BUILD %.1f s"):format(os.clock() - t0))
 task.wait()
+-- Streaming y continuidad física del perfil de costa, sin confundir el agua con el suelo.
+do
+	print("STREAM", workspace.StreamingEnabled, workspace.StreamingMinRadius,
+		workspace.StreamingTargetRadius, workspace.StreamingIntegrityMode.Name)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = {workspace.Terrain}
+	params.IgnoreWater = true
+	params.RespectCanCollide = true
+	local samples, sand, gaps, profiles = 0, 0, 0, 0
+	for along = 400, 6400, 100 do
+		local found = false
+		for cross = -200, 700, 10 do
+			local p = Vector3.new(-3800 + along*0.63 - cross*0.7766, 500, -2800 + along*0.7766 + cross*0.63)
+			local hit = workspace:Raycast(p, Vector3.new(0,-900,0), params)
+			samples += 1
+			if not hit then
+				gaps += 1
+			elseif hit.Material == Enum.Material.Sand and hit.Position.Y >= 0 then
+				sand += 1
+				found = true
+			end
+		end
+		if found then profiles += 1 end
+		task.wait()
+	end
+	print("COSTA", samples, sand, gaps, profiles, MS:GetBaseMaterialOverride(Enum.Material.Sand))
+end
 local MapService = require(SSS.MapService)
 local count, byLook, total = {}, {}, 0
 for _, d in workspace:GetDescendants() do
@@ -272,15 +300,16 @@ for _, hz in { 30, 60, 120 } do
 	assert(state.speed == 13)
 	print("Agil OK", hz)
 end
-local views = require(game.ReplicatedStorage.Shared.Config.Movement).Views
+local movement = require(game.ReplicatedStorage.Shared.Config.Movement)
+local views, chase = movement.Views, movement.Chase
 for _, mobile in { false, true } do
 	for i, view in views do
-		local extra = if mobile and i < 4 then 2 else 0
-		local back = view.back + extra + (if i == 4 then 35 else 2)
-		local rise = view.height + extra - (if i == 4 then 2.35 else 4.8)
+		local extra = if mobile and i < 4 then chase.mobileExtra else 0
+		local back = view.back + extra + (if i == 4 then 35 else chase.ahead)
+		local rise = view.height + extra - (if i == 4 then 2.35 else chase.height)
 		local distance = math.sqrt(back ^ 2 + rise ^ 2)
 		if i == 1 then
-			assert(math.abs(distance - (if mobile then 32.913 else 30.537)) < 0.002)
+			assert(math.abs(distance - (if mobile then 30.055 else 28.893)) < 0.002)
 		end
 		print("Vista", view.name, mobile, distance, view.fov + (if mobile then 5 else 0))
 	end

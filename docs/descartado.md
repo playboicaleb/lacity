@@ -20,3 +20,5 @@
 - Rojo 7.4.4 + .rbxm escrito con Lune 0.10: pierde MeshId/texturas.
 - Instalar plugin de Codex, RTK o Context Mode: aplazado hasta conectar la Mac (ver `docs/agentes.md`).
 - Cámara «Fija» del coche: se veía mal (Caleb, 2026-12-12).
+
+- Sprint automático al inclinar el joystick y botón B para correr. Caleb prefiere L3 y ↑ en mandos sin L3.

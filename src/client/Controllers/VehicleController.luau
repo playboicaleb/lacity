@@ -134,7 +134,38 @@ local function keepControls()
 	end
 end
 
+-- El pack de arena se inserta durante la construcción del mapa.
+local function preloadSurfaces()
+	local materials = game:GetService("MaterialService")
+	local provider = game:GetService("ContentProvider")
+	local function preload(item: Instance)
+		if item:IsA("MaterialVariant") and (item.Name == "Sand 1" or item.Name:match("^LaCity Asphalt")) then
+			task.spawn(function()
+				local maps = {}
+				for _, id in { item.ColorMap, item.NormalMap, item.RoughnessMap } do
+					if id ~= "" then
+						table.insert(maps, id)
+					end
+				end
+				if #maps > 0 then
+					local ok, err = pcall(function()
+						provider:PreloadAsync(maps)
+					end)
+					if not ok then
+						warn("[Superficies]", item.Name, err)
+					end
+				end
+			end)
+		end
+	end
+	materials.DescendantAdded:Connect(preload)
+	for _, item in materials:GetDescendants() do
+		preload(item)
+	end
+end
+
 function VehicleController.start()
+	preloadSurfaces()
 	task.spawn(keepControls)
 	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar
 	local playerGui = player:WaitForChild("PlayerGui")

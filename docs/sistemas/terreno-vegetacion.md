@@ -42,3 +42,11 @@ El workflow «Analizar modelos» mide la franja continua más larga en 61 cortes
 y lanza seis rayos contra la escena completa desde el futuro balcón. Revisar
 PLAYA y BALCON. Confirmar en móvil la vista a 900 y 1400, la continuidad a pie,
 el acceso a la marina, el tiempo de fotograma y la carga de decoración al recorrer la costa.
+
+### Carga al conducir
+Workspace pide un mínimo de 256 studs y apunta a 1280. PauseOutsideLoadedArea frena
+la simulación al salir de una región cargada. VehicleService anticipa hasta 420 studs
+por la trayectoria del coche con una petición a la vez. El cliente precarga mapas de
+Sand 1 y asfalto. El nivel de detalle final depende del dispositivo y de Roblox.
+La vegetación revisa tanto la posición actual como la prevista (hasta 85 % del radio).
+La densidad nueva se aplica al cargar zonas sin vaciar las plantas visibles.

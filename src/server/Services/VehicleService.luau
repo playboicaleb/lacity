@@ -380,6 +380,36 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	end
 end
 
+-- Una solicitud como máximo por jugador, sin ceder el hilo de la física.
+local function streamRoad(player: Player)
+	local last: Vector3? = nil
+	while player.Parent == Players do
+		task.wait(0.5)
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = h and h.SeatPart
+		if not seat or not seat.Parent or not seat.Parent:GetAttribute("ArcadeCar") then
+			last = nil
+			continue
+		end
+		local v = seat.AssemblyLinearVelocity
+		local flat = Vector3.new(v.X, 0, v.Z)
+		if flat.Magnitude < 45 then
+			last = nil
+			continue
+		end
+		local destination = seat.Position + flat.Unit * math.clamp(flat.Magnitude * 2, 160, 420)
+		if not last or (destination - last).Magnitude >= 128 then
+			local ok = pcall(function()
+				player:RequestStreamAroundAsync(destination, 1)
+			end)
+			if ok then
+				last = destination
+			end
+		end
+	end
+end
+
 function VehicleService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Vehicles"
@@ -388,6 +418,9 @@ function VehicleService.start()
 	CarSkins.load()
 
 	local function track(player: Player)
+		if workspace.StreamingEnabled then
+			task.spawn(streamRoad, player)
+		end
 		player.CharacterAdded:Connect(function(character)
 			task.spawn(spawnFor, player, character)
 		end)

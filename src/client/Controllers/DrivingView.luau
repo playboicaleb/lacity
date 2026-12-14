@@ -5,7 +5,8 @@ local player = game:GetService("Players").LocalPlayer
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
 local actions = game:GetService("ContextActionService")
-local views = require(game:GetService("ReplicatedStorage").Shared.Config.Movement).Views
+local movement = require(game:GetService("ReplicatedStorage").Shared.Config.Movement)
+local views, chase = movement.Views, movement.Chase
 local DrivingView = {}
 local mobile = input.TouchEnabled and not input.KeyboardEnabled
 local pov, style = 1, 1
@@ -31,6 +32,7 @@ target.CanQuery = false
 target.Size = Vector3.one * 0.1
 local center = Vector3.zero
 local groundOffset = 0
+local followY: number? = nil
 
 local function zoom(low: number, high: number)
 	if player.CameraMaxZoomDistance < low then
@@ -114,6 +116,7 @@ end
 local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	release(false)
 	seat = driver
+	followY = nil
 	params.FilterDescendantsInstances = { h.Parent }
 	if not driver then
 		actions:UnbindAction("LaCityView")
@@ -122,7 +125,7 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 		lookBack = false
 		c.CameraSubject = h
 		target.Parent = nil
-		zoom(13, 13)
+		zoom(10, 10)
 		footStart = os.clock()
 		return
 	end
@@ -180,7 +183,14 @@ local function sample(driver: VehicleSeat, dt: number)
 	if hit then
 		groundOffset += (pos.Y - hit.Position.Y - groundOffset) * (if reset then 1 else 1 - math.exp(-14 * dt))
 	end
-	carBase = pos - Vector3.yAxis * groundOffset
+	local y = pos.Y - groundOffset
+	-- Filtrar solo los baches verticales, sin retrasar el avance del coche.
+	local previous = followY
+	if previous and not reset and pov ~= 4 and math.abs(previous - y) < 4 then
+		y = previous + (y - previous) * (1 - math.exp(-12 * dt))
+	end
+	followY = y
+	carBase = Vector3.new(pos.X, y, pos.Z)
 	local look = pose.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude < 0.001 then
@@ -188,8 +198,8 @@ local function sample(driver: VehicleSeat, dt: number)
 	end
 	front = flat.Unit
 	target.Position = carBase
-		+ front * (if pov == 4 then 35 else 2)
-		+ Vector3.yAxis * (if pov == 4 then 2.35 else 4.8)
+		+ front * (if pov == 4 then 35 else chase.ahead)
+		+ Vector3.yAxis * (if pov == 4 then 2.35 else chase.height)
 	sampled = driver
 end
 
@@ -202,7 +212,7 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	end
 	local p = target.Position
 	local view = views[pov]
-	local extra = if mobile and pov ~= 4 then 2 else 0
+	local extra = if mobile and pov ~= 4 then chase.mobileExtra else 0
 	if lookBack then
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)
@@ -397,11 +407,14 @@ function DrivingView.start()
 		local speed = if h.MoveDirection.Magnitude > 0.02
 			then math.min(h.WalkSpeed, Vector3.new(v.X, 0, v.Z).Magnitude)
 			else 0
-		local fov = (if mobile then 70 else 65)
+		local fov = (if mobile then 68 else 63)
 			+ math.min(speed / 10, 1) * 1.5
-			+ math.clamp((speed - 12) / 16, 0, 1) * 5
+			+ math.clamp((speed - 12) / 16, 0, 1) * 2.5
 		c.FieldOfView += (fov - c.FieldOfView) * (1 - math.exp(-5 * dt))
-		h.CameraOffset = h.CameraOffset:Lerp(Vector3.new(0.65, 0.45, 0), 1 - math.exp(-6 * dt))
+		h.CameraOffset = h.CameraOffset:Lerp(
+			root.CFrame:VectorToObjectSpace(c.CFrame.RightVector * 0.85 + Vector3.yAxis * 0.32),
+			1 - math.exp(-6 * dt)
+		)
 		if locked then
 			orbit(c, root, root.Position, dt)
 		end
