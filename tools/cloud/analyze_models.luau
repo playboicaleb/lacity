@@ -35,6 +35,18 @@ do
 		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
 	end
 	verify(nine, 3)
+	-- Skit: dos veces por ronda, separado por la mitad de la ronda.
+	local skit = { artist = "", audio = "skit", duration = 20, track = "Skit", plays = 2 }
+	local mixed = Dial.interleave(Dial.schedule(nine, 7321), 9, { skit }, 11)
+	assert(#mixed == 128 * 11)
+	for base = 0, #mixed - 11, 11 do
+		local at = {}
+		for i = 1, 11 do
+			if mixed[base + i] == skit then table.insert(at, i) end
+		end
+		assert(#at == 2 and at[2] - at[1] >= 4, "skit " .. table.concat(at, ","))
+	end
+	print("Skit OK")
 	local trimmed = 0
 	local t = 0
 	for _, song in ipairs(Dial.schedule(songs,7321)) do

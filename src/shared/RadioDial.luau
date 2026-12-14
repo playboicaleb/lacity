@@ -115,7 +115,17 @@ Dial.stations = {
 }
 
 -- gain multiplica el volumen base de la radio para una pista concreta (1 por defecto).
-type Song = { track: string, artist: string, audio: string, duration: number, startAt: number?, gain: number? }
+-- plays (skits, cuñas): veces que suena en cada ronda, repartidas lo más separadas posible
+-- entre las canciones. Sin plays, la pista entra en la mezcla normal una vez por ronda.
+type Song = {
+	track: string,
+	artist: string,
+	audio: string,
+	duration: number,
+	startAt: number?,
+	gain: number?,
+	plays: number?,
+}
 local ROUNDS = 128
 local ARTIST_DISTANCE = 3
 
@@ -213,20 +223,61 @@ local function airtime(song: Song): number
 	return song.duration - (song.startAt or 0)
 end
 
+-- Mete cada extra (skit) plays veces en cada ronda de n canciones, a distancias iguales
+-- (n / plays) y con un desfase al azar por ronda para que no caiga siempre en el mismo hueco.
+-- Sin canciones suficientes las repeticiones quedan cerca; con muchas, muy separadas.
+function Dial.interleave(order: { Song }, n: number, extras: { Song }, seed: number): { Song }
+	local random = Random.new(seed)
+	local result: { Song } = {}
+	for base = 0, #order - n, n do
+		local slots: { { Song } } = {}
+		for i = 0, n - 1 do
+			slots[i] = {}
+		end
+		for _, extra in ipairs(extras) do
+			local plays = extra.plays or 1
+			local shift = random:NextNumber()
+			for k = 0, plays - 1 do
+				local slot = math.floor((k + shift) * n / plays) % n
+				table.insert(slots[slot], extra)
+			end
+		end
+		for i = 0, n - 1 do
+			for _, extra in ipairs(slots[i]) do
+				table.insert(result, extra)
+			end
+			table.insert(result, order[base + i + 1])
+		end
+	end
+	return result
+end
+
 local schedules: { [number]: { order: { Song }, duration: number, size: number } } = {}
 function Dial.rebuild()
 	for index, station in ipairs(Dial.stations) do
 		local total = 0
 		local songs = {}
+		local extras = {}
 		for _, song in ipairs(station.songs) do
 			local item = Dial.playable(song)
-			if item then
+			if item and item.plays then
+				table.insert(extras, item)
+			elseif item then
 				total += airtime(item)
 				table.insert(songs, item)
 			end
 		end
 		-- La misma semilla y el mismo reloj en todos los servidores.
-		schedules[index] = { order = Dial.schedule(songs, 7319 + index), duration = total, size = #songs }
+		local order = Dial.schedule(songs, 7319 + index)
+		local size = #songs
+		if #extras > 0 and size > 0 then
+			order = Dial.interleave(order, size, extras, 9157 + index)
+			for _, extra in ipairs(extras) do
+				total += airtime(extra) * (extra.plays or 1)
+				size += extra.plays or 1
+			end
+		end
+		schedules[index] = { order = order, duration = total, size = size }
 	end
 end
 Dial.rebuild()
