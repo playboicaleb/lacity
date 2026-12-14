@@ -90,7 +90,8 @@ do
 	print("Playlist OK", #songs)
 	local red = Dial.stations[3]
 	local song = red.songs[1]
-	assert(red.songs[3].track == "Freezer" and red.songs[3].audio == "rbxassetid://111213470830732")
+	local under = Dial.stations[4]
+	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 2)
 	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
@@ -110,12 +111,12 @@ do
 	local live, offset = Dial.nowPlaying(3, 213)
 	assert(live.audio == song.audio and offset == 13)
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
-	local counts = { 0, 0, 0 }
+	local counts = { 0, 0, 0, 0 }
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
 		counts[choice] += 1
 	end
-	print("Selector OK", counts[1], counts[2], counts[3])
+	print("Selector OK", counts[1], counts[2], counts[3], counts[4])
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
 	module:SetAttribute(keyStyle, oldStyle)

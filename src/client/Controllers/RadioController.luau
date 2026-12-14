@@ -82,7 +82,10 @@ function Radio.start()
 	local outlines = {}
 	local tiles = {}
 	for i, station in ipairs(Dial.stations) do
-		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * 66, 15, 56, 56)
+		-- Con más de tres emisoras las casillas se achican para no tapar las flechas.
+		local crowded = #Dial.stations > 3
+		local step, size = if crowded then 52 else 66, if crowded then 44 else 56
+		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * step, 15, size, size)
 		tile.Name = station.name
 		local stroke = Instance.new("UIStroke")
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
