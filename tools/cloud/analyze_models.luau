@@ -55,6 +55,7 @@ do
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local milan, astro = table.unpack(Dial.stations[1].songs)
+	assert(Dial.stations[1].songs[3].track == "Old Nav" and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299")
 	local measured = Dial.durationKey(astro.audio)
 	local blocked = Dial.statusKey(astro.audio)
 	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
