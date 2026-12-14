@@ -1,0 +1,21 @@
+name: Medir sonoridad de la radio
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/loudness/**", ".github/workflows/loudness.yml"]
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar y medir (LUFS integrado, pico real, rango)
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          mkdir -p audio
+          while read -r id name; do
+            [ -z "$id" ] && continue
+            loc=$(curl -sS -H "x-api-key: $KEY" "https://apis.roblox.com/asset-delivery-api/v1/assetId/$id" | jq -r '.location // .errors[0].message // .message // "?"')
+            case "$loc" in http*) curl -sSL -o "audio/$name.bin" "$loc" ;; *) echo "$name ($id): sin descarga: $loc"; continue ;; esac
+            ffmpeg -nostats -hide_banner -i "audio/$name.bin" -af ebur128=peak=true -f null - 2>&1 | awk -v n="$name" '/Summary:/{s=1} s&&/I:|LRA:|Peak:/{printf "%s %s %s | ", n, $1, $2} END{print ""}'
+          done < tools/loudness/ids.txt
