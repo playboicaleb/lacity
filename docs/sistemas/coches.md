@@ -29,3 +29,12 @@ en Camera + 1. Para probar, acelerar en recta, frenar y girar la cámara con
 el coche en marcha. Comparar Seguimiento y Libre al soltar la órbita.
 Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
+
+## Raspa FM
+
+RadioController activa el sonido local 94370401634465 al ocupar cualquier asiento de ArcadeCar.
+El punto de emisión es GetServerTimeNow() módulo TimeLength. Corrige desfases mayores de 350 ms
+cada cuatro segundos. Cada ocupante decide si escucha y la radio se vuelve a encender al subir.
+Mantener ← de la cruceta o Q abre el menú. X (ButtonX en mando) apaga, → o punto sintoniza.
+En pantalla se toca la cabecera y luego la opción. Probar con dos servidores, carga tardía,
+salida, reentrada y muerte. Si aparece SIN SEÑAL, verificar permisos de audio del universo.
