@@ -8,6 +8,7 @@ for _, name in
 	{
 		"HudController",
 		"VehicleController",
+		"RadioController",
 		"DrivingView",
 		"SprintController",
 		"SpeedController",

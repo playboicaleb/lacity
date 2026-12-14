@@ -1,3 +1,14 @@
+-- Verificar acceso al audio en el universo de prueba sin reproducirlo.
+do
+	local radio = Instance.new("Sound")
+	radio.SoundId = "rbxassetid://94370401634465"
+	radio.Parent = game:GetService("SoundService")
+	game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
+		print("Raspa FM", status.Name, radio.TimeLength)
+	end)
+	radio:Destroy()
+end
+
 -- Prueba: asfalto realista (estilos por tipo de calle, desgaste, variantes compartidas)
 local _inv = { __IDS__ }
 local MS = game:GetService("MaterialService")
