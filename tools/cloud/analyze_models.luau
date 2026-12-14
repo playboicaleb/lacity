@@ -56,9 +56,18 @@ do
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local milan, astro = table.unpack(Dial.stations[1].songs)
 	assert(Dial.stations[1].songs[3].track == "Old Nav" and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299")
+	assert(Dial.stations[1].songs[4].track == "Poles 1469" and Dial.stations[1].songs[4].audio == "rbxassetid://92042216365018")
 	local measured = Dial.durationKey(astro.audio)
 	local blocked = Dial.statusKey(astro.audio)
 	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
+	-- Aislar Milán y AstroBoy: las demás pistas de Raspa quedan fuera durante esta prueba.
+	local others, oldOthers = {}, {}
+	for i = 3, #Dial.stations[1].songs do
+		local key = Dial.statusKey(Dial.stations[1].songs[i].audio)
+		others[i] = key
+		oldOthers[i] = module:GetAttribute(key)
+		module:SetAttribute(key, true)
+	end
 	module:SetAttribute(blocked, nil)
 	module:SetAttribute(measured, nil)
 	Dial.rebuild()
@@ -73,6 +82,9 @@ do
 	assert(Dial.nowPlaying(1, 0) == milan and Dial.nowPlaying(1, milan.duration + 1) == milan)
 	module:SetAttribute(measured, previous)
 	module:SetAttribute(blocked, unavailable)
+	for i, key in others do
+		module:SetAttribute(key, oldOthers[i])
+	end
 	Dial.rebuild()
 	print("Raspa OK")
 	local key = Dial.statusKey(songs[1].audio)

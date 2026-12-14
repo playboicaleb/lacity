@@ -31,7 +31,7 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
-Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). También Old Nav de Young Caleb (102252479049299, sin gain). Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
+Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). También Old Nav de Young Caleb (102252479049299, sin gain). Poles 1469 de Pierre Bourne (92042216365018, sin gain) también está en Raspa FM. Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
 
 RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame) y Going Outta Style de Playboi Carti (81620533051484, 103,4 s medidos). El 2026-12-14 Talkative fallaba con "Asset has not been reviewed": está en moderación y RadioService la reintenta cada cinco minutos.
 
