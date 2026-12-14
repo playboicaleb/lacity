@@ -20,3 +20,5 @@
 - Rojo 7.4.4 + .rbxm escrito con Lune 0.10: pierde MeshId/texturas.
 - Instalar plugin de Codex, RTK o Context Mode: aplazado hasta conectar la Mac (ver `docs/agentes.md`).
 - Cámara «Fija» del coche: se veía mal (Caleb, 2026-12-12).
+
+- Candyland (Remix) se retiró de Roblox Clasics FM porque se quería la versión original y los IDs probados no permiten reproducirla en La City.

@@ -17,12 +17,6 @@ Dial.stations = {
 		name = "ROBLOX CLASICS FM",
 		songs = {
 			{
-				track = "Candyland (Remix)",
-				artist = "Tobu",
-				audio = "rbxassetid://112791021679473",
-				duration = 206.7187528,
-			},
-			{
 				track = "Raining Tacos",
 				artist = "Parry Gripp",
 				audio = "rbxassetid://142376088",

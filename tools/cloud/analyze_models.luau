@@ -8,14 +8,13 @@ do
 	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
+	local cycle = 0
+	for i, song in ipairs(songs) do
+		assert(Dial.nowPlaying(2, cycle) == song)
+		cycle += song.duration
+		assert(Dial.nowPlaying(2, cycle - 0.01) == songs[i])
+	end
 	local change = songs[1].duration
-	local third = change + songs[2].duration
-	local cycle = third + songs[3].duration
-	assert(Dial.nowPlaying(2, change - 0.01) == songs[1])
-	assert(Dial.nowPlaying(2, change) == songs[2])
-	assert(Dial.nowPlaying(2, third - 0.01) == songs[2])
-	assert(Dial.nowPlaying(2, third) == songs[3])
-	assert(Dial.nowPlaying(2, cycle - 0.01) == songs[3])
 	assert(Dial.nowPlaying(2, cycle) == songs[1])
 	local song, offset = Dial.nowPlaying(2, cycle * 5000000 + change + 12)
 	assert(song == songs[2] and math.abs(offset - 12) < 0.001)
