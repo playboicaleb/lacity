@@ -186,6 +186,33 @@ function Dial.schedule(songs: { Song }, seed: number): { Song }
 			end
 		end
 	end
+	-- Una misma canción nunca suena dos veces seguidas, tampoco entre una ronda y la
+	-- siguiente (ni al dar la vuelta a las 128 rondas). Si el primer tema de una ronda repite
+	-- el último de la anterior, se cambia por otro de esa ronda, mejor de otro artista.
+	local total = #order
+	for base = n, total, n do
+		local previous = order[(base - 1) % total + 1]
+		local first = base % total + 1
+		if order[first].audio == previous.audio then
+			local pick = 0
+			-- Al dar la vuelta, no tocar el último tema de la primera ronda (ya revisado).
+			local limit = if base == total and n > 2 then n - 2 else n - 1
+			for k = 1, limit do
+				local candidate = order[first + k]
+				if candidate.audio ~= previous.audio then
+					if candidate.artist ~= previous.artist then
+						pick = k
+						break
+					elseif pick == 0 then
+						pick = k
+					end
+				end
+			end
+			if pick > 0 then
+				order[first], order[first + pick] = order[first + pick], order[first]
+			end
+		end
+	end
 	return order
 end
 

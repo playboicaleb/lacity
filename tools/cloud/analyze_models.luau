@@ -35,6 +35,28 @@ do
 		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
 	end
 	verify(nine, 3)
+	-- Nunca la misma canción dos veces seguidas, tampoco entre rondas ni al dar la vuelta.
+	local function noRepeats(list, label)
+		for seed = 7320, 7330 do
+			local order = Dial.schedule(list, seed)
+			assert(#order == 128 * #list)
+			for i, song in ipairs(order) do
+				local nextSong = order[i % #order + 1]
+				assert(#list == 1 or nextSong.audio ~= song.audio, label .. " repite en " .. i)
+			end
+		end
+		print("Sin repetidas OK", label)
+	end
+	local function fake(artist, id)
+		return { artist = artist, audio = id, duration = 60, track = id }
+	end
+	noRepeats({ fake("YC", "m"), fake("DV", "a"), fake("YC", "o") }, "Raspa 3")
+	noRepeats({ fake("YC", "m"), fake("DV", "a"), fake("YC", "o"), fake("PB", "p") }, "Raspa 4")
+	noRepeats({ fake("A", "1"), fake("B", "2") }, "dos")
+	noRepeats({ fake("A", "1"), fake("A", "2") }, "dos mismo artista")
+	noRepeats({ fake("A", "1"), fake("A", "2"), fake("A", "3"), fake("B", "4") }, "mayoría")
+	noRepeats(songs, "Clasics")
+	noRepeats(nine, "nueve")
 	local trimmed = 0
 	local t = 0
 	for _, song in ipairs(Dial.schedule(songs,7321)) do
