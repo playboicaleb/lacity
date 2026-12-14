@@ -98,6 +98,12 @@ Dial.stations = {
 				audio = "rbxassetid://111213470830732",
 				duration = 154.64596371882087,
 			},
+			{
+				track = "Pony",
+				artist = "Talented Broke Boys",
+				audio = "rbxassetid://100929743155686",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 }
