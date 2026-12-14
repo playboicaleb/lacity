@@ -8,6 +8,7 @@ do
 	assert(dial.tune(1) == 1 and dial.step(-1) == 2 and dial.enter(a) == 2)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
+	assert(#songs == 3 and songs[3].audio == "rbxassetid://1848354536")
 	local cycle = 0
 	for i, song in ipairs(songs) do
 		assert(Dial.nowPlaying(2, cycle) == song)

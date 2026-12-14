@@ -38,7 +38,7 @@ Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la li
 con corrección cada cuatro segundos si el desfase supera 350 ms.
 
 Mantener ← o Q abre el selector. L1/R1 o coma/punto recorren las estaciones. Círculo (B) o F
-apaga. Al soltar se oculta el menú. En móvil, tocar ← en el lateral izquierdo para abrir o cerrar y tocar el cuadro
+apaga. Al soltar se oculta el menú. En móvil, tocar ♫ en el lateral izquierdo para abrir o cerrar y tocar el cuadro
 para sintonizar. No hay indicador permanente de la emisora.
 
 Roblox Clasics FM reproduce [Raining Tacos de Parry Gripp](https://create.roblox.com/store/asset/142376088), [Crab Rave de Noisestorm](https://create.roblox.com/store/asset/5410086218) de Monstercat y [Relaxed Scene de Themes International](https://create.roblox.com/store/asset/1848354536).
