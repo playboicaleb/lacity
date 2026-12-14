@@ -80,7 +80,7 @@ Dial.stations = {
 				track = "Going Outta Style",
 				artist = "Playboi Carti",
 				audio = "rbxassetid://81620533051484",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 103.39845804988663,
 			},
 		},
 	},

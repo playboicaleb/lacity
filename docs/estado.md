@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- RED con Talkative (82657217102757). Entra en el sorteo cuando el servidor pueda cargar el audio.
+- RED: Going Outta Style (81620533051484) carga bien (103,4 s). Talkative (82657217102757) falla con "Asset has not been reviewed" (moderación de Roblox pendiente, 2026-12-14); entra sola cuando Roblox la apruebe.
 - AstroBoy (Devis V) en Raspa FM. Pendiente de acceso al audio 92041593562967.
 - Radio con mezcla sincronizada, siete temas en Roblox Clasics FM (Alone desde 0:15) y avisos de disponibilidad. Verificar transición en dos clientes. Ver coches.
 - Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
