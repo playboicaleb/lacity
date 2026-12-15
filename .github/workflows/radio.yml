@@ -11,7 +11,9 @@ permissions:
   pull-requests: write
 jobs:
   radio:
-    if: github.event.issue.title == 'Radio Studio: cambio' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    if: >-
+      github.event.issue.title == 'Radio Studio: cambio' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
