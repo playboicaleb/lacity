@@ -8,7 +8,7 @@ assert.match(html,/<button type="button" id="publishEmpty"/);
 assert.ok(html.indexOf('id="publishEmpty"')<html.indexOf('<form id="editor">'));
 assert.match(html,/<section class="panel" id="songPanel" hidden>/);
 const nodes=new Map();
-const make=()=>({value:'',hidden:false,checked:false,files:[],children:[],replaceChildren(...x){this.children=x;this.value=x[0]?.value??''},append(...x){this.children.push(...x)},setAttribute(){},scrollIntoView(){}});
+const make=()=>({value:'',hidden:false,checked:false,files:[],children:[],replaceChildren(...x){this.children=x;this.value=x[0]?.value??''},append(...x){this.children.push(...x)},setAttribute(){},scrollIntoView(){},getContext(){return {clearRect(){},fillRect(){}}}});
 const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
 let url='';
 const catalog={volume:.42,stations:[{name:'RASPA FM',songs:[]}]};
