@@ -118,10 +118,10 @@ jobs:
           git push -q origin "$BR"
           BODY=$(printf '%s\n\nPedido del administrador de vehículos (issue #%s). Al fusionar, el juego se publica y el cambio llega al menú. Se revierte con «Revert» en este PR.' "$(cat /tmp/v/out.txt)" "$ISSUE")
           PR=$(gh api "repos/$REPO/pulls" -f title="Vehículos: $ACCION $VID" -f head="$BR" -f base=main -f body="$BODY" --jq .html_url 2>/dev/null || true)
-          if [ -n "$PR" ]; then
-            printf '%s\n\nListo para publicar: fusiona %s' "$(cat /tmp/v/out.txt)" "$PR" > /tmp/v/resultado.md
+          if [[ "$PR" == https://* ]]; then
+            printf '%s\n\nÚltimo paso: abre %s y pulsa «Merge» para que llegue al juego.' "$(cat /tmp/v/out.txt)" "$PR" > /tmp/v/resultado.md
           else
-            printf '%s\n\nAbre el PR aquí (GitHub no deja que el workflow lo abra solo): https://github.com/%s/compare/main...%s?expand=1' "$(cat /tmp/v/out.txt)" "$REPO" "$BR" > /tmp/v/resultado.md
+            printf '%s\n\nÚltimo paso: abre este enlace y pulsa «Create pull request» y luego «Merge» para que llegue al juego: https://github.com/%s/compare/main...%s?expand=1' "$(cat /tmp/v/out.txt)" "$REPO" "$BR" > /tmp/v/resultado.md
           fi
       - name: Responder en el issue
         if: always()

@@ -49,6 +49,47 @@
 					"v": 1
 				}
 			}
+		},
+		"V001": {
+			"name": "Chuchon",
+			"brand": "Taller",
+			"category": "Super",
+			"tags": [
+				"Hypercar"
+			],
+			"status": "publicado",
+			"license": "privado",
+			"modules": {
+				"materials": {
+					"v": 2,
+					"paint": "#1d4e89",
+					"finish": "Metálico",
+					"set": null
+				},
+				"physics": {
+					"v": 1,
+					"tune": {}
+				},
+				"sound": {
+					"v": 1,
+					"preset": "stock"
+				},
+				"modkit": {
+					"v": 1
+				},
+				"chassis": {
+					"v": 1,
+					"profile": "LC01"
+				},
+				"geometry": {
+					"v": 1,
+					"asset": 100504395083322,
+					"scale": 4.8,
+					"version": 1,
+					"wheelbase_m": 2.705,
+					"track_m": 1.737
+				}
+			}
 		}
 	}
 }
