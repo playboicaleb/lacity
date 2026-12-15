@@ -16,3 +16,11 @@ jobs:
       - run: python3 -m unittest discover -s tools/radio -p 'test_*.py'
       - run: node --check tools/radio/app.js
       - run: node tools/radio/test_station_ui.cjs
+      - name: Probar flujo real en Chromium móvil
+        run: |
+          npm install --prefix /tmp/radio-test --no-audit --no-fund playwright-core@1.51.1
+          export NODE_PATH=/tmp/radio-test/node_modules
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8765 --directory tools/radio >/tmp/radio-http.log 2>&1 &
+          node tools/radio/test_browser.cjs
