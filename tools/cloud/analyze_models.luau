@@ -1,3 +1,60 @@
+-- Taller AC: los coches de Cars.WORKSHOP_ASSETS entran en el menú y se pueden generar.
+do
+	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
+	local services = game:GetService("ServerScriptService").Server.Services
+	local CarSkins = require(services.CarSkins)
+	local VehicleService = require(services.VehicleService)
+	CarSkins.load() -- en la sesión de análisis los Script del servidor no arrancan solos
+	for key in Cars.WORKSHOP_ASSETS do
+		local skin = CarSkins.wait(key, 30)
+		print(("[Taller AC] %s skin=%s menu=%s"):format(key, tostring(skin ~= nil), tostring(table.find(Cars.MENU, key) ~= nil)))
+		if skin then
+			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
+			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
+			print("  makeCar", ok, ok and car and #car:GetDescendants() or car)
+			if ok and car then
+				local body = car:FindFirstChild("Body", true)
+				local p = body and body:FindFirstChild("Body_1", true)
+				if p and p:IsA("MeshPart") then
+					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
+					print("  Body_1 color", p.Color, "SA", sa ~= nil, sa and tostring(sa.ColorMap) or "")
+				end
+				car:Destroy()
+			end
+		end
+	end
+end
+-- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
+do
+ local services=game:GetService("ServerScriptService").Server.Services
+ local workshop=require(services.WorkshopBody)
+ local rig=require(services.CabinRig)
+ local sample=Instance.new("Model")
+ sample.Name="LC05"
+ for key,position in {
+ FL_1=Vector3.new(-3,1,-5.3),FR_1=Vector3.new(3,1,-5.3),
+ RL_1=Vector3.new(-3,1,5.3),RR_1=Vector3.new(3,1,5.3),
+ Steering_1=Vector3.new(-1,2,-1),Interior_1=Vector3.new(0,2,0),Roof_1=Vector3.new(0,4,0)
+ } do
+ local mesh=Instance.new("MeshPart")
+ mesh.Name=key
+ mesh.Position=position
+ mesh.Parent=sample
+ end
+ local skin=assert(workshop.prepare(sample))
+ assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X<0)
+ local ch=Instance.new("Part")
+ ch.Parent=sample
+ local driver=Instance.new("VehicleSeat")
+ driver.Parent=sample
+ rig.fit(driver,4)
+ rig.hands(driver,Vector3.new(0,1,-1))
+ rig.passengers(sample,ch,driver,4,3.5,true)
+ assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
+ sample:Destroy()
+ skin.model:Destroy()
+ print("[Taller 02] contrato de montaje y plazas OK")
+end
 do
  local damage=require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
  assert(damage.loss(140,12)==0 and damage.loss(10,160)==0)

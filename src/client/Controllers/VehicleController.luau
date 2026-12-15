@@ -52,6 +52,11 @@ local function drive(seat: VehicleSeat)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { model, player.Character :: Instance }
 
+	local center = seat:GetAttribute("GripCenter")
+	local left = seat:FindFirstChild("LeftGrip") :: Attachment?
+	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
+	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
+	local turn = 0
 	local connection
 	connection = RunService.Heartbeat:Connect(function(dt)
 		if seat.Occupant == nil or not model.Parent then
@@ -62,6 +67,15 @@ local function drive(seat: VehicleSeat)
 			hinge.ActuatorType = Enum.ActuatorType.None
 		end
 		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		if center and left and rightGrip then
+			turn += (-steer * 1.05 - turn) * (1 - math.exp(-12 * dt))
+			local rot = CFrame.Angles(0, 0, turn)
+			if wheel then
+				wheel.Transform = rot
+			end
+			left.Position = center + rot:VectorToWorldSpace(Vector3.new(-0.72, 0.16, 0))
+			rightGrip.Position = center + rot:VectorToWorldSpace(Vector3.new(0.72, 0.16, 0))
+		end
 
 		-- velocidad real hacia delante: si chocamos con algo, se pierde
 		local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
@@ -92,7 +106,7 @@ local function drive(seat: VehicleSeat)
 
 		-- giro: más suave a alta velocidad, invertido marcha atrás
 		local grip = math.clamp(math.abs(speed) / 25, 0, 1)
-			* (1 - 0.35 * math.clamp(math.abs(speed) / spec.top, 0, 1))
+			* (1 - (spec.fade or 0.35) * math.clamp(math.abs(speed) / spec.top, 0, 1))
 		yaw -= steer * spec.turn * grip * math.sign(speed) * dt
 		forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 		move.PlaneVelocity = Vector2.new(forward.X * speed, forward.Z * speed)

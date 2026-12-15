@@ -1,0 +1,5 @@
+LaCity · Estudio Serie V
+Descomprime y abre Taller.html con un navegador moderno compatible con WebGL. El código editable está en app.js e index.html, con Three.js 0.160.0 en lib.
+LC01 y LC02 son prototipos originales con materiales simples. Los archivos GLB agrupan piezas por material en posición de reposo. Las puertas se abren en el visor, sin animación horneada en el GLB. Motor y frenos son detalles visuales.
+Vidrio frontal y posterior en Roof_1. Laterales en GlassDoorFL_1 y GlassDoorFR_1. Mantener el cristal con su puerta en el montaje. No fusionar piezas al importar. Las mallas requieren UV, reducción de geometría, ajustes de materiales y validación en Studio.
+Pieles.zip contiene texturas CC0 de Poly Haven sin aplicar. Las mallas de terceros del banco solo están enlazadas, no incluidas. Registrar origen y permisos por componente antes de incorporarlo.

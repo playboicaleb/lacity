@@ -15,8 +15,8 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 1. **Nunca fusionar a `main` ni publicar en Roblox** sin autorización explícita de Caleb para ese
    PR concreto. Trabaja en una rama (`codex/<tema>` o `claude/<tema>`) y abre un PR.
 2. No tocar secretos ni imprimirlos. La clave de Roblox solo la usan los workflows (`docs/herramientas.md`).
-3. No crear desde cero lo que se pueda tomar de la tienda de Roblox y pulir (coches, edificios,
-   ragdoll hechos por código fueron rechazados). Ver `docs/decisiones.md`.
+3. Los vehículos se diseñan en el taller propio. Ver docs/sistemas/coches.md. Para otros sistemas
+   se prioriza la tienda cuando proceda. Ver `docs/decisiones.md`.
 4. GTA / Rockstar solo como referencia visual: ningún asset, nombre, marca, mapa ni HUD copiado.
    Los modelos de la tienda con marcas reales se renombran y se les quitan logos.
 5. Todos los nombres (ciudad, barrios, coches, moneda) son provisionales: los elige Caleb.
