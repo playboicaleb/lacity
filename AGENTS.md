@@ -26,6 +26,13 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 9. Al terminar una tarea importante: actualiza `docs/estado.md` y el doc del sistema que tocaste.
    Si algo se descarta, apúntalo en `docs/descartado.md` con el motivo.
 10. Si Caleb tiene que descargar algo de la tienda (modelo, decal, pack), díselo siempre.
+11. **Avatar único: R15 estándar** (altura, anchura, profundidad y cabeza 100 %, sin Rthro). Lo
+    impone `AvatarService` al entrar. Todo lo que tenga que ver con el cuerpo (cabinas de coches,
+    puertas, techos, asientos, cámaras de primera persona) se calibra para ese avatar.
+12. Las decisiones de Caleb que afecten a varios sistemas se apuntan aquí como norma, y su detalle
+    en `docs/decisiones.md`. Si no está escrito, pregúntale antes de suponer.
+13. Coches de mods de Assetto Corsa u otros sin licencia: solo pruebas privadas. Nunca en el repo
+    (es público) ni cuando el juego se abra al público. Ver coches.md, "Taller AC".
 
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |
