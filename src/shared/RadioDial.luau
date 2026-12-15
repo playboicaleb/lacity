@@ -126,7 +126,7 @@ Dial.stations = {
 				track = "Polo Sport",
 				artist = "Stefon, santiagoenchufe",
 				audio = "rbxassetid://127231848593474",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 114.0564172335601,
 			},
 		},
 	},
