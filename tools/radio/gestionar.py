@@ -185,6 +185,7 @@ def main():
     require(isinstance(p,dict),"Pedido inválido")
     asset=None
     if p.get("source"):
+        require(type(p.get("autoGain",False)) is bool,"autoGain inválido")
         require(p.get("action")=="upsert" and not p.get("old") and p["song"].get("audio","")=="","Subida solo para nuevas canciones")
         # Validate all fields and target station before any remote side effect.
         trial=json.loads(json.dumps(p)); trial["song"]["audio"]="rbxassetid://99999999999999999999"; trial.pop("source")
