@@ -17,7 +17,7 @@ do
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
 					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
-					print("  Body_1 color", p.Color, "SA", sa ~= nil, sa and tostring(sa.ColorMap) or "")
+					print("  Body_1 color", p.Color, "SA", sa ~= nil)
 				end
 				car:Destroy()
 			end
