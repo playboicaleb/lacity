@@ -7,24 +7,11 @@ Dial.stations = {
 		name = "RASPA FM",
 		songs = {
 			{
-				track = "Milán",
-				artist = "Young Caleb",
-				audio = "rbxassetid://94370401634465",
-				duration = 155.29666666666665,
-				gain = 2.2,
-			},
-			{
 				track = "AstroBoy",
 				artist = "Devis V",
 				audio = "rbxassetid://92041593562967",
 				duration = 0, -- Esperar la medición del servidor antes de emitir.
 				gain = 2.2,
-			},
-			{
-				track = "Old Nav",
-				artist = "Young Caleb",
-				audio = "rbxassetid://102252479049299",
-				duration = 175.15102040816328,
 			},
 			{
 				track = "Poles 1469",
@@ -127,6 +114,30 @@ Dial.stations = {
 				artist = "Stefon, santiagoenchufe",
 				audio = "rbxassetid://127231848593474",
 				duration = 114.0564172335601,
+			},
+		},
+	},
+	{
+		name = "LATE NIGHT FM",
+		songs = {
+			{
+				track = "Milán",
+				artist = "Young Caleb",
+				audio = "rbxassetid://94370401634465",
+				duration = 155.29666666666665,
+				gain = 2.2,
+			},
+			{
+				track = "Old Nav",
+				artist = "Young Caleb",
+				audio = "rbxassetid://102252479049299",
+				duration = 175.15102040816328,
+			},
+			{
+				track = "Que Pasó?",
+				artist = "Young Caleb",
+				audio = "rbxassetid://133188723638349",
+				duration = 0,
 			},
 		},
 	},
