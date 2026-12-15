@@ -31,13 +31,15 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
-Raspa FM incluye Milán y AstroBoy de Devis V (92041593562967). También Old Nav de Young Caleb (102252479049299, sin gain). Poles 1469 de Pierre Bourne (92042216365018, sin gain) también está en Raspa FM. Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
+Raspa FM conserva AstroBoy de Devis V (92041593562967) y Poles 1469 de Pierre Bourne (92042216365018).
+
+Late Night FM es la quinta emisora y reúne Milán (94370401634465), Old Nav (102252479049299) y Que Pasó? (133188723638349, 91,58 s) de Young Caleb. Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
 
 RED también tiene FANTA de 6aru (93079809666405, 96,6 s). RED es la tercera emisora, con Talkative de Playboi Carti (82657217102757, título del catálogo hablame) y Going Outta Style de Playboi Carti (81620533051484, 103,4 s medidos). El 2026-12-14 Talkative fallaba con "Asset has not been reviewed": está en moderación y RadioService la reintenta cada cinco minutos.
 
 EL UNDER es la cuarta emisora, con Freezer de Talented Broke Boys (111213470830732). Con 4+ emisoras las casillas del menú se achican. Dura 154,6 s medidos en un servidor real. El Sol Brilla de Polimá Westcoast (103649716056872) también está en EL UNDER. Pony se quitó (Roblox no lo aprobó). Polo Sport de Stefon y santiagoenchufe (127231848593474) también está en EL UNDER.
 Al cambiar de ArcadeCar, RadioDial sortea entre las emisoras con audio disponible. Puede repetirse.
-Al volver al mismo coche se conserva la selección si tiene señal. El menú permite visitar las tres.
+Al volver al mismo coche se conserva la selección si tiene señal. El menú permite visitar las cinco.
 Cada ocupante elige localmente. GetServerTimeNow() módulo la duración de la lista sincroniza la emisión,
 con corrección cada cuatro segundos si el desfase supera 350 ms.
 

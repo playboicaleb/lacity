@@ -6,7 +6,7 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 ## En curso (para cambiar de agente a mitad de tarea)
 - Taller 01 en codex/taller-vehiculos. Probar cámara, ruedas y daño en los tres modelos del menú. Ver coches.
 - RED: Going Outta Style (81620533051484) carga bien (103,4 s). Talkative (82657217102757) falla con "Asset has not been reviewed" (moderación de Roblox pendiente, 2026-12-14); entra sola cuando Roblox la apruebe.
-- AstroBoy (Devis V) en Raspa FM. Pendiente de acceso al audio 92041593562967.
+- Late Night FM reúne los tres temas de Young Caleb. Raspa FM conserva a Devis V y Pierre Bourne. Ver coches.
 - Radio con mezcla sincronizada, siete temas en Roblox Clasics FM (Alone desde 0:15) y avisos de disponibilidad. Verificar transición en dos clientes. Ver coches.
 - Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
 - Conducción y sprint (`codex/conduccion-terreno-sprint`). Probar en PS5 L3, cámara, carga de la costa y árboles a máxima velocidad. Ver terreno y coches.
