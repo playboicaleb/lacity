@@ -88,3 +88,8 @@ El objetivo es diseñar siluetas y cabinas de LaCity. Las carrocerías antiguas 
 ### Serie V · continuidad del taller
 La copia de la web está en `tools/taller/serie`. Servir esa carpeta por HTTP. Incluye dependencias locales Three.js con licencia MIT, GLB de prueba LC01/02, mapas CC0 y banco de referencias. Los dos deportivos son muestras técnicas descartadas como diseño final. No se ha importado ningún mod de terceros.
 Siguiente objetivo: importar vehículos autorizados desde el móvil, separar LOD y cabina, asignar piezas y verificar el contrato de WorkshopBody antes de exportar a Studio. No tocar escalas del avatar ni publicar el juego al probar.
+
+### Importador local · Serie V
+En `tools/taller/serie/adaptar.html` abrir GLB autocontenido, OBJ sin materiales o KN5 estático v5/6 sin cifrar. En ZIP elegir una variante. La web no sube archivos del usuario. Comprobar origen y autorización antes de usar modelos de terceros. Las muestras no son modelos de ACTK. Probar con `cd tools/taller/serie && node check.mjs` en Node 24.
+
+Asignar las cuatro ruedas desde el punto de vista del conductor. El primer componente de cada rueda y volante es el pivote. Debe ser una malla completa de un material y hasta 10 000 triángulos. Roof_1 corresponde al parabrisas. Excluir duplicados y geometría de choque. El adaptador transforma según ejes y batalla y divide por material y límite de triángulos, sin reducir el total. En Studio evitar combinar mallas y usar ServerStorage/Workshop/LC01 a LC08 según perfil. Probar F7 con el avatar. El JSON restaura asignaciones al reabrir el archivo original, no incluye la geometría.

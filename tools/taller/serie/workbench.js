@@ -1,0 +1,179 @@
+import * as T from './lib/three.js'
+import {OrbitControls} from './lib/OrbitControls.js'
+import {RoomEnvironment} from './lib/RoomEnvironment.js'
+import {GLTFExporter} from './lib/GLTFExporter.js'
+import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
+const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
+const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+renderer.toneMapping=T.ACESFilmicToneMapping
+scene.background=new T.Color('#cdd1ca')
+scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture
+const sun=new T.DirectionalLight(0xfff8ee,2.3);sun.position.set(-7,11,-6)
+scene.add(sun,new T.HemisphereLight(0xddeaff,0xffddbf,1.2))
+const orbit=new OrbitControls(camera,C)
+orbit.enablePan=false
+const box=new T.Box3Helper(new T.Box3(),0x57fa48)
+box.visible=false;scene.add(box)
+let model,rows=[],picked,tab=0,solo=false,zip,source='',revision=0,check,saveURL
+const index=()=>Number($('profile').value),code=()=>'LC0'+(index()+1)
+function render(){renderer.render(scene,camera)}
+orbit.addEventListener('change',render)
+function fit(){
+ const bounds=new T.Box3()
+ for(let r of rows)if(r.o.visible)bounds.union(r.box)
+ if(bounds.isEmpty())return
+ let radius=bounds.getSize(new T.Vector3()).length()*.51
+ if(!radius)return
+ orbit.target.copy(bounds.getCenter(new T.Vector3()))
+ const dist=radius/Math.sin(Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)))
+ camera.position.copy(orbit.target).addScaledVector(new T.Vector3(-.82,.46,-1).normalize(),dist)
+ camera.near=radius*.0005;camera.far=radius*55;camera.updateProjectionMatrix()
+ orbit.minDistance=radius*.01;orbit.maxDistance=radius*15;orbit.update();render()
+}
+new ResizeObserver(()=>{let w=C.clientWidth,h=C.clientHeight;if(w*h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fit()}}).observe(C.parentElement)
+$('home').onclick=fit
+function pane(i){
+ tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
+ document.querySelector('aside').scrollTop=0
+ if(i!==1&&solo){solo=false;visibility();fit()}
+ box.visible=!!picked&&i===1;render()
+}
+tabs.forEach((t,i)=>t.onclick=()=>pane(i))
+$('next').onclick=()=>pane(1);$('verify').onclick=()=>pane(2)
+for(const [i,n] of ['Cuña corta · V10','Cuña larga · V12','Gran turismo','Berlinetta','Sedán','Familiar','Todoterreno','Pickup'].entries())$('profile').add(new Option('LC0'+(i+1)+' · '+n,i))
+for(const [v,label] of Object.entries(roles))$('role').add(new Option(label,v))
+function visibility(){
+ for(let r of rows)r.o.visible=solo?r===picked:r.role!=='Off'
+ $('isolate').textContent=solo?'Ver todo':'Aislar';render()
+}
+function select(r){
+ picked=r;box.visible=!!r&&tab===1
+ $('picked').textContent=r?r.path+' · '+r.tri.toLocaleString('es')+' triángulos':'Sin coincidencias'
+ for(let id of ['role','pivot','isolate','undo'])$(id).disabled=!r
+ if(r){
+ $('parts').value=rows.indexOf(r);$('role').value=r.role
+ box.box.copy(r.box)
+ $('pivot').disabled=!['FL','FR','RL','RR','Steering'].includes(r.role)
+ }else solo=false
+ visibility();if(solo)fit()
+}
+$('restoreList').onclick=()=>{$('query').value='';list(picked)}
+function list(prefer){
+ $('restoreList').hidden=!$('query').value.trim()
+ let q=$('query').value.trim().toLowerCase(),first=null,found=false,frag=document.createDocumentFragment()
+ rows.forEach((r,i)=>{
+ if(!(r.path+' '+roles[r.role]).toLowerCase().includes(q))return
+ first??=r;found ||= r===prefer
+ frag.append(new Option((r.role==='Off'?'× ':'')+r.name+' · '+roles[r.role],i))
+ })
+ $('parts').replaceChildren(frag);select(found?prefer:first)
+}
+function review(){
+ check=audit(rows,index())
+ let {errors,warnings,size,scale,tris,live}=check
+ $('stats').textContent=source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.'
+ $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
+ $('code').textContent=code()
+ $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
+ $('result').className=errors.length?'warn':'good'
+ $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
+ $('save').disabled=!!errors.length;$('spec').disabled=!rows.length
+}
+$('profile').onchange=review
+$('query').oninput=()=>list(picked)
+$('parts').onchange=()=>select(rows[+$('parts').value])
+$('isolate').onclick=()=>{solo=!solo;visibility();fit()}
+function update(){ $('query').value='';list(picked);review() }
+$('role').onchange=()=>{picked.role=$('role').value;update()}
+$('undo').onclick=()=>{picked.role=picked.home;update()}
+$('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
+let start
+C.addEventListener('pointerdown',e=>start=e)
+C.addEventListener('pointerup',e=>{
+ if(!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
+ let b=C.getBoundingClientRect(),ray=new T.Raycaster()
+ ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
+ let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
+ if(!hits.length)return
+ let hit=hits.find(h=>!h.object.material?.transparent)||hits[0]
+ $('query').value='';pane(1);list(rows.find(r=>r.o===hit.object))
+})
+function dispose(root){
+ let items=new Set()
+ root?.traverse(o=>{if(o.geometry)items.add(o.geometry);for(let m of [o.material].flat())if(m){items.add(m);for(let v of Object.values(m))if(v?.isTexture)items.add(v)}})
+ items.forEach(x=>{x.image?.close?.();x.dispose()})
+}
+function message(s){$('notice').textContent=s}
+async function load(name,read,profile){
+ let token=++revision;message('Abriendo '+name+'…');pane(0)
+ try{
+ let root=await loadCar(name,await read())
+ if(token!==revision){dispose(root);return}
+ let next=inspect(root)
+ if(model){scene.remove(model);dispose(model)}
+ model=root;scene.add(root);rows=next;source=name.split('/').pop();solo=false
+ if(profile!=null)$('profile').value=profile
+ $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
+ list();review();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
+}
+function sample(i){
+ zip=null;$('archive').hidden=true
+ let name='LC0'+(i+1)+'.glb'
+ load(name,async()=>{let r=await fetch(name);if(!r.ok)throw Error('Muestra no disponible.');return r.arrayBuffer()},i)
+}
+$('sample1').onclick=()=>sample(0);$('sample2').onclick=()=>sample(1)
+$('open').onclick=()=>$('in').click()
+$('in').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value=''
+ pane(0);zip=null;$('archive').hidden=true
+ let token=++revision,compressed=/\.zip$/i.test(file.name)
+ if(file.size>(compressed?180:120)*1024*1024){message('El archivo es demasiado grande para esta versión móvil.');return}
+ if(/\.json$/i.test(file.name)){
+ try{
+ if(file.size>8*1024*1024)throw Error('La ficha supera 8 MB.')
+ let data=JSON.parse(await file.text())
+ if(token!==revision)return
+ const preset=profiles.findIndex((_,i)=>data.profile==='LC0'+(i+1))
+ if(!model||preset<0||data.source!==source||!Array.isArray(data.parts)||data.parts.length!==rows.length)throw Error('Abre primero el mismo modelo que usaste para guardar la ficha.')
+ const byID=new Map(rows.map(r=>[r.id,r]))
+ const sorted=data.parts.map(p=>{
+ let r=byID.get(p.id)
+ if(!r||r.path!==p.path||r.tri!==p.tri||!Object.hasOwn(roles,p.role))throw Error('La ficha y las piezas no coinciden.')
+ byID.delete(p.id)
+ return r
+ })
+ rows=sorted;rows.forEach((r,i)=>r.role=data.parts[i].role)
+ $('profile').value=preset;solo=false;update();fit();message('Montaje restaurado.')
+ }catch(err){message(err.message)}
+ return
+ }
+ if(!compressed)return load(file.name,()=>file.arrayBuffer())
+ try{
+ const data=await file.arrayBuffer();if(token!==revision)return
+ let files=archive(data)
+ zip=data;$('files').replaceChildren(...files.map(f=>new Option(f.name+' · '+(f.size/1048576).toFixed(1)+' MB',f.name)))
+ $('archive').hidden=false;message('Elige una variante del ZIP. Sigue visible el modelo anterior.')
+ }catch(err){message(err.message)}
+}
+$('read').onclick=()=>{let n=$('files').value;load(n,()=>archive(zip,n))}
+function download(data,name,type){
+ if(saveURL)URL.revokeObjectURL(saveURL)
+ saveURL=URL.createObjectURL(new Blob([data],{type}))
+ let a=document.createElement('a');a.download=name;a.href=saveURL;document.body.append(a);a.click();a.remove()
+}
+$('save').onclick=async()=>{
+ let car
+ try{
+ $('save').disabled=true;message('Preparando mallas…')
+ let name=code()
+ car=output(check,index())
+ let result=await new GLTFExporter().parseAsync(car,{binary:true,maxTextureSize:1024,onlyVisible:true})
+ download(result,name+'.glb','model/gltf-binary');message('GLB preparado · '+car.children.length+' mallas. En iPhone elige Guardar en Archivos.')
+ }catch(e){message('Error de exportación. '+e.message)}
+ finally{car?.children.forEach(o=>o.geometry.dispose());$('save').disabled=!!check.errors.length}
+}
+$('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
+review();sample(0)
