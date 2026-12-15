@@ -258,7 +258,7 @@ function detail(id){
  draw()
  const paint=el('input',{type:'color',value:v.appearance?.paint||'#b01218'}),fin=el('select');C.slots.finish.options.forEach(o=>fin.add(new Option(o,o)));fin.value=v.appearance?.finish||'Normal'
  const ver=el('select');(v.versions||[]).forEach(x=>ver.add(new Option(`v${x.v} · ${x.date||''} · Model ${x.asset}`,x.v)));ver.value=v.version
- const act=(label,fn,cls='')=>{const b=el('button',{textContent:label,className:cls});b.onclick=()=>order({id,...fn()},out);return b}
+ const act=(label,fn,cls='')=>{const b=el('button',{textContent:label,className:cls});b.onclick=()=>{const p={id,...fn()},bad=p.name&&realName(p.name+' '+p.brand);bad?order0(out,`«${bad}» es una marca o modelo real. Usa uno inventado.`):order(p,out)};return b}
  const sec=(title,open,...kids)=>el('details',{open},el('summary',{textContent:title}),...kids)
  const tryIt=el('button',{textContent:'Probarle piezas y colores',className:'action full big'})
  tryIt.onclick=()=>{current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
@@ -292,11 +292,16 @@ function suggest(){
  if(!data.vehicles[$('pubId').value.trim()]){$('pubCat').value=suggestion.category;setTags(suggestion.tags)}
  const ui=A.model.userData.ui;if(ui&&!$('pubName').value)$('pubName').placeholder='Nombre inventado (no '+(ui.name||'el real')+')'
 }
+// marcas y modelos reales: se avisa aquí, antes de ir a GitHub (el workflow también lo comprueba)
+const REAL='lamborghini ferrari porsche bmw mercedes audi toyota nissan honda ford chevrolet chevy dodge bugatti mclaren koenigsegg pagani aston bentley rolls jaguar mazda subaru mitsubishi lexus tesla jeep hyundai kia volkswagen maserati alfa lotus cadillac lincoln chrysler pontiac buick gmc ducati yamaha kawasaki suzuki harley gallardo aventador huracan chiron skyline supra mustang camaro corvette'.split(' ')
+const realName=t=>REAL.find(b=>new RegExp('\\b'+b+'\\b','i').test(t))
 function nextId(){let n=1;while(data.vehicles['V'+String(n).padStart(3,'0')])n++;return 'V'+String(n).padStart(3,'0')}
 function publish(){
  const out=$('pubOut'),id=$('pubId').value.trim(),v=data.vehicles[id],check=A.check
  if(!A.model)return order0(out,'Abre primero el modelo y revisa sus piezas.')
  if(check?.errors?.length)return order0(out,'Corrige el montaje antes de publicar: '+check.errors[0])
+ if(!$('pubName').value.trim())return order0(out,'Ponle un nombre al coche.')
+ const bad=realName($('pubName').value+' '+$('pubBrand').value);if(bad)return order0(out,`«${bad}» es una marca o modelo real. Usa un nombre y una marca inventados.`)
  if(!$('pubSource').value.trim())return order0(out,'Pega el enlace de Drive (compartido) del ZIP o del KN5.')
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
@@ -314,7 +319,7 @@ export async function init(api){
  const C=data.modkits
  for(const [sel,list] of [['gCat',C.categories],['gTag',C.tags],['pubCat',C.categories]])for(const x of list)$(sel).add(new Option(sel==='gTag'?x:catLabel(x),x))
  for(const id of ['gQuery','gCat','gStatus','gTag'])$(id).oninput=garage
- setTags([]);$('pubId').value=nextId();$('gAdd').onclick=()=>{current=null;$('pubId').value=nextId();A.pane(0);$('in').click()};$('pubId').oninput=fillPublish;$('pubGo').onclick=publish
+ setTags([]);$('pubId').value=nextId();for(const id of ['pubName','pubBrand','pubCat','pubSource','pubLic','pubMarca','pubId'])$(id).addEventListener('input',()=>{$('pubOut').hidden=true;$('pubOut').replaceChildren()});$('pubTags').addEventListener('click',()=>{$('pubOut').hidden=true});$('gAdd').onclick=()=>{current=null;$('pubId').value=nextId();A.pane(0);$('in').click()};$('pubId').oninput=fillPublish;$('pubGo').onclick=publish
  $('pubCat').onchange=()=>{if(A.pane&&snap)buildTaller()}
  $('tBase').onclick=()=>{cfg={};save();apply();buildTaller()}
  $('tSave').onclick=()=>{const n=$('tName').value.trim()||'prueba';if(!current)return order0($('tOut'),'Para guardarla en GitHub, abre antes el vehículo desde el Garaje («Usar en el taller»).');order({action:'prueba',id:current,preset:n.replace(/[^\w-]/g,'-'),preview:{...cfg,kit:undefined}},$('tOut'))}
