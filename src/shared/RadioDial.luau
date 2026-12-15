@@ -143,7 +143,7 @@ Dial.stations = {
 				track = "Again",
 				artist = "####itsam",
 				audio = "rbxassetid://75336577080091",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 63.64589569160998,
 			},
 		},
 	},
