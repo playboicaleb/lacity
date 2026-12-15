@@ -8,6 +8,7 @@ export type CarModel = {
 	top: number, -- velocidad máxima
 	acc: number, -- aceleración
 	turn: number, -- giro (radianes/s a buena velocidad)
+	fade: number?, -- cuánto giro pierde a velocidad máxima (0..1, por defecto 0.35): menos = más aplomo
 	price: number,
 	size: Vector3, -- ancho, alto, largo
 	color: Color3,
@@ -137,7 +138,10 @@ Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coche
 
 -- Coches del taller AC (tools/taller/ac) ya subidos a Roblox: perfil = id del Model.
 -- Solo coches con licencia que permita usarlos en el juego. Vacío = solo los de ServerStorage/Workshop.
-Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
+Cars.WORKSHOP_ASSETS = {
+	LC01 = 138864336799283, -- prototipo propio (Codex), pasado por el taller AC el 2026-12-15
+	LC02 = 73579286164723,
+} :: { [string]: number }
 
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
 for i, key in Cars.WORKSHOP do
@@ -157,5 +161,17 @@ for i, key in Cars.WORKSHOP do
 		"Pickup",
 	})[i]
 	Cars.MODELS[key] = spec
+end
+
+-- Manejo de los prototipos del taller según su chasis (batalla y vía del GLB):
+-- LC01 corta (batalla 9.6, vía 7.4) = ágil y nerviosa; LC02 larga (10.5, 7.9) = rápida y aplomada.
+for key, tune in {
+	LC01 = { top = 190, acc = 82, turn = 2.7, fade = 0.42, size = Vector3.new(8, 4.55, 16) },
+	LC02 = { top = 205, acc = 80, turn = 2.35, fade = 0.25, size = Vector3.new(8.5, 4.52, 17.6) },
+} do
+	for k, v in tune do
+		(Cars.MODELS[key] :: any)[k] = v
+	end
+	Cars.MODELS[key].rarity = 4
 end
 return Cars

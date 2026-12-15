@@ -1,3 +1,28 @@
+-- Taller AC: los coches de Cars.WORKSHOP_ASSETS entran en el menú y se pueden generar.
+do
+	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
+	local services = game:GetService("ServerScriptService").Server.Services
+	local CarSkins = require(services.CarSkins)
+	local VehicleService = require(services.VehicleService)
+	for key in Cars.WORKSHOP_ASSETS do
+		local skin = CarSkins.wait(key, 30)
+		print(("[Taller AC] %s skin=%s menu=%s"):format(key, tostring(skin ~= nil), tostring(table.find(Cars.MENU, key) ~= nil)))
+		if skin then
+			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
+			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
+			print("  makeCar", ok, ok and car and #car:GetDescendants() or car)
+			if ok and car then
+				local body = car:FindFirstChild("Body", true)
+				local p = body and body:FindFirstChild("Body_1", true)
+				if p and p:IsA("MeshPart") then
+					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
+					print("  Body_1 color", p.Color, "SA", sa ~= nil, sa and tostring(sa.ColorMap) or "")
+				end
+				car:Destroy()
+			end
+		end
+	end
+end
 -- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
 do
  local services=game:GetService("ServerScriptService").Server.Services

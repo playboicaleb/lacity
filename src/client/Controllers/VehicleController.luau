@@ -106,7 +106,7 @@ local function drive(seat: VehicleSeat)
 
 		-- giro: más suave a alta velocidad, invertido marcha atrás
 		local grip = math.clamp(math.abs(speed) / 25, 0, 1)
-			* (1 - 0.35 * math.clamp(math.abs(speed) / spec.top, 0, 1))
+			* (1 - (spec.fade or 0.35) * math.clamp(math.abs(speed) / spec.top, 0, 1))
 		yaw -= steer * spec.turn * grip * math.sign(speed) * dt
 		forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 		move.PlaneVelocity = Vector2.new(forward.X * speed, forward.Z * speed)
