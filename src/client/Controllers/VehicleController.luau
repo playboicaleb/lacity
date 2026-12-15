@@ -171,6 +171,9 @@ end
 
 function VehicleController.start()
 	require(script.Parent.WheelView).start()
+	if RunService:IsStudio() then
+		require(script.Parent.Workshop).start()
+	end
 	preloadSurfaces()
 	task.spawn(keepControls)
 	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar
