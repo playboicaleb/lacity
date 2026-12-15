@@ -65,7 +65,19 @@ local function loadAddons()
 	folder.Parent = ServerStorage
 	for _, a in Addons do
 		task.spawn(function()
+			-- si Caleb aún no lo consiguió en la tienda, se reintenta cada 2 minutos
 			local ok, asset = pcall(InsertService.LoadAsset, InsertService, a.id)
+			if not ok then
+				status:SetAttribute(a.key, false)
+				warn("[Taller] alerón", a.key, a.id, "no disponible todavía:", asset)
+			end
+			for _ = 1, 30 do
+				if ok then
+					break
+				end
+				task.wait(120)
+				ok, asset = pcall(InsertService.LoadAsset, InsertService, a.id)
+			end
 			local model = ok and prepare(asset) or nil
 			if ok then
 				(asset :: Instance):Destroy()
@@ -75,7 +87,7 @@ local function loadAddons()
 				model.Parent = folder
 				templates[a.key] = model
 			else
-				warn("[Taller] no se pudo cargar el alerón", a.key, a.id, if ok then "sin piezas" else asset)
+				warn("[Taller] no se pudo cargar el alerón", a.key, a.id, if ok then "sin piezas" else "")
 			end
 			status:SetAttribute(a.key, model ~= nil)
 		end)
