@@ -13,7 +13,7 @@ jobs:
       - name: Buscar en la tienda
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: bash tools/cars/search.sh
+        run: bash tools/cars/inventory.sh
       # los resultados van a una rama aparte (claude/coches-datos) para leerlos sin artefactos
       - name: Guardar resultados
         run: |

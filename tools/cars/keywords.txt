@@ -1,6 +1,14 @@
-car spoiler
-rear wing spoiler
-car wing
-gt wing
-spoiler
-car body kit
+supercar
+hypercar
+v10 supercar
+lucemorta
+furnari
+desilver
+CT_2980 car
+realistic supercar a-chassis
+realistic hatchback
+realistic coupe
+realistic muscle car
+realistic police car
+realistic taxi
+realistic van
