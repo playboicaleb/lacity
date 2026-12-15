@@ -32,17 +32,19 @@ jobs:
           PERM=$(gh api "repos/$REPO/collaborators/$REQUESTER/permission" --jq .permission)
           case "$PERM" in admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT";; *) echo "Sin permiso de escritura"; exit 1;; esac
       - name: Validar pedido
+        id: request
         run: |
           test "$RUN_ATTEMPT" = 1 || { echo "No repetir automáticamente una subida: revisar el registro anterior."; exit 1; }
           jq -r '.issue.body // ""' "$GITHUB_EVENT_PATH" > /tmp/radio-request.json
           test "$(wc -c </tmp/radio-request.json)" -le 12000
+          echo "has_source=$(jq -r 'has("source") and (.source != null) and (.source != "")' /tmp/radio-request.json)" >> "$GITHUB_OUTPUT"
           python3 tools/radio/gestionar.py check
           python3 -m unittest discover -s tools/radio -p 'test_*.py'
           if git ls-remote --exit-code --heads origin "codex/radio-$ISSUE" >/dev/null; then
             echo "Ya existe una rama para este pedido."; exit 1
           fi
       - name: Instalar FFmpeg
-        if: success()
+        if: steps.request.outputs.has_source == 'true'
         run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
       - name: Aplicar pedido y subir audio autorizado
@@ -54,6 +56,8 @@ jobs:
           python3 tools/radio/gestionar.py apply /tmp/radio-request.json | tee /tmp/radio-result.txt
           python3 tools/radio/gestionar.py check
       - name: Crear rama y PR (sin fusionar)
+        env:
+          RADIO_PR_TOKEN: ${{ secrets.RADIO_PR_TOKEN }}
         run: |
           if git diff --quiet; then echo "No hay cambios." > /tmp/radio-result.txt; exit 0; fi
           BR="codex/radio-$ISSUE"
@@ -63,10 +67,10 @@ jobs:
           git add tools/radio/catalog.json src/shared/RadioDial.luau
           git commit -m "Radio Studio: pedido #$ISSUE"
           git push origin "$BR"
-          if PR=$(gh pr create --base main --head "$BR" --title "Radio Studio: pedido #$ISSUE" --body "Pedido #$ISSUE. Revisar catálogo y probar audio en Roblox antes de fusionar. Los colaboradores autorizados pueden fusionar y publicar. No fusionado automáticamente."); then
-            printf '\nPR: %s\n' "$PR" >> /tmp/radio-result.txt
+          if PR=$(GH_TOKEN="${RADIO_PR_TOKEN:-$GH_TOKEN}" gh pr create --repo "$REPO" --base main --head "$BR" --title "Radio Studio: pedido #$ISSUE" --body "Pedido #$ISSUE. Revisar catálogo antes de fusionar. Los colaboradores autorizados pueden fusionar y publicar. No fusionado automáticamente."); then
+            printf '\n✅ **Pedido listo para publicar.**\n\n[PUBLICAR EN EL JUEGO — abrir PR](%s)\n\n1. Si GitHub muestra **Approve workflows to run**, púlsalo.\n2. Con las pruebas en verde, pulsa **Merge pull request** y **Confirm merge**.\n\nNo crees otra rama ni otro pedido.\n' "$PR" >> /tmp/radio-result.txt
           else
-            printf '\nAbre el PR manualmente: https://github.com/%s/compare/main...%s?expand=1\n' "$REPO" "$BR" >> /tmp/radio-result.txt
+            printf '\n⚠️ **El catálogo se preparó, pero no se pudo abrir el PR automáticamente.** No repitas el pedido.\n\n[Crear el PR preparado](https://github.com/%s/compare/main...%s?expand=1): pulsa **Create pull request**, y después de las pruebas pulsa **Merge pull request** y **Confirm merge**.\n\nPara evitar este paso adicional en futuros pedidos, el propietario debe habilitar **Allow GitHub Actions to create and approve pull requests** en [Settings → Actions → General](https://github.com/%s/settings/actions).\n' "$REPO" "$BR" "$REPO" >> /tmp/radio-result.txt
           fi
       - name: Responder al pedido
         if: always()
