@@ -55,4 +55,5 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
   (`| tail -50`, `jq` con filtros).
 - No repitas una revisión que ya hizo el otro agente (mira el PR y `docs/estado.md`).
 
+Al repartir tareas o recibir datos de cuota, aplica «Reparto semanal» de `docs/agentes.md`.
 «Sigue #N» activa el relevo AB1 de `docs/agentes.md`. Un solo responsable. No dupliques investigaciones ya verificadas.

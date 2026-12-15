@@ -1,5 +1,7 @@
-# Registro semanal de uso (ver método en docs/agentes.md)
+# Registro semanal del proyecto
 
-| Semana | % plan Claude | % Codex (ChatGPT) | Veces sin cuota | PR fusionados | Notas |
-| --- | --- | --- | --- | --- | --- |
-| 2026-12-07 | | | | 39 (inicio) | Antes de usar Codex |
+Mantén las cuotas personales fuera de GitHub. Ver `docs/agentes.md`.
+
+| Semana | PR fusionados | Notas |
+| --- | --- | --- |
+| 2026-12-07 | 39 (inicio) | Antes de usar Codex |
