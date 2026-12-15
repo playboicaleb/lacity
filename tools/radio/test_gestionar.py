@@ -29,6 +29,17 @@ class Radio(unittest.TestCase):
            "song":{"track":"Test","audio":"","duration":0}}
         apply(self.c,p,"rbxassetid://99999999999999999998")
         self.assertIn("99999999999999999998",render(self.c))
+    def test_new_station_with_song(self):
+        p={"action":"upsert","station":"NEW FM","createStation":True,"song":{"track":"Test","audio":"rbxassetid://99999999999999999997","duration":25}}
+        apply(self.c,p)
+        self.assertEqual(self.c["stations"][-1]["name"],"NEW FM")
+        self.assertIn("99999999999999999997",render(self.c))
+    def test_publish_empty_without_audio(self):
+        before=sum(len(s["songs"]) for s in self.c["stations"])
+        apply(self.c,{"action":"station","name":"EMPTY FM"})
+        self.assertEqual(self.c["stations"][-1],{"name":"EMPTY FM","songs":[]})
+        self.assertEqual(sum(len(s["songs"]) for s in self.c["stations"]),before)
+        self.assertIn("songs = {},",render(self.c))
     def test_station_and_volume(self):
         apply(self.c,{"action":"station","name":"NEW FM"})
         self.assertIn("songs = {},",render(self.c))

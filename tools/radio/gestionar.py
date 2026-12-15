@@ -93,6 +93,10 @@ def apply(c,p,uploaded=None):
             c["stations"].append({"name":name,"songs":[]})
     elif act=="upsert":
         st=next((s for s in c["stations"] if s["name"]==p["station"]),None)
+        require(type(p.get("createStation",False)) is bool,"createStation inválido")
+        if st is None and p.get("createStation"):
+            st={"name":string(p["station"],40),"songs":[]}
+            c["stations"].append(st)
         require(st is not None,"Emisora no encontrada")
         new=song(p["song"],pending=bool(p.get("source")))
         old=p.get("old")
