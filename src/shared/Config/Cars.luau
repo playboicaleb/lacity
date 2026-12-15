@@ -135,6 +135,10 @@ Cars.STARTER = "brisa"
 -- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
 Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
 
+-- Coches del taller AC (tools/taller/ac) ya subidos a Roblox: perfil = id del Model.
+-- Solo coches con licencia que permita usarlos en el juego. Vacío = solo los de ServerStorage/Workshop.
+Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
+
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
 for i, key in Cars.WORKSHOP do
 	local template = ({ "tormenta", "furia", "faro", "tempest", "coral", "coral", "marea", "marea" })[i]

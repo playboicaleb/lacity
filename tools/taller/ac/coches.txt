@@ -1,0 +1,3 @@
+# Coches que el workflow "Taller AC" adapta y sube a Roblox (solo con licencia que lo permita).
+# perfil  url (KN5, GLB o ZIP)  marca-a-quitar  licencia
+LC04 https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb Khronos CC-BY-4.0_Eric_Chadwick_DGG

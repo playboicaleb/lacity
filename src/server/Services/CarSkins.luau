@@ -221,6 +221,25 @@ end
 function CarSkins.load()
 	local workshop = require(script.Parent.WorkshopBody)
 	local folder = game:GetService("ServerStorage"):FindFirstChild("Workshop")
+	-- coches del taller AC subidos como Model: se cargan y se dejan en ServerStorage/Workshop
+	for key, id in Cars.WORKSHOP_ASSETS do
+		local ok, asset = pcall(InsertService.LoadAsset, InsertService, id)
+		if ok and asset then
+			if not folder then
+				folder = Instance.new("Folder")
+				folder.Name = "Workshop"
+				folder.Parent = game:GetService("ServerStorage")
+			end
+			local old = folder:FindFirstChild(key)
+			if old then
+				old:Destroy()
+			end
+			asset.Name = key
+			asset.Parent = folder
+		else
+			warn("Taller AC: no se pudo cargar", key, id, asset)
+		end
+	end
 	if folder then
 		for _, key in Cars.WORKSHOP do
 			local source = folder:FindFirstChild(key)

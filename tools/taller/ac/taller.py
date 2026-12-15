@@ -1,0 +1,761 @@
+"""Taller en la nube: adapta un coche (KN5 de Assetto Corsa, GLB o ZIP) al formato de LaCity.
+
+Uso (Blender como módulo de Python, sin pantalla: pip install bpy):
+    python taller.py ENTRADA --perfil LC02 --salida out/coche [--tris 80000] [--marca Lamborghini]
+
+Pasos: leer → orientar por las cuatro ruedas → asignar piezas (ruedas, volante, cabina,
+puertas, parachoques...) → quitar marcas (logos, matrículas) → materiales PBR para Roblox
+(color, normal, rugosidad/metal) → reducir triángulos al presupuesto → partir mallas a los
+límites de Roblox → exportar GLB detallado (A) y ligero (B) → capturas → informe.
+
+El GLB sigue el contrato de src/server/Services/WorkshopBody.luau (piezas Rol_N, FL_1... como
+pivote de una malla y un material, Interior_1 y Roof_1 obligatorias).
+"""
+
+import argparse
+import json
+import math
+import os
+import re
+import shutil
+import sys
+import tempfile
+import zipfile
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kn5  # noqa: E402
+
+MESH_LIMIT = 20000  # límite de Roblox por MeshPart
+PIVOT_LIMIT = 10000  # contrato de WorkshopBody para ruedas y volante
+TEX_MAX = 1024  # Roblox no usa más
+REQUIRED = ["FL", "FR", "RL", "RR", "Steering", "Interior", "Roof"]
+# palabras que suelen ser marcas, logos o matrículas: la pieza se quita y se apunta en el informe
+BRAND_WORDS = ["logo", "badge", "emblem", "plate", "license", "licence", "targa", "decal", "sticker", "brand"]
+# piezas que nunca se exportan (colisión, sombras, LOD, ruedas borrosas, daños, piloto)
+OFF = re.compile(
+    r"COLLIDER|SHADOW|^LOD_?[B-D]|_LOD_?[B-D]|BLUR|DAMAGE|DRIVER|COCKPIT_LR|STEER_LR|MOTION|PROXY", re.I
+)
+
+log_lines: list[str] = []
+
+
+def log(msg: str):
+    print(msg, flush=True)
+    log_lines.append(msg)
+
+
+# ---------------------------------------------------------------- lectura
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def pick_from_zip(path: str, work: str) -> tuple[str, dict]:
+    """Extrae un ZIP de coche de AC y elige el KN5 principal (el más grande que no sea LOD)."""
+    info = {}
+    with zipfile.ZipFile(path) as z:
+        names = [n for n in z.namelist() if not n.startswith("__MACOSX/")]
+        for n in names:
+            if n.lower().endswith("ui/ui_car.json"):
+                try:
+                    info = json.loads(z.read(n).decode("utf-8", "replace"), strict=False)
+                except ValueError:
+                    pass
+        models = [n for n in names if re.search(r"\.(kn5|glb)$", n, re.I)]
+        if not models:
+            raise SystemExit("El ZIP no trae KN5 ni GLB (si es RAR o 7z, hay que pasarlo a ZIP)")
+        main = [n for n in models if not re.search(r"lod_?[b-d]|collider|driver", n, re.I)] or models
+        main.sort(key=lambda n: z.getinfo(n).file_size, reverse=True)
+        out = os.path.join(work, os.path.basename(main[0]))
+        with open(out, "wb") as f:
+            f.write(z.read(main[0]))
+        log(f"ZIP: {len(models)} modelos; elegido {main[0]}")
+    return out, info
+
+
+def save_texture(name: str, data: bytes, folder: str):
+    ext = ".dds"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        ext = ".png"
+    elif data[:3] == b"\xff\xd8\xff":
+        ext = ".jpg"
+    path = os.path.join(folder, re.sub(r"[^\w.-]", "_", os.path.splitext(name)[0]) + ext)
+    with open(path, "wb") as f:
+        f.write(data)
+    try:
+        img = bpy.data.images.load(path)
+        img.name = name
+        _ = img.size[0]
+        if img.size[0] == 0:
+            raise RuntimeError("vacía")
+        img.pack()
+        return img
+    except Exception as e:  # BC7 u otros formatos que Blender no lee
+        log(f"  textura no legible: {name} ({e})")
+        return None
+
+
+def ac_material(mat: dict, images: dict) -> bpy.types.Material:
+    """Material de AC (ksPerPixel*) → Principled BSDF. txMaps: R especular, G brillo, B reflejo."""
+    m = bpy.data.materials.new(mat["name"])
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    props, tex = mat["props"], mat["textures"]
+    shader = mat["shader"].lower()
+    name = (mat["name"] + " " + shader).lower()
+    spec_exp = props.get("ksSpecularEXP", 30.0)
+    rough = max(0.05, min(1.0, 1.0 - math.log2(max(spec_exp, 1.0)) / 9.0))
+    fresnel = props.get("fresnelMaxLevel", 0.0)
+    metal = 0.0
+    if re.search(r"chrome|metal|rim|alu|steel", name):
+        metal = 0.85
+    elif "paint" in name or "carpaint" in name or fresnel >= 0.3:
+        metal = 0.35
+        rough = min(rough, 0.25)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    kd = props.get("ksDiffuse", 1.0)
+    bsdf.inputs["Base Color"].default_value = (min(kd, 1.0),) * 3 + (1.0,)
+    m["ac_rough"] = rough
+    m["ac_metal"] = metal
+    diffuse = images.get(tex.get("txDiffuse"))
+    if diffuse:
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = diffuse
+        nt.links.new(n.outputs["Color"], bsdf.inputs["Base Color"])
+        if mat["blend"] or mat["alpha_test"]:
+            nt.links.new(n.outputs["Alpha"], bsdf.inputs["Alpha"])
+    normal = images.get(tex.get("txNormal"))
+    if normal and "nm" in shader or normal and "normal" in shader:
+        normal.colorspace_settings.name = "Non-Color"
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = normal
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    maps = images.get(tex.get("txMaps"))
+    if maps:
+        m["ac_maps"] = maps.name
+    if re.search(r"glass|window|windscreen|windshield", name) or mat["blend"] == 1:
+        m["glass"] = True
+    return m
+
+
+def load_kn5(path: str):
+    data = kn5.read(open(path, "rb").read())
+    log(f"KN5 v{data['version']}: {len(data['textures'])} texturas, {len(data['materials'])} materiales")
+    folder = tempfile.mkdtemp(prefix="kn5tex_")
+    images = {}
+    for name, raw in data["textures"].items():
+        img = save_texture(name, raw, folder)
+        if img:
+            images[name] = img
+    mats = [ac_material(m, images) for m in data["materials"]]
+    # AC: Y arriba, metros. Blender: Z arriba. Rotar +90º en X
+    to_blender = Matrix.Rotation(math.radians(90), 4, "X")
+    root = bpy.data.objects.new("KN5", None)
+    bpy.context.scene.collection.objects.link(root)
+    root.matrix_world = to_blender
+    skipped = 0
+
+    def build(n: dict, parent, path: str):
+        nonlocal skipped
+        full = path + "/" + n["name"]
+        if n["kind"] == 1:
+            ob = bpy.data.objects.new(n["name"], None)
+            a = n["matrix"]
+            ob.matrix_parent_inverse = Matrix.Identity(4)
+            ob.matrix_basis = Matrix([a[0:4], a[4:8], a[8:12], a[12:16]]).transposed()
+        else:
+            if n.get("skinned") or not n["active"] or not n["visible"] or not n["renderable"]:
+                skipped += 1
+                ob = bpy.data.objects.new(n["name"], None)
+            else:
+                me = bpy.data.meshes.new(n["name"])
+                idx = np.array(n["indices"], dtype=np.int64).reshape(-1, 3)
+                # el sentido de las caras depende del exportador: se elige el que coincide
+                # con las normales del propio KN5 (si no, la pieza sale negra por dentro)
+                P = np.array(n["positions"], dtype=np.float64)
+                N = np.array(n["normals"], dtype=np.float64)
+                face_n = np.cross(P[idx[:, 1]] - P[idx[:, 0]], P[idx[:, 2]] - P[idx[:, 0]])
+                if (face_n * (N[idx[:, 0]] + N[idx[:, 1]] + N[idx[:, 2]])).sum() < 0:
+                    idx = idx[:, ::-1]
+                faces = [tuple(f) for f in idx.tolist()]
+                me.from_pydata(n["positions"], [], faces)
+                uv = me.uv_layers.new(name="UVMap")
+                loops = np.array([l.vertex_index for l in me.loops], dtype=np.int64)
+                uvs = np.array(n["uvs"], dtype=np.float32)
+                flat = np.empty((len(loops), 2), dtype=np.float32)
+                flat[:, 0] = uvs[loops, 0]
+                flat[:, 1] = 1.0 - uvs[loops, 1]
+                uv.data.foreach_set("uv", flat.ravel())
+                me.normals_split_custom_set_from_vertices([Vector(v) for v in n["normals"]])
+                if n["material"] < len(mats):
+                    me.materials.append(mats[n["material"]])
+                me.validate()
+                ob = bpy.data.objects.new(n["name"], me)
+            ob["ac_path"] = full
+        bpy.context.scene.collection.objects.link(ob)
+        ob.parent = parent
+        ob["ac_path"] = full
+        for c in n["children"]:
+            build(c, ob, full)
+
+    build(data["root"], root, "")
+    log(f"Nodos ocultos, inactivos o con esqueleto ignorados: {skipped}")
+
+
+def load_glb(path: str):
+    bpy.ops.import_scene.gltf(filepath=path)
+    for ob in bpy.data.objects:
+        p, parts = ob, []
+        while p:
+            parts.insert(0, p.name)
+            p = p.parent
+        ob["ac_path"] = "/" + "/".join(parts)
+    for m in bpy.data.materials:
+        if m.use_nodes and "Principled BSDF" in m.node_tree.nodes:
+            b = m.node_tree.nodes["Principled BSDF"]
+            m["ac_rough"] = b.inputs["Roughness"].default_value
+            m["ac_metal"] = b.inputs["Metallic"].default_value
+            t = b.inputs.get("Transmission Weight")
+            if (t and t.default_value > 0.3) or re.search(r"glass|window", m.name, re.I):
+                m["glass"] = True
+
+
+# ---------------------------------------------------------------- piezas
+
+SIDE = {"L": "L", "R": "R"}
+CORNER = {"LF": "FL", "FL": "FL", "RF": "FR", "FR": "FR", "LR": "RL", "RL": "RL", "RR": "RR"}
+
+
+def corner_of(text: str):
+    m = re.search(r"(?:WHEEL|RIM|TYRE|TIRE|DISC|HUB)[_ .-]*(LF|RF|LR|RL|FL|FR|RR)\b", text)
+    if m:
+        return CORNER[m.group(1)]
+    m = re.search(r"WHEEL[_ .-]*(FRONT|REAR)[_ .-]*(L|R)(?![A-Z])", text)
+    if m:
+        return ("F" if m.group(1) == "FRONT" else "R") + m.group(2)
+    return None
+
+
+def guess_role(ob, mat_name: str) -> str:
+    t = ob["ac_path"].upper().replace(" ", "_")
+    leaf = ob.name.upper().replace(" ", "_")
+    if OFF.search(leaf) or OFF.search(t.split("/")[-2] if t.count("/") > 1 else ""):
+        return "Off"
+    w = corner_of(t)
+    if w and not re.search(r"CALIPER|BRAKE_?PAD|BRAKEPAD|SUSP|ARM", leaf):
+        return w
+    if re.search(r"STEER(ING)?(_?HR|_?WHEEL|CYLINDER|EMBLEM|HANDLE|$)", t) and not re.search(r"DASH|COLUMN|BASE", leaf):
+        return "Steering"
+    if re.search(r"MIRROR", t):
+        return "MirrorL" if re.search(r"(MIRROR_?L\b|DOOR_?L|DOORL|_L_|LEFT)", t) else "MirrorR"
+    if re.search(r"WINDSCREEN|WINDSHIELD|GLASS_?FRONT|FRONT_?GLASS", leaf) and not re.search(r"GASKET|WIPER", leaf):
+        return "Roof"
+    if re.search(r"DOOR", t):
+        side = "L" if re.search(r"DOOR_?L(\b|_|[A-Z])|LEFT", t) else "R"
+        return "DoorF" + side
+    if re.search(r"COCKPIT|INTERIOR|DASH|SEAT|PEDAL|GAUGE|SHIFT|GEAR_?STICK|CABIN", t):
+        return "Interior"
+    if re.search(r"BONNET|HOOD", leaf):
+        return "Hood"
+    if re.search(r"TRUNK|BOOT|DECKLID|HATCH", leaf):
+        return "Deck"
+    if re.search(r"BUMPER_?(FRONT|F\b)|FRONT_?BUMPER|SPLITTER", t):
+        return "BumperFront"
+    if re.search(r"BUMPER_?(REAR|R\b)|REAR_?BUMPER|DIFFUSER", t):
+        return "BumperRear"
+    if re.search(r"SPOILER|WING", t):
+        return "Wing"
+    if re.search(r"HEADLIGHT|HEAD_?LIGHT|LIGHT_?FRONT|HEADLAMP", t):
+        return "LampF"
+    if re.search(r"TAIL_?LIGHT|BRAKE_?LIGHT|LIGHT_?REAR|TAILLAMP|SIGNAL|INDICATOR", t):
+        return "LampR"
+    if re.search(r"ENGINE|MOTOR", leaf):
+        return "Engine"
+    if re.search(r"GLASS|WINDOW", t + " " + mat_name.upper()):
+        return "Glass"
+    return "Body"
+
+
+def car_frame(objs):
+    """Matriz que deja el coche con el centro entre ejes en el origen, frente hacia -Y,
+    derecha hacia +X y techo hacia +Z. Corrige modelos en espejo."""
+    centers = {}
+    for k in ["FL", "FR", "RL", "RR"]:
+        pts = [o.matrix_world @ (0.125 * sum((Vector(c) for c in o.bound_box), Vector())) for o in objs if o["role"] == k]
+        if not pts:
+            raise SystemExit(f"No encuentro la rueda {k}: renombra las piezas (WHEEL_LF, WHEEL_RF...) o usa el adaptador web")
+        big = max((o for o in objs if o["role"] == k), key=lambda o: max(o.dimensions))
+        centers[k] = big.matrix_world @ (0.125 * sum((Vector(c) for c in big.bound_box), Vector()))
+    front = (centers["FL"] + centers["FR"]) / 2
+    rear = (centers["RL"] + centers["RR"]) / 2
+    fwd = (front - rear).normalized()
+    right = (centers["FR"] - centers["FL"] + centers["RR"] - centers["RL"]).normalized()
+    right = (right - fwd * right.dot(fwd)).normalized()
+    up = right.cross(fwd)
+    # el techo tiene que quedar arriba: si no, el modelo viene en espejo
+    body_pts = [o.matrix_world.translation for o in objs if o["role"] not in ("FL", "FR", "RL", "RR")]
+    mid = (front + rear) / 2
+    mirrored = False
+    tops = [o.matrix_world @ Vector(c) for o in objs if o["role"] == "Body" for c in o.bound_box]
+    if tops:
+        top = max(tops, key=lambda p: (p - mid).dot(up))
+        bottom = min(tops, key=lambda p: (p - mid).dot(up))
+        if (top - mid).dot(up) < -(bottom - mid).dot(up):
+            mirrored = True
+            up = -up
+    del body_pts
+    rot = Matrix((right, -fwd, up)).to_4x4()  # filas: ejes del coche en coordenadas del mundo
+    # si venía en espejo, rot ya es una reflexión (determinante -1) que lo deja bien
+    m = rot @ Matrix.Translation(-mid)
+    wheelbase = (front - rear).length
+    track = (centers["FR"] - centers["FL"]).length
+    return m, mirrored, wheelbase, track, centers
+
+
+def debrand_words(brand: str | None, info: dict) -> list[str]:
+    words = list(BRAND_WORDS)
+    for w in [brand, info.get("brand"), info.get("name")]:
+        if w:
+            words += [x.lower() for x in re.findall(r"[A-Za-z]{4,}", w)]
+    return sorted(set(words))
+
+
+# ---------------------------------------------------------------- materiales para Roblox
+
+
+def _img_array(img) -> np.ndarray:
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(h, w, 4)
+
+
+def new_image(name: str, arr: np.ndarray, colorspace="Non-Color"):
+    h, w = arr.shape[:2]
+    img = bpy.data.images.new(name, w, h, alpha=True)
+    img.colorspace_settings.name = colorspace
+    img.pixels.foreach_set(arr.astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def glass(m):
+    """Cristal: tinte oscuro y alfa fijo, igual en Blender, en el GLB y en Roblox."""
+    b = m.node_tree.nodes["Principled BSDF"]
+    for sock in ("Alpha", "Base Color"):
+        for link in list(b.inputs[sock].links):
+            m.node_tree.links.remove(link)
+    b.inputs["Base Color"].default_value = (0.05, 0.06, 0.07, 1)
+    b.inputs["Alpha"].default_value = 0.35
+    m["ac_rough"], m["ac_metal"] = 0.05, 0.0
+
+
+def roblox_material(m):
+    """Deja cada material con textura de color, normal y rugosidad/metal (lo que Roblox convierte
+    en SurfaceAppearance). Sin textura de color, la pieza conserva su color (pintura cambiable)."""
+    if not m.use_nodes or "Principled BSDF" not in m.node_tree.nodes:
+        return
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    for sock in ("Roughness", "Metallic"):
+        for link in list(b.inputs[sock].links):
+            nt.links.remove(link)
+    if m.get("glass"):
+        glass(m)
+    rough = float(m.get("ac_rough", b.inputs["Roughness"].default_value))
+    metal = float(m.get("ac_metal", b.inputs["Metallic"].default_value))
+    maps = bpy.data.images.get(m.get("ac_maps", ""))
+    if maps:
+        a = _img_array(maps)
+        gloss = a[:, :, 1]
+        r = np.clip(1.0 - gloss * (1.0 - rough), 0.04, 1.0)
+        mm = np.clip(a[:, :, 2] * metal * 1.2, 0, 1)
+    else:
+        r = np.full((4, 4), rough, np.float32)
+        mm = np.full((4, 4), metal, np.float32)
+    arr = np.stack([np.ones_like(r), r, mm, np.ones_like(r)], axis=-1)
+    img = new_image(m.name + "_rm", arr)
+    n = nt.nodes.new("ShaderNodeTexImage")
+    n.image = img
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(n.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], b.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], b.inputs["Metallic"])
+
+
+def shrink_images():
+    for img in bpy.data.images:
+        if img.size[0] > TEX_MAX or img.size[1] > TEX_MAX:
+            k = TEX_MAX / max(img.size)
+            img.scale(max(1, int(img.size[0] * k)), max(1, int(img.size[1] * k)))
+            img.pack()
+
+
+# ---------------------------------------------------------------- geometría
+
+
+def tris(ob) -> int:
+    return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+def select_only(obs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in obs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+
+
+def flatten(objs, frame: Matrix):
+    """Aplica transformaciones del mundo + marco del coche, triangula y separa por material."""
+    out = []
+    for o in objs:
+        me = o.data.copy()
+        me.transform(frame @ o.matrix_world)
+        if (frame @ o.matrix_world).determinant() < 0:
+            me.flip_normals()
+        n = bpy.data.objects.new(o.name, me)
+        bpy.context.scene.collection.objects.link(n)
+        n["role"] = o["role"]
+        out.append(n)
+    for o in objs:
+        bpy.data.objects.remove(o)
+    pieces = []
+    for o in out:
+        if len(o.data.materials) > 1:
+            select_only([o])
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.separate(type="MATERIAL")
+            bpy.ops.object.mode_set(mode="OBJECT")
+            pieces += list(bpy.context.selected_objects)
+        else:
+            pieces.append(o)
+    for p in pieces:
+        used = {poly.material_index for poly in p.data.polygons}
+        mats = [p.data.materials[i] for i in sorted(used) if i < len(p.data.materials)]
+        p["mat"] = mats[0].name if mats else ""
+    return pieces
+
+
+def merge_groups(pieces):
+    """Une las piezas que comparten rol y material (menos objetos = menos MeshParts)."""
+    groups = {}
+    for p in pieces:
+        groups.setdefault((p["role"], p["mat"]), []).append(p)
+    merged = []
+    for (role, mat), obs in sorted(groups.items()):
+        if len(obs) > 1:
+            select_only(obs)
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active if len(obs) > 1 else obs[0]
+        o["role"], o["mat"] = role, mat
+        mats = [m for m in o.data.materials if m and m.name == mat]
+        o.data.materials.clear()
+        if mats:
+            o.data.materials.append(mats[0])
+        for poly in o.data.polygons:
+            poly.material_index = 0
+        merged.append(o)
+    return merged
+
+
+def decimate(o, ratio: float):
+    if ratio >= 0.999:
+        return
+    mod = o.modifiers.new("reducir", "DECIMATE")
+    mod.ratio = max(ratio, 0.02)
+    mod.use_collapse_triangulate = True
+    select_only([o])
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+
+
+def fit_budget(objs, budget: int):
+    """Reduce todo con la misma proporción; las piezas pequeñas (<400) no se tocan."""
+    total = sum(tris(o) for o in objs)
+    if total <= budget:
+        return
+    small = sum(tris(o) for o in objs if tris(o) < 400)
+    ratio = max(0.03, (budget - small) / max(1, total - small))
+    for o in objs:
+        if tris(o) >= 400:
+            decimate(o, ratio)
+
+
+def split_limits(objs):
+    """Ninguna malla pasa del límite de Roblox; ruedas y volante, del de WorkshopBody."""
+    out = []
+    for o in objs:
+        limit = PIVOT_LIMIT if o["role"] in ("FL", "FR", "RL", "RR", "Steering") else MESH_LIMIT
+        if tris(o) <= limit:
+            out.append(o)
+            continue
+        select_only([o])
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.separate(type="LOOSE")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        parts = sorted(bpy.context.selected_objects, key=tris, reverse=True)
+        bins: list[list] = []
+        for p in parts:
+            for b in bins:
+                if sum(tris(x) for x in b) + tris(p) <= limit:
+                    b.append(p)
+                    break
+            else:
+                bins.append([p])
+        for b in bins:
+            if len(b) > 1:
+                select_only(b)
+                bpy.ops.object.join()
+                j = bpy.context.view_layer.objects.active
+            else:
+                j = b[0]
+            j["role"], j["mat"] = o["role"], o["mat"]
+            if tris(j) > limit:
+                decimate(j, limit / tris(j) * 0.98)
+            out.append(j)
+    return out
+
+
+def name_parts(objs):
+    """Rol_N con el pivote primero: la pieza más grande (rueda: neumático; volante: aro)."""
+    by = {}
+    for o in objs:
+        by.setdefault(o["role"], []).append(o)
+    for role, obs in by.items():
+        obs.sort(key=lambda o: (max(o.dimensions), tris(o)), reverse=True)
+        for i, o in enumerate(obs, 1):
+            o.name = f"{role}_{i}"
+            o.data.name = o.name
+    return by
+
+
+def center_origins(objs):
+    for o in objs:
+        c = 0.125 * sum((Vector(v) for v in o.bound_box), Vector())
+        o.data.transform(Matrix.Translation(-c))
+        o.location = c
+
+
+# ---------------------------------------------------------------- capturas
+
+
+def render_views(folder: str, name: str, size: tuple, wheel: Vector):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = True
+    sc.render.resolution_x, sc.render.resolution_y = 960, 540
+    sc.render.film_transparent = False
+    world = bpy.data.worlds.new("cielo")
+    sc.world = world
+    world.use_nodes = True
+    wn = world.node_tree.nodes
+    sky = wn.new("ShaderNodeTexSky")
+    try:
+        sky.sky_type = "NISHITA"
+        sky.sun_elevation = math.radians(35)
+        sky.sun_rotation = math.radians(140)
+    except (TypeError, AttributeError):
+        pass
+    world.node_tree.links.new(sky.outputs["Color"], wn["Background"].inputs["Color"])
+    wn["Background"].inputs["Strength"].default_value = 0.35
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, -size[2]))
+    ground = bpy.context.object
+    gm = bpy.data.materials.new("suelo")
+    gm.use_nodes = True
+    gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.09, 0.09, 0.1, 1)
+    gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.8
+    ground.data.materials.append(gm)
+    sun = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
+    sun.data.energy = 3.5
+    sun.rotation_euler = (math.radians(50), 0, math.radians(140))
+    sc.collection.objects.link(sun)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    L = max(size[0], size[1])
+    views = {
+        "frente": (Vector((L * 0.75, -L * 1.25, L * 0.3)), Vector((0, 0, 0)), 40),
+        "lado": (Vector((L * 1.7, 0, L * 0.15)), Vector((0, 0, 0)), 40),
+        "detras": (Vector((-L * 0.85, L * 1.2, L * 0.4)), Vector((0, 0, 0)), 40),
+        # ojos del conductor: detrás y encima del volante, mirando al frente
+        "cabina": (wheel + Vector((0, 0.62, 0.22)), wheel + Vector((0, -3.0, 0.05)), 75),
+    }
+    outs = []
+    for key, (pos, target, lens_fov) in views.items():
+        cam.location = pos
+        cam.rotation_euler = (target - pos).to_track_quat("-Z", "Y").to_euler()
+        cam.data.angle = math.radians(lens_fov)
+        sc.render.filepath = os.path.join(folder, f"{name}-{key}.png")
+        bpy.ops.render.render(write_still=True)
+        outs.append(sc.render.filepath)
+    return outs
+
+
+# ---------------------------------------------------------------- principal
+
+
+def run(args):
+    os.makedirs(args.salida, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="taller_")
+    reset()
+    info = {}
+    src = args.entrada
+    if src.lower().endswith(".zip"):
+        src, info = pick_from_zip(src, work)
+    if info:
+        log(f"Ficha del mod: {info.get('name')} · autor {info.get('author', '¿?')} · marca {info.get('brand', '¿?')}")
+    if src.lower().endswith(".kn5"):
+        load_kn5(src)
+    elif src.lower().endswith((".glb", ".gltf")):
+        load_glb(src)
+    else:
+        raise SystemExit("Formato no admitido: usa KN5, GLB o ZIP")
+
+    words = debrand_words(args.marca, info)
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.data.polygons]
+    removed = []
+    for o in meshes:
+        mats = " ".join(m.name for m in o.data.materials if m)
+        role = guess_role(o, mats)
+        text = (o["ac_path"] + " " + mats).lower()
+        hit = next((w for w in words if w in text), None)
+        if hit and role not in ("FL", "FR", "RL", "RR"):
+            removed.append(f"{o.name} ({hit})")
+            role = "Off"
+        o["role"] = role
+    live = [o for o in meshes if o["role"] != "Off"]
+    for o in meshes:
+        if o["role"] == "Off":
+            bpy.data.objects.remove(o)
+    log(f"Mallas: {len(live)} útiles; quitadas por marca/matrícula: {len(removed)}")
+    for r in removed:
+        log(f"  - quitada: {r}")
+
+    frame, mirrored, wheelbase, track, _ = car_frame(live)
+    log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
+    before = sum(tris(o) for o in live)
+    pieces = flatten(live, frame)
+    pieces = merge_groups(pieces)
+
+    # parabrisas obligatorio: si el nombre no lo dice, el cristal más adelantado y alto
+    if not any(p["role"] == "Roof" for p in pieces):
+        glass = [p for p in pieces if p["role"] == "Glass"]
+        if glass:
+            def score(p):
+                c = p.matrix_world @ (0.125 * sum((Vector(v) for v in p.bound_box), Vector()))
+                return -c.y + c.z
+            best = max(glass, key=score)
+            best["role"] = "Roof"
+            log(f"Parabrisas deducido: {best.name}")
+    for m in bpy.data.materials:
+        roblox_material(m)
+    shrink_images()
+
+    roles = {p["role"] for p in pieces}
+    missing = [r for r in REQUIRED if r not in roles]
+    if missing:
+        log("FALTAN piezas obligatorias: " + ", ".join(missing) + " (revisar nombres o usar el adaptador web)")
+
+    # LOD A: detallado; LOD B: ligero para tráfico y coches aparcados
+    results = {}
+    for lod, budget in (("A", args.tris), ("B", args.tris_ligero)):
+        if lod == "B":
+            dup = []
+            for p in pieces:
+                c = p.copy()
+                c.data = p.data.copy()
+                bpy.context.scene.collection.objects.link(c)
+                if p["role"] in ("Interior",):
+                    c["role"] = "Interior"
+                dup.append(c)
+            work_set = dup
+        else:
+            work_set = list(pieces)
+        fit_budget(work_set, budget)
+        final = split_limits(work_set)
+        by = name_parts(final)
+        center_origins(final)
+        sizes = [Vector(o.dimensions) for o in final]
+        del sizes
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in final:
+            o.select_set(True)
+        out = os.path.join(args.salida, f"{args.perfil}-{lod}.glb")
+        bpy.ops.export_scene.gltf(
+            filepath=out,
+            export_format="GLB",
+            use_selection=True,
+            export_apply=True,
+            export_yup=True,
+            export_image_format="AUTO",
+            export_materials="EXPORT",
+        )
+        results[lod] = {
+            "archivo": os.path.basename(out),
+            "tris": sum(tris(o) for o in final),
+            "mallas": len(final),
+            "mayor": max(tris(o) for o in final),
+            "piezas": {r: [o.name for o in obs] for r, obs in sorted(by.items())},
+            "tris_por_rol": {r: sum(tris(o) for o in obs) for r, obs in sorted(by.items())},
+            "mb": round(os.path.getsize(out) / 1e6, 2),
+        }
+        log(f"LOD {lod}: {results[lod]['tris']} triángulos en {len(final)} mallas (mayor {results[lod]['mayor']}) · {results[lod]['mb']} MB")
+        if lod == "A":
+            keep_a = final
+            for o in final:
+                o.hide_render = False
+        else:
+            for o in final:
+                bpy.data.objects.remove(o)
+
+    renders = []
+    if not args.sin_capturas:
+        xs = [(o.matrix_world @ Vector(c)) for o in keep_a for c in o.bound_box]
+        size = (max(v.x for v in xs) - min(v.x for v in xs), max(v.y for v in xs) - min(v.y for v in xs), -min(v.z for v in xs))
+        wheel = next((o.location.copy() for o in keep_a if o.name == "Steering_1"), Vector((0, -0.9, 0.5)))
+        renders = render_views(args.salida, args.perfil, size, wheel)
+
+    report = {
+        "entrada": os.path.basename(args.entrada),
+        "perfil": args.perfil,
+        "ficha_mod": {k: info.get(k) for k in ("name", "brand", "author", "version", "url") if info.get(k)},
+        "triangulos_originales": before,
+        "batalla_m": round(wheelbase, 3),
+        "via_m": round(track, 3),
+        "espejo_corregido": mirrored,
+        "faltan": missing,
+        "quitado_por_marca": removed,
+        "lod": results,
+        "capturas": [os.path.basename(r) for r in renders],
+        "revisar_a_mano": "Logos pintados dentro de las texturas (rejilla, llantas, volante, pilotos) no se detectan solos.",
+        "log": log_lines,
+    }
+    with open(os.path.join(args.salida, "informe.json"), "w") as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
+    shutil.rmtree(work, ignore_errors=True)
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("entrada")
+    ap.add_argument("--perfil", default="LC02", help="LC01..LC08 de WorkshopBody (Gallardo ≈ LC04, Aventador ≈ LC02)")
+    ap.add_argument("--salida", default="out")
+    ap.add_argument("--tris", type=int, default=80000, help="presupuesto del GLB detallado")
+    ap.add_argument("--tris-ligero", type=int, default=18000, help="presupuesto del GLB ligero")
+    ap.add_argument("--marca", default=None, help="marca real a quitar (logos y nombres)")
+    ap.add_argument("--sin-capturas", action="store_true")
+    sys.exit(run(ap.parse_args()))
