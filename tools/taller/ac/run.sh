@@ -7,7 +7,9 @@ OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-
 : > out/ids.txt
 grep -v '^#' coches.txt | while read -r PERFIL URL MARCA LIC; do
 	[ -z "$PERFIL" ] && continue
-	EXT="${URL##*.}"; F="dl/$PERFIL.${EXT,,}"
+	EXT="${URL##*.}"; EXT="${EXT,,}"
+	case "$EXT" in kn5 | glb | zip) ;; *) EXT=zip ;; esac # enlaces sin extensión (Drive): ZIP
+	F="dl/$PERFIL.$EXT"
 	case "$URL" in
 	http*) curl -sL -o "$F" "$URL" ;;
 	*) cp "../../../$URL" "$F" ;; # ruta dentro del repo
