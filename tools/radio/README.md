@@ -7,7 +7,7 @@ Herramienta web independiente del administrador de vehículos. URL prevista: htt
 3. Para **subir archivos**, crea el repositorio PRIVADO playboicaleb/lacity-radio-private (inicializado) e invita también a los colaboradores que deban subir música. No pongas audios en lacity (público).
 4. Crea un token de acceso fino limitado al repositorio privado con Contents: read-only y guárdalo como secret RADIO_SOURCE_TOKEN en lacity > Settings > Secrets and variables > Actions. El token solo se usa para descargar el archivo.
 5. Para el panel, crea otro token limitado al repositorio privado con Contents: read/write y expiración corta. Introdúcelo solo en tu propia página HTTPS después de revisar el código. No se almacena en localStorage ni se incluye en issues. Se borra del campo tras la subida. También debes tener ROBLOX_API_KEY con Assets read/write, ya documentada en docs/herramientas.md.
-6. El archivo se conserva en el historial privado; si no deseas conservarlo, usa importación por ID y sube desde Creator Dashboard. No compartas tokens. Solo sube música propia o autorizada.
+6. El archivo se conserva en el historial privado; si no deseas conservarlo, usa importación por ID y sube desde Creator Dashboard. Los colaboradores pueden usar la subida web de GitHub en el repo privado si su cuenta no permite tokens finos para repos ajenos: el panel genera una ruta única, suben con ese nombre, vuelven y envían el pedido. No compartas tokens. Solo sube música propia o autorizada.
  
 ## Uso
 - Selecciona una pista para editar título, artista, ID, emisora, duración, inicio/final, ganancia y estado. Desactivar la oculta sin borrar el catálogo.
