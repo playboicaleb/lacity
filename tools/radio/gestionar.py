@@ -61,7 +61,11 @@ def render(c):
     validate(c)
     lines=["Dial.VOLUME = "+str(c["volume"]), "Dial.stations = {"]
     for st in c["stations"]:
-        lines += ["\t{","\t\tname = "+lua(st["name"])+",","\t\tsongs = {"]
+        lines += ["\t{","\t\tname = "+lua(st["name"])+","]
+        if not any(x.get("enabled",True) for x in st["songs"]):
+            lines += ["\t\tsongs = {},","\t},"]
+            continue
+        lines += ["\t\tsongs = {"]
         for item in st["songs"]:
             s=song(item)
             if not s["enabled"]: continue
@@ -90,7 +94,7 @@ def apply(c,p,uploaded=None):
     elif act=="upsert":
         st=next((s for s in c["stations"] if s["name"]==p["station"]),None)
         require(st is not None,"Emisora no encontrada")
-        new=song(p["song"],pending=bool(p.get("source")) and not uploaded)
+        new=song(p["song"],pending=bool(p.get("source")))
         old=p.get("old")
         if uploaded: new["audio"]=uploaded
         if old:
