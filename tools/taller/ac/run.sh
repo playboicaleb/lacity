@@ -14,7 +14,9 @@ grep -v '^#' coches.txt | while read -r PERFIL URL MARCA LIC; do
 	http*) curl -sL -o "$F" "$URL" ;;
 	*) cp "../../../$URL" "$F" ;; # ruta dentro del repo
 	esac
-	python taller.py "$F" --perfil "$PERFIL" --salida "out/$PERFIL" $([ "$MARCA" != "-" ] && echo --marca "$MARCA") 2>&1 | grep -v -E "INFO|WARNING|Deprecat|use_nodes" | tail -30
+	# receta del adaptador web (piezas quitadas/etiquetadas, pintura, skin): recetas/<perfil>.txt
+	REC=""; [ -f "recetas/$PERFIL.txt" ] && REC="--receta recetas/$PERFIL.txt"
+	python taller.py "$F" --perfil "$PERFIL" --salida "out/$PERFIL" $REC $([ "$MARCA" != "-" ] && echo --marca "$MARCA") 2>&1 | grep -v -E "INFO|WARNING|Deprecat|use_nodes" | tail -30
 	GLB="out/$PERFIL/$PERFIL-A.glb"
 	[ -f "$GLB" ] || { echo "SIN GLB $PERFIL"; continue; }
 	REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity taller $PERFIL" --arg d "Taller AC · $LIC" '{assetType:"Model",displayName:$n,description:$d,creationContext:{creator:{userId:$u}}}')

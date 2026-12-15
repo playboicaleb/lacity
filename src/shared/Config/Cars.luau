@@ -9,6 +9,7 @@ export type CarModel = {
 	acc: number, -- aceleración
 	turn: number, -- giro (radianes/s a buena velocidad)
 	wheelbase: number?, -- coches del taller AC: batalla en studs (escala respecto al avatar)
+	paint: Color3?, -- coches del taller AC: color de la pintura (la receta del adaptador web)
 	fade: number?, -- cuánto giro pierde a velocidad máxima (0..1, por defecto 0.35): menos = más aplomo
 	price: number,
 	size: Vector3, -- ancho, alto, largo

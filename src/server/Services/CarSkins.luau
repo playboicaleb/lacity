@@ -239,6 +239,9 @@ function CarSkins.load()
 			if spec and spec.wheelbase then
 				asset:SetAttribute("Wheelbase", spec.wheelbase)
 			end
+			if spec and spec.paint then
+				asset:SetAttribute("Paint", spec.paint)
+			end
 			asset.Parent = folder
 		else
 			warn("Taller AC: no se pudo cargar", key, id, asset)

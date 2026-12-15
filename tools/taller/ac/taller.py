@@ -13,6 +13,7 @@ pivote de una malla y un material, Interior_1 y Roof_1 obligatorias).
 """
 
 import argparse
+import base64
 import json
 import math
 import os
@@ -21,6 +22,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
+import zlib
 
 import bpy
 import numpy as np
@@ -41,6 +43,22 @@ OFF = re.compile(
 )
 
 log_lines: list[str] = []
+RECIPE: dict = {}  # receta del adaptador web: ruta de nodo → función (Off = quitar), pintura
+
+
+def path_key(path: str) -> str:
+    return " / ".join(p.strip() for p in path.split("/") if p.strip())
+
+
+def load_recipe(text: str) -> dict:
+    """RECETA-TALLER:<base64 de JSON comprimido con deflate> (la copia el adaptador web)."""
+    text = text.strip()
+    if text.startswith("RECETA-TALLER:"):
+        data = zlib.decompress(base64.b64decode(text.split(":", 1)[1]), -15)
+        text = data.decode("utf-8")
+    r = json.loads(text)
+    r["parts"] = {path_key(k): v for k, v in r.get("parts", {}).items()}
+    return r
 CONTRACT_MODE = False
 
 
@@ -282,6 +300,9 @@ def contract_role(ob):
 def guess_role(ob, mat_name: str) -> str:
     if CONTRACT_MODE and contract_role(ob):
         return contract_role(ob)
+    chosen = RECIPE.get("parts", {}).get(path_key(ob.get("ac_path", "")))
+    if chosen:
+        return chosen
     t = ob["ac_path"].upper().replace(" ", "_")
     leaf = ob.name.upper().replace(" ", "_")
     if OFF.search(t.replace("/", " /")):  # cualquier nodo de la ruta (COCKPIT_LR/..., DAMAGE_...)
@@ -704,12 +725,15 @@ def render_views(folder: str, name: str, size: tuple, wheel: Vector):
 
 def run(args):
     os.makedirs(args.salida, exist_ok=True)
+    if args.receta:
+        RECIPE.update(load_recipe(open(args.receta, encoding="utf-8").read()))
+        log(f"Receta: {len(RECIPE['parts'])} piezas, pintura {RECIPE.get('paint')}, skin {RECIPE.get('skin')}")
     work = tempfile.mkdtemp(prefix="taller_")
     reset()
     info = {}
     src = args.entrada
     if src.lower().endswith(".zip"):
-        src, info = pick_from_zip(src, work, args.skin)
+        src, info = pick_from_zip(src, work, args.skin or RECIPE.get("skin") or None)
     if info:
         log(f"Ficha del mod: {info.get('name')} · autor {info.get('author', '¿?')} · marca {info.get('brand', '¿?')}")
     if src.lower().endswith(".kn5"):
@@ -846,6 +870,7 @@ def run(args):
         "via_m": round(track, 3),
         "espejo_corregido": mirrored,
         "faltan": missing,
+        "pintura": RECIPE.get("paint"),
         "quitado_por_marca": removed,
         "lod": results,
         "capturas": [os.path.basename(r) for r in renders],
@@ -867,5 +892,6 @@ if __name__ == "__main__":
     ap.add_argument("--tris-ligero", type=int, default=18000, help="presupuesto del GLB ligero")
     ap.add_argument("--marca", default=None, help="marca real a quitar (logos y nombres)")
     ap.add_argument("--sin-capturas", action="store_true")
+    ap.add_argument("--receta", default=None, help="receta del adaptador web (RECETA-TALLER:... o JSON)")
     ap.add_argument("--skin", default=None, help="carpeta de skins/ del ZIP (por defecto la primera)")
     sys.exit(run(ap.parse_args()))
