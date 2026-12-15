@@ -104,3 +104,5 @@ Asignar las cuatro ruedas desde el punto de vista del conductor. El primer compo
 - LC01 (138864336799283) y LC02 (73579286164723): prototipos de Codex pasados por el taller, en `WORKSHOP_ASSETS` y en el menú. Manejo propio en `Cars.luau` (TUNE): LC01 ágil (giro 2.7, `fade` 0.42), LC02 aplomada (top 205, `fade` 0.25). `fade` = giro que se pierde a velocidad máxima (VehicleController). Comprobado en servidor real: skin, menú y makeCar OK.
 - 2026-12-15: Gallardo LP560-4 de AC (Jerry Wei; según su ficha, modelo de GT6) = LC04 "Ventura Tormenta" (91227702329350), único coche del menú y el que sale al entrar. SIN licencia: solo pruebas privadas, cambiarlo antes de abrir el juego. Logos pintados en llantas aún visibles; las agujas del cuadro se quitan por la palabra "decal".
 - Pendiente: lámparas que cruzan los dos lados van enteras a LampF/LampR; normales de AC asumidas estilo OpenGL (revisar con un mod real).
+
+Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del artista se escribe así).

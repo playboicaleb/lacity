@@ -139,6 +139,12 @@ Dial.stations = {
 				audio = "rbxassetid://133188723638349",
 				duration = 91.58195011337868,
 			},
+			{
+				track = "Again",
+				artist = "####itsam",
+				audio = "rbxassetid://75336577080091",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 }

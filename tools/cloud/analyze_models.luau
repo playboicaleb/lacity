@@ -180,14 +180,15 @@ do
 	local astro, poles = table.unpack(raspa.songs)
 	assert(astro.track == "AstroBoy" and astro.audio == "rbxassetid://92041593562967")
 	assert(poles.track == "Poles 1469" and poles.audio == "rbxassetid://92042216365018")
-	assert(late.name == "LATE NIGHT FM" and #late.songs == 3)
-	local milan, nav, nueva = table.unpack(late.songs)
+	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
+	local milan, nav, nueva, again = table.unpack(late.songs)
+	assert(again.track == "Again" and again.artist == "####itsam" and again.audio == "rbxassetid://75336577080091")
 	assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
 	assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
 	assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
 	for i, station in ipairs(Dial.stations) do
 		for _, track in ipairs(station.songs) do
-			assert((track.artist == "Young Caleb") == (i == 5))
+			assert(track.artist ~= "Young Caleb" or i == 5)
 		end
 	end
 	noRepeats(late.songs, "Late Night FM")
