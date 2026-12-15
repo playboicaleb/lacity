@@ -2,6 +2,7 @@
 local Rig = {}
 
 -- Cambiar la unión de este asiento, nunca las escalas globales del avatar.
+local HAIR = 0.3 -- hueco fijo para pelo o gorra sobre la cabeza R15 estándar
 function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 	local function fit()
 		local h = seat.Occupant
@@ -29,21 +30,9 @@ function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 						rel.LookVector.Y
 					) * part.Size.Z)
 		end
-		local crown = top(head)
-		for _, item in char:GetChildren() do
-			if
-				item:IsA("Accessory")
-				and (
-					item.AccessoryType == Enum.AccessoryType.Hair
-					or item.AccessoryType == Enum.AccessoryType.Hat
-				)
-			then
-				local handle = item:FindFirstChild("Handle")
-				if handle and handle:IsA("BasePart") then
-					crown = math.max(crown, math.min(top(handle), top(head) + 0.42))
-				end
-			end
-		end
+		-- Avatar único R15 estándar (AGENTS.md, regla 11): la cabeza mide lo mismo en todos; el
+		-- pelo y los sombreros de cada uno no cuentan, se reserva un hueco fijo para ellos.
+		local crown = top(head) + HAIR
 		local correction = math.clamp(crown + 0.16 - roof, 0, 1.35)
 		weld:SetAttribute("Fitted", true)
 		weld.C0 = CFrame.new(0, -correction, 0) * weld.C0

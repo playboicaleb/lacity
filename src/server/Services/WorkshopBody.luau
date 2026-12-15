@@ -12,6 +12,9 @@ local profiles = {
 	LC08 = { 21.4, 8.55, 6.52, 13.1, 1.61, -1.5, 1.78 },
 } :: { [string]: { number } }
 
+local PAINT = Color3.fromRGB(176, 18, 24) -- color de fábrica si el coche no trae otro
+local GLASS = Color3.fromRGB(24, 30, 36)
+
 function Workshop.prepare(source: Model)
 	local spec = profiles[source.Name]
 	if not spec then
@@ -23,6 +26,8 @@ function Workshop.prepare(source: Model)
 	hubs.Name = "Wheels"
 	hubs.Parent = body
 	local nodes: { [string]: BasePart } = {}
+	local tint = source:GetAttribute("Paint")
+	local paint = if typeof(tint) == "Color3" then tint else PAINT
 	for _, item in source:GetDescendants() do
 		if item:IsA("MeshPart") then
 			local part = item:Clone()
@@ -36,7 +41,28 @@ function Workshop.prepare(source: Model)
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			if part.Name == "Roof_1" then
+			-- taller AC: letra final p = pintura (se tiñe), g = cristal; luego se quita del nombre
+			local base, finish = part.Name:match("^(.-_%d+)([pg])$")
+			if base then
+				part.Name = base
+				part:SetAttribute("Finish", finish)
+				if finish == "g" then
+					local look = part:FindFirstChildWhichIsA("SurfaceAppearance")
+					if look then
+						look:Destroy()
+					end
+					part.Material = Enum.Material.Glass
+					part.Color = GLASS
+					part.Transparency = 0.55
+					part.CastShadow = false
+				else
+					local look = part:FindFirstChildWhichIsA("SurfaceAppearance")
+					if look then
+						look.Color = paint
+					end
+					part.Color = paint
+				end
+			elseif part.Name == "Roof_1" then
 				part.Transparency = 0.67
 			end
 			part.Parent = body
