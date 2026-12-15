@@ -141,7 +141,7 @@ C.addEventListener('pointerup',e=>{
  let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
  if(!hits.length)return
  let hit=hits.find(h=>!h.object.material?.transparent)||hits[0]
- $('query').value='';pane(1);list(rows.find(r=>r.o===hit.object))
+ $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hit.object))
 })
 function dispose(root){
  let items=new Set()
@@ -163,6 +163,7 @@ async function load(name,read,profile){
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
  restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ $('empty').hidden=true
  api.onload?.()
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
@@ -173,6 +174,7 @@ function sample(i){
 }
 $('sample1').onclick=()=>sample(0);$('sample2').onclick=()=>sample(1)
 $('open').onclick=()=>$('in').click()
+for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>$('in').click()
 $('in').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value=''
  pane(0);zip=null;$('archive').hidden=true
@@ -203,7 +205,7 @@ $('in').onchange=async e=>{
  let files=archive(data)
  zip=data;$('files').replaceChildren(...files.map(f=>new Option(f.name+' · '+(f.size/1048576).toFixed(1)+' MB',f.name)))
  $('skin').replaceChildren(...(archive.skinsOf?.(data)||[]).map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
- $('archive').hidden=false;message('Elige una variante del ZIP. Sigue visible el modelo anterior.')
+ $('archive').hidden=false;message('Cargando el coche…');$('read').click()
  }catch(err){message(err.message)}
 }
 $('read').onclick=()=>{let n=$('files').value;archive.skin=$('skin').value;load(n,()=>archive(zip,n))}

@@ -111,7 +111,7 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 - Web: `tools/taller/serie/adaptar.html` (pestañas Garaje · Modelo · Piezas · Publicar · Taller) + `garaje.js`.
   En GitHub Pages (`garaje.yml`, catálogo vivo y miniaturas) y copia en claude.ai (catálogo fijo).
 - Cada acción abre un issue "Vehículo: …" con `PEDIDO-VEHICULO:` (deflate+base64). El workflow
-  `vehiculos.yml` (solo issues del dueño) lo ejecuta con `tools/vehiculos/gestionar.py`, reutiliza
+  `vehiculos.yml` (solo issues del dueño o colaboradores; nada llega al juego sin que Caleb fusione) lo ejecuta con `tools/vehiculos/gestionar.py`, reutiliza
   `taller.py`, `subir.sh` y `comprobar.sh` (los mismos de "Taller AC"), y abre un PR. Fusionar = publicar.
   Prueba en seco: cambiar `tools/vehiculos/prueba.txt` en una rama claude/**.
 - Id del vehículo ≠ perfil de chasis: varios vehículos por perfil LC01–LC08 (`Profile` en el Model).

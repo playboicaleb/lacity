@@ -1,6 +1,6 @@
 name: Vehículos
 # Backend del administrador web de vehículos (tools/taller/serie/adaptar.html, pestaña Garaje).
-# Caleb abre un issue "Vehículo: ..." desde el administrador; este workflow valida el pedido,
+# Caleb o un colaborador del repo abre un issue "Vehículo: ..." desde el administrador; este workflow valida el pedido,
 # adapta y sube el modelo con Open Cloud si hace falta, comprueba que carga en un servidor de
 # Roblox, actualiza el catálogo (src/shared/Config/Vehiculos.json + vehiculos/) y abre un PR.
 # Al fusionar ese PR (lo hace Caleb) el juego se publica solo y el vehículo sale en el menú.
@@ -22,7 +22,7 @@ permissions:
   pull-requests: write
 jobs:
   pedido:
-    if: github.event_name == 'push' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Vehículo'))
+    if: github.event_name == 'push' || (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) && startsWith(github.event.issue.title, 'Vehículo'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
