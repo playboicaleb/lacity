@@ -41,6 +41,7 @@ OFF = re.compile(
 )
 
 log_lines: list[str] = []
+CONTRACT_MODE = False
 
 
 def log(msg: str):
@@ -245,7 +246,18 @@ def corner_of(text: str):
     return None
 
 
+CONTRACT = re.compile(r"^([A-Za-z]+)_\d+(\.\d+)?$")
+
+
+def contract_role(ob):
+    """GLB que ya sigue el contrato de WorkshopBody (p. ej. los LC01/LC02 de Codex): Rol_N."""
+    m = CONTRACT.match(ob.name)
+    return m.group(1) if m else None
+
+
 def guess_role(ob, mat_name: str) -> str:
+    if CONTRACT_MODE and contract_role(ob):
+        return contract_role(ob)
     t = ob["ac_path"].upper().replace(" ", "_")
     leaf = ob.name.upper().replace(" ", "_")
     if OFF.search(leaf) or OFF.search(t.split("/")[-2] if t.count("/") > 1 else ""):
@@ -628,6 +640,11 @@ def run(args):
 
     words = debrand_words(args.marca, info)
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.data.polygons]
+    global CONTRACT_MODE
+    names = {o.name for o in meshes}
+    CONTRACT_MODE = all(f"{k}_1" in names for k in REQUIRED)
+    if CONTRACT_MODE:
+        log("GLB con el contrato de WorkshopBody: se conservan sus roles")
     removed = []
     for o in meshes:
         mats = " ".join(m.name for m in o.data.materials if m)
