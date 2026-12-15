@@ -1,0 +1,136 @@
+--!strict
+-- El archivo GLB conserva el prefijo de cada conjunto al fusionar por material.
+local Workshop = {}
+local profiles = {
+	LC01 = { 16, 8, 4.55, 9.6, 1.24, 1, 0.79 },
+	LC02 = { 17.6, 8.5, 4.52, 10.5, 1.32, 0.67, 0.79 },
+	LC03 = { 17.5, 8, 4.98, 10.6, 1.31, 1.94, 0.79 },
+	LC04 = { 16.7, 8.25, 4.66, 10, 1.26, 0.86, 0.79 },
+	LC05 = { 17.6, 7.85, 5.42, 10.6, 1.22, -0.5, 1.16 },
+	LC06 = { 18, 7.9, 5.58, 10.85, 1.28, -0.5, 1.16 },
+	LC07 = { 18.3, 8.4, 6.35, 11.2, 1.56, -0.5, 1.78 },
+	LC08 = { 21.4, 8.55, 6.52, 13.1, 1.61, -1.5, 1.78 },
+} :: { [string]: { number } }
+
+function Workshop.prepare(source: Model)
+	local spec = profiles[source.Name]
+	if not spec then
+		return nil
+	end
+	local body = Instance.new("Model")
+	body.Name = source.Name
+	local hubs = Instance.new("Folder")
+	hubs.Name = "Wheels"
+	hubs.Parent = body
+	local nodes: { [string]: BasePart } = {}
+	for _, item in source:GetDescendants() do
+		if item:IsA("MeshPart") then
+			local part = item:Clone()
+			for _, c in part:GetChildren() do
+				if not c:IsA("SurfaceAppearance") then
+					c:Destroy()
+				end
+			end
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.Massless = true
+			if part.Name == "Roof_1" then
+				part.Transparency = 0.67
+			end
+			part.Parent = body
+			nodes[part.Name] = part
+		end
+	end
+	for _, key in { "FL_1", "FR_1", "RL_1", "RR_1", "Steering_1", "Interior_1", "Roof_1" } do
+		if not nodes[key] then
+			body:Destroy()
+			warn("Falta " .. key .. " en " .. source.Name)
+			return nil
+		end
+	end
+	local f = (nodes.FL_1.Position + nodes.FR_1.Position) / 2
+	local r = (nodes.RL_1.Position + nodes.RR_1.Position) / 2
+	local right = nodes.FR_1.Position - nodes.FL_1.Position
+	if right:Cross(f - r).Magnitude < 0.00001 then
+		body:Destroy()
+		return nil
+	end
+	local origin = CFrame.lookAt((f + r) / 2, f, right:Cross(f - r).Unit)
+	body.WorldPivot = origin
+	body:ScaleTo(spec[4] / (f - r).Magnitude)
+	for _, key in { "FL", "FR", "RL", "RR" } do
+		local hub = nodes[key .. "_1"]
+		hub.Name = key
+		hub.Parent = hubs
+		for name, part in nodes do
+			if part ~= hub and name:sub(1, 3) == key .. "_" then
+				part.Parent = hub
+			end
+		end
+	end
+	body:SetAttribute("Workshop", true)
+	body:SetAttribute("FourSeats", source.Name >= "LC05")
+	return {
+		model = body,
+		size = Vector3.new(spec[2], spec[3], spec[1]),
+		bottom = spec[5],
+		wheelRadius = spec[5],
+		seat = CFrame.new(-spec[2] * 0.224, spec[7] - spec[5], spec[6]),
+	}
+end
+
+local pieces = {
+	Front = { "BumperFront", "LampFL", "LampFR" },
+	Rear = { "BumperRear", "LampRL", "LampRR", "Wing" },
+	Left = { "MirrorL", "SillL" },
+	Right = { "MirrorR", "SillR" },
+} :: { [string]: { string } }
+function Workshop.shed(model: Model, chassis: BasePart, zone: string, amount: number)
+	local body = model:FindFirstChild("Body")
+	if not body or not body:GetAttribute("Workshop") then
+		return
+	end
+	local chosen = pieces[zone]
+	for i, key in chosen do
+		if amount < (if i == 1 then 24 else 48) or model:GetAttribute("Lost" .. key) then
+			continue
+		end
+		model:SetAttribute("Lost" .. key, true)
+		local debris = Instance.new("Model")
+		debris.Name = key
+		local root: BasePart? = nil
+		for _, w in chassis:GetChildren() do
+			if
+				w:IsA("WeldConstraint")
+				and w.Part1
+				and w.Part1.Parent == body
+				and w.Part1.Name:match("^([^_]+)_") == key
+			then
+				local part = w.Part1
+				w:Destroy()
+				part.Parent = debris
+				if root then
+					local link = Instance.new("WeldConstraint")
+					link.Part0 = root
+					link.Part1 = part
+					link.Parent = root
+				else
+					root = part
+				end
+			end
+		end
+		if root then
+			root.Massless = false
+			debris.Parent = workspace
+			root:SetNetworkOwner(nil)
+			root.AssemblyLinearVelocity = chassis.AssemblyLinearVelocity * 0.45 + Vector3.yAxis * 9
+			root.AssemblyAngularVelocity = Vector3.new(3, 1, 2)
+			game:GetService("Debris"):AddItem(debris, 2)
+		else
+			debris:Destroy()
+		end
+	end
+end
+return Workshop

@@ -107,11 +107,20 @@ local function clear()
 	owner, camera, seat = nil, nil, nil
 end
 
+local pan, tilt = 0, 0
+local axis = Vector2.zero
+local function aim(dx: number, dy: number)
+	pan = math.clamp(pan - dx, -math.pi, math.pi)
+	tilt = math.clamp(tilt - dy, -1.15, 0.86)
+	last = os.clock()
+end
+
 local function changeView(action: string, state: Enum.UserInputState)
 	if state == Enum.UserInputState.Begin and not input:GetFocusedTextBox() then
 		release(false)
 		if action == "LaCityView" then
 			pov = pov % #views + 1
+			pan, tilt = 0, 0
 		else
 			style = style % 2 + 1 -- «Fija» descartada por Caleb (2026-12-12)
 		end
@@ -142,6 +151,8 @@ end
 local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	release(false)
 	seat = driver
+	pan, tilt = 0, 0
+	lookBack = false
 	followY = nil
 	params.FilterDescendantsInstances = { h.Parent }
 	if not driver then
@@ -240,13 +251,24 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	local view = views[pov]
 	local marker = driver:FindFirstChild("DriverEye")
 	if pov == 4 and marker and marker:IsA("Attachment") then
-		local direction = if lookBack then -driver.CFrame.LookVector else driver.CFrame.LookVector
-		local eye = marker.WorldPosition
+		if axis.Magnitude > 0.14 then
+			aim(axis.X * dt * 3.4, -axis.Y * dt * 2.2)
+		end
+		if style == 1 and not manual and not lookBack and os.clock() - last > 1.25 then
+			local decay = math.exp(-5 * dt)
+			pan *= decay
+			tilt *= decay
+		end
+		local angle = if lookBack then math.pi else pan
+		local shoulder = math.clamp((math.abs(angle) - 1.1) / 1.8, 0, 1)
+		local eye = marker.WorldPosition + driver.CFrame.RightVector * shoulder * 1.08
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)
-		c.CFrame =
-			CFrame.lookAt(eye, eye + direction - driver.CFrame.UpVector * 0.055, driver.CFrame.UpVector)
-		c.Focus = CFrame.new(eye + direction * 35)
+		c.CFrame = CFrame.new(eye)
+			* driver.CFrame.Rotation
+			* CFrame.Angles(0, angle, 0)
+			* CFrame.Angles(tilt - 0.055, 0, 0)
+		c.Focus = c.CFrame * CFrame.new(0, 0, -18)
 		reset = false
 		return
 	end
@@ -314,6 +336,7 @@ function DrivingView.start()
 	local drag: InputObject? = nil
 	local stick = false
 	local function cancel()
+		axis = Vector2.zero
 		drag = nil
 		stick = false
 		if locked or returning then
@@ -333,7 +356,12 @@ function DrivingView.start()
 			return
 		end
 		if i.UserInputType == Enum.UserInputType.Touch then
-			drag = i
+			if
+				not drag
+				and (not seat or pov ~= 4 or (camera and i.Position.X > camera.ViewportSize.X * 0.33))
+			then
+				drag = i
+			end
 		end
 		if i.KeyCode ~= Enum.KeyCode.LeftControl and i.KeyCode ~= Enum.KeyCode.RightControl then
 			return
@@ -366,6 +394,18 @@ function DrivingView.start()
 	input.InputChanged:Connect(function(i)
 		if i.KeyCode == Enum.KeyCode.Thumbstick2 then
 			stick = i.Position.Magnitude > 0.14
+			axis = Vector2.new(i.Position.X, i.Position.Y)
+		end
+		if seat and pov == 4 and not gui.MenuIsOpen and not input:GetFocusedTextBox() then
+			if i == drag and camera then
+				local scale = 5.8 / math.max(camera.ViewportSize.X, 360)
+				aim(i.Delta.X * scale, i.Delta.Y * scale)
+			elseif
+				i.UserInputType == Enum.UserInputType.MouseMovement
+				and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+			then
+				aim(i.Delta.X * 0.006, i.Delta.Y * 0.006)
+			end
 		end
 		if i.UserInputType == Enum.UserInputType.MouseWheel then
 			last = os.clock()
@@ -385,6 +425,7 @@ function DrivingView.start()
 		end
 		if i.KeyCode == Enum.KeyCode.Thumbstick2 then
 			stick = false
+			axis = Vector2.zero
 		end
 	end)
 	local run = game:GetService("RunService")

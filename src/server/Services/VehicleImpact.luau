@@ -1,6 +1,7 @@
 --!strict
 local run = game:GetService("RunService")
 local damage = require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
+local workshop = require(script.Parent.WorkshopBody)
 local Impact = {}
 
 function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: number)
@@ -82,6 +83,7 @@ function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: 
 			health = math.max(0, health - loss)
 			model:SetAttribute("Integrity", health)
 			smoke.Enabled = health < 40
+			workshop.shed(model, chassis, zone, model:GetAttribute(key))
 		end)
 	end)
 end

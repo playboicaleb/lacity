@@ -219,6 +219,23 @@ local function prepare(key: string, assetId: number): Skin?
 end
 
 function CarSkins.load()
+	local workshop = require(script.Parent.WorkshopBody)
+	local folder = game:GetService("ServerStorage"):FindFirstChild("Workshop")
+	if folder then
+		for _, key in Cars.WORKSHOP do
+			local source = folder:FindFirstChild(key)
+			if source and source:IsA("Model") then
+				local ok, skin = pcall(workshop.prepare, source)
+				if ok and skin then
+					skins[key] = skin
+					table.insert(Cars.MENU, key)
+					game:GetService("ReplicatedStorage"):SetAttribute(key, true)
+				else
+					warn("Error de taller", key, skin)
+				end
+			end
+		end
+	end
 	for key, spec in Cars.MODELS do
 		if spec.asset then
 			task.spawn(function()
