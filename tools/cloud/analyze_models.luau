@@ -127,6 +127,7 @@ do
 	assert(red.songs[3].track == "FANTA" and red.songs[3].audio == "rbxassetid://93079809666405")
 	local song = red.songs[1]
 	local under = Dial.stations[4]
+	assert(under.songs[3].track == "Polo Sport" and under.songs[3].audio == "rbxassetid://127231848593474")
 	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 3 and under.songs[2].audio == "rbxassetid://103649716056872")
 	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")

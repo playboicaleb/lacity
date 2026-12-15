@@ -103,7 +103,7 @@ Dial.stations = {
 				track = "FANTA",
 				artist = "6aru",
 				audio = "rbxassetid://93079809666405",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 96.59733333333334,
 			},
 		},
 	},
@@ -120,6 +120,12 @@ Dial.stations = {
 				track = "El Sol Brilla",
 				artist = "Polimá Westcoast",
 				audio = "rbxassetid://103649716056872",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
+			{
+				track = "Polo Sport",
+				artist = "Stefon, santiagoenchufe",
+				audio = "rbxassetid://127231848593474",
 				duration = 0, -- Esperar la medición del servidor antes de emitir.
 			},
 		},
