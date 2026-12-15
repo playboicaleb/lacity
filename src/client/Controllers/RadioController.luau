@@ -102,7 +102,6 @@ function Radio.start()
 	local seat: BasePart? = nil
 	-- La emisora es del coche (atributo RadioStation): el conductor la cambia y los pasajeros
 	-- solo pueden silenciarla en su propio dispositivo.
-	local car: Instance? = nil
 	local driving = false
 	local muted = false
 	local carSignal: RBXScriptConnection? = nil
@@ -296,7 +295,6 @@ function Radio.start()
 		end
 		close()
 		seat = part
-		car = newCar
 		driving = part ~= nil and part:IsA("VehicleSeat")
 		muted = false
 		radioButton.Text = "♫"
