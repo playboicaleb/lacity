@@ -104,8 +104,8 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 4)
-	assert(dial.step(-1) == 3 and dial.enter(a) == 3 and dial.step(1) == 4)
+	assert(dial.tune(1) == 1 and dial.step(-1) == 5)
+	assert(dial.enter(a) == 5 and dial.step(-1) == 4 and dial.step(1) == 5)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -175,40 +175,40 @@ do
 	print("Intro OK", trimmed)
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
 	-- Simular permiso concedido y retirado, sin reproducir audio.
-	local milan, astro = table.unpack(Dial.stations[1].songs)
-	assert(Dial.stations[1].songs[3].track == "Old Nav" and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299")
-	assert(Dial.stations[1].songs[4].track == "Poles 1469" and Dial.stations[1].songs[4].audio == "rbxassetid://92042216365018")
-	local measured = Dial.durationKey(astro.audio)
-	local blocked = Dial.statusKey(astro.audio)
-	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
-	-- Aislar Milán y AstroBoy: las demás pistas de Raspa quedan fuera durante esta prueba.
-	local others, oldOthers = {}, {}
-	for i = 3, #Dial.stations[1].songs do
-		local key = Dial.statusKey(Dial.stations[1].songs[i].audio)
-		others[i] = key
-		oldOthers[i] = module:GetAttribute(key)
-		module:SetAttribute(key, true)
+	local raspa, late = Dial.stations[1], Dial.stations[5]
+	assert(raspa.name == "RASPA FM" and #raspa.songs == 2)
+	local astro, poles = table.unpack(raspa.songs)
+	assert(astro.track == "AstroBoy" and astro.audio == "rbxassetid://92041593562967")
+	assert(poles.track == "Poles 1469" and poles.audio == "rbxassetid://92042216365018")
+	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
+	local milan, nav, nueva, again = table.unpack(late.songs)
+	assert(again.track == "Again" and again.artist == "####itsam" and again.audio == "rbxassetid://75336577080091")
+	assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
+	assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
+	assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
+	for i, station in ipairs(Dial.stations) do
+		for _, track in ipairs(station.songs) do
+			assert(track.artist ~= "Young Caleb" or i == 5)
+		end
 	end
+	noRepeats(late.songs, "Late Night FM")
+	local measured, blocked = Dial.durationKey(astro.audio), Dial.statusKey(astro.audio)
+	local other = Dial.statusKey(poles.audio)
+	local previous, unavailable, oldOther = module:GetAttribute(measured), module:GetAttribute(blocked), module:GetAttribute(other)
+	module:SetAttribute(other, true)
 	module:SetAttribute(blocked, nil)
-	module:SetAttribute(measured, nil)
-	Dial.rebuild()
-	assert(Dial.nowPlaying(1, milan.duration + 1) == milan)
 	module:SetAttribute(measured, 100)
 	Dial.rebuild()
-	local firstSong = Dial.nowPlaying(1, 0)
-	local secondSong = Dial.nowPlaying(1, firstSong.duration + 1)
-	assert(firstSong.track ~= secondSong.track and (firstSong.track == "AstroBoy" or secondSong.track == "AstroBoy"))
+	assert(Dial.nowPlaying(1, 101).track == "AstroBoy")
 	module:SetAttribute(blocked, true)
 	Dial.rebuild()
-	assert(Dial.nowPlaying(1, 0) == milan and Dial.nowPlaying(1, milan.duration + 1) == milan)
+	assert(Dial.nowPlaying(1, 0) == nil)
 	module:SetAttribute(measured, previous)
 	module:SetAttribute(blocked, unavailable)
-	for i, key in others do
-		module:SetAttribute(key, oldOthers[i])
-	end
+	module:SetAttribute(other, oldOther)
 	Dial.rebuild()
 	print("Raspa OK")
-	local key = Dial.statusKey(songs[1].audio)
+ local key = Dial.statusKey(songs[1].audio)
 	module:SetAttribute(key,true)
 	Dial.rebuild()
 	for time = 0, 5000, 15 do
@@ -250,12 +250,12 @@ do
 	local live, offset = Dial.nowPlaying(3, 213)
 	assert(live.audio == song.audio and offset == 13)
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
-	local counts = { 0, 0, 0, 0 }
+	local counts = table.create(#Dial.stations, 0)
 	for i = 1, 100 do
 		local choice = dial.enter(if i % 2 == 1 then b else a)
 		counts[choice] += 1
 	end
-	print("Selector OK", counts[1], counts[2], counts[3], counts[4])
+	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
 	module:SetAttribute(keyStyle, oldStyle)

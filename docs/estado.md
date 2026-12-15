@@ -7,7 +7,7 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 - Taller AC (Claude, rama claude/project-thread-ikaab0, sobre Taller 02): adaptar KN5/GLB a Roblox en la nube con Blender. Ver coches, "Taller AC". Siguiente: primer Gallardo de prueba en Studio de Caleb.
 - Taller 02 en codex/taller-modular. Importador KN5, GLB, OBJ y ZIP, ajuste de ocupantes y piezas desprendibles. Falta importar las mallas propias y probar en cliente. Ver coches.
 - RED: Going Outta Style (81620533051484) carga bien (103,4 s). Talkative (82657217102757) falla con "Asset has not been reviewed" (moderación de Roblox pendiente, 2026-12-14); entra sola cuando Roblox la apruebe.
-- AstroBoy (Devis V) en Raspa FM. Pendiente de acceso al audio 92041593562967.
+- Late Night FM reúne los tres temas de Young Caleb. Raspa FM conserva a Devis V y Pierre Bourne. Ver coches.
 - Radio con mezcla sincronizada, siete temas en Roblox Clasics FM (Alone desde 0:15) y avisos de disponibilidad. Verificar transición en dos clientes. Ver coches.
 - Cámara de conducción en `codex/camara-continua`. Pendiente comprobar tirones en cliente al acelerar y girar con Paseo y Libre.
 - Conducción y sprint (`codex/conduccion-terreno-sprint`). Probar en PS5 L3, cámara, carga de la costa y árboles a máxima velocidad. Ver terreno y coches.
