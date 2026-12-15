@@ -12,7 +12,13 @@ do
 		local top = head.Position.Y + head.Size.Y / 2
 		local hip = lower.Position.Y - lower.Size.Y / 2
 		local ground = foot.Position.Y - foot.Size.Y / 2
-		print(("[Avatar R15] altura %.2f · cadera→coronilla %.2f · ojos sobre cadera %.2f"):format(top - ground, top - hip, head.Position.Y + 0.15 - hip))
+		print(
+			("[Avatar R15] altura %.2f · cadera→coronilla %.2f · ojos sobre cadera %.2f"):format(
+				top - ground,
+				top - hip,
+				head.Position.Y + 0.15 - hip
+			)
+		)
 		rig:Destroy()
 	else
 		print("[Avatar R15] no se pudo crear", rig)
@@ -27,7 +33,13 @@ do
 	CarSkins.load() -- en la sesión de análisis los Script del servidor no arrancan solos
 	for key in Cars.WORKSHOP_ASSETS do
 		local skin = CarSkins.wait(key, 30)
-		print(("[Taller AC] %s skin=%s menu=%s"):format(key, tostring(skin ~= nil), tostring(table.find(Cars.MENU, key) ~= nil)))
+		print(
+			("[Taller AC] %s skin=%s menu=%s"):format(
+				key,
+				tostring(skin ~= nil),
+				tostring(table.find(Cars.MENU, key) ~= nil)
+			)
+		)
 		if skin then
 			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
 			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
@@ -37,6 +49,34 @@ do
 				print("  ojos sobre el asiento", eye.Position)
 			end
 			if ok and car then
+				-- R15 estándar sentado al volante: coronilla y ojos respecto al asiento y al techo
+				local seat = car:FindFirstChild("DriveSeat", true) :: VehicleSeat
+				local okr, r15 = pcall(function()
+					return game:GetService("Players"):CreateHumanoidModelFromDescription(
+						Instance.new("HumanoidDescription"),
+						Enum.HumanoidRigType.R15
+					)
+				end)
+				if seat and okr and r15 then
+					r15.Parent = workspace
+					r15:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
+					seat:Sit(r15:FindFirstChildOfClass("Humanoid"))
+					task.wait(1.5)
+					local head = r15:FindFirstChild("Head") :: BasePart
+					local rel = seat.CFrame:PointToObjectSpace(head.Position)
+					local weld = seat:FindFirstChild("SeatWeld")
+					print(
+						("  R15 sentado: cabeza centro %.2f, coronilla %.2f, ojos %.2f sobre el asiento · techo %.2f · bajada %s · soldado %s"):format(
+							rel.Y,
+							rel.Y + head.Size.Y / 2,
+							rel.Y + 0.15,
+							(skin.size.Y - skin.bottom - skin.seat.Position.Y),
+							tostring(seat:GetAttribute("SeatDrop")),
+							tostring(weld ~= nil)
+						)
+					)
+					r15:Destroy()
+				end
 				local body = car:FindFirstChild("Body", true)
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
@@ -50,45 +90,61 @@ do
 end
 -- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
 do
- local services=game:GetService("ServerScriptService").Server.Services
- local workshop=require(services.WorkshopBody)
- local rig=require(services.CabinRig)
- local sample=Instance.new("Model")
- sample.Name="LC05"
- for key,position in {
- FL_1=Vector3.new(-3,1,-5.3),FR_1=Vector3.new(3,1,-5.3),
- RL_1=Vector3.new(-3,1,5.3),RR_1=Vector3.new(3,1,5.3),
- Steering_1=Vector3.new(-1,2,-1),Interior_1=Vector3.new(0,2,0),Roof_1=Vector3.new(0,4,0)
- } do
- local mesh=Instance.new("MeshPart")
- mesh.Name=key
- mesh.Position=position
- mesh.Parent=sample
- end
- local skin=assert(workshop.prepare(sample))
- assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X<0)
- local ch=Instance.new("Part")
- ch.Parent=sample
- local driver=Instance.new("VehicleSeat")
- driver.Parent=sample
- rig.fit(driver,4)
- rig.hands(driver,Vector3.new(0,1,-1))
- rig.passengers(sample,ch,driver,4,3.5,true)
- assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
- sample:Destroy()
- skin.model:Destroy()
- print("[Taller 02] contrato de montaje y plazas OK")
+	local services = game:GetService("ServerScriptService").Server.Services
+	local workshop = require(services.WorkshopBody)
+	local rig = require(services.CabinRig)
+	local sample = Instance.new("Model")
+	sample.Name = "LC05"
+	for key, position in
+		{
+			FL_1 = Vector3.new(-3, 1, -5.3),
+			FR_1 = Vector3.new(3, 1, -5.3),
+			RL_1 = Vector3.new(-3, 1, 5.3),
+			RR_1 = Vector3.new(3, 1, 5.3),
+			Steering_1 = Vector3.new(-1, 2, -1),
+			Interior_1 = Vector3.new(0, 2, 0),
+			Roof_1 = Vector3.new(0, 4, 0),
+		}
+	do
+		local mesh = Instance.new("MeshPart")
+		mesh.Name = key
+		mesh.Position = position
+		mesh.Parent = sample
+	end
+	local skin = assert(workshop.prepare(sample))
+	assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X < 0)
+	local ch = Instance.new("Part")
+	ch.Parent = sample
+	local driver = Instance.new("VehicleSeat")
+	driver.Parent = sample
+	rig.fit(driver, 4)
+	rig.hands(driver, Vector3.new(0, 1, -1))
+	rig.passengers(sample, ch, driver, 4, 3.5, true)
+	assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
+	sample:Destroy()
+	skin.model:Destroy()
+	print("[Taller 02] contrato de montaje y plazas OK")
 end
 do
- local damage=require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
- assert(damage.loss(140,12)==0 and damage.loss(10,160)==0)
- assert(damage.loss(47,47)==0 and damage.loss(48,48)==10)
- assert(damage.loss(85,90)==24 and damage.loss(135,135)==40)
- for _,row in {{100,1,1},{70,1,1},{69,0.9,1},{40,0.9,1},{39,0.6,0.75},{16,0.6,0.75},{15,0.3,0.35},{0,0.3,0.35}} do
- local p,v=damage.performance(row[1])
- assert(p==row[2] and v==row[3])
- end
- print("[Taller] impactos y potencia OK")
+	local damage = require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
+	assert(damage.loss(140, 12) == 0 and damage.loss(10, 160) == 0)
+	assert(damage.loss(47, 47) == 0 and damage.loss(48, 48) == 10)
+	assert(damage.loss(85, 90) == 24 and damage.loss(135, 135) == 40)
+	for _, row in
+		{ { 100, 1, 1 }, { 70, 1, 1 }, { 69, 0.9, 1 }, { 40, 0.9, 1 }, { 39, 0.6, 0.75 }, { 16, 0.6, 0.75 }, {
+			15,
+			0.3,
+			0.35,
+		}, {
+			0,
+			0.3,
+			0.35,
+		} }
+	do
+		local p, v = damage.performance(row[1])
+		assert(p == row[2] and v == row[3])
+	end
+	print("[Taller] impactos y potencia OK")
 end
 -- Comprobar selección, cambio circular y memoria por coche con el módulo del cliente.
 do
@@ -107,12 +163,16 @@ do
 		local seen = {}
 		local different = false
 		for i, song in ipairs(order) do
-			if (i-1) % #list == 0 then table.clear(seen) end
+			if (i - 1) % #list == 0 then
+				table.clear(seen)
+			end
 			assert(not seen[song.audio] and second[i] == song)
 			seen[song.audio] = true
-			if i > #list and song ~= order[i-#list] then different = true end
-			for d = 1, distance-1 do
-				assert(order[(i-1+d) % #order+1].artist ~= song.artist)
+			if i > #list and song ~= order[i - #list] then
+				different = true
+			end
+			for d = 1, distance - 1 do
+				assert(order[(i - 1 + d) % #order + 1].artist ~= song.artist)
 			end
 			if #list == 6 and song.artist == "Tobu" then
 				assert(i % 2 == 1)
@@ -124,7 +184,7 @@ do
 	verify(songs, 2)
 	local nine = table.clone(songs)
 	for i = 1, 9 - #songs do
-		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
+		table.insert(nine, { artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test" })
 	end
 	verify(nine, 3)
 	-- Nunca la misma canción dos veces seguidas, tampoco entre rondas ni al dar la vuelta.
@@ -151,14 +211,14 @@ do
 	noRepeats(nine, "nueve")
 	local trimmed = 0
 	local t = 0
-	for _, song in ipairs(Dial.schedule(songs,7321)) do
+	for _, song in ipairs(Dial.schedule(songs, 7321)) do
 		local start = song.startAt or 0
 		if song.audio == "rbxassetid://71081898119547" then
 			assert(start == 15 and song.track == "Alone" and song.artist == "")
 			trimmed += 1
 		end
 		local length = song.duration - start
-		for _, elapsed in {0.001, length / 2, length - 0.001} do
+		for _, elapsed in { 0.001, length / 2, length - 0.001 } do
 			local playing, pos = Dial.nowPlaying(2, t + elapsed)
 			assert(playing == song and math.abs(pos - start - elapsed) < 0.0001)
 		end
@@ -169,8 +229,14 @@ do
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local milan, astro = table.unpack(Dial.stations[1].songs)
-	assert(Dial.stations[1].songs[3].track == "Old Nav" and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299")
-	assert(Dial.stations[1].songs[4].track == "Poles 1469" and Dial.stations[1].songs[4].audio == "rbxassetid://92042216365018")
+	assert(
+		Dial.stations[1].songs[3].track == "Old Nav"
+			and Dial.stations[1].songs[3].audio == "rbxassetid://102252479049299"
+	)
+	assert(
+		Dial.stations[1].songs[4].track == "Poles 1469"
+			and Dial.stations[1].songs[4].audio == "rbxassetid://92042216365018"
+	)
 	local measured = Dial.durationKey(astro.audio)
 	local blocked = Dial.statusKey(astro.audio)
 	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
@@ -190,7 +256,10 @@ do
 	Dial.rebuild()
 	local firstSong = Dial.nowPlaying(1, 0)
 	local secondSong = Dial.nowPlaying(1, firstSong.duration + 1)
-	assert(firstSong.track ~= secondSong.track and (firstSong.track == "AstroBoy" or secondSong.track == "AstroBoy"))
+	assert(
+		firstSong.track ~= secondSong.track
+			and (firstSong.track == "AstroBoy" or secondSong.track == "AstroBoy")
+	)
 	module:SetAttribute(blocked, true)
 	Dial.rebuild()
 	assert(Dial.nowPlaying(1, 0) == milan and Dial.nowPlaying(1, milan.duration + 1) == milan)
@@ -202,16 +271,18 @@ do
 	Dial.rebuild()
 	print("Raspa OK")
 	local key = Dial.statusKey(songs[1].audio)
-	module:SetAttribute(key,true)
+	module:SetAttribute(key, true)
 	Dial.rebuild()
 	for time = 0, 5000, 15 do
-		assert(Dial.nowPlaying(2,time) ~= songs[1])
+		assert(Dial.nowPlaying(2, time) ~= songs[1])
 	end
-	module:SetAttribute(key,nil)
+	module:SetAttribute(key, nil)
 	Dial.rebuild()
 	local restored = false
 	for time = 0, 2000, 15 do
-		if Dial.nowPlaying(2,time) == songs[1] then restored = true end
+		if Dial.nowPlaying(2, time) == songs[1] then
+			restored = true
+		end
 	end
 	assert(restored)
 	print("Playlist OK", #songs)
@@ -220,7 +291,12 @@ do
 	local song = red.songs[1]
 	local under = Dial.stations[4]
 	assert(under.songs[3].track == "Polo Sport" and under.songs[3].audio == "rbxassetid://127231848593474")
-	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 3 and under.songs[2].audio == "rbxassetid://103649716056872")
+	assert(
+		under.name == "EL UNDER"
+			and under.songs[1].track == "Freezer"
+			and #red.songs == 3
+			and under.songs[2].audio == "rbxassetid://103649716056872"
+	)
 	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
@@ -271,7 +347,13 @@ for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.Rad
 			end)
 		end)
 		if ok and radio.TimeLength > 0 then
-			print(song.track, id, "duración y diferencia", radio.TimeLength, radio.TimeLength - song.duration)
+			print(
+				song.track,
+				id,
+				"duración y diferencia",
+				radio.TimeLength,
+				radio.TimeLength - song.duration
+			)
 		else
 			warn(id, "sin duración disponible", err)
 		end
@@ -300,19 +382,25 @@ print(("BUILD %.1f s"):format(os.clock() - t0))
 task.wait()
 -- Streaming y continuidad física del perfil de costa, sin confundir el agua con el suelo.
 do
-	print("STREAM", workspace.StreamingEnabled, workspace.StreamingMinRadius,
-		workspace.StreamingTargetRadius, workspace.StreamingIntegrityMode.Name)
+	print(
+		"STREAM",
+		workspace.StreamingEnabled,
+		workspace.StreamingMinRadius,
+		workspace.StreamingTargetRadius,
+		workspace.StreamingIntegrityMode.Name
+	)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = {workspace.Terrain}
+	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 	params.RespectCanCollide = true
 	local samples, sand, gaps, profiles = 0, 0, 0, 0
 	for along = 400, 6400, 100 do
 		local found = false
 		for cross = -200, 700, 10 do
-			local p = Vector3.new(-3800 + along*0.63 - cross*0.7766, 500, -2800 + along*0.7766 + cross*0.63)
-			local hit = workspace:Raycast(p, Vector3.new(0,-900,0), params)
+			local p =
+				Vector3.new(-3800 + along * 0.63 - cross * 0.7766, 500, -2800 + along * 0.7766 + cross * 0.63)
+			local hit = workspace:Raycast(p, Vector3.new(0, -900, 0), params)
 			samples += 1
 			if not hit then
 				gaps += 1
@@ -321,7 +409,9 @@ do
 				found = true
 			end
 		end
-		if found then profiles += 1 end
+		if found then
+			profiles += 1
+		end
 		task.wait()
 	end
 	print("COSTA", samples, sand, gaps, profiles, MS:GetBaseMaterialOverride(Enum.Material.Sand))
