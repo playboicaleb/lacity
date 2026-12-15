@@ -135,4 +135,23 @@ Cars.STARTER = "brisa"
 -- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
 Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
 
+Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
+for i, key in Cars.WORKSHOP do
+	local template = ({ "tormenta", "furia", "faro", "tempest", "coral", "coral", "marea", "marea" })[i]
+	local spec = table.clone(Cars.MODELS[template])
+	spec.asset = nil
+	spec.name = key
+	spec.brand = "Taller"
+	spec.class = ({
+		"Cuña corta",
+		"Cuña larga",
+		"Gran turismo",
+		"Berlinetta",
+		"Sedán",
+		"Familiar",
+		"Todoterreno",
+		"Pickup",
+	})[i]
+	Cars.MODELS[key] = spec
+end
 return Cars

@@ -1,3 +1,34 @@
+-- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
+do
+ local services=game:GetService("ServerScriptService").Server.Services
+ local workshop=require(services.WorkshopBody)
+ local rig=require(services.CabinRig)
+ local sample=Instance.new("Model")
+ sample.Name="LC05"
+ for key,position in {
+ FL_1=Vector3.new(-3,1,-5.3),FR_1=Vector3.new(3,1,-5.3),
+ RL_1=Vector3.new(-3,1,5.3),RR_1=Vector3.new(3,1,5.3),
+ Steering_1=Vector3.new(-1,2,-1),Interior_1=Vector3.new(0,2,0),Roof_1=Vector3.new(0,4,0)
+ } do
+ local mesh=Instance.new("MeshPart")
+ mesh.Name=key
+ mesh.Position=position
+ mesh.Parent=sample
+ end
+ local skin=assert(workshop.prepare(sample))
+ assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X<0)
+ local ch=Instance.new("Part")
+ ch.Parent=sample
+ local driver=Instance.new("VehicleSeat")
+ driver.Parent=sample
+ rig.fit(driver,4)
+ rig.hands(driver,Vector3.new(0,1,-1))
+ rig.passengers(sample,ch,driver,4,3.5,true)
+ assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
+ sample:Destroy()
+ skin.model:Destroy()
+ print("[Taller 02] contrato de montaje y plazas OK")
+end
 do
  local damage=require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
  assert(damage.loss(140,12)==0 and damage.loss(10,160)==0)
