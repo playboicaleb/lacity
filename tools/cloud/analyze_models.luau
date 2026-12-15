@@ -1,3 +1,23 @@
+-- Avatar R15 estándar (AvatarService): medidas para calibrar las cabinas de los coches.
+do
+	local desc = Instance.new("HumanoidDescription")
+	local ok, rig = pcall(function()
+		return game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if ok and rig then
+		rig.Parent = workspace
+		local head = rig:FindFirstChild("Head") :: BasePart
+		local lower = rig:FindFirstChild("LowerTorso") :: BasePart
+		local foot = rig:FindFirstChild("LeftFoot") :: BasePart
+		local top = head.Position.Y + head.Size.Y / 2
+		local hip = lower.Position.Y - lower.Size.Y / 2
+		local ground = foot.Position.Y - foot.Size.Y / 2
+		print(("[Avatar R15] altura %.2f · cadera→coronilla %.2f · ojos sobre cadera %.2f"):format(top - ground, top - hip, head.Position.Y + 0.15 - hip))
+		rig:Destroy()
+	else
+		print("[Avatar R15] no se pudo crear", rig)
+	end
+end
 -- Taller AC: los coches de Cars.WORKSHOP_ASSETS (Gallardo LC04, medidas reales) entran en el menú y se generan.
 do
 	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
