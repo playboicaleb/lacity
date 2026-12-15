@@ -18,7 +18,7 @@ const presets=[
 let idx=4,color=0,options=[0,0,0,0],car,parts,view=0,eye,steering,front=[],explode=false,crash=0
 const palette=['#126665','#b72b1b','#f5ab2b','#eae6d9','#4d6e9b','#282931']
 const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true})
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13
+renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(pointer:coarse)").matches?1.5:2));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.045,350),ctrl=new OrbitControls(camera,canvas)
 scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture
 scene.background=new T.Color('#d9dbd6');scene.fog=new T.FogExp2(0xd9dbd6,.012)
@@ -150,8 +150,8 @@ function build(){
 function resize(){let {clientWidth:w,clientHeight:h}=canvas;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!view)cam(0)}
 function cam(i){
  view=i;ctrl.enabled=i<3;ctrl.enablePan=false;ctrl.maxPolarAngle=1.54;ctrl.minDistance=6;ctrl.maxDistance=65
- camera.fov=i<3?32:83;camera.updateProjectionMatrix()
- if(i<3){let d=1/Math.min(1.52,camera.aspect)*1.4*presets[idx][2]/17.6;ctrl.target.set(0,2.4,0);camera.position.set(...[[-21,9,-26],[-34,5,0],[21,10,26]][i]).multiplyScalar(d);ctrl.update()}
+ camera.fov=i<3?32:(camera.aspect<1?97:83);camera.updateProjectionMatrix()
+ if(i<3){let d=1/Math.min(1.52,camera.aspect)*(camera.aspect<1.15?1.19:1.4)*presets[idx][2]/17.6;ctrl.target.set(0,2.4,0);camera.position.set(...[[-21,9,-26],[-34,5,0],[21,10,26]][i]).multiplyScalar(d);ctrl.update()}
  else{camera.position.set(...eye);if(i===4)camera.position.x+=1.08;camera.rotation.order='YXZ';camera.rotation.set(i===3?-.34:-.15,i===3?0:pi,0)}
  Array.from($('views').children).forEach((o,j)=>o.classList.toggle('active',j===i))
 }
@@ -175,7 +175,7 @@ function pose(){
 }
 function reset(){explode=false;crash=0;$('steer').value=0;$('explode').classList.remove('active');$('crash').classList.remove('active');pose();cam(0)}
 function button(id,t,fn){let a=document.createElement('button');a.textContent=t;a.onclick=fn;$(id).append(a);return a}
-;['Perspectiva','Perfil','Zaga','Cabina','Atrás'].forEach((t,i)=>button('views',t,()=>{if(i>=3)reset();cam(i)}))
+;['Perspectiva','Perfil','Zaga','Cabina','Atrás'].forEach((t,i)=>button('views',t,()=>{if(i>=3&&explode)reset();cam(i)}))
 presets.forEach((p,i)=>$('type').add(new Option((i+1).toString().padStart(2,'0')+'   /   '+p[0],i)))
 $('type').value=idx;$('type').onchange=e=>{idx=+e.target.value;build();reset()}
 palette.forEach((v,i)=>{let a=button('colors','',()=>{color=i;paint.color.set(v);for(let b of $('colors').children)b.classList.toggle('active',a===b)});a.style.background=v;a.ariaLabel=['Petróleo','Bermellón','Ámbar','Marfil','Azul','Grafito'][i];if(!i)a.className='active'})
@@ -216,4 +216,30 @@ function draw(){renderer.render(scene,camera)}
 let dirty=true;function flag(){dirty=true}
 ctrl.addEventListener('change',flag)
 for(let key of ['click','input','change','pointermove','resize','wheel']) window.addEventListener(key,flag,true)
-function frame(){if(dirty){draw();dirty=false}requestAnimationFrame(frame)}frame();$('fallback').hidden=true
+function frame(){if(dirty){draw();dirty=false}requestAnimationFrame(frame)}frame();$('fallback').hidden=true;
+const aside=document.querySelector('aside')
+const tabs=document.createElement('div')
+tabs.id='tabs'
+aside.prepend(tabs)
+const tip=document.createElement('p')
+tip.className='touchTip'
+tip.textContent='Gira con un dedo y acerca con dos. En Cabina, desliza para mirar alrededor.'
+aside.append(tip)
+for(const [pane,selector] of ['#type,#desc,#info,.touchTip','aside>label:not([for]),#colors','#choices','label[for=steer],#steer'].entries()){
+ for(const el of document.querySelectorAll(selector))el.dataset.pane=pane
+}
+function selectPane(i){
+ Array.from(tabs.children).forEach((el,j)=>{el.classList.toggle('active',j===i);el.setAttribute('aria-pressed',String(i===j))})
+ for(const el of aside.querySelectorAll('[data-pane]'))el.classList.toggle('shown',Number(el.dataset.pane)===i)
+ aside.scrollTop=0
+}
+;['Carro','Color','Piezas','Volante'].forEach((name,i)=>button('tabs',name,()=>{selectPane(i);if(i===3&&view!==3){cam(3);flag()}}))
+selectPane(0)
+const compact=window.matchMedia('(max-width:940px), (max-height:540px) and (pointer:coarse)')
+function compactText(){
+ $('views').firstChild.textContent=compact.matches?'3D':'Perspectiva'
+ $('explode').textContent=compact.matches?'Despiece':'Separar piezas'
+ $('crash').textContent=compact.matches?'Golpe':'Probar golpe'
+}
+compactText()
+new ResizeObserver(()=>{compactText();resize();flag()}).observe(canvas.parentElement)
