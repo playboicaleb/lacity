@@ -323,5 +323,5 @@ export async function init(api){
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
  api.onload=()=>{unsnap();cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId()}
  api.onpane=i=>{if(i===3){snapshot();buildTaller();kitEditor();apply()}else unsnap();if(i===2){suggest();fillPublish()}}
- garage();if(document.body.dataset.nosample)A.pane(4)
+ garage();if(window.NOSAMPLE||document.body.dataset.nosample)A.pane(4)
 }

@@ -76,7 +76,7 @@ function list(prefer){
 function review(){
  check=audit(rows,index())
  let {errors,warnings,size,scale,tris,live}=check
- $('stats').textContent=source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.'
+ $('stats').textContent=source?source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.':'Sin coche abierto · pulsa «Abrir archivo» para ver uno aquí'
  $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
  $('code').textContent=code();if($('pubProfile'))$('pubProfile').textContent=code()
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
