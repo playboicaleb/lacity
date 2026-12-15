@@ -1,7 +1,7 @@
 --!strict
 local Dial = {}
+-- BEGIN RADIO STUDIO CATALOG
 Dial.VOLUME = 0.42
--- Duraciones medidas en Roblox, en segundos. La emisión no depende del tiempo de carga local.
 Dial.stations = {
 	{
 		name = "RASPA FM",
@@ -34,7 +34,7 @@ Dial.stations = {
 				track = "Crab Rave",
 				artist = "Noisestorm",
 				audio = "rbxassetid://5410086218",
-				duration = 161.32934240,
+				duration = 161.3293424,
 			},
 			{
 				track = "Relaxed Scene",
@@ -84,7 +84,7 @@ Dial.stations = {
 				artist = "Playboi Carti",
 				audio = "rbxassetid://81620533051484",
 				duration = 103.39845804988663,
-				gain = 2.2, -- El archivo viene bajo: sube el volumen solo de esta pista.
+				gain = 2.2,
 			},
 			{
 				track = "FANTA",
@@ -107,7 +107,7 @@ Dial.stations = {
 				track = "El Sol Brilla",
 				artist = "Polimá Westcoast",
 				audio = "rbxassetid://103649716056872",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 0,
 			},
 			{
 				track = "Polo Sport",
@@ -148,9 +148,18 @@ Dial.stations = {
 		},
 	},
 }
+-- END RADIO STUDIO CATALOG
 
 -- gain multiplica el volumen base de la radio para una pista concreta (1 por defecto).
-type Song = { track: string, artist: string, audio: string, duration: number, startAt: number?, gain: number? }
+type Song = {
+	track: string,
+	artist: string,
+	audio: string,
+	duration: number,
+	startAt: number?,
+	endAt: number?,
+	gain: number?,
+}
 local ROUNDS = 128
 local ARTIST_DISTANCE = 3
 
@@ -253,6 +262,10 @@ function Dial.durationKey(audio: string): string
 	return "Duration_" .. string.sub(audio, #"rbxassetid://" + 1)
 end
 
+function Dial.endTime(song: Song): number
+	return math.min(song.duration, song.endAt or song.duration)
+end
+
 function Dial.playable(song: Song): Song?
 	if script:GetAttribute(Dial.statusKey(song.audio)) then
 		return nil
@@ -267,12 +280,12 @@ function Dial.playable(song: Song): Song?
 		item.duration = duration
 	end
 	local start = item.startAt or 0
-	return if start >= 0 and start < item.duration then item else nil
+	return if start >= 0 and start < Dial.endTime(item) then item else nil
 end
 
 -- duration mide el archivo completo. Solo el tramo emitido cuenta para el reloj.
 local function airtime(song: Song): number
-	return song.duration - (song.startAt or 0)
+	return Dial.endTime(song) - (song.startAt or 0)
 end
 
 local schedules: { [number]: { order: { Song }, duration: number, size: number } } = {}
