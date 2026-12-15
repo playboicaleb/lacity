@@ -1,0 +1,76 @@
+name: Diagnosticar Lastimar en Roblox
+on:
+  push:
+    branches: ["codex/radio-diagnose-lastimar"]
+    paths: [".github/workflows/radio-diagnose-lastimar.yml"]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      BASE: https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+    steps:
+      - name: Probar audios en el lugar publicado sin modificarlo
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/probe.luau <<'LUA'
+          local Content = game:GetService("ContentProvider")
+          local Market = game:GetService("MarketplaceService")
+          local Shared = game:GetService("ReplicatedStorage").Shared
+          local Dial = require(Shared.RadioDial)
+          print("UNIVERSE", game.GameId, "PLACE", game.PlaceId)
+          local ids = {122045821339553, 94370401634465, 142376088}
+          for _, id in ipairs(ids) do
+            local ok, info = pcall(function() return Market:GetProductInfo(id, Enum.InfoType.Asset) end)
+            if ok then
+              print("META", id, info.Name, info.AssetTypeId, info.Creator.Id, info.Creator.CreatorType)
+            else
+              print("META_FAIL", id, tostring(info))
+            end
+            local sound = Instance.new("Sound")
+            sound.SoundId = "rbxassetid://" .. id
+            sound.Parent = game:GetService("SoundService")
+            local success, err = pcall(function()
+              Content:PreloadAsync({sound}, function(asset, status)
+                print("FETCH", id, asset, status.Name)
+              end)
+            end)
+            print("IMMEDIATE", id, success, tostring(err), sound.IsLoaded, sound.TimeLength)
+            for i=1,20 do
+              if sound.IsLoaded and sound.TimeLength > 0 then break end
+              task.wait(0.5)
+            end
+            print("AFTER_WAIT", id, sound.IsLoaded, sound.TimeLength)
+            sound:Destroy()
+          end
+          local Service = require(game:GetService("ServerScriptService").Server.Services.RadioService)
+          Service.start()
+          for _, delay in ipairs({5,20,25}) do
+            task.wait(delay)
+            local audio = "rbxassetid://122045821339553"
+            Dial.rebuild()
+            for index, station in ipairs(Dial.stations) do
+              if station.name == "HOUSE FM" then
+                local song, target = Dial.nowPlaying(index, workspace:GetServerTimeNow())
+                print("HOUSE", delay, "duration", Shared.RadioDial:GetAttribute(Dial.durationKey(audio)), "unavailable", Shared.RadioDial:GetAttribute(Dial.statusKey(audio)), "playing", song and song.track, target)
+              end
+            end
+          end
+          LUA
+          jq -n --rawfile s /tmp/probe.luau '{script:$s,timeout:"180s"}' > /tmp/request.json
+          curl -fsS -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" --data-binary @/tmp/request.json "$BASE/luau-execution-session-tasks" > /tmp/response.json
+          jq -c 'del(.script)' /tmp/response.json
+          P=$(jq -er '.path' /tmp/response.json)
+          for i in $(seq 1 40); do
+            sleep 5
+            curl -fsS -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P" > /tmp/status.json
+            ST=$(jq -r '.state' /tmp/status.json)
+            case "$ST" in COMPLETE|FAILED|CANCELLED) break;; esac
+          done
+          jq -c '{state,error}' /tmp/status.json
+          curl -fsS -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
+          test "$ST" = COMPLETE
