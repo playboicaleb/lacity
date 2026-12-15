@@ -4,6 +4,7 @@ local Actions = game:GetService("ContextActionService")
 local Input = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
+local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 local Radio = {}
 
 function Radio.start()
@@ -99,6 +100,12 @@ function Radio.start()
 	local dial = Dial.new()
 	local selected = 0
 	local seat: BasePart? = nil
+	-- La emisora es del coche (atributo RadioStation): el conductor la cambia y los pasajeros
+	-- solo pueden silenciarla en su propio dispositivo.
+	local car: Instance? = nil
+	local driving = false
+	local muted = false
+	local carSignal: RBXScriptConnection? = nil
 	local held: Enum.KeyCode? = nil
 	local timeoutAt = 0
 
@@ -112,6 +119,11 @@ function Radio.start()
 		if not station then
 			stop()
 			track.Text = ""
+			return
+		end
+		if muted then
+			stop()
+			track.Text = "Silenciada"
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -149,9 +161,10 @@ function Radio.start()
 	end
 
 	local function choose(index: number)
-		if not seat then
+		if not seat or not driving then
 			return
 		end
+		Net.get("CarRadio"):FireServer(index)
 		selected = index
 		timeoutAt = os.clock() + 10
 		refresh()
@@ -166,7 +179,17 @@ function Radio.start()
 		close()
 	end
 
+	local function toggleMute()
+		muted = not muted
+		radioButton.Text = if muted then "×" else "♫"
+		refresh()
+	end
+
 	local function open(key: Enum.KeyCode?)
+		if not driving then
+			toggleMute() -- pasajero: el botón y la tecla solo silencian
+			return
+		end
 		held = key
 		local pad = key == Enum.KeyCode.DPadLeft
 		prev.Text = if pad then "L1" elseif key then "," else "‹"
@@ -202,6 +225,10 @@ function Radio.start()
 			return Enum.ContextActionResult.Pass
 		end
 		if state == Enum.UserInputState.Begin then
+			if not driving then
+				toggleMute()
+				return Enum.ContextActionResult.Sink
+			end
 			open(input.KeyCode)
 		elseif
 			held == input.KeyCode
@@ -263,15 +290,36 @@ function Radio.start()
 	radioModule.AttributeChanged:Connect(updatePlaylist)
 	updatePlaylist()
 
-	local function setSeat(part: BasePart?, car: Instance?)
+	local function setSeat(part: BasePart?, newCar: Instance?)
 		if seat == part then
 			return
 		end
 		close()
 		seat = part
+		car = newCar
+		driving = part ~= nil and part:IsA("VehicleSeat")
+		muted = false
+		radioButton.Text = "♫"
 		gui.Enabled = part ~= nil
 		Actions:UnbindAction("RadioMenu")
-		if part and car then
+		if carSignal then
+			carSignal:Disconnect()
+			carSignal = nil
+		end
+		if part and newCar then
+			local function follow()
+				local value = newCar:GetAttribute("RadioStation")
+				if
+					typeof(value) == "number"
+					and (value == 0 or Dial.stations[value])
+					and value ~= selected
+				then
+					selected = value :: number
+					timeoutAt = os.clock() + 10
+					refresh()
+				end
+			end
+			carSignal = newCar:GetAttributeChangedSignal("RadioStation"):Connect(follow)
 			Actions:BindActionAtPriority(
 				"RadioMenu",
 				control,
@@ -280,7 +328,19 @@ function Radio.start()
 				Enum.KeyCode.DPadLeft,
 				Enum.KeyCode.Q
 			)
-			choose(dial.enter(car))
+			local shared = newCar:GetAttribute("RadioStation")
+			if typeof(shared) == "number" then
+				if driving then
+					dial.tune(math.max(shared, 1))
+				end
+				selected = -1
+				follow()
+			elseif driving then
+				choose(dial.enter(newCar))
+			else
+				selected = 0
+				refresh()
+			end
 		else
 			selected = 0
 			stop()

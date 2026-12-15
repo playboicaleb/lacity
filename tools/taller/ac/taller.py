@@ -56,11 +56,26 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def pick_from_zip(path: str, work: str) -> tuple[str, dict]:
+SKIN: dict[str, bytes] = {}  # texturas del skin elegido (skins/<nombre>/), sustituyen a las del KN5
+PAINT_MATS: set[str] = set()  # materiales de pintura (extension/ext_config.ini: CarPaintMaterial)
+
+
+def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, dict]:
     """Extrae un ZIP de coche de AC y elige el KN5 principal (el más grande que no sea LOD)."""
     info = {}
     with zipfile.ZipFile(path) as z:
         names = [n for n in z.namelist() if not n.startswith("__MACOSX/")]
+        skins = sorted({m.group(1) for n in names if (m := re.search(r"/skins/([^/]+)/[^/]+$", "/" + n))})
+        if skins:
+            chosen = skin if skin in skins else skins[0]
+            for n in names:
+                if re.search(r"/skins/" + re.escape(chosen) + r"/[^/]+\.(dds|png|jpg)$", "/" + n, re.I):
+                    SKIN[os.path.basename(n).lower()] = z.read(n)
+            log(f"Skin: {chosen} ({len(SKIN)} texturas; hay {len(skins)})")
+        for n in names:
+            if n.lower().endswith("extension/ext_config.ini"):
+                for m in re.finditer(r"^\s*CarPaintMaterial\s*=\s*(.+)$", z.read(n).decode("utf-8", "replace"), re.M):
+                    PAINT_MATS.update(x.strip() for x in m.group(1).split(";")[0].split(",") if x.strip())
         for n in names:
             if n.lower().endswith("ui/ui_car.json"):
                 try:
@@ -144,6 +159,13 @@ def ac_material(mat: dict, images: dict) -> bpy.types.Material:
     maps = images.get(tex.get("txMaps"))
     if maps:
         m["ac_maps"] = maps.name
+    # ksPerPixelMultiMap: txDiffuse es la oclusión en gris y txDetail el color (cuero, plástico,
+    # pintura). Sin multiplicarlos, todo sale blanco en Roblox.
+    detail = images.get(tex.get("txDetail"))
+    if detail and "multimap" in shader and tex.get("txDetail") != tex.get("txDiffuse"):
+        m["ac_detail"] = detail.name
+    if mat["name"] in PAINT_MATS or (not PAINT_MATS and re.search(r"carpaint|car_paint", mat["name"], re.I)):
+        m["paint"] = True
     if re.search(r"glass|window|windscreen|windshield", name) or mat["blend"] == 1:
         m["glass"] = True
     return m
@@ -155,7 +177,7 @@ def load_kn5(path: str):
     folder = tempfile.mkdtemp(prefix="kn5tex_")
     images = {}
     for name, raw in data["textures"].items():
-        img = save_texture(name, raw, folder)
+        img = save_texture(name, SKIN.get(name.lower(), raw), folder)
         if img:
             images[name] = img
     mats = [ac_material(m, images) for m in data["materials"]]
@@ -398,6 +420,33 @@ def opaque_color(m, b):
         m.node_tree.links.remove(l)
 
 
+def tint_detail(m, b):
+    """Multiplica la oclusión por el color medio de txDetail. En la pintura no: se deja la
+    oclusión neutra y el juego la tiñe (SurfaceAppearance.Color), así se puede cambiar el color."""
+    if m.get("paint") or not m.get("ac_detail"):
+        return
+    link = b.inputs["Base Color"].links
+    det = bpy.data.images.get(m["ac_detail"])
+    if not link or link[0].from_node.type != "TEX_IMAGE" or not link[0].from_node.image or not det:
+        return
+    d = _img_array(det)
+    if d.size == 0:
+        return
+    color = d[:, :, :3].reshape(-1, 3).mean(0)
+    node = link[0].from_node
+    key = f"{node.image.name}_x{''.join(f'{round(c * 255):02x}' for c in color)}"
+    done = bpy.data.images.get(key)
+    if not done:
+        a = _img_array(node.image)
+        while a.shape[0] > 512 and a.shape[1] > 512:  # copias teñidas a 512: el GLB no pasa de 20 MB
+            a = a[::2, ::2]
+        a = a.copy()
+        a[:, :, :3] *= color
+        a[:, :, 3] = 1.0
+        done = new_image(key, a, node.image.colorspace_settings.name)
+    node.image = done
+
+
 def roblox_material(m):
     """Deja cada material con textura de color, normal y rugosidad/metal (lo que Roblox convierte
     en SurfaceAppearance). Sin textura de color, la pieza conserva su color (pintura cambiable)."""
@@ -412,6 +461,7 @@ def roblox_material(m):
         glass(m)
     elif not m.get("cut"):
         opaque_color(m, b)
+        tint_detail(m, b)
     rough = float(m.get("ac_rough", b.inputs["Roughness"].default_value))
     metal = float(m.get("ac_metal", b.inputs["Metallic"].default_value))
     maps = bpy.data.images.get(m.get("ac_maps", ""))
@@ -577,7 +627,10 @@ def name_parts(objs):
     for role, obs in by.items():
         obs.sort(key=lambda o: (max(o.dimensions), tris(o)), reverse=True)
         for i, o in enumerate(obs, 1):
-            o.name = f"{role}_{i}"
+            # p = pintura (el juego la tiñe), g = cristal; WorkshopBody quita la letra al montar
+            mat = bpy.data.materials.get(o.get("mat", ""))
+            tag = "g" if mat and mat.get("glass") else "p" if mat and mat.get("paint") else ""
+            o.name = f"{role}_{i}{tag}"
             o.data.name = o.name
     return by
 
@@ -656,7 +709,7 @@ def run(args):
     info = {}
     src = args.entrada
     if src.lower().endswith(".zip"):
-        src, info = pick_from_zip(src, work)
+        src, info = pick_from_zip(src, work, args.skin)
     if info:
         log(f"Ficha del mod: {info.get('name')} · autor {info.get('author', '¿?')} · marca {info.get('brand', '¿?')}")
     if src.lower().endswith(".kn5"):
@@ -781,7 +834,7 @@ def run(args):
     if not args.sin_capturas:
         xs = [(o.matrix_world @ Vector(c)) for o in keep_a for c in o.bound_box]
         size = (max(v.x for v in xs) - min(v.x for v in xs), max(v.y for v in xs) - min(v.y for v in xs), -min(v.z for v in xs))
-        wheel = next((o.location.copy() for o in keep_a if o.name == "Steering_1"), Vector((0, -0.9, 0.5)))
+        wheel = next((o.location.copy() for o in keep_a if o.name.startswith("Steering_1")), Vector((0, -0.9, 0.5)))
         renders = render_views(args.salida, args.perfil, size, wheel)
 
     report = {
@@ -814,4 +867,5 @@ if __name__ == "__main__":
     ap.add_argument("--tris-ligero", type=int, default=18000, help="presupuesto del GLB ligero")
     ap.add_argument("--marca", default=None, help="marca real a quitar (logos y nombres)")
     ap.add_argument("--sin-capturas", action="store_true")
+    ap.add_argument("--skin", default=None, help="carpeta de skins/ del ZIP (por defecto la primera)")
     sys.exit(run(ap.parse_args()))

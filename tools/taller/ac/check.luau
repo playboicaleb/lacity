@@ -11,7 +11,7 @@ for _, pair in { __PAIRS__ } do
 	local names, parts, sa, tris = {}, 0, 0, 0
 	for _, d in m:GetDescendants() do
 		if d:IsA("MeshPart") then
-			names[d.Name] = true
+			names[d.Name:gsub("[pg]$", "")] = true -- p pintura, g cristal
 			parts += 1
 		elseif d:IsA("SurfaceAppearance") then
 			sa += 1
@@ -28,7 +28,7 @@ for _, pair in { __PAIRS__ } do
 	local cf, size = model:GetBoundingBox()
 	print("Caja " .. tostring(size) .. " en " .. tostring(cf.Position))
 	for _, k in REQUIRED do
-		local p = m:FindFirstChild(k, true)
+		local p = m:FindFirstChild(k, true) or m:FindFirstChild(k .. "g", true) or m:FindFirstChild(k .. "p", true)
 		if p then
 			print(("  %s pos=%s size=%s"):format(k, tostring(p.Position), tostring(p.Size)))
 		end
