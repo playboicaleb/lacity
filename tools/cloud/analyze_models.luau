@@ -41,8 +41,15 @@ do
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
 					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
-					print("  Body_1 color", p.Color, "SA", sa ~= nil)
+					print("  Body_1 color", p.Color, "SA", sa ~= nil, "acabado", p:GetAttribute("Finish"), sa and sa.Color)
 				end
+				local glass = 0
+				for _, d in car:GetDescendants() do
+					if d:IsA("MeshPart") and d:GetAttribute("Finish") == "g" and d.Transparency > 0.5 then
+						glass += 1
+					end
+				end
+				print("  cristales transparentes", glass)
 				car:Destroy()
 			end
 		end

@@ -144,7 +144,7 @@ Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coche
 Cars.WORKSHOP_ASSETS = {
 	-- Gallardo LP560-4 de Assetto Corsa (Jerry Wei, modelo de GT6) SIN licencia: solo pruebas
 	-- privadas. Cambiarlo antes de abrir el juego al público.
-	LC04 = 122741092343642,
+	LC04 = 77982604047581,
 } :: { [string]: number }
 
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
