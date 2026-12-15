@@ -133,7 +133,7 @@ function Radio.start()
 			track.Text = "Sin señal"
 			return
 		end
-		nextChange = now + song.duration - target
+		nextChange = now + Dial.endTime(song) - target
 		local sound = sounds[song.audio]
 		if current ~= sound then
 			stop()
