@@ -55,6 +55,39 @@ do
 		end
 	end
 end
+-- Taller del juego: qué alerones de la tienda puede cargar el juego y montaje sobre el Gallardo.
+do
+	local services = game:GetService("ServerScriptService").Server.Services
+	local Taller = require(services.TallerService)
+	local VehicleService = require(services.VehicleService)
+	pcall(Taller.start)
+	task.wait(12)
+	local status = game:GetService("ReplicatedStorage"):FindFirstChild("TallerAddons")
+	local okKeys = {}
+	for _, a in require(game:GetService("ReplicatedStorage").Shared.Config.Addons) do
+		local loaded = status and status:GetAttribute(a.key)
+		print(("[Taller] alerón %s %d cargado=%s"):format(a.key, a.id, tostring(loaded)))
+		if loaded then
+			table.insert(okKeys, a.key)
+		end
+	end
+	local ok, car = pcall(VehicleService.makeCar, "LC04", CFrame.new(0, 600, 0))
+	if ok and car and okKeys[1] then
+		car.Parent = workspace
+		car:SetAttribute("AddonKey", okKeys[1])
+		Taller.mount(car)
+		local addon = car:FindFirstChild("Addon")
+		local body = car:FindFirstChild("Body") :: Model
+		if addon and body then
+			local bcf, bsize = body:GetBoundingBox()
+			local acf, asize = (addon :: Model):GetBoundingBox()
+			print("[Taller] montado", okKeys[1], "tamaño", asize, "posición en el coche", bcf:PointToObjectSpace(acf.Position), "coche", bsize)
+		else
+			print("[Taller] no se montó")
+		end
+		car:Destroy()
+	end
+end
 -- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
 do
  local services=game:GetService("ServerScriptService").Server.Services

@@ -15,6 +15,7 @@ local EVENT_NAMES = {
 	"Ragdoll", -- servidor -> cliente: (on: boolean, impulse: Vector3?)
 	"RagdollRequest", -- cliente -> servidor: (reason: string, impulse: Vector3?) atropello o caída propia
 	"CarRadio", -- cliente -> servidor: (station: number) emisora del coche; solo el conductor, 0 = apagada
+	"Taller", -- cliente -> servidor: (action: string, value: any) taller del juego (solo desarrolladores)
 	"SkyDev", -- cliente -> servidor: (action: string, value: any) panel de pruebas del cielo (solo desarrolladores)
 }
 
