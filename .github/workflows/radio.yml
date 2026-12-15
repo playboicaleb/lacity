@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 jobs:
   radio:
-    if: github.event.issue.user.login == 'playboicaleb' && github.event.issue.title == 'Radio Studio: cambio'
+    if: github.event.issue.title == 'Radio Studio: cambio' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -19,10 +19,16 @@ jobs:
       ISSUE: ${{ github.event.issue.number }}
       REPO: ${{ github.repository }}
       RUN_ATTEMPT: ${{ github.run_attempt }}
+      REQUESTER: ${{ github.event.issue.user.login }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Comprobar permisos del solicitante
+        id: auth
+        run: |
+          PERM=$(gh api "repos/$REPO/collaborators/$REQUESTER/permission" --jq .permission)
+          case "$PERM" in admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT";; *) echo "Sin permiso de escritura"; exit 1;; esac
       - name: Validar pedido
         run: |
           test "$RUN_ATTEMPT" = 1 || { echo "No repetir automáticamente una subida: revisar el registro anterior."; exit 1; }
@@ -42,6 +48,7 @@ jobs:
           RADIO_SOURCE_TOKEN: ${{ secrets.RADIO_SOURCE_TOKEN }}
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
+          set -o pipefail
           python3 tools/radio/gestionar.py apply /tmp/radio-request.json | tee /tmp/radio-result.txt
           python3 tools/radio/gestionar.py check
       - name: Crear rama y PR (sin fusionar)
@@ -54,7 +61,7 @@ jobs:
           git add tools/radio/catalog.json src/shared/RadioDial.luau
           git commit -m "Radio Studio: pedido #$ISSUE"
           git push origin "$BR"
-          if PR=$(gh pr create --base main --head "$BR" --title "Radio Studio: pedido #$ISSUE" --body "Pedido #$ISSUE. Revisar catálogo y probar audio en Roblox antes de fusionar. No fusionado automáticamente."); then
+          if PR=$(gh pr create --base main --head "$BR" --title "Radio Studio: pedido #$ISSUE" --body "Pedido #$ISSUE. Revisar catálogo y probar audio en Roblox antes de fusionar. Los colaboradores autorizados pueden fusionar y publicar. No fusionado automáticamente."); then
             printf '\nPR: %s\n' "$PR" >> /tmp/radio-result.txt
           else
             printf '\nAbre el PR manualmente: https://github.com/%s/compare/main...%s?expand=1\n' "$REPO" "$BR" >> /tmp/radio-result.txt
