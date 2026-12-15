@@ -219,6 +219,46 @@ local function prepare(key: string, assetId: number): Skin?
 end
 
 function CarSkins.load()
+	local workshop = require(script.Parent.WorkshopBody)
+	local folder = game:GetService("ServerStorage"):FindFirstChild("Workshop")
+	-- coches del taller AC subidos como Model: se cargan y se dejan en ServerStorage/Workshop
+	for key, id in Cars.WORKSHOP_ASSETS do
+		local ok, asset = pcall(InsertService.LoadAsset, InsertService, id)
+		if ok and asset then
+			if not folder then
+				folder = Instance.new("Folder")
+				folder.Name = "Workshop"
+				folder.Parent = game:GetService("ServerStorage")
+			end
+			local old = folder:FindFirstChild(key)
+			if old then
+				old:Destroy()
+			end
+			asset.Name = key
+			local spec = Cars.MODELS[key] :: any
+			if spec and spec.wheelbase then
+				asset:SetAttribute("Wheelbase", spec.wheelbase)
+			end
+			asset.Parent = folder
+		else
+			warn("Taller AC: no se pudo cargar", key, id, asset)
+		end
+	end
+	if folder then
+		for _, key in Cars.WORKSHOP do
+			local source = folder:FindFirstChild(key)
+			if source and source:IsA("Model") then
+				local ok, skin = pcall(workshop.prepare, source)
+				if ok and skin then
+					skins[key] = skin
+					table.insert(Cars.MENU, key)
+					game:GetService("ReplicatedStorage"):SetAttribute(key, true)
+				else
+					warn("Error de taller", key, skin)
+				end
+			end
+		end
+	end
 	for key, spec in Cars.MODELS do
 		if spec.asset then
 			task.spawn(function()

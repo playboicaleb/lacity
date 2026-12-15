@@ -15,8 +15,8 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 1. **Nunca fusionar a `main` ni publicar en Roblox** sin autorización explícita de Caleb para ese
    PR concreto. Trabaja en una rama (`codex/<tema>` o `claude/<tema>`) y abre un PR.
 2. No tocar secretos ni imprimirlos. La clave de Roblox solo la usan los workflows (`docs/herramientas.md`).
-3. No crear desde cero lo que se pueda tomar de la tienda de Roblox y pulir (coches, edificios,
-   ragdoll hechos por código fueron rechazados). Ver `docs/decisiones.md`.
+3. Los vehículos se diseñan en el taller propio. Ver docs/sistemas/coches.md. Para otros sistemas
+   se prioriza la tienda cuando proceda. Ver `docs/decisiones.md`.
 4. GTA / Rockstar solo como referencia visual: ningún asset, nombre, marca, mapa ni HUD copiado.
    Los modelos de la tienda con marcas reales se renombran y se les quitan logos.
 5. Todos los nombres (ciudad, barrios, coches, moneda) son provisionales: los elige Caleb.
@@ -26,6 +26,13 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 9. Al terminar una tarea importante: actualiza `docs/estado.md` y el doc del sistema que tocaste.
    Si algo se descarta, apúntalo en `docs/descartado.md` con el motivo.
 10. Si Caleb tiene que descargar algo de la tienda (modelo, decal, pack), díselo siempre.
+11. **Avatar único: R15 estándar** (altura, anchura, profundidad y cabeza 100 %, sin Rthro). Lo
+    impone `AvatarService` al entrar. Todo lo que tenga que ver con el cuerpo (cabinas de coches,
+    puertas, techos, asientos, cámaras de primera persona) se calibra para ese avatar.
+12. Las decisiones de Caleb que afecten a varios sistemas se apuntan aquí como norma, y su detalle
+    en `docs/decisiones.md`. Si no está escrito, pregúntale antes de suponer.
+13. Coches de mods de Assetto Corsa u otros sin licencia: solo pruebas privadas. Nunca en el repo
+    (es público) ni cuando el juego se abra al público. Ver coches.md, "Taller AC".
 
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |

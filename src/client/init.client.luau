@@ -23,3 +23,24 @@ end
 -- vegetación (sigue la calidad gráfica del cielo)
 local Vegetation = require(Controllers:FindFirstChild("VegetationController") :: ModuleScript) :: any
 Vegetation.start(require(Controllers:FindFirstChild("SkyController") :: ModuleScript))
+
+-- Sentado en un coche (conductor o pasajero) no se ofrecen los avisos de subir a otra plaza
+do
+	local Prompts = game:GetService("ProximityPromptService")
+	local player = game:GetService("Players").LocalPlayer
+	local function watch(character: Model)
+		local h = character:WaitForChild("Humanoid") :: Humanoid
+		local function update()
+			Prompts.Enabled = h.SeatPart == nil
+		end
+		h:GetPropertyChangedSignal("SeatPart"):Connect(update)
+		h.Died:Connect(function()
+			Prompts.Enabled = true
+		end)
+		update()
+	end
+	player.CharacterAdded:Connect(watch)
+	if player.Character then
+		task.spawn(watch, player.Character)
+	end
+end
