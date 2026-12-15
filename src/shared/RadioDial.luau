@@ -99,6 +99,12 @@ Dial.stations = {
 				duration = 103.39845804988663,
 				gain = 2.2, -- El archivo viene bajo: sube el volumen solo de esta pista.
 			},
+			{
+				track = "FANTA",
+				artist = "6aru",
+				audio = "rbxassetid://93079809666405",
+				duration = 96.59733333333334,
+			},
 		},
 	},
 	{
@@ -115,6 +121,12 @@ Dial.stations = {
 				artist = "Polimá Westcoast",
 				audio = "rbxassetid://103649716056872",
 				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
+			{
+				track = "Polo Sport",
+				artist = "Stefon, santiagoenchufe",
+				audio = "rbxassetid://127231848593474",
+				duration = 114.0564172335601,
 			},
 		},
 	},
@@ -183,6 +195,33 @@ function Dial.schedule(songs: { Song }, seed: number): { Song }
 				if not fits(i) or not fits(j) then
 					order[i], order[j] = a, b
 				end
+			end
+		end
+	end
+	-- Una misma canción nunca suena dos veces seguidas, tampoco entre una ronda y la
+	-- siguiente (ni al dar la vuelta a las 128 rondas). Si el primer tema de una ronda repite
+	-- el último de la anterior, se cambia por otro de esa ronda, mejor de otro artista.
+	local total = #order
+	for base = n, total, n do
+		local previous = order[(base - 1) % total + 1]
+		local first = base % total + 1
+		if order[first].audio == previous.audio then
+			local pick = 0
+			-- Al dar la vuelta, no tocar el último tema de la primera ronda (ya revisado).
+			local limit = if base == total and n > 2 then n - 2 else n - 1
+			for k = 1, limit do
+				local candidate = order[first + k]
+				if candidate.audio ~= previous.audio then
+					if candidate.artist ~= previous.artist then
+						pick = k
+						break
+					elseif pick == 0 then
+						pick = k
+					end
+				end
+			end
+			if pick > 0 then
+				order[first], order[first + pick] = order[first + pick], order[first]
 			end
 		end
 	end
