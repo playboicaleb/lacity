@@ -61,7 +61,33 @@ local function release(back: boolean)
 	end
 end
 
+local hidden: { [BasePart]: number } = {}
+local hiddenCharacter: Model? = nil
+local function cabin(character: Model?)
+	if hiddenCharacter ~= character then
+		for part, value in hidden do
+			if part.Parent then
+				part.LocalTransparencyModifier = value
+			end
+		end
+		table.clear(hidden)
+		hiddenCharacter = character
+		if character then
+			local head = character:FindFirstChild("Head")
+			for _, d in character:GetDescendants() do
+				if d:IsA("BasePart") and (d == head or d:FindFirstAncestorOfClass("Accessory")) then
+					hidden[d] = d.LocalTransparencyModifier
+				end
+			end
+		end
+	end
+	for part in hidden do
+		part.LocalTransparencyModifier = 1
+	end
+end
+
 local function clear()
+	cabin(nil)
 	local h, c = owner, camera
 	if not h then
 		return
@@ -212,6 +238,18 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	end
 	local p = target.Position
 	local view = views[pov]
+	local marker = driver:FindFirstChild("DriverEye")
+	if pov == 4 and marker and marker:IsA("Attachment") then
+		local direction = if lookBack then -driver.CFrame.LookVector else driver.CFrame.LookVector
+		local eye = marker.WorldPosition
+		c.CameraType = Enum.CameraType.Scriptable
+		c.FieldOfView = view.fov + (if mobile then 5 else 0)
+		c.CFrame =
+			CFrame.lookAt(eye, eye + direction - driver.CFrame.UpVector * 0.055, driver.CFrame.UpVector)
+		c.Focus = CFrame.new(eye + direction * 35)
+		reset = false
+		return
+	end
 	local extra = if mobile and pov ~= 4 then chase.mobileExtra else 0
 	if lookBack then
 		c.CameraType = Enum.CameraType.Scriptable
@@ -390,6 +428,7 @@ function DrivingView.start()
 		elseif driver ~= seat then
 			enter(h, c, driver)
 		end
+		cabin(if driver and pov == 4 then char else nil)
 		if driver then
 			drive(
 				c,

@@ -15,6 +15,7 @@ local CarSkins = require(script.Parent.CarSkins)
 local SKIN_CHASSIS_H = 2 -- alto de la caja invisible que choca en los coches con carrocería de la tienda
 
 local VehicleService = {}
+local Impact = require(script.Parent.VehicleImpact)
 
 local folder: Folder
 local owned: { [Player]: { Model } } = {}
@@ -117,9 +118,33 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 		local body = skin.model:Clone()
 		body.Name = "Body"
 		body:PivotTo(cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom, 0))
+		local wheels = body:FindFirstChild("Wheels")
+		local mounts: { [Instance]: BasePart } = {}
+		if wheels then
+			for _, name in { "FL", "FR", "RL", "RR" } do
+				local wheel = wheels:FindFirstChild(name)
+				if wheel and wheel:IsA("BasePart") then
+					local motor = Instance.new("Motor6D")
+					motor.Name = "Wheel" .. name
+					motor.Part0 = chassis
+					motor.Part1 = wheel
+					motor.C0 = CFrame.new(cf:PointToObjectSpace(wheel.Position))
+					motor.C1 = wheel.CFrame:ToObjectSpace(cf * motor.C0)
+					motor:SetAttribute("Radius", skin.wheelRadius)
+					motor.Parent = chassis
+					motor:AddTag("LaCityWheel")
+					mounts[wheel] = wheel
+					for _, part in wheel:GetDescendants() do
+						if part:IsA("BasePart") and not part:FindFirstAncestor("Fixed") then
+							mounts[part] = wheel
+						end
+					end
+				end
+			end
+		end
 		for _, d in body:GetDescendants() do
-			if d:IsA("BasePart") then
-				weld(chassis, d)
+			if d:IsA("BasePart") and mounts[d] ~= d then
+				weld(mounts[d] or chassis, d)
 			end
 		end
 		body.Parent = model
@@ -144,7 +169,15 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	seat.HeadsUpDisplay = false
 	seat.Parent = model
 	weld(chassis, seat)
+	local eye = Instance.new("Attachment")
+	eye.Name = "DriverEye"
+	local roof = if skin
+		then skin.size.Y - skin.bottom - skin.seat.Position.Y
+		else spec.size.Y - bodyHeight - 0.2
+	eye.Position = Vector3.new(0, math.clamp(roof - 0.48, 1.05, 2.15), -0.18)
+	eye.Parent = seat
 	VehicleService.finish(model, chassis, seat, cf)
+	Impact.attach(model, chassis, seat, spec.top)
 	model.Parent = folder
 	return model
 end

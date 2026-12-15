@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
+local Damage = require(Shared.VehicleDamage)
 local Cars = require(Shared.Config.Cars)
 
 local player = Players.LocalPlayer
@@ -69,17 +70,21 @@ local function drive(seat: VehicleSeat)
 			speed = actual
 		end
 
-		if throttle > 0 then
+		local power, limit = Damage.performance(model:GetAttribute("Integrity") or 100)
+		local top = spec.top * limit
+		if speed > top then
+			speed = math.max(top, speed - BRAKE * dt)
+		elseif throttle > 0 then
 			if speed < 0 then
 				speed = math.min(0, speed + BRAKE * dt)
 			else
-				speed = math.min(spec.top, speed + spec.acc * throttle * dt * (1 - speed / (spec.top * 1.15)))
+				speed = math.min(top, speed + spec.acc * power * throttle * dt * (1 - speed / (top * 1.15)))
 			end
 		elseif throttle < 0 then
 			if speed > 0 then
 				speed = math.max(0, speed - BRAKE * dt)
 			else
-				speed = math.max(-REVERSE_TOP, speed - spec.acc * 0.6 * dt)
+				speed = math.max(-REVERSE_TOP, speed - spec.acc * power * 0.6 * dt)
 			end
 		else
 			speed -= math.sign(speed) * math.min(math.abs(speed), ROLL * dt)
@@ -165,6 +170,10 @@ local function preloadSurfaces()
 end
 
 function VehicleController.start()
+	require(script.Parent.WheelView).start()
+	if RunService:IsStudio() then
+		require(script.Parent.Workshop).start()
+	end
 	preloadSurfaces()
 	task.spawn(keepControls)
 	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar

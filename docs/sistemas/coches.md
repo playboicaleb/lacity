@@ -3,7 +3,7 @@
 - Coche arcade propio (`VehicleService`) con la carrocería de un A-Chassis de la tienda soldada
   encima (`CarSkins.luau`): borra scripts/GUI/sonidos/asientos/uniones, quita logos y matrícula,
   orienta por `Wheels.FL/FR/RL/RR`. Las ruedas del A-Chassis son invisibles con llantas dentro:
-  no borrar piezas transparentes con hijos. Las ruedas aún no giran.
+  no borrar piezas transparentes con hijos. Las ruedas de las carrocerías se animan localmente en WheelView.
 - `adaptLibraryCar`: Move/Upright en el DriveSeat (atributos ArcadeCar, SeatDriven, CarModel).
   `VehicleController` destruye la GUI "A-Chassis Interface". A-Chassis AutoUpdate siempre en false.
 - Coches (`Config/Cars.luau`, nombres provisionales): Gallardo kit 8616533377 → "Ventura Tormenta"
@@ -68,3 +68,10 @@ variar temporalmente entre servidores. Si no queda ninguna pista la emisora indi
 Paseo usa altura 9, distancia 25 y campo de visión 59° antes del ajuste móvil. El foco
 filtra baches verticales y sigue el desplazamiento horizontal sin retraso. A pie se
 inicia a 10 studs con el hombro desplazado según la orientación de la cámara.
+
+### Taller 01 · prueba de conducción
+- Los coches con carrocería usan Motor6D en los cuatro soportes. WheelView gira las ruedas por velocidad y radio a menos de 200 studs y ajusta el recorrido visual ±0,24 con rayos a menos de 65. La colisión sigue en Chassis.
+- DriverEye está en DriveSeat. Su altura inicial se estima con la caja del modelo y la posición del asiento. Calibrar con el avatar sentado, tanto mirando al frente como atrás. Verificar cabeza y accesorios al salir.
+- VehicleImpact comprueba pérdidas bruscas de velocidad con un barrido del chasis. Integrity y DamageFront/Rear/Left/Right viven en el modelo. VehicleDamage define umbrales y rendimiento. Al bajar de 40 aparece humo. Volver a generar repara. No se guarda ni cobra.
+- Piloto con Tormenta, Furia y Monarca. Verificar en dos clientes frenada, roce, frontal, lateral, rampa, curva, cambio de conductor y reaparición. Comparar iPhone y Mac con 1 y 6 coches. El cliente controla la física, pendiente validar límites ante manipulación y calibrar impactos con latencia. Coral requiere una carrocería autorizada con interior.
+- F7 en Studio abre el panel de calibración. Usar V hasta Conductor. Cada botón mueve DriverEye 0,05 studs en el asiento local. Registrar XYZ por modelo antes de regenerar. La distancia a la cabeza toma su centro, no las pupilas.

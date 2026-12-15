@@ -1,3 +1,14 @@
+do
+ local damage=require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
+ assert(damage.loss(140,12)==0 and damage.loss(10,160)==0)
+ assert(damage.loss(47,47)==0 and damage.loss(48,48)==10)
+ assert(damage.loss(85,90)==24 and damage.loss(135,135)==40)
+ for _,row in {{100,1,1},{70,1,1},{69,0.9,1},{40,0.9,1},{39,0.6,0.75},{16,0.6,0.75},{15,0.3,0.35},{0,0.3,0.35}} do
+ local p,v=damage.performance(row[1])
+ assert(p==row[2] and v==row[3])
+ end
+ print("[Taller] impactos y potencia OK")
+end
 -- Comprobar selección, cambio circular y memoria por coche con el módulo del cliente.
 do
 	local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
