@@ -125,6 +125,7 @@ def ac_material(mat: dict, images: dict) -> bpy.types.Material:
     bsdf.inputs["Base Color"].default_value = (min(kd, 1.0),) * 3 + (1.0,)
     m["ac_rough"] = rough
     m["ac_metal"] = metal
+    m["cut"] = bool(mat["blend"] or mat["alpha_test"])
     diffuse = images.get(tex.get("txDiffuse"))
     if diffuse:
         n = nt.nodes.new("ShaderNodeTexImage")
@@ -374,6 +375,29 @@ def glass(m):
     m["ac_rough"], m["ac_metal"] = 0.05, 0.0
 
 
+def opaque_color(m, b):
+    """En AC el alfa de txDiffuse suele ser una máscara de brillo, no transparencia. Roblox lo
+    usaría como mezcla (AlphaMode Overlay) con el color de la pieza y la pintura saldría blanca:
+    se exporta una copia con alfa = 1."""
+    link = b.inputs["Base Color"].links
+    if not link or link[0].from_node.type != "TEX_IMAGE" or not link[0].from_node.image:
+        return
+    node = link[0].from_node
+    img = node.image
+    if img.name.endswith("_opaco"):
+        return
+    done = bpy.data.images.get(img.name + "_opaco")
+    if not done:
+        a = _img_array(img)
+        if a.size == 0 or a[:, :, 3].min() >= 0.999:
+            return
+        a[:, :, 3] = 1.0
+        done = new_image(img.name + "_opaco", a, img.colorspace_settings.name)
+    node.image = done
+    for l in list(b.inputs["Alpha"].links):
+        m.node_tree.links.remove(l)
+
+
 def roblox_material(m):
     """Deja cada material con textura de color, normal y rugosidad/metal (lo que Roblox convierte
     en SurfaceAppearance). Sin textura de color, la pieza conserva su color (pintura cambiable)."""
@@ -386,6 +410,8 @@ def roblox_material(m):
             nt.links.remove(link)
     if m.get("glass"):
         glass(m)
+    elif not m.get("cut"):
+        opaque_color(m, b)
     rough = float(m.get("ac_rough", b.inputs["Roughness"].default_value))
     metal = float(m.get("ac_metal", b.inputs["Metallic"].default_value))
     maps = bpy.data.images.get(m.get("ac_maps", ""))

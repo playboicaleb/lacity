@@ -8,6 +8,7 @@ export type CarModel = {
 	top: number, -- velocidad máxima
 	acc: number, -- aceleración
 	turn: number, -- giro (radianes/s a buena velocidad)
+	wheelbase: number?, -- coches del taller AC: batalla en studs (escala respecto al avatar)
 	fade: number?, -- cuánto giro pierde a velocidad máxima (0..1, por defecto 0.35): menos = más aplomo
 	price: number,
 	size: Vector3, -- ancho, alto, largo
@@ -170,7 +171,15 @@ end
 -- LC01 corta (batalla 9.6, vía 7.4) = ágil y nerviosa; LC02 larga (10.5, 7.9) = rápida y aplomada.
 local TUNE = {
 	-- Gallardo LP560-4: tracción total, batalla corta (2.56 m): rápido, ágil y estable
-	LC04 = { top = 200, acc = 84, turn = 2.5, fade = 0.3, size = Vector3.new(8.25, 4.66, 16.7) },
+	-- escala 4,8 studs/m (no 3,9): con la real, el pelo del avatar sentado atravesaba el techo
+	LC04 = {
+		top = 200,
+		acc = 84,
+		turn = 2.5,
+		fade = 0.3,
+		wheelbase = 12.3,
+		size = Vector3.new(9.1, 5.6, 20.9),
+	},
 	LC01 = { top = 190, acc = 82, turn = 2.7, fade = 0.42, size = Vector3.new(8, 4.55, 16) },
 	LC02 = { top = 205, acc = 80, turn = 2.35, fade = 0.25, size = Vector3.new(8.5, 4.52, 17.6) },
 }

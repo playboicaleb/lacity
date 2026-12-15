@@ -59,7 +59,9 @@ function Workshop.prepare(source: Model)
 	end
 	local origin = CFrame.lookAt((f + r) / 2, f, right:Cross(f - r).Unit)
 	body.WorldPivot = origin
-	body:ScaleTo(spec[4] / (f - r).Magnitude)
+	-- los coches del taller AC traen su batalla en studs (escala ajustada al avatar)
+	local wheelbase = source:GetAttribute("Wheelbase")
+	body:ScaleTo((if typeof(wheelbase) == "number" then wheelbase else spec[4]) / (f - r).Magnitude)
 	for _, key in { "FL", "FR", "RL", "RR" } do
 		local hub = nodes[key .. "_1"]
 		hub.Name = key
@@ -72,12 +74,35 @@ function Workshop.prepare(source: Model)
 	end
 	body:SetAttribute("Workshop", true)
 	body:SetAttribute("FourSeats", source.Name >= "LC05")
+	if typeof(wheelbase) == "number" then
+		return Workshop.measured(body, nodes, wheelbase)
+	end
 	return {
 		model = body,
 		size = Vector3.new(spec[2], spec[3], spec[1]),
 		bottom = spec[5],
 		wheelRadius = spec[5],
 		seat = CFrame.new(-spec[2] * 0.224, spec[7] - spec[5], spec[6]),
+	}
+end
+
+-- Medidas reales del modelo (coches del taller AC): tamaño por su caja, radio por la rueda y
+-- asiento del conductor detrás del volante, en vez de los valores fijos del perfil.
+-- Proporciones de una persona sentada, en batallas (≈2,56 m en un deportivo):
+local REACH = 0.24 -- del volante al centro del asiento (≈0,62 m)
+local CUSHION = 0.1 -- altura del cojín sobre el suelo (≈0,25 m)
+function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase: number)
+	local origin = body.WorldPivot
+	local radius = nodes.FL_1.Size.Y / 2
+	local cf, size = body:GetBoundingBox()
+	local box = origin:ToObjectSpace(cf)
+	local wheel = origin:PointToObjectSpace(nodes.Steering_1.Position)
+	return {
+		model = body,
+		size = Vector3.new(size.X, box.Position.Y + size.Y / 2 + radius, size.Z),
+		bottom = radius,
+		wheelRadius = radius,
+		seat = CFrame.new(wheel.X, -radius + CUSHION * wheelbase, wheel.Z + REACH * wheelbase),
 	}
 end
 
