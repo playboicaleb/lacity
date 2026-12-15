@@ -1,0 +1,78 @@
+name: Radio Studio
+on:
+  issues:
+    types: [opened]
+concurrency:
+  group: radio-studio
+  cancel-in-progress: false
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+jobs:
+  radio:
+    if: >-
+      github.event.issue.title == 'Radio Studio: cambio' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
+      REQUESTER: ${{ github.event.issue.user.login }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Comprobar permisos del solicitante
+        id: auth
+        run: |
+          PERM=$(gh api "repos/$REPO/collaborators/$REQUESTER/permission" --jq .permission)
+          case "$PERM" in admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT";; *) echo "Sin permiso de escritura"; exit 1;; esac
+      - name: Validar pedido
+        run: |
+          test "$RUN_ATTEMPT" = 1 || { echo "No repetir automáticamente una subida: revisar el registro anterior."; exit 1; }
+          jq -r '.issue.body // ""' "$GITHUB_EVENT_PATH" > /tmp/radio-request.json
+          test "$(wc -c </tmp/radio-request.json)" -le 12000
+          python3 tools/radio/gestionar.py check
+          python3 -m unittest discover -s tools/radio -p 'test_*.py'
+          if git ls-remote --exit-code --heads origin "codex/radio-$ISSUE" >/dev/null; then
+            echo "Ya existe una rama para este pedido."; exit 1
+          fi
+      - name: Instalar FFmpeg
+        if: success()
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+      - name: Aplicar pedido y subir audio autorizado
+        env:
+          RADIO_SOURCE_TOKEN: ${{ secrets.RADIO_SOURCE_TOKEN }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          set -o pipefail
+          python3 tools/radio/gestionar.py apply /tmp/radio-request.json | tee /tmp/radio-result.txt
+          python3 tools/radio/gestionar.py check
+      - name: Crear rama y PR (sin fusionar)
+        run: |
+          if git diff --quiet; then echo "No hay cambios." > /tmp/radio-result.txt; exit 0; fi
+          BR="codex/radio-$ISSUE"
+          git config user.name "lacity-radio"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BR"
+          git add tools/radio/catalog.json src/shared/RadioDial.luau
+          git commit -m "Radio Studio: pedido #$ISSUE"
+          git push origin "$BR"
+          if PR=$(gh pr create --base main --head "$BR" --title "Radio Studio: pedido #$ISSUE" --body "Pedido #$ISSUE. Revisar catálogo y probar audio en Roblox antes de fusionar. Los colaboradores autorizados pueden fusionar y publicar. No fusionado automáticamente."); then
+            printf '\nPR: %s\n' "$PR" >> /tmp/radio-result.txt
+          else
+            printf '\nAbre el PR manualmente: https://github.com/%s/compare/main...%s?expand=1\n' "$REPO" "$BR" >> /tmp/radio-result.txt
+          fi
+      - name: Responder al pedido
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != success ]; then
+            printf '\nEl pedido falló. Si se inició una subida, revisa el ID de operación o audio en el registro antes de crear otro pedido.\n' >> /tmp/radio-result.txt
+          fi
+          printf '\nRegistro: https://github.com/%s/actions/runs/%s\n' "$REPO" "$GITHUB_RUN_ID" >> /tmp/radio-result.txt
+          gh issue comment "$ISSUE" --body-file /tmp/radio-result.txt

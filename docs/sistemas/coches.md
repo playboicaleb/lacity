@@ -31,6 +31,8 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
+Administrador independiente: `tools/radio/` (ver su README). El catálogo JSON genera el bloque de RadioDial; editar por pedidos de Radio Studio, no a mano. Inicio y final opcional afectan el reloj de emisión; las pistas ocultas conservan sus IDs en el catálogo, pero no se emiten. Los colaboradores con escritura pueden fusionar PR de radio y publicar según las protecciones de main.
+
 Raspa FM conserva AstroBoy de Devis V (92041593562967) y Poles 1469 de Pierre Bourne (92042216365018).
 
 Late Night FM es la quinta emisora y reúne Milán (94370401634465), Old Nav (102252479049299) y Que Pasó? (133188723638349, 91,58 s) de Young Caleb. Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.

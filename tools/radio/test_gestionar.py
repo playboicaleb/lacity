@@ -1,0 +1,38 @@
+import copy, json, unittest
+from gestionar import CAT, apply, render, song, validate
+
+class Radio(unittest.TestCase):
+    def setUp(self):
+        self.c=json.loads(CAT.read_text())
+    def test_catalog(self):
+        validate(self.c)
+        self.assertTrue(len(self.c["stations"])>=1)
+    def test_hide_restore_move(self):
+        first=self.c["stations"][0]; s=copy.deepcopy(first["songs"][0]); a=s["audio"]
+        s["enabled"]=False
+        apply(self.c,{"action":"upsert","old":a,"station":first["name"],"song":s})
+        self.assertNotIn(a,render(self.c))
+        s["enabled"]=True
+        apply(self.c,{"action":"upsert","old":a,"station":self.c["stations"][1]["name"],"song":s})
+        self.assertIn(a,render(self.c))
+        self.assertEqual(self.c["stations"][1]["songs"][-1]["audio"],a)
+    def test_trim(self):
+        s={"track":"Test","audio":"rbxassetid://123","duration":20,"startAt":5,"endAt":12}
+        self.assertEqual(song(s)["endAt"],12)
+        with self.assertRaises(ValueError): song(dict(s,endAt=4))
+    def test_duplicate(self):
+        s=self.c["stations"][0]["songs"][0]
+        with self.assertRaises(ValueError):
+            apply(self.c,{"action":"upsert","station":self.c["stations"][1]["name"],"song":s})
+    def test_upload_result(self):
+        p={"action":"upsert","station":self.c["stations"][0]["name"],"source":"radio/test.mp3",
+           "song":{"track":"Test","audio":"","duration":0}}
+        apply(self.c,p,"rbxassetid://99999999999999999998")
+        self.assertIn("99999999999999999998",render(self.c))
+    def test_station_and_volume(self):
+        apply(self.c,{"action":"station","name":"NEW FM"})
+        self.assertIn("songs = {},",render(self.c))
+        apply(self.c,{"action":"volume","volume":0.8})
+        self.assertIn("Dial.VOLUME = 0.8",render(self.c))
+
+if __name__=="__main__": unittest.main()

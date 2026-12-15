@@ -13,7 +13,7 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 
 ## Reglas que no se rompen
 1. **Nunca fusionar a `main` ni publicar en Roblox** sin autorización explícita de Caleb para ese
-   PR concreto. Trabaja en una rama (`codex/<tema>` o `claude/<tema>`) y abre un PR.
+   PR concreto. Trabaja en una rama (`codex/<tema>` o `claude/<tema>`) y abre un PR. Excepción autorizada por Caleb: colaboradores humanos con permiso de escritura pueden fusionar PR de Radio Studio para publicar cambios de radio; los agentes nunca fusionan por su cuenta.
 2. No tocar secretos ni imprimirlos. La clave de Roblox solo la usan los workflows (`docs/herramientas.md`).
 3. Los vehículos se diseñan en el taller propio. Ver docs/sistemas/coches.md. Para otros sistemas
    se prioriza la tienda cuando proceda. Ver `docs/decisiones.md`.

@@ -1,0 +1,168 @@
+{
+  "volume": 0.42,
+  "stations": [
+    {
+      "name": "RASPA FM",
+      "songs": [
+        {
+          "track": "AstroBoy",
+          "artist": "Devis V",
+          "audio": "rbxassetid://92041593562967",
+          "duration": 136.75102040816327,
+          "gain": 2.2,
+          "enabled": true
+        },
+        {
+          "track": "Poles 1469",
+          "artist": "Pierre Bourne",
+          "audio": "rbxassetid://92042216365018",
+          "duration": 59.06285714285714,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "ROBLOX CLASICS FM",
+      "songs": [
+        {
+          "track": "Raining Tacos",
+          "artist": "Parry Gripp",
+          "audio": "rbxassetid://142376088",
+          "duration": 94.90285714285714,
+          "enabled": true
+        },
+        {
+          "track": "Crab Rave",
+          "artist": "Noisestorm",
+          "audio": "rbxassetid://5410086218",
+          "duration": 161.3293424,
+          "enabled": true
+        },
+        {
+          "track": "Relaxed Scene",
+          "artist": "Themes International",
+          "audio": "rbxassetid://1848354536",
+          "duration": 97.02496598639456,
+          "gain": 1.5,
+          "enabled": true
+        },
+        {
+          "track": "Life",
+          "artist": "Tobu",
+          "audio": "rbxassetid://111531789034719",
+          "duration": 204.43269841269841,
+          "enabled": true
+        },
+        {
+          "track": "Infectious",
+          "artist": "Tobu",
+          "audio": "rbxassetid://79451196298919",
+          "duration": 300.0146485260771,
+          "enabled": true
+        },
+        {
+          "track": "Candyland (Remix)",
+          "artist": "Tobu",
+          "audio": "rbxassetid://112791021679473",
+          "duration": 206.7187528,
+          "enabled": true
+        },
+        {
+          "track": "Alone",
+          "artist": "",
+          "audio": "rbxassetid://71081898119547",
+          "duration": 182.237125,
+          "startAt": 15,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "RED",
+      "songs": [
+        {
+          "track": "Talkative",
+          "artist": "Playboi Carti",
+          "audio": "rbxassetid://82657217102757",
+          "duration": 0,
+          "enabled": true
+        },
+        {
+          "track": "Going Outta Style",
+          "artist": "Playboi Carti",
+          "audio": "rbxassetid://81620533051484",
+          "duration": 103.39845804988663,
+          "gain": 2.2,
+          "enabled": true
+        },
+        {
+          "track": "FANTA",
+          "artist": "6aru",
+          "audio": "rbxassetid://93079809666405",
+          "duration": 96.59733333333334,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "EL UNDER",
+      "songs": [
+        {
+          "track": "Freezer",
+          "artist": "Talented Broke Boys",
+          "audio": "rbxassetid://111213470830732",
+          "duration": 154.64596371882087,
+          "enabled": true
+        },
+        {
+          "track": "El Sol Brilla",
+          "artist": "Polimá Westcoast",
+          "audio": "rbxassetid://103649716056872",
+          "duration": 0,
+          "enabled": true
+        },
+        {
+          "track": "Polo Sport",
+          "artist": "Stefon, santiagoenchufe",
+          "audio": "rbxassetid://127231848593474",
+          "duration": 114.0564172335601,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "LATE NIGHT FM",
+      "songs": [
+        {
+          "track": "Milán",
+          "artist": "Young Caleb",
+          "audio": "rbxassetid://94370401634465",
+          "duration": 155.29666666666665,
+          "gain": 2.2,
+          "enabled": true
+        },
+        {
+          "track": "Old Nav",
+          "artist": "Young Caleb",
+          "audio": "rbxassetid://102252479049299",
+          "duration": 175.15102040816328,
+          "enabled": true
+        },
+        {
+          "track": "Que Pasó?",
+          "artist": "Young Caleb",
+          "audio": "rbxassetid://133188723638349",
+          "duration": 91.58195011337868,
+          "enabled": true
+        },
+        {
+          "track": "Again",
+          "artist": "####itsam",
+          "audio": "rbxassetid://75336577080091",
+          "duration": 63.64589569160998,
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}
