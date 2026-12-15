@@ -3,8 +3,8 @@ Herramienta web independiente del administrador de vehículos. URL prevista: htt
  
 ## Activación
 1. GitHub: Settings > Pages > Source: GitHub Actions. El workflow de Pages único también copia la carpeta radio; esto evita que dos despliegues se sobrescriban. No se modifica la interfaz de vehículos.
-2. Para **IDs existentes**, no se requiere otro secreto. Inicia sesión en GitHub como playboicaleb, prepara pedido en el panel, abre el issue y envíalo. El workflow valida, crea rama y PR. Si la configuración impide PRs de Actions, el comentario contiene enlace para abrirlo manualmente.
-3. Para **subir archivos**, crea el repositorio PRIVADO playboicaleb/lacity-radio-private (inicializado). No pongas audios en lacity (público).
+2. Para **IDs existentes**, no se requiere otro secreto. Inicia sesión en GitHub como propietario o colaborador con permiso write, maintain o admin, prepara pedido en el panel, abre el issue y envíalo. El workflow valida, crea rama y PR. Si la configuración impide PRs de Actions, el comentario contiene enlace para abrirlo manualmente.
+3. Para **subir archivos**, crea el repositorio PRIVADO playboicaleb/lacity-radio-private (inicializado) e invita también a los colaboradores que deban subir música. No pongas audios en lacity (público).
 4. Crea un token de acceso fino limitado al repositorio privado con Contents: read-only y guárdalo como secret RADIO_SOURCE_TOKEN en lacity > Settings > Secrets and variables > Actions. El token solo se usa para descargar el archivo.
 5. Para el panel, crea otro token limitado al repositorio privado con Contents: read/write y expiración corta. Introdúcelo solo en tu propia página HTTPS después de revisar el código. No se almacena en localStorage ni se incluye en issues. Se borra del campo tras la subida. También debes tener ROBLOX_API_KEY con Assets read/write, ya documentada en docs/herramientas.md.
 6. El archivo se conserva en el historial privado; si no deseas conservarlo, usa importación por ID y sube desde Creator Dashboard. No compartas tokens. Solo sube música propia o autorizada.
@@ -14,7 +14,7 @@ Herramienta web independiente del administrador de vehículos. URL prevista: htt
 - El volumen base es global; el efectivo se calcula como clamp(base * gain, 0, 10). La escucha local prueba la ganancia relativa, no reproduce exactamente el mezclador de Roblox.
 - El audio local permite preescucha y forma de onda si el navegador puede decodificarlo. La opción automática calcula una ganancia con FFmpeg (objetivo -14 LUFS, máximo -1 dBTP; no modifica el archivo). No puede analizar un ID privado sin archivo.
 - Una subida nueva se registra con duración 0; RadioService mide TimeLength en Roblox y omite los audios no disponibles. Una operación creada no significa que la moderación haya terminado; el panel solo muestra si falta medir, no un estado en vivo.
-- Cada pedido genera PR independiente. No hay merge automático. Evita enviar varios cambios simultáneos sobre la misma canción. Revisa el diff y prueba en Roblox; fusionar activa la publicación existente. Los servidores ya abiertos pueden necesitar reinicio.
+- Cada pedido genera PR independiente. No hay merge automático. Caleb autorizó a colaboradores con escritura a fusionar PR de radio y publicar en Roblox, respetando protecciones de main y revisiones configuradas. No se amplían permisos de otros sistemas. Evita enviar varios cambios simultáneos sobre la misma canción. Revisa el diff y prueba en Roblox; fusionar activa la publicación existente. Los servidores ya abiertos pueden necesitar reinicio.
 - Si una subida falla después de iniciar la operación, revisa el registro antes de reintentar: puede existir ya un asset. Puedes registrarlo por ID.
  
 ## Código
