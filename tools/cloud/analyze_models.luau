@@ -124,9 +124,10 @@ do
 	assert(restored)
 	print("Playlist OK", #songs)
 	local red = Dial.stations[3]
+	assert(red.songs[3].track == "FANTA" and red.songs[3].audio == "rbxassetid://93079809666405")
 	local song = red.songs[1]
 	local under = Dial.stations[4]
-	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 2 and under.songs[2].audio == "rbxassetid://103649716056872")
+	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 3 and under.songs[2].audio == "rbxassetid://103649716056872")
 	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
 	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
@@ -135,6 +136,9 @@ do
 	local keyStyle = Dial.statusKey(red.songs[2].audio)
 	local oldStyle = module:GetAttribute(keyStyle)
 	module:SetAttribute(keyStyle, true)
+	local keyFanta = Dial.statusKey(red.songs[3].audio)
+	local oldFanta = module:GetAttribute(keyFanta)
+	module:SetAttribute(keyFanta, true)
 	module:SetAttribute(keyRed, true)
 	Dial.rebuild()
 	assert(Dial.nowPlaying(3, 1) == nil)
@@ -155,6 +159,7 @@ do
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
 	module:SetAttribute(keyStyle, oldStyle)
+	module:SetAttribute(keyFanta, oldFanta)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()

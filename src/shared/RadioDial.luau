@@ -99,6 +99,12 @@ Dial.stations = {
 				duration = 103.39845804988663,
 				gain = 2.2, -- El archivo viene bajo: sube el volumen solo de esta pista.
 			},
+			{
+				track = "FANTA",
+				artist = "6aru",
+				audio = "rbxassetid://93079809666405",
+				duration = 0, -- Esperar la medición del servidor antes de emitir.
+			},
 		},
 	},
 	{
