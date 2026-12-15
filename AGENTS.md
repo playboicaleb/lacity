@@ -34,6 +34,13 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 13. Coches de mods de Assetto Corsa u otros sin licencia: solo pruebas privadas. Nunca en el repo
     (es público) ni cuando el juego se abra al público. Ver coches.md, "Taller AC".
 
+## Colaboradores con su propio agente (p. ej. jc-creato00)
+- Antes de empezar: lee este archivo y `docs/estado.md` (sección "En curso").
+- Trabaja en tu propia rama (`claude/jc-<tema>`, así funcionan los workflows) y abre un PR. Nunca fusiones a `main` ni publiques:
+  `main` se publica solo en el juego. Solo Caleb da permiso, PR por PR.
+- No toques un sistema que otro agente tenga "En curso". Apúntate allí antes de empezar.
+- Al parar o acabar, deja un relevo breve en el issue del tema y actualiza `docs/estado.md`.
+
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |
 | --- | --- |
