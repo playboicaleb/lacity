@@ -1,4 +1,4 @@
--- Taller AC: los coches de Cars.WORKSHOP_ASSETS entran en el menú y se pueden generar.
+-- Taller AC: los coches de Cars.WORKSHOP_ASSETS (ahora el Gallardo LC04) entran en el menú y se generan.
 do
 	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
 	local services = game:GetService("ServerScriptService").Server.Services
@@ -17,7 +17,7 @@ do
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
 					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
-					print("  Body_1 color", p.Color, "SA", sa ~= nil, sa and tostring(sa.ColorMap) or "")
+					print("  Body_1 color", p.Color, "SA", sa ~= nil)
 				end
 				car:Destroy()
 			end

@@ -37,7 +37,7 @@ REQUIRED = ["FL", "FR", "RL", "RR", "Steering", "Interior", "Roof"]
 BRAND_WORDS = ["logo", "badge", "emblem", "plate", "license", "licence", "targa", "decal", "sticker", "brand"]
 # piezas que nunca se exportan (colisión, sombras, LOD, ruedas borrosas, daños, piloto)
 OFF = re.compile(
-    r"COLLIDER|SHADOW|^LOD_?[B-D]|_LOD_?[B-D]|BLUR|DAMAGE|DRIVER|COCKPIT_LR|STEER_LR|MOTION|PROXY", re.I
+    r"COLLIDER|SHADOW|/LOD_?[B-D]|_LOD_?[B-D]|BLUR|DAMAGE|DRIVER|COCKPIT_LR|STEER_LR|MOTION|PROXY", re.I
 )
 
 log_lines: list[str] = []
@@ -209,6 +209,7 @@ def load_kn5(path: str):
             build(c, ob, full)
 
     build(data["root"], root, "")
+    bpy.context.view_layer.update()  # sin esto matrix_world sigue en identidad
     log(f"Nodos ocultos, inactivos o con esqueleto ignorados: {skipped}")
 
 
@@ -260,7 +261,7 @@ def guess_role(ob, mat_name: str) -> str:
         return contract_role(ob)
     t = ob["ac_path"].upper().replace(" ", "_")
     leaf = ob.name.upper().replace(" ", "_")
-    if OFF.search(leaf) or OFF.search(t.split("/")[-2] if t.count("/") > 1 else ""):
+    if OFF.search(t.replace("/", " /")):  # cualquier nodo de la ruta (COCKPIT_LR/..., DAMAGE_...)
         return "Off"
     w = corner_of(t)
     if w and not re.search(r"CALIPER|BRAKE_?PAD|BRAKEPAD|SUSP|ARM", leaf):
@@ -269,7 +270,7 @@ def guess_role(ob, mat_name: str) -> str:
         return "Steering"
     if re.search(r"MIRROR", t):
         return "MirrorL" if re.search(r"(MIRROR_?L\b|DOOR_?L|DOORL|_L_|LEFT)", t) else "MirrorR"
-    if re.search(r"WINDSCREEN|WINDSHIELD|GLASS_?FRONT|FRONT_?GLASS", leaf) and not re.search(r"GASKET|WIPER", leaf):
+    if re.search(r"WINDSCREEN|WINDSHIELD|GLASS_?FRONT|FRONT_?GLASS", t) and not re.search(r"GASKET|WIPER|INT_", leaf):
         return "Roof"
     if re.search(r"DOOR", t):
         side = "L" if re.search(r"DOOR_?L(\b|_|[A-Z])|LEFT", t) else "R"
@@ -516,6 +517,7 @@ def split_limits(objs):
         select_only([o])
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
+        role, mat = o["role"], o["mat"]
         bpy.ops.mesh.separate(type="LOOSE")
         bpy.ops.object.mode_set(mode="OBJECT")
         parts = sorted(bpy.context.selected_objects, key=tris, reverse=True)
@@ -534,7 +536,7 @@ def split_limits(objs):
                 j = bpy.context.view_layer.objects.active
             else:
                 j = b[0]
-            j["role"], j["mat"] = o["role"], o["mat"]
+            j["role"], j["mat"] = role, mat
             if tris(j) > limit:
                 decimate(j, limit / tris(j) * 0.98)
             out.append(j)
@@ -649,7 +651,16 @@ def run(args):
     for o in meshes:
         mats = " ".join(m.name for m in o.data.materials if m)
         role = guess_role(o, mats)
-        text = (o["ac_path"] + " " + mats).lower()
+        # solo el nombre de la pieza, sus materiales y sus texturas: la ruta de nodos padres
+        # suele llevar la marca (p. ej. "FBX: lamborghini_gallardo") y lo quitaría todo
+        imgs = " ".join(
+            n.image.name
+            for m in o.data.materials
+            if m and m.node_tree
+            for n in m.node_tree.nodes
+            if n.type == "TEX_IMAGE" and n.image
+        )
+        text = (o.name + " " + mats + " " + imgs).lower()
         hit = next((w for w in words if w in text), None)
         if hit and role not in ("FL", "FR", "RL", "RR"):
             removed.append(f"{o.name} ({hit})")

@@ -126,9 +126,11 @@ Cars.MODELS = {
 } :: { [string]: CarModel }
 
 -- Orden del menú "Generar coche"
-Cars.MENU = { "tormenta", "furia", "monarca" }
+-- 2026-12-15: Caleb pidió dejar solo el Gallardo del taller AC (LC04, se añade al cargar).
+-- Los de la tienda (tormenta, furia, monarca) siguen definidos pero fuera del menú.
+Cars.MENU = {}
 -- Coche que aparece solo al entrar
-Cars.FIRST = "tormenta"
+Cars.FIRST = "LC04"
 
 Cars.STARTER = "brisa"
 
@@ -139,8 +141,9 @@ Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coche
 -- Coches del taller AC (tools/taller/ac) ya subidos a Roblox: perfil = id del Model.
 -- Solo coches con licencia que permita usarlos en el juego. Vacío = solo los de ServerStorage/Workshop.
 Cars.WORKSHOP_ASSETS = {
-	LC01 = 138864336799283, -- prototipo propio (Codex), pasado por el taller AC el 2026-12-15
-	LC02 = 73579286164723,
+	-- Gallardo LP560-4 de Assetto Corsa (Jerry Wei, modelo de GT6) SIN licencia: solo pruebas
+	-- privadas. Cambiarlo antes de abrir el juego al público.
+	LC04 = 91227702329350,
 } :: { [string]: number }
 
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
@@ -166,6 +169,8 @@ end
 -- Manejo de los prototipos del taller según su chasis (batalla y vía del GLB):
 -- LC01 corta (batalla 9.6, vía 7.4) = ágil y nerviosa; LC02 larga (10.5, 7.9) = rápida y aplomada.
 local TUNE = {
+	-- Gallardo LP560-4: tracción total, batalla corta (2.56 m): rápido, ágil y estable
+	LC04 = { top = 200, acc = 84, turn = 2.5, fade = 0.3, size = Vector3.new(8.25, 4.66, 16.7) },
 	LC01 = { top = 190, acc = 82, turn = 2.7, fade = 0.42, size = Vector3.new(8, 4.55, 16) },
 	LC02 = { top = 205, acc = 80, turn = 2.35, fade = 0.25, size = Vector3.new(8.5, 4.52, 17.6) },
 }
@@ -175,4 +180,7 @@ for key, tune in TUNE do
 	end
 	Cars.MODELS[key].rarity = 4
 end
+Cars.MODELS.LC04.name = "Tormenta"
+Cars.MODELS.LC04.brand = "Ventura"
+Cars.MODELS.LC04.class = "Superdeportivo"
 return Cars
