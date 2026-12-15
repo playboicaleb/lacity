@@ -97,6 +97,7 @@ function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase
 	local cf, size = body:GetBoundingBox()
 	local box = origin:ToObjectSpace(cf)
 	local wheel = origin:PointToObjectSpace(nodes.Steering_1.Position)
+	body:SetAttribute("Measured", true)
 	return {
 		model = body,
 		size = Vector3.new(size.X, box.Position.Y + size.Y / 2 + radius, size.Z),

@@ -12,6 +12,10 @@ do
 			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
 			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
 			print("  makeCar", ok, ok and car and #car:GetDescendants() or car)
+			local eye = ok and car and car:FindFirstChild("DriverEye", true)
+			if eye then
+				print("  ojos sobre el asiento", eye.Position)
+			end
 			if ok and car then
 				local body = car:FindFirstChild("Body", true)
 				local p = body and body:FindFirstChild("Body_1", true)
