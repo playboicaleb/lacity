@@ -10,14 +10,14 @@ Dial.stations = {
 				track = "AstroBoy",
 				artist = "Devis V",
 				audio = "rbxassetid://92041593562967",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 136.75102040816327,
 				gain = 2.2,
 			},
 			{
 				track = "Poles 1469",
 				artist = "Pierre Bourne",
 				audio = "rbxassetid://92042216365018",
-				duration = 0, -- Esperar la medición del servidor antes de emitir.
+				duration = 59.06285714285714,
 			},
 		},
 	},
@@ -137,7 +137,7 @@ Dial.stations = {
 				track = "Que Pasó?",
 				artist = "Young Caleb",
 				audio = "rbxassetid://133188723638349",
-				duration = 0,
+				duration = 91.58195011337868,
 			},
 		},
 	},
