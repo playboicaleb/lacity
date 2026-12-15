@@ -195,7 +195,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	local measured = skin and skin.model:GetAttribute("Measured")
 	eye.Position = Vector3.new(
 		0,
-		math.clamp(roof - (if measured then 0.7 else 0.48), 1.05, if measured then 3.9 else 2.15),
+		math.clamp(roof - (if measured then 0.45 else 0.48), 1.05, if measured then 3.9 else 2.15),
 		-0.18
 	)
 	eye.Parent = seat
