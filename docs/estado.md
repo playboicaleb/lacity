@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Radio Studio (codex/radio-studio): panel web independiente, catálogo editable, subida privada y pedidos con PR sin IA. Caleb autoriza a colaboradores con escritura a publicar cambios de radio fusionando sus PR. Pendiente activar Pages, configurar entrada privada y probar subida/transición en Roblox. Ver `tools/radio/README.md`.
 - Administrador de vehículos (Claude, PR 101, rama claude/taller-dev): garaje, publicación por issue + workflow Vehículos, taller de pruebas y mod kits. Ver coches, "Administrador de vehículos". Falta: activar Pages y probar un pedido real tras fusionar.
 - Taller AC (Claude, rama claude/project-thread-ikaab0, sobre Taller 02): adaptar KN5/GLB a Roblox en la nube con Blender. Ver coches, "Taller AC". Siguiente: primer Gallardo de prueba en Studio de Caleb.
 - Taller 02 en codex/taller-modular. Importador KN5, GLB, OBJ y ZIP, ajuste de ocupantes y piezas desprendibles. Falta importar las mallas propias y probar en cliente. Ver coches.
