@@ -190,7 +190,14 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	local roof = if skin
 		then skin.size.Y - skin.bottom - skin.seat.Position.Y
 		else spec.size.Y - bodyHeight - 0.2
-	eye.Position = Vector3.new(0, math.clamp(roof - 0.48, 1.05, 2.15), -0.18)
+	-- coches con medidas reales (taller AC): ojos a la altura de una persona sentada, por encima
+	-- del salpicadero; el tope de 2.15 los dejaba por debajo y no se veía la calle
+	local measured = skin and skin.model:GetAttribute("Measured")
+	eye.Position = Vector3.new(
+		0,
+		math.clamp(roof - (if measured then 0.45 else 0.48), 1.05, if measured then 3.9 else 2.15),
+		-0.18
+	)
 	eye.Parent = seat
 	if skin then
 		local own = skin.model:GetAttribute("Workshop")

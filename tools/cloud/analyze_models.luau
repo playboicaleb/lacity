@@ -1,4 +1,4 @@
--- Taller AC: los coches de Cars.WORKSHOP_ASSETS (ahora el Gallardo LC04) entran en el menú y se generan.
+-- Taller AC: los coches de Cars.WORKSHOP_ASSETS (Gallardo LC04, medidas reales) entran en el menú y se generan.
 do
 	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
 	local services = game:GetService("ServerScriptService").Server.Services
@@ -12,6 +12,10 @@ do
 			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
 			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
 			print("  makeCar", ok, ok and car and #car:GetDescendants() or car)
+			local eye = ok and car and car:FindFirstChild("DriverEye", true)
+			if eye then
+				print("  ojos sobre el asiento", eye.Position)
+			end
 			if ok and car then
 				local body = car:FindFirstChild("Body", true)
 				local p = body and body:FindFirstChild("Body_1", true)

@@ -235,6 +235,10 @@ function CarSkins.load()
 				old:Destroy()
 			end
 			asset.Name = key
+			local spec = Cars.MODELS[key] :: any
+			if spec and spec.wheelbase then
+				asset:SetAttribute("Wheelbase", spec.wheelbase)
+			end
 			asset.Parent = folder
 		else
 			warn("Taller AC: no se pudo cargar", key, id, asset)
