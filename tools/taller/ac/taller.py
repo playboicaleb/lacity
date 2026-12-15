@@ -287,7 +287,7 @@ def guess_role(ob, mat_name: str) -> str:
 
 def car_frame(objs):
     """Matriz que deja el coche con el centro entre ejes en el origen, frente hacia -Y,
-    derecha hacia +X y techo hacia +Z. Corrige modelos en espejo."""
+    izquierda hacia +X y techo hacia +Z (en Roblox: frente -Z, izquierda -X). Corrige espejos."""
     centers = {}
     for k in ["FL", "FR", "RL", "RR"]:
         pts = [o.matrix_world @ (0.125 * sum((Vector(c) for c in o.bound_box), Vector())) for o in objs if o["role"] == k]
@@ -313,7 +313,9 @@ def car_frame(objs):
             mirrored = True
             up = -up
     del body_pts
-    rot = Matrix((right, -fwd, up)).to_4x4()  # filas: ejes del coche en coordenadas del mundo
+    # filas: frente → -Y, techo → +Z y, mirando al frente, la izquierda queda en +X
+    # (rotación propia; si el modelo venía en espejo, up está invertido y esto lo refleja bien)
+    rot = Matrix((-right, -fwd, up)).to_4x4()
     # si venía en espejo, rot ya es una reflexión (determinante -1) que lo deja bien
     m = rot @ Matrix.Translation(-mid)
     wheelbase = (front - rear).length
