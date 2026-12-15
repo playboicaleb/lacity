@@ -1,4 +1,4 @@
--- Taller AC: los coches de Cars.WORKSHOP_ASSETS entran en el menú y se pueden generar.
+-- Taller AC: los coches de Cars.WORKSHOP_ASSETS (ahora el Gallardo LC04) entran en el menú y se generan.
 do
 	local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
 	local services = game:GetService("ServerScriptService").Server.Services
