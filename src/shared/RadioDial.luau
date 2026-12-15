@@ -147,6 +147,17 @@ Dial.stations = {
 			},
 		},
 	},
+	{
+		name = "HOUSE FM",
+		songs = {
+			{
+				track = "Lastimar",
+				artist = "Young Caleb",
+				audio = "rbxassetid://122045821339553",
+				duration = 0,
+			},
+		},
+	},
 }
 -- END RADIO STUDIO CATALOG
 
