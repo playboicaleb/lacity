@@ -17,6 +17,7 @@ export type CarModel = {
 	asset: number?, -- modelo de la tienda que se usa como carrocería (debe estar en el inventario de Calepi19)
 	brand: string?, -- marca inventada (nunca una real)
 	class: string?, -- categoría que se ve en el menú
+	profile: string?, -- perfil de chasis del taller (LC01..LC08) de un vehículo del catálogo
 }
 
 local Cars = {}
@@ -140,13 +141,16 @@ Cars.STARTER = "brisa"
 -- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
 Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
 
--- Coches del taller AC (tools/taller/ac) ya subidos a Roblox: perfil = id del Model.
--- Solo coches con licencia que permita usarlos en el juego. Vacío = solo los de ServerStorage/Workshop.
-Cars.WORKSHOP_ASSETS = {
-	-- Gallardo LP560-4 de Assetto Corsa (Jerry Wei, modelo de GT6) SIN licencia: solo pruebas
-	-- privadas. Cambiarlo antes de abrir el juego al público.
-	LC04 = 77982604047581,
-} :: { [string]: number }
+-- Coches del taller ya subidos a Roblox: id del vehículo = id del Model. Salen del catálogo
+-- Vehiculos.json (lo mantiene el administrador web por el workflow "Vehículos"); los ocultos no
+-- se cargan pero se conservan. El Gallardo (LC04) es de AC SIN licencia: solo pruebas privadas.
+Cars.CATALOG = require(script.Parent.Vehiculos) :: any
+Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
+for id, v in Cars.CATALOG.vehicles do
+	if v.status == "publicado" and v.asset then
+		Cars.WORKSHOP_ASSETS[id] = v.asset
+	end
+end
 
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
 for i, key in Cars.WORKSHOP do
@@ -190,7 +194,21 @@ for key, tune in TUNE do
 	end
 	Cars.MODELS[key].rarity = 4
 end
-Cars.MODELS.LC04.name = "Tormenta"
-Cars.MODELS.LC04.brand = "Ventura"
-Cars.MODELS.LC04.class = "Superdeportivo"
+-- Cada vehículo del catálogo toma el manejo de su perfil de chasis (LC01..LC08) y su apariencia
+-- (separada de la geometría: se puede cambiar sin volver a subir el modelo).
+for id, v in Cars.CATALOG.vehicles do
+	local base = Cars.MODELS[v.profile]
+	if base then
+		local spec = if id == v.profile then base else table.clone(base)
+		spec.name = v.name
+		spec.brand = v.brand
+		spec.class = v.category
+		spec.profile = v.profile
+		local look = v.appearance or {}
+		if typeof(look.paint) == "string" then
+			spec.paint = Color3.fromHex(look.paint)
+		end
+		Cars.MODELS[id] = spec
+	end
+end
 return Cars

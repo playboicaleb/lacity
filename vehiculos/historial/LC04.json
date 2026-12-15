@@ -1,0 +1,6 @@
+{
+	"versions": [
+		{ "v": 1, "asset": 77982604047581, "date": "2026-12-15", "source": "Drive (ZIP de Assetto Corsa, enlace cerrado)", "note": "PR 98: colores de AC, pintura teñible, cristales" }
+	],
+	"events": [ { "date": "2026-12-15", "action": "migrado", "detail": "Pasado al catálogo desde Cars.WORKSHOP_ASSETS" } ]
+}

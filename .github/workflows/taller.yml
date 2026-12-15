@@ -21,22 +21,7 @@ jobs:
         working-directory: tools/taller/ac
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: |
-          [ -s out/ids.txt ] || exit 0
-          sleep 20
-          PAIRS=$(awk '{printf "{\"%s\",%s},", $1, $2}' out/ids.txt)
-          SCRIPT=$(sed "s/__PAIRS__/$PAIRS/" check.luau)
-          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
-          R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"120s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
-          P=$(echo "$R" | jq -r '.path')
-          for i in $(seq 1 40); do
-            sleep 5
-            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
-            ST=$(echo "$S" | jq -r '.state')
-            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
-          done
-          echo "$S" | jq -c '{state, error}'
-          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
+        run: sleep 20; bash comprobar.sh out/ids.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: taller

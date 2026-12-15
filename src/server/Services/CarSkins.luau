@@ -242,15 +242,16 @@ function CarSkins.load()
 			if spec and spec.paint then
 				asset:SetAttribute("Paint", spec.paint)
 			end
+			asset:SetAttribute("Profile", spec and spec.profile or key)
 			asset.Parent = folder
 		else
 			warn("Taller AC: no se pudo cargar", key, id, asset)
 		end
 	end
 	if folder then
-		for _, key in Cars.WORKSHOP do
-			local source = folder:FindFirstChild(key)
-			if source and source:IsA("Model") then
+		for _, source in folder:GetChildren() do
+			local key = source.Name
+			if source:IsA("Model") and Cars.MODELS[key] and not table.find(Cars.MENU, key) then
 				local ok, skin = pcall(workshop.prepare, source)
 				if ok and skin then
 					skins[key] = skin

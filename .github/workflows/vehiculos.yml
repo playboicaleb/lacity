@@ -1,0 +1,133 @@
+name: Vehículos
+# Backend del administrador web de vehículos (tools/taller/serie/adaptar.html, pestaña Garaje).
+# Caleb abre un issue "Vehículo: ..." desde el administrador; este workflow valida el pedido,
+# adapta y sube el modelo con Open Cloud si hace falta, comprueba que carga en un servidor de
+# Roblox, actualiza el catálogo (src/shared/Config/Vehiculos.json + vehiculos/) y abre un PR.
+# Al fusionar ese PR (lo hace Caleb) el juego se publica solo y el vehículo sale en el menú.
+# Sin IA: todo es código. La clave de Roblox solo existe aquí (secreto ROBLOX_API_KEY).
+on:
+  issues:
+    types: [opened]
+  # prueba en seco desde una rama: el pedido sale de tools/vehiculos/prueba.txt; sube y comprueba
+  # el modelo pero no abre PR ni toca el issue
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/vehiculos/prueba.txt"]
+concurrency:
+  group: vehiculos
+  cancel-in-progress: false
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+jobs:
+  pedido:
+    if: github.event_name == 'push' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Vehículo'))
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number || '0' }}
+      DRY: ${{ github.event_name == 'push' }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Leer y validar el pedido
+        id: p
+        run: |
+          mkdir -p /tmp/v
+          if [ "$DRY" = true ]; then cp tools/vehiculos/prueba.txt /tmp/v/cuerpo.txt
+          else jq -r '.issue.body // ""' "$GITHUB_EVENT_PATH" > /tmp/v/cuerpo.txt; fi
+          if ! python tools/vehiculos/gestionar.py pedido /tmp/v/cuerpo.txt /tmp/v/pedido.json > /tmp/v/out.txt; then
+            cat /tmp/v/out.txt > /tmp/v/resultado.md; exit 1
+          fi
+          cat /tmp/v/out.txt | tee -a "$GITHUB_OUTPUT"
+      - name: Bajar la fuente
+        id: f
+        if: steps.p.outputs.construir == '1'
+        run: |
+          if ! python tools/vehiculos/gestionar.py fuente /tmp/v/pedido.json /tmp/v/dl > /tmp/v/out.txt; then
+            cat /tmp/v/out.txt > /tmp/v/resultado.md; exit 1
+          fi
+          cat /tmp/v/out.txt | tee -a "$GITHUB_OUTPUT"
+          if grep -q "duplicado=1" /tmp/v/out.txt; then
+            echo "Sin cambios: la fuente y la receta son iguales a la última versión. No se subió nada." > /tmp/v/resultado.md
+          fi
+      - name: Adaptar (Blender sin pantalla)
+        if: steps.f.outputs.duplicado == '0'
+        working-directory: tools/taller/ac
+        env:
+          PERFIL: ${{ steps.p.outputs.perfil }}
+          SKIN: ${{ steps.p.outputs.skin }}
+          MARCA: ${{ steps.p.outputs.marca }}
+        run: |
+          pip install -q bpy==5.3.1 numpy
+          F=$(ls /tmp/v/dl/fuente.* | head -1)
+          ARGS=(--perfil "$PERFIL" --salida /tmp/v/out --receta /tmp/v/dl/receta.json --sin-capturas)
+          [ -n "$SKIN" ] && ARGS+=(--skin "$SKIN")
+          [ -n "$MARCA" ] && ARGS+=(--marca "$MARCA")
+          python taller.py "$F" "${ARGS[@]}" 2>&1 | grep -v -E "INFO|WARNING|Deprecat|use_nodes" | tail -30
+          ls /tmp/v/out/*-A.glb
+      - name: Subir y comprobar en un servidor de Roblox
+        id: s
+        if: steps.f.outputs.duplicado == '0'
+        working-directory: tools/taller/ac
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          VID: ${{ steps.p.outputs.id }}
+        run: |
+          GLB=$(ls /tmp/v/out/*-A.glb | head -1)
+          ID=$(bash subir.sh "$GLB" "LaCity vehículo $VID" "Administrador de vehículos · issue $ISSUE")
+          if [ -z "$ID" ]; then echo "La subida a Roblox falló (mira el registro del workflow)." > /tmp/v/resultado.md; exit 1; fi
+          echo "asset=$ID" >> "$GITHUB_OUTPUT"
+          echo "$VID $ID" > /tmp/v/ids.txt
+          sleep 20
+          if ! bash comprobar.sh /tmp/v/ids.txt | tee /tmp/v/check.txt; then
+            { echo "El modelo $ID se subió pero no pasa la comprobación en Roblox; no se registra."; echo '```'; tail -20 /tmp/v/check.txt; echo '```'; } > /tmp/v/resultado.md
+            exit 1
+          fi
+          for i in 1 2 3 4 5 6; do
+            T=$(python ../../vehiculos/gestionar.py miniatura "$ID"); [ -n "$T" ] && break; sleep 10
+          done
+          echo "thumb=$T" >> "$GITHUB_OUTPUT"
+      - name: Registrar en el catálogo y abrir PR
+        if: steps.p.outputs.construir == '0' || steps.f.outputs.duplicado == '0'
+        env:
+          ASSET: ${{ steps.s.outputs.asset }}
+          SHA: ${{ steps.f.outputs.sha }}
+          THUMB: ${{ steps.s.outputs.thumb }}
+          VID: ${{ steps.p.outputs.id }}
+          ACCION: ${{ steps.p.outputs.accion }}
+        run: |
+          ARGS=(--issue "$ISSUE")
+          [ -n "$ASSET" ] && ARGS+=(--asset "$ASSET" --sha "$SHA" --informe /tmp/v/out/informe.json)
+          [ -n "$THUMB" ] && ARGS+=(--miniatura "$THUMB")
+          if ! python tools/vehiculos/gestionar.py aplicar /tmp/v/pedido.json "${ARGS[@]}" > /tmp/v/out.txt; then
+            cat /tmp/v/out.txt > /tmp/v/resultado.md; exit 1
+          fi
+          if [ "$DRY" = true ]; then
+            git diff --stat; git status --short; cat /tmp/v/out.txt > /tmp/v/resultado.md; exit 0
+          fi
+          BR="claude/vehiculos-$ISSUE"
+          git config user.name "lacity-vehiculos"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BR"
+          git add src/shared/Config vehiculos
+          git commit -q -m "Vehículos: $ACCION $VID (issue #$ISSUE)"
+          git push -q origin "$BR"
+          BODY=$(printf '%s\n\nPedido del administrador de vehículos (issue #%s). Al fusionar, el juego se publica y el cambio llega al menú. Se revierte con «Revert» en este PR.' "$(cat /tmp/v/out.txt)" "$ISSUE")
+          PR=$(gh api "repos/$REPO/pulls" -f title="Vehículos: $ACCION $VID" -f head="$BR" -f base=main -f body="$BODY" --jq .html_url 2>/dev/null || true)
+          if [ -n "$PR" ]; then
+            printf '%s\n\nListo para publicar: fusiona %s' "$(cat /tmp/v/out.txt)" "$PR" > /tmp/v/resultado.md
+          else
+            printf '%s\n\nAbre el PR aquí (GitHub no deja que el workflow lo abra solo): https://github.com/%s/compare/main...%s?expand=1' "$(cat /tmp/v/out.txt)" "$REPO" "$BR" > /tmp/v/resultado.md
+          fi
+      - name: Responder en el issue
+        if: always()
+        run: |
+          if [ "$DRY" = true ]; then cat /tmp/v/resultado.md 2>/dev/null; exit 0; fi
+          [ -s /tmp/v/resultado.md ] || echo "El workflow falló antes de terminar: mira el registro." > /tmp/v/resultado.md
+          printf '\n\n[Registro](%s/%s/actions/runs/%s)' "$GITHUB_SERVER_URL" "$REPO" "$GITHUB_RUN_ID" >> /tmp/v/resultado.md
+          gh api "repos/$REPO/issues/$ISSUE/comments" -F body=@/tmp/v/resultado.md > /dev/null
+          gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f state=closed > /dev/null

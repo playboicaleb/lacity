@@ -189,8 +189,15 @@ def ac_material(mat: dict, images: dict) -> bpy.types.Material:
     return m
 
 
+MATERIALS: list = []
+
+
 def load_kn5(path: str):
     data = kn5.read(open(path, "rb").read())
+    # metadatos de shaders originales: el catálogo los guarda para rehacer materiales sin reconstruir
+    MATERIALS[:] = [
+        {k: m[k] for k in ("name", "shader", "blend", "alpha_test", "props", "textures")} for m in data["materials"]
+    ]
     log(f"KN5 v{data['version']}: {len(data['textures'])} texturas, {len(data['materials'])} materiales")
     folder = tempfile.mkdtemp(prefix="kn5tex_")
     images = {}
@@ -871,6 +878,7 @@ def run(args):
         "espejo_corregido": mirrored,
         "faltan": missing,
         "pintura": RECIPE.get("paint"),
+        "materiales_originales": MATERIALS,
         "quitado_por_marca": removed,
         "lod": results,
         "capturas": [os.path.basename(r) for r in renders],

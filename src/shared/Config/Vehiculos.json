@@ -1,0 +1,24 @@
+{
+	"version": 1,
+	"vehicles": {
+		"LC04": {
+			"name": "Tormenta",
+			"brand": "Ventura",
+			"category": "Super",
+			"tags": [
+				"Hypercar"
+			],
+			"profile": "LC04",
+			"status": "publicado",
+			"license": "privado",
+			"asset": 77982604047581,
+			"version": 1,
+			"appearance": {
+				"paint": "#c81010",
+				"paint2": null,
+				"finish": "Metálico",
+				"materials": 1
+			}
+		}
+	}
+}
