@@ -106,3 +106,27 @@ Asignar las cuatro ruedas desde el punto de vista del conductor. El primer compo
 - Pendiente: lámparas que cruzan los dos lados van enteras a LampF/LampR; normales de AC asumidas estilo OpenGL (revisar con un mod real).
 
 Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del artista se escribe así).
+
+## Administrador de vehículos (2026-12-15, PR 101)
+- Web: `tools/taller/serie/adaptar.html` (pestañas Garaje · Modelo · Piezas · Publicar · Taller) + `garaje.js`.
+  En GitHub Pages (`garaje.yml`, catálogo vivo y miniaturas) y copia en claude.ai (catálogo fijo).
+- Cada acción abre un issue "Vehículo: …" con `PEDIDO-VEHICULO:` (deflate+base64). El workflow
+  `vehiculos.yml` (solo issues del dueño) lo ejecuta con `tools/vehiculos/gestionar.py`, reutiliza
+  `taller.py`, `subir.sh` y `comprobar.sh` (los mismos de "Taller AC"), y abre un PR. Fusionar = publicar.
+  Prueba en seco: cambiar `tools/vehiculos/prueba.txt` en una rama claude/**.
+- Id del vehículo ≠ perfil de chasis: varios vehículos por perfil LC01–LC08 (`Profile` en el Model).
+- `src/shared/Config/Vehiculos.json` (lo lee `Cars.luau`): por vehículo nombre, marca, categoría,
+  etiquetas, estado (publicado/oculto), licencia y **módulos versionados**: geometry (asset, escala,
+  medidas), materials (pintura, acabado, metadatos de shaders originales en `vehiculos/materiales/`),
+  chassis (perfil), physics (ajustes sobre el perfil), sound, modkit. `engines` = motor gráfico, de
+  físicas y de sonido globales (hoy pbr-v1, arcade-v1, basic-v1). Cambiar un módulo no cambia el id
+  ni obliga a reimportar.
+- Historial: `vehiculos/historial/<id>.json` (todas las versiones y su asset; revertir = volver a una),
+  recetas `vehiculos/recetas/<id>/v<n>.json`. Ocultar nunca borra nada.
+- ModKit: `ModKits.json` (ranuras, perfil por categoría estilo GTA, ranuras por etiqueta, anclajes
+  relativos a la caja del coche, ajustes por vehículo). Biblioteca: `Accesorios.json` (Addons.luau la lee).
+  PreviewConfig (pruebas del taller): `vehiculos/pruebas/<id>/`, nunca llega al juego. El taller in-game
+  aún no aplica mod kits.
+- Vista previa real en la web: pintura 1/2, acabado, interior, suspensión/elevación, camber, xenón,
+  pilotos, neón, polarizado, quitar piezas de serie y accesorios GLB importados. Neumáticos, hidráulicos,
+  rendimiento, bocina y humo solo se guardan (sin vista 3D). Las piezas de la tienda se ven en el juego.

@@ -5,3 +5,4 @@ sourcemap.json
 Packages/
 .cache/
 __pycache__/
+tools/taller/serie/catalogo.json

@@ -53,7 +53,12 @@ local function close()
 end
 
 local function build(): ScreenGui
-	for _, key in Cars.WORKSHOP do
+	-- perfiles del taller y vehículos del catálogo que el servidor ya preparó
+	local keys = table.clone(Cars.WORKSHOP)
+	for id in Cars.CATALOG.vehicles do
+		table.insert(keys, id)
+	end
+	for _, key in keys do
 		if game:GetService("ReplicatedStorage"):GetAttribute(key) and not table.find(Cars.MENU, key) then
 			table.insert(Cars.MENU, key)
 		end

@@ -2,4 +2,5 @@
 # perfil  url o ruta del repo (KN5, GLB o ZIP)  marca-a-quitar  licencia
 # Hechos: LC01 138864336799283 y LC02 73579286164723 (propios), prueba CarConcept 106276162371315.
 # Gallardo de AC (sin licencia, solo pruebas privadas; el enlace de Drive se cierra tras subirlo):
-LC04 https://drive.usercontent.google.com/download?id=1rQjdIfcjy57ib7OoD-dBp9ShI3pouNDH&export=download&confirm=t Lamborghini sin_licencia_solo_pruebas_privadas
+# LC04 https://drive.usercontent.google.com/download?id=1rQjdIfcjy57ib7OoD-dBp9ShI3pouNDH&export=download&confirm=t Lamborghini sin_licencia_solo_pruebas_privadas
+# Con receta del adaptador web: guardarla en recetas/<perfil>.txt y quitar el "# " de la línea.

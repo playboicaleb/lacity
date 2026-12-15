@@ -5,7 +5,7 @@ import {readKN5} from './kn5.js'
 import {unzipSync} from './lib/fflate.module.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
-export const roles={FL:'Delantera izquierda',FR:'Delantera derecha',RL:'Trasera izquierda',RR:'Trasera derecha',Steering:'Volante',Interior:'Interior',Roof:'Parabrisas',Body:'Carrocería',DoorFL:'Puerta delantera izq.',DoorFR:'Puerta delantera der.',DoorRL:'Puerta trasera izq.',DoorRR:'Puerta trasera der.',BumperFront:'Parachoques delantero',BumperRear:'Parachoques trasero',MirrorL:'Espejo izquierdo',MirrorR:'Espejo derecho',LampFL:'Faro izquierdo',LampFR:'Faro derecho',LampRL:'Piloto izquierdo',LampRR:'Piloto derecho',Hood:'Capó',Deck:'Tapa trasera',Wing:'Alerón',SillL:'Faldón izquierdo',SillR:'Faldón derecho',Engine:'Motor',Glass:'Cristales',Off:'Excluir'}
+export const roles={FL:'Delantera izquierda',FR:'Delantera derecha',RL:'Trasera izquierda',RR:'Trasera derecha',Steering:'Volante',Interior:'Interior',Roof:'Parabrisas',Body:'Carrocería',DoorFL:'Puerta delantera izq.',DoorFR:'Puerta delantera der.',DoorRL:'Puerta trasera izq.',DoorRR:'Puerta trasera der.',BumperFront:'Parachoques delantero',BumperRear:'Parachoques trasero',MirrorL:'Espejo izquierdo',MirrorR:'Espejo derecho',LampFL:'Faro izquierdo',LampFR:'Faro derecho',LampRL:'Piloto izquierdo',LampRR:'Piloto derecho',Hood:'Capó',Deck:'Tapa trasera',Wing:'Alerón',SillL:'Faldón izquierdo',SillR:'Faldón derecho',Engine:'Motor',Exhaust:'Escape',Grille:'Rejillas',Brake:'Frenos',Glass:'Cristales',Off:'Excluir'}
 const corner={LF:'FL',RF:'FR',LR:'RL',FL:'FL',FR:'FR',RL:'RL',RR:'RR'}
 function guess(name,path){
  const prefix=name.replace(/_\d+$/,'')
@@ -18,14 +18,29 @@ function guess(name,path){
  if(/WINDSCREEN|WINDSHIELD|GLASS_FRONT/.test(t))return 'Roof'
  if(/GLASS|WINDOW/.test(t))return 'Glass'
  if(/COCKPIT|DASH|INTERIOR|SEAT/.test(t))return 'Interior'
+ if(/CALIPER|BRAKE|DISC|DISK|SUSP/.test(t))return 'Brake'
  if(/BUMPER[_ ]?(FRONT|F)|FRONT_BUMPER/.test(t))return 'BumperFront'
  if(/BUMPER[_ ]?(REAR|R)|REAR_BUMPER/.test(t))return 'BumperRear'
  if(/SPOILER|WING/.test(t))return 'Wing'
+ if(/HOOD|BONNET/.test(t))return 'Hood'
+ if(/TRUNK|BOOT|DECKLID/.test(t))return 'Deck'
+ if(/EXHAUST|MUFFLER/.test(t))return 'Exhaust'
+ if(/GRILLE|GRID/.test(t))return 'Grille'
+ if(/ENGINE|MOTOR/.test(t))return 'Engine'
+ if(/MIRROR/.test(t))return 'Mirror'
+ if(/DOOR/.test(t))return 'Door'
+ if(/FRONT_LIGHT|HEADLIGHT|HEAD_LIGHT|LIGHT_?FRONT|_LF\b|_RF\b/.test(t)&&/LIGHT|LAMP|TS_/.test(t))return 'LampF'
+ if(/REAR_LIGHT|TAIL_?LIGHT|BRAKE_?LIGHT|LIGHT_?REAR|TS_|LIGHT|LAMP/.test(t))return 'LampR'
  return 'Body'
 }
 export function archive(buffer,choose=''){
  let list=[],total=0
+ const skins=new Set(),extraFiles=[]
  const files=unzipSync(new Uint8Array(buffer),{filter:f=>{
+ const sk=('/'+f.name).match(/\/skins\/([^/]+)\/[^/]+\.dds$/i)
+ if(sk){skins.add(sk[1]);if(choose){extraFiles.push(f.name);return true}return false}
+ if(/(^|\/)ui\/ui_car\.json$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
+ if(/extension\/ext_config\.ini$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
  if(!/\.(glb|obj|kn5)$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false
  list.push({name:f.name,size:f.originalSize})
  if(f.name!==choose)return false
@@ -37,11 +52,28 @@ export function archive(buffer,choose=''){
  if(!choose)return list.sort((a,b)=>b.size-a.size)
  const file=files[choose]
  if(!file)throw Error('No se encontró el modelo.')
- return file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
+ const out=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
+ // pinturas y colores del primer skin (o el elegido) y materiales de pintura del mod
+ const first=[...skins].sort()[0],chosen=archive.skin&&skins.has(archive.skin)?archive.skin:first
+ const skin=new Map(),paint=new Set();let ui=null
+ for(const n of extraFiles){
+ const f=files[n];if(!f)continue
+ if(/ui_car\.json$/i.test(n)){try{ui=JSON.parse(new TextDecoder().decode(f).replace(/[\u0000-\u001f]+/g,' '))}catch{}continue}
+ if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gm))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
+ else if(chosen&&n.includes('/skins/'+chosen+'/'))skin.set(n.split('/').pop().toLowerCase(),f)
+ }
+ out.extra={skin,paint,ui,skinName:chosen||'',skins:[...skins].sort()}
+ return out
+}
+// nombres de skins/ del ZIP, sin descomprimir nada
+archive.skinsOf=buffer=>{
+ const set=new Set()
+ unzipSync(new Uint8Array(buffer),{filter:f=>{const m=('/'+f.name).match(/\/skins\/([^/]+)\//);if(m)set.add(m[1]);return false}})
+ return [...set].sort()
 }
 export async function loadCar(name,buffer){
  if(buffer.byteLength>120*1024*1024)throw Error('Elige un modelo inferior a 120 MB.')
- if(/\.kn5$/i.test(name))return readKN5(buffer)
+ if(/\.kn5$/i.test(name)){const root=await readKN5(buffer,buffer.extra);root.userData.ui=buffer.extra?.ui;return root}
  if(/\.obj$/i.test(name)){
  const root=new OBJLoader().parse(new TextDecoder().decode(buffer))
  root.userData.notice='OBJ · Solo geometría. Para conservar texturas, usa un GLB con los mapas incluidos.'
@@ -75,6 +107,15 @@ export function inspect(root){
  rows.push({id:rows.length,o,name,path:path.filter(Boolean).join(' / '),role,tri,box,home:role})
  })
  if(!rows.length)throw Error('El archivo no contiene mallas visibles.')
+ // espejos, puertas y faros: el lado sale de la posición respecto a las ruedas
+ const at=k=>rows.find(r=>r.role===k)?.box.getCenter(new T.Vector3())
+ const fl=at('FL'),fr=at('FR'),mid=fl&&fr?fl.clone().lerp(fr,.5):null,right=mid?fr.clone().sub(fl):null
+ for(const r of rows){
+ if(!['Mirror','Door','LampF','LampR'].includes(r.role))continue
+ const left=!right||r.box.getCenter(new T.Vector3()).sub(mid).dot(right)<0
+ r.role=r.role==='Mirror'?(left?'MirrorL':'MirrorR'):r.role==='Door'?(left?'DoorFL':'DoorFR'):r.role+(left?'L':'R')
+ r.home=r.role
+ }
  return rows
 }
 export function audit(rows,index){

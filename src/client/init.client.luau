@@ -14,6 +14,7 @@ for _, name in
 		"SpeedController",
 		"SkyController",
 		"StreetLightController",
+		"TallerController", -- taller del juego (solo desarrolladores)
 	}
 do
 	local controller = require(Controllers:FindFirstChild(name) :: ModuleScript) :: any

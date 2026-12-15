@@ -9,6 +9,7 @@ export type CarModel = {
 	acc: number, -- aceleración
 	turn: number, -- giro (radianes/s a buena velocidad)
 	wheelbase: number?, -- coches del taller AC: batalla en studs (escala respecto al avatar)
+	paint: Color3?, -- coches del taller AC: color de la pintura (la receta del adaptador web)
 	fade: number?, -- cuánto giro pierde a velocidad máxima (0..1, por defecto 0.35): menos = más aplomo
 	price: number,
 	size: Vector3, -- ancho, alto, largo
@@ -16,6 +17,7 @@ export type CarModel = {
 	asset: number?, -- modelo de la tienda que se usa como carrocería (debe estar en el inventario de Calepi19)
 	brand: string?, -- marca inventada (nunca una real)
 	class: string?, -- categoría que se ve en el menú
+	profile: string?, -- perfil de chasis del taller (LC01..LC08) de un vehículo del catálogo
 }
 
 local Cars = {}
@@ -139,13 +141,20 @@ Cars.STARTER = "brisa"
 -- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
 Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
 
--- Coches del taller AC (tools/taller/ac) ya subidos a Roblox: perfil = id del Model.
--- Solo coches con licencia que permita usarlos en el juego. Vacío = solo los de ServerStorage/Workshop.
-Cars.WORKSHOP_ASSETS = {
-	-- Gallardo LP560-4 de Assetto Corsa (Jerry Wei, modelo de GT6) SIN licencia: solo pruebas
-	-- privadas. Cambiarlo antes de abrir el juego al público.
-	LC04 = 77982604047581,
-} :: { [string]: number }
+-- Coches del taller ya subidos a Roblox: id del vehículo = id del Model. Salen del catálogo
+-- Vehiculos.json (lo mantiene el administrador web por el workflow "Vehículos"); los ocultos no
+-- se cargan pero se conservan. El Gallardo (LC04) es de AC SIN licencia: solo pruebas privadas.
+Cars.CATALOG = require(script.Parent.Vehiculos) :: any
+-- Motores globales (gráfico, físicas, sonido): cambiarlos aquí afecta a todos los vehículos sin
+-- tocar sus módulos. Hoy solo existen los actuales (pbr-v1, arcade-v1, basic-v1).
+Cars.ENGINES = Cars.CATALOG.engines
+Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
+for id, v in Cars.CATALOG.vehicles do
+	local geometry = v.modules and v.modules.geometry
+	if v.status == "publicado" and geometry and geometry.asset then
+		Cars.WORKSHOP_ASSETS[id] = geometry.asset
+	end
+end
 
 Cars.WORKSHOP = { "LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08" }
 for i, key in Cars.WORKSHOP do
@@ -189,7 +198,36 @@ for key, tune in TUNE do
 	end
 	Cars.MODELS[key].rarity = 4
 end
-Cars.MODELS.LC04.name = "Tormenta"
-Cars.MODELS.LC04.brand = "Ventura"
-Cars.MODELS.LC04.class = "Superdeportivo"
+-- Cada vehículo del catálogo toma el manejo de su perfil de chasis (LC01..LC08) y su apariencia
+-- (separada de la geometría: se puede cambiar sin volver a subir el modelo).
+-- Cada vehículo del catálogo es un conjunto de módulos versionados (Vehiculos.json):
+-- chassis (perfil LC01..LC08 de WorkshopBody), physics (ajustes de manejo), geometry (modelo y
+-- medidas), materials (apariencia, separada de la geometría), sound y modkit. Cambiar un módulo no
+-- obliga a volver a subir el modelo ni cambia el id del vehículo.
+for id, v in Cars.CATALOG.vehicles do
+	local m = v.modules or {}
+	local profile = m.chassis and m.chassis.profile
+	local base = profile and Cars.MODELS[profile]
+	if base then
+		local spec = if id == profile then base else table.clone(base)
+		spec.name = v.name
+		spec.brand = v.brand
+		spec.class = v.category
+		spec.profile = profile
+		for k, value in (m.physics and m.physics.tune) or {} do
+			(spec :: any)[k] = value
+		end
+		local g = m.geometry or {}
+		if g.wheelbase then
+			spec.wheelbase = g.wheelbase
+		end
+		if g.size then
+			spec.size = Vector3.new(g.size[1], g.size[2], g.size[3])
+		end
+		if m.materials and typeof(m.materials.paint) == "string" then
+			spec.paint = Color3.fromHex(m.materials.paint)
+		end
+		Cars.MODELS[id] = spec
+	end
+end
 return Cars

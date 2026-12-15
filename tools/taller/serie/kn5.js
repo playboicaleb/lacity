@@ -3,14 +3,13 @@
 import * as T from './lib/three.js'
 import {DDSLoader} from './lib/DDSLoader.js'
 
-function diffuse(bytes, budget){
+function decode(bytes,max,budget){
  if(bytes.length<128||new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)!==0x20534444)return
  const d=new DDSLoader().parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
- const level=d.mipmaps.find(m=>Math.max(m.width,m.height)<=1024)
+ const level=d.mipmaps.find(m=>Math.max(m.width,m.height)<=max&&m.width>=4&&m.height>=4)||d.mipmaps.find(m=>Math.max(m.width,m.height)<=max)||d.mipmaps[d.mipmaps.length-1]
  if(!level||![T.RGB_S3TC_DXT1_Format,T.RGBA_S3TC_DXT3_Format,T.RGBA_S3TC_DXT5_Format,T.RGBAFormat].includes(d.format))return
  const {width:w,height:h,data:b}=level
- if(w*h*4>budget.left) return
- budget.left-=w*h*4
+ if(budget){if(w*h*4>budget.left)return;budget.left-=w*h*4}
  const pixels=new Uint8ClampedArray(w*h*4)
  const rgb=n=>[(n>>11)*255/31,((n>>5)&63)*255/63,(n&31)*255/31]
  if(d.format===T.RGBAFormat)pixels.set(b)
@@ -33,13 +32,52 @@ function diffuse(bytes, budget){
    k+=d1?8:16
   }
  }
+ return {pixels,w,h}
+}
+// color medio de una textura pequeña (txDetail de AC: cuero, plástico, pintura del skin)
+function average(bytes){
+ let d;try{d=decode(bytes,64)}catch{}
+ if(!d)return raw(bytes)
+ const sum=[0,0,0],n=d.w*d.h
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++)sum[k]+=d.pixels[i*4+k]
+ return sum.map(v=>v/n/255)
+}
+// DDS sin comprimir que el lector de three.js no admite (p. ej. L8A8 de 16 bits): media por máscaras
+function raw(bytes){
+ if(bytes.length<132)return
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
+ if(v.getUint32(0,true)!==0x20534444||v.getUint32(84,true))return
+ const h=v.getUint32(12,true),w=v.getUint32(16,true),bits=v.getUint32(88,true),bpp=bits/8
+ const masks=[92,96,100].map(o=>v.getUint32(o,true))
+ if(!w||!h||![1,2,3,4].includes(bpp)||!masks[0])return
+ const n=w*h,step=Math.max(1,Math.floor(n/4096)),sum=[0,0,0];let k=0
+ for(let i=0;i<n;i+=step){
+ const o=128+i*bpp;if(o+bpp>bytes.length)break
+ let x=0;for(let j=0;j<bpp;j++)x+=bytes[o+j]*2**(8*j)
+ const ch=masks.map(m=>{if(!m)return null;const shift=Math.log2(m&-m);return ((x/2**shift)%(m/2**shift+1))/(m/2**shift)})
+ for(let c=0;c<3;c++)sum[c]+=ch[c]??ch[0]
+ k++
+ }
+ return k?sum.map(t=>t/k):undefined
+}
+function diffuse(bytes,budget,opaque){
+ const d=decode(bytes,1024,budget)
+ if(!d)return
+ const {pixels,w,h}=d
+ // en AC el alfa de txDiffuse suele ser una máscara (brillo, mezcla del color): en piezas opacas
+ // se descarta, o el lienzo (premultiplicado) borraría el color y todo saldría negro
+ if(opaque)for(let i=3;i<pixels.length;i+=4)pixels[i]=255
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
  canvas.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.flipY=false
  tex.wrapS=tex.wrapT=T.RepeatWrapping
  return tex
 }
-export function readKN5(buffer){
+// extra.skin: texturas de skins/<nombre>/ del ZIP (sustituyen a las del KN5)
+// extra.paint: materiales de pintura (CarPaintMaterial de extension/ext_config.ini)
+export function readKN5(buffer,extra={}){
+ const skin=extra.skin||new Map(),paintSet=extra.paint||new Set()
+ const tex=file=>skin.get(file.toLowerCase())||textures.get(file)
  const data=new DataView(buffer),decoder=new TextDecoder(),textures=new Map(),materials=[],maps=new Map(),budget={left:48*1024*1024}
  let pos=0,nodes=0,vertices=0,missing=0
  function take(n){if(n<0||pos+n>data.byteLength)throw Error('KN5 incompleto o con estructura no compatible.');pos+=n;return pos-n}
@@ -51,19 +89,31 @@ export function readKN5(buffer){
  if(v!==5&&v!==6)throw Error('Solo se admiten KN5 v5 y v6 sin cifrar.')
  if(v===6)take(4)
  for(let i=count(4096);i--;){take(4);let name=str(),size=u32();textures.set(name,new Uint8Array(buffer,take(size),size))}
+ let paintColor
  for(let i=count(4096);i--;){
   const name=str(),shader=str(),blend=u8(),cut=u8();take(4)
   for(let j=count(1024);j--;){str();take(40)}
-  let key=''
-  for(let j=count(512);j--;){let slot=str();take(4);let file=str();if(slot==='txDiffuse')key=file}
-  const glass=/glass|window|windscreen/i.test(shader+' '+name),paint=/paint|carpaint/i.test(shader+' '+name)
-  const m=new T.MeshStandardMaterial({name,color:paint?0xc48b36:glass?0x678494:0x555961,side:T.DoubleSide,roughness:paint?.22:.57,metalness:paint?.52:.12,transparent:glass||blend>0,opacity:glass?.32:1,alphaTest:cut?.45:0})
-  if(key){
-   if(!maps.has(key)){let tex;try{if(textures.has(key))tex=diffuse(textures.get(key),budget)}catch{}maps.set(key,tex);if(!tex)missing++}
-   if(maps.get(key)){m.map=maps.get(key);m.color.set(0xffffff)}
+  const slots={}
+  for(let j=count(512);j--;){let slot=str();take(4);slots[slot]=str()}
+  const key=slots.txDiffuse||''
+  const glass=/glass|window|windscreen/i.test(shader+' '+name)||blend===1
+  const paint=paintSet.size?paintSet.has(name):/carpaint|car_paint/i.test(name)
+  const m=new T.MeshStandardMaterial({name,color:paint?0xc48b36:glass?0x1b2228:0x555961,side:T.DoubleSide,roughness:paint?.22:.57,metalness:paint?.45:.12,transparent:glass||blend>0,opacity:glass?.45:1,alphaTest:cut?.45:0})
+  m.userData.paint=paint;m.userData.glass=glass
+  if(key&&!glass){
+   const opaque=!blend&&!cut,id=key+(opaque?'':'#alfa')
+   if(!maps.has(id)){let t;try{if(tex(key))t=diffuse(tex(key),budget,opaque)}catch{}maps.set(id,t);if(!t)missing++}
+   if(maps.get(id)){m.map=maps.get(id);m.color.set(0xffffff)}
+  }
+  // ksPerPixelMultiMap: txDiffuse es la oclusión en gris y txDetail el color
+  const det=slots.txDetail
+  if(det&&det!==key&&/multimap/i.test(shader)&&tex(det)){
+   const c=average(tex(det))
+   if(c){if(paint)paintColor??=c;else m.color.setRGB(c[0],c[1],c[2],T.SRGBColorSpace)}
   }
   materials.push(m)
  }
+ if(paintColor)for(const m of materials)if(m.userData.paint)m.color.setRGB(paintColor[0],paintColor[1],paintColor[2],T.SRGBColorSpace)
  function node(depth){
   if(depth>96||++nodes>18000)throw Error('Jerarquía demasiado grande.')
   const kind=u32(),name=str(),children=count(18000),active=u8()
@@ -96,6 +146,7 @@ export function readKN5(buffer){
   return obj
  }
  const root=node(0)
+ root.userData.skinName=extra.skinName||''
  root.userData.notice='KN5 estático · '+missing+' texturas difusas sin convertir. Revisa pintura, normales y transparencias. Se excluyen las mallas con esqueleto.'
  return root
 }

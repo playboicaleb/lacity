@@ -3,6 +3,8 @@ import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
+import {deflateSync,strToU8} from './lib/fflate.module.js'
+import {init as garage} from './garaje.js'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -16,7 +18,7 @@ const orbit=new OrbitControls(camera,C)
 orbit.enablePan=false
 const box=new T.Box3Helper(new T.Box3(),0x57fa48)
 box.visible=false;scene.add(box)
-let model,rows=[],picked,tab=0,solo=false,zip,source='',revision=0,check,saveURL
+let model,rows=[],picked,tab=0,solo=false,zip,source='',revision=0,check,saveURL,skinName=''
 const index=()=>Number($('profile').value),code=()=>'LC0'+(index()+1)
 function render(){renderer.render(scene,camera)}
 orbit.addEventListener('change',render)
@@ -38,6 +40,7 @@ function pane(i){
  tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
+ api.onpane?.(i)
  box.visible=!!picked&&i===1;render()
 }
 tabs.forEach((t,i)=>t.onclick=()=>pane(i))
@@ -73,19 +76,59 @@ function list(prefer){
 function review(){
  check=audit(rows,index())
  let {errors,warnings,size,scale,tris,live}=check
- $('stats').textContent=source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.'
+ $('stats').textContent=source?source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.':'Sin coche abierto · pulsa «Abrir archivo» para ver uno aquí'
  $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
- $('code').textContent=code()
+ $('code').textContent=code();if($('pubProfile'))$('pubProfile').textContent=code()
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
- $('save').disabled=!!errors.length;$('spec').disabled=!rows.length
+ $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
 }
 $('profile').onchange=review
 $('query').oninput=()=>list(picked)
 $('parts').onchange=()=>select(rows[+$('parts').value])
 $('isolate').onclick=()=>{solo=!solo;visibility();fit()}
-function update(){ $('query').value='';list(picked);review() }
+function update(){ $('query').value='';list(picked);review();groups();remember() }
+// grupos: quitar o poner todas las piezas de una función de una vez
+function groups(){
+ const count={},off={}
+ for(const r of rows){const g=r.role==='Off'?r.prev:r.role;if(!g)continue;count[g]=(count[g]||0)+1;if(r.role==='Off')off[g]=(off[g]||0)+1}
+ $('groups').replaceChildren(...Object.keys(roles).filter(g=>count[g]&&g!=='Off').map(g=>{
+ const b=document.createElement('button'),all=off[g]===count[g]
+ b.textContent=roles[g]+' · '+count[g];b.className=all?'off':''
+ b.onclick=()=>{
+ for(const r of rows){if(all){if(r.role==='Off'&&r.prev===g){r.role=g;delete r.prev}}else if(r.role===g){r.prev=g;r.role='Off'}}
+ update()
+ }
+ return b
+ }))
+}
+// pintura: tiñe los materiales de pintura del coche (en el juego, SurfaceAppearance.Color)
+const swatches=['#b01218','#f2b705','#e8e8e6','#121417','#1d4e89','#2f7d4f','#ff6a00','#7b7f86']
+for(const c of swatches){const b=document.createElement('button');b.style.background=c;b.ariaLabel=c;b.onclick=()=>{$('paint').value=c;paint(c)};$('swatches').append(b)}
+function paint(c){model?.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)m.color.set(c)});render();remember()}
+$('paint').oninput=e=>paint(e.target.value)
+// receta: lo que el taller en la nube necesita para repetir este montaje (comprimida para pegarla)
+function recipe(){
+ const parts={}
+ for(const r of rows)parts[r.path]=r.role
+ return {v:1,source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+}
+function remember(){try{if(source)localStorage.setItem('receta:'+source,JSON.stringify(recipe()))}catch{}}
+function restore(){
+ let saved;try{saved=JSON.parse(localStorage.getItem('receta:'+source)||'null')}catch{}
+ if(!saved)return
+ for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
+ if(saved.paint){$('paint').value=saved.paint;paint(saved.paint)}
+}
+$('send').onclick=async()=>{
+ const json=JSON.stringify(recipe()),z=deflateSync(strToU8(json),{level:9})
+ let bin='';for(const b of z)bin+=String.fromCharCode(b)
+ const text='RECETA-TALLER:'+btoa(bin)
+ $('receta').hidden=false;$('receta').value=text
+ try{await navigator.clipboard.writeText(text);message('Receta copiada ('+rows.filter(r=>r.role!==r.home).length+' cambios tuyos).')}
+ catch{$('receta').select();message('Mantén pulsado el texto para copiarlo y pégalo en el chat del proyecto.')}
+}
 $('role').onchange=()=>{picked.role=$('role').value;update()}
 $('undo').onclick=()=>{picked.role=picked.home;update()}
 $('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
@@ -116,7 +159,11 @@ async function load(name,read,profile){
  model=root;scene.add(root);rows=next;source=name.split('/').pop();solo=false
  if(profile!=null)$('profile').value=profile
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
- list();review();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ skinName=root.userData.skinName||''
+ const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
+ if(first[0])$('paint').value='#'+first[0].color.getHexString()
+ restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ api.onload?.()
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
 function sample(i){
@@ -155,10 +202,11 @@ $('in').onchange=async e=>{
  const data=await file.arrayBuffer();if(token!==revision)return
  let files=archive(data)
  zip=data;$('files').replaceChildren(...files.map(f=>new Option(f.name+' · '+(f.size/1048576).toFixed(1)+' MB',f.name)))
+ $('skin').replaceChildren(...(archive.skinsOf?.(data)||[]).map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
  $('archive').hidden=false;message('Elige una variante del ZIP. Sigue visible el modelo anterior.')
  }catch(err){message(err.message)}
 }
-$('read').onclick=()=>{let n=$('files').value;load(n,()=>archive(zip,n))}
+$('read').onclick=()=>{let n=$('files').value;archive.skin=$('skin').value;load(n,()=>archive(zip,n))}
 function download(data,name,type){
  if(saveURL)URL.revokeObjectURL(saveURL)
  saveURL=URL.createObjectURL(new Blob([data],{type}))
@@ -176,4 +224,8 @@ $('save').onclick=async()=>{
  finally{car?.children.forEach(o=>o.geometry.dispose());$('save').disabled=!!check.errors.length}
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
-review();sample(0)
+// lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
+const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
+ get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
+garage(api)
+review();if(!document.body.dataset.nosample)sample(0)

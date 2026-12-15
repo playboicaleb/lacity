@@ -16,7 +16,8 @@ local PAINT = Color3.fromRGB(176, 18, 24) -- color de fábrica si el coche no tr
 local GLASS = Color3.fromRGB(24, 30, 36)
 
 function Workshop.prepare(source: Model)
-	local spec = profiles[source.Name]
+	local profile = source:GetAttribute("Profile") or source.Name
+	local spec = profiles[profile]
 	if not spec then
 		return nil
 	end
@@ -99,7 +100,7 @@ function Workshop.prepare(source: Model)
 		end
 	end
 	body:SetAttribute("Workshop", true)
-	body:SetAttribute("FourSeats", source.Name >= "LC05")
+	body:SetAttribute("FourSeats", profile >= "LC05")
 	if typeof(wheelbase) == "number" then
 		return Workshop.measured(body, nodes, wheelbase)
 	end

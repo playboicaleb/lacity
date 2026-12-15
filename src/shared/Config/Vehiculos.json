@@ -1,0 +1,54 @@
+{
+	"version": 2,
+	"engines": {
+		"graphics": "pbr-v1",
+		"physics": "arcade-v1",
+		"sound": "basic-v1"
+	},
+	"vehicles": {
+		"LC04": {
+			"name": "Tormenta",
+			"brand": "Ventura",
+			"category": "Super",
+			"tags": [
+				"Hypercar"
+			],
+			"status": "publicado",
+			"license": "privado",
+			"modules": {
+				"geometry": {
+					"v": 1,
+					"asset": 77982604047581,
+					"version": 1,
+					"scale": 4.8,
+					"wheelbase": 12.3,
+					"size": [
+						9.1,
+						5.6,
+						20.9
+					]
+				},
+				"materials": {
+					"v": 1,
+					"paint": "#c81010",
+					"finish": "Metálico"
+				},
+				"chassis": {
+					"v": 1,
+					"profile": "LC04"
+				},
+				"physics": {
+					"v": 1,
+					"tune": {}
+				},
+				"sound": {
+					"v": 1,
+					"preset": "stock"
+				},
+				"modkit": {
+					"v": 1
+				}
+			}
+		}
+	}
+}
