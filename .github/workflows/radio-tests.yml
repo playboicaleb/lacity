@@ -1,0 +1,17 @@
+name: Radio Studio tests
+on:
+  push:
+    branches: ["codex/**", "claude/**", main]
+    paths: ["tools/radio/**", "src/shared/RadioDial.luau", ".github/workflows/radio-tests.yml"]
+  pull_request:
+    paths: ["tools/radio/**", "src/shared/RadioDial.luau", ".github/workflows/radio-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/radio/gestionar.py check
+      - run: python3 -m unittest discover -s tools/radio -p 'test_*.py'
+      - run: node --check tools/radio/app.js
