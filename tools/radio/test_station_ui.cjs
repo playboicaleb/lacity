@@ -1,0 +1,31 @@
+// Regression: publishing an empty station never submits the song form.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const app=fs.readFileSync(__dirname+'/app.js','utf8');
+assert.match(html,/<button type="button" id="publishEmpty"/);
+assert.ok(html.indexOf('id="publishEmpty"')<html.indexOf('<form id="editor">'));
+assert.match(html,/<section class="panel" id="songPanel" hidden>/);
+const nodes=new Map();
+const make=()=>({value:'',hidden:false,checked:false,files:[],children:[],replaceChildren(...x){this.children=x;this.value=x[0]?.value??''},append(...x){this.children.push(...x)},setAttribute(){},scrollIntoView(){throw Error('Station must not scroll to song editor')}});
+const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
+let url='';
+const catalog={volume:.42,stations:[{name:'RASPA FM',songs:[]}]};
+const ctx={document:{getElementById:$,createElement:make},Option:class{constructor(label,value){this.value=value}},localStorage:{getItem(){return null},setItem(){}},fetch:async()=>({ok:true,json:async()=>catalog}),window:{location:{assign(v){url=v}}},console};
+(async()=>{
+  await vm.runInNewContext(app,ctx);
+  assert.equal($('songPanel').hidden,true);
+  $('stationName').value='EMPTY FM';
+  $('publishEmpty').onclick();
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('body')),{action:'station',name:'EMPTY FM'});
+  assert.equal($('songPanel').hidden,true);
+  assert.equal($('asset').value,'');
+  $('stationName').value='DRAFT FM';
+  $('addStation').onclick();
+  assert.equal($('filter').value,'DRAFT FM');
+  assert.equal($('songPanel').hidden,true);
+  $('publishEmpty').onclick();
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('body')),{action:'station',name:'DRAFT FM'});
+  console.log('PASS: empty station with no song or audio ID');
+})().catch(e=>{console.error(e);process.exitCode=1});
