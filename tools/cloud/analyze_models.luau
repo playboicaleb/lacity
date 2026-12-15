@@ -4,6 +4,7 @@ do
 	local services = game:GetService("ServerScriptService").Server.Services
 	local CarSkins = require(services.CarSkins)
 	local VehicleService = require(services.VehicleService)
+	CarSkins.load() -- en la sesión de análisis los Script del servidor no arrancan solos
 	for key in Cars.WORKSHOP_ASSETS do
 		local skin = CarSkins.wait(key, 30)
 		print(("[Taller AC] %s skin=%s menu=%s"):format(key, tostring(skin ~= nil), tostring(table.find(Cars.MENU, key) ~= nil)))

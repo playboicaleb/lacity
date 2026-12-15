@@ -165,10 +165,11 @@ end
 
 -- Manejo de los prototipos del taller según su chasis (batalla y vía del GLB):
 -- LC01 corta (batalla 9.6, vía 7.4) = ágil y nerviosa; LC02 larga (10.5, 7.9) = rápida y aplomada.
-for key, tune in {
+local TUNE = {
 	LC01 = { top = 190, acc = 82, turn = 2.7, fade = 0.42, size = Vector3.new(8, 4.55, 16) },
 	LC02 = { top = 205, acc = 80, turn = 2.35, fade = 0.25, size = Vector3.new(8.5, 4.52, 17.6) },
-} do
+}
+for key, tune in TUNE do
 	for k, v in tune do
 		(Cars.MODELS[key] :: any)[k] = v
 	end
