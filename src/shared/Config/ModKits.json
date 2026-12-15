@@ -17,7 +17,7 @@
 		"finish": { "group": "paint", "label": "Acabado", "kind": "choice", "options": ["Normal", "Metálico", "Perla", "Mate", "Satinado", "Cromo"] },
 		"livery": { "group": "paint", "label": "Vinilos", "kind": "part" },
 		"interiorColor": { "group": "paint", "label": "Color interior", "kind": "color", "needs": "Interior" },
-		"rims": { "group": "wheels", "label": "Rines", "kind": "part", "replaces": ["FL", "FR", "RL", "RR"] },
+		"rims": { "group": "wheels", "label": "Rines", "kind": "part", "anchor": "wheels" },
 		"tires": { "group": "wheels", "label": "Neumáticos", "kind": "choice", "options": ["Stock", "Deportivos", "Perfil bajo", "Todoterreno", "Banda blanca"] },
 		"height": { "group": "wheels", "label": "Suspensión", "kind": "range", "min": -0.6, "max": 0.3, "step": 0.05 },
 		"camber": { "group": "wheels", "label": "Camber", "kind": "range", "min": 0, "max": 12, "step": 1 },

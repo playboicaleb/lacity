@@ -145,10 +145,14 @@ Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coche
 -- Vehiculos.json (lo mantiene el administrador web por el workflow "Vehículos"); los ocultos no
 -- se cargan pero se conservan. El Gallardo (LC04) es de AC SIN licencia: solo pruebas privadas.
 Cars.CATALOG = require(script.Parent.Vehiculos) :: any
+-- Motores globales (gráfico, físicas, sonido): cambiarlos aquí afecta a todos los vehículos sin
+-- tocar sus módulos. Hoy solo existen los actuales (pbr-v1, arcade-v1, basic-v1).
+Cars.ENGINES = Cars.CATALOG.engines
 Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
 for id, v in Cars.CATALOG.vehicles do
-	if v.status == "publicado" and v.asset then
-		Cars.WORKSHOP_ASSETS[id] = v.asset
+	local geometry = v.modules and v.modules.geometry
+	if v.status == "publicado" and geometry and geometry.asset then
+		Cars.WORKSHOP_ASSETS[id] = geometry.asset
 	end
 end
 
@@ -196,17 +200,32 @@ for key, tune in TUNE do
 end
 -- Cada vehículo del catálogo toma el manejo de su perfil de chasis (LC01..LC08) y su apariencia
 -- (separada de la geometría: se puede cambiar sin volver a subir el modelo).
+-- Cada vehículo del catálogo es un conjunto de módulos versionados (Vehiculos.json):
+-- chassis (perfil LC01..LC08 de WorkshopBody), physics (ajustes de manejo), geometry (modelo y
+-- medidas), materials (apariencia, separada de la geometría), sound y modkit. Cambiar un módulo no
+-- obliga a volver a subir el modelo ni cambia el id del vehículo.
 for id, v in Cars.CATALOG.vehicles do
-	local base = Cars.MODELS[v.profile]
+	local m = v.modules or {}
+	local profile = m.chassis and m.chassis.profile
+	local base = profile and Cars.MODELS[profile]
 	if base then
-		local spec = if id == v.profile then base else table.clone(base)
+		local spec = if id == profile then base else table.clone(base)
 		spec.name = v.name
 		spec.brand = v.brand
 		spec.class = v.category
-		spec.profile = v.profile
-		local look = v.appearance or {}
-		if typeof(look.paint) == "string" then
-			spec.paint = Color3.fromHex(look.paint)
+		spec.profile = profile
+		for k, value in (m.physics and m.physics.tune) or {} do
+			(spec :: any)[k] = value
+		end
+		local g = m.geometry or {}
+		if g.wheelbase then
+			spec.wheelbase = g.wheelbase
+		end
+		if g.size then
+			spec.size = Vector3.new(g.size[1], g.size[2], g.size[3])
+		end
+		if m.materials and typeof(m.materials.paint) == "string" then
+			spec.paint = Color3.fromHex(m.materials.paint)
 		end
 		Cars.MODELS[id] = spec
 	end

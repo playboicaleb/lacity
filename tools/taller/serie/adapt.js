@@ -39,6 +39,7 @@ export function archive(buffer,choose=''){
  const files=unzipSync(new Uint8Array(buffer),{filter:f=>{
  const sk=('/'+f.name).match(/\/skins\/([^/]+)\/[^/]+\.dds$/i)
  if(sk){skins.add(sk[1]);if(choose){extraFiles.push(f.name);return true}return false}
+ if(/(^|\/)ui\/ui_car\.json$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
  if(/extension\/ext_config\.ini$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
  if(!/\.(glb|obj|kn5)$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false
  list.push({name:f.name,size:f.originalSize})
@@ -54,13 +55,14 @@ export function archive(buffer,choose=''){
  const out=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
  // pinturas y colores del primer skin (o el elegido) y materiales de pintura del mod
  const first=[...skins].sort()[0],chosen=archive.skin&&skins.has(archive.skin)?archive.skin:first
- const skin=new Map(),paint=new Set()
+ const skin=new Map(),paint=new Set();let ui=null
  for(const n of extraFiles){
  const f=files[n];if(!f)continue
+ if(/ui_car\.json$/i.test(n)){try{ui=JSON.parse(new TextDecoder().decode(f).replace(/[\u0000-\u001f]+/g,' '))}catch{}continue}
  if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gm))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
  else if(chosen&&n.includes('/skins/'+chosen+'/'))skin.set(n.split('/').pop().toLowerCase(),f)
  }
- out.extra={skin,paint,skinName:chosen||'',skins:[...skins].sort()}
+ out.extra={skin,paint,ui,skinName:chosen||'',skins:[...skins].sort()}
  return out
 }
 // nombres de skins/ del ZIP, sin descomprimir nada
@@ -71,7 +73,7 @@ archive.skinsOf=buffer=>{
 }
 export async function loadCar(name,buffer){
  if(buffer.byteLength>120*1024*1024)throw Error('Elige un modelo inferior a 120 MB.')
- if(/\.kn5$/i.test(name))return readKN5(buffer,buffer.extra)
+ if(/\.kn5$/i.test(name)){const root=await readKN5(buffer,buffer.extra);root.userData.ui=buffer.extra?.ui;return root}
  if(/\.obj$/i.test(name)){
  const root=new OBJLoader().parse(new TextDecoder().decode(buffer))
  root.userData.notice='OBJ · Solo geometría. Para conservar texturas, usa un GLB con los mapas incluidos.'

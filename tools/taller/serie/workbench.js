@@ -4,6 +4,7 @@ import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
+import {init as garage} from './garaje.js'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -39,6 +40,7 @@ function pane(i){
  tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
+ api.onpane?.(i)
  box.visible=!!picked&&i===1;render()
 }
 tabs.forEach((t,i)=>t.onclick=()=>pane(i))
@@ -76,7 +78,7 @@ function review(){
  let {errors,warnings,size,scale,tris,live}=check
  $('stats').textContent=source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.'
  $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
- $('code').textContent=code()
+ $('code').textContent=code();if($('pubProfile'))$('pubProfile').textContent=code()
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
@@ -124,7 +126,7 @@ $('send').onclick=async()=>{
  let bin='';for(const b of z)bin+=String.fromCharCode(b)
  const text='RECETA-TALLER:'+btoa(bin)
  $('receta').hidden=false;$('receta').value=text
- try{await navigator.clipboard.writeText(text);message('Receta copiada ('+rows.filter(r=>r.role!==r.home).length+' cambios tuyos). Pégala en el chat del proyecto.')}
+ try{await navigator.clipboard.writeText(text);message('Receta copiada ('+rows.filter(r=>r.role!==r.home).length+' cambios tuyos).')}
  catch{$('receta').select();message('Mantén pulsado el texto para copiarlo y pégalo en el chat del proyecto.')}
 }
 $('role').onchange=()=>{picked.role=$('role').value;update()}
@@ -161,6 +163,7 @@ async function load(name,read,profile){
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
  restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ api.onload?.()
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
 function sample(i){
@@ -221,4 +224,8 @@ $('save').onclick=async()=>{
  finally{car?.children.forEach(o=>o.geometry.dispose());$('save').disabled=!!check.errors.length}
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
-review();sample(0)
+// lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
+const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
+ get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
+garage(api)
+review();if(!document.body.dataset.nosample)sample(0)

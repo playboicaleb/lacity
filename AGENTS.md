@@ -33,6 +33,9 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
     en `docs/decisiones.md`. Si no está escrito, pregúntale antes de suponer.
 13. Coches de mods de Assetto Corsa u otros sin licencia: solo pruebas privadas. Nunca en el repo
     (es público) ni cuando el juego se abra al público. Ver coches.md, "Taller AC".
+14. **Vehículos**: el id del vehículo es único y no cambia; LC01–LC08 son solo perfiles de chasis.
+    Geometría, materiales, chasis, físicas, sonido y mod kit son módulos versionados en
+    `Vehiculos.json`. Se gestionan con el administrador (coches.md) y su workflow; no a mano.
 
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |

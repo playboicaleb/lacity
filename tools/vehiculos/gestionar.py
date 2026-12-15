@@ -88,7 +88,23 @@ def today():
 
 
 def catalog():
-    return read(os.path.join(CONFIG, "Vehiculos.json"), {"version": 1, "vehicles": {}})
+    return read(os.path.join(CONFIG, "Vehiculos.json"), {"version": 2, "engines": {}, "vehicles": {}})
+
+
+MODULES = ("geometry", "materials", "chassis", "physics", "sound", "modkit")
+
+
+def module(v, name):
+    return (v.get("modules") or {}).get(name) or {}
+
+
+def bump(v, name, **changes):
+    """Cambia un módulo y sube su versión; los demás módulos no se tocan."""
+    mods = v.setdefault("modules", {})
+    m = mods.setdefault(name, {"v": 0})
+    m.update(changes)
+    m["v"] = int(m.get("v", 0)) + 1
+    return m
 
 
 def kits():
@@ -158,7 +174,7 @@ def validate(p: dict) -> dict:
             raise Error(f"Etiquetas no válidas: {bad}.")
         out["tags"] = sorted(set(tags))
     if ACTIONS[action]:
-        prof = p.get("profile") or (cat.get(vid) or {}).get("profile")
+        prof = p.get("profile") or module(cat.get(vid) or {}, "chassis").get("profile")
         if prof not in PROFILES:
             raise Error("Perfil de chasis no válido (LC01..LC08).")
         out["profile"] = prof
@@ -306,14 +322,18 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 "brand": p["brand"],
                 "category": p["category"],
                 "tags": p["tags"],
-                "profile": p["profile"],
                 "status": "publicado",
                 "license": p["license"],
-                "asset": 0,
-                "version": 0,
-                "appearance": {"paint": p["receta"].get("paint"), "finish": "Metálico", "materials": 1},
+                "modules": {
+                    "materials": {"v": 1, "paint": p["receta"].get("paint"), "finish": "Metálico"},
+                    "physics": {"v": 1, "tune": {}},
+                    "sound": {"v": 1, "preset": "stock"},
+                    "modkit": {"v": 1},
+                },
             }
-        v.update({"asset": int(asset), "version": n, "profile": p["profile"], "license": p["license"]})
+        v["license"] = p["license"]
+        if module(v, "chassis").get("profile") != p["profile"]:
+            bump(v, "chassis", profile=p["profile"])
         for key in ("name", "brand", "category", "tags"):
             if key in p:
                 v[key] = p[key]
@@ -329,7 +349,8 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             "receta": rec,
             "issue": issue,
         }
-        if informe and os.path.isfile(informe):
+        if informe and os.path.isfile(informe) and p["license"] != "privado":
+            # sin licencia: los metadatos del mod no se guardan en el repo (es público), solo en el workflow
             rep = read(informe)
             mats = f"vehiculos/materiales/{vid}/v{n}.json"
             write(os.path.join(ROOT, mats), {"materiales": rep.get("materiales_originales", []), "lod": rep.get("lod")})
@@ -337,6 +358,12 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             entry["tris"] = (rep.get("lod") or {}).get("A", {}).get("tris")
         if thumb:
             entry["thumb"] = thumb
+        geo = {"asset": int(asset), "scale": 4.8, "version": n}
+        if informe and os.path.isfile(informe):
+            rep = read(informe)
+            geo["wheelbase_m"], geo["track_m"] = rep.get("batalla_m"), rep.get("via_m")
+            bump(v, "materials", set=entry.get("materiales"))
+        bump(v, "geometry", **geo)
         hist["versions"].append(entry)
         note = f"versión {n}, Model {asset}"
     elif action == "renombrar":
@@ -353,22 +380,23 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
         note = "visible otra vez"
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
-        v["asset"], v["version"] = old["asset"], old["v"]
+        bump(v, "geometry", asset=old["asset"], version=old["v"])
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":
         k = kits()
         k["vehicles"][vid] = p["modkit"]
         write(os.path.join(CONFIG, "ModKits.json"), k)
+        bump(v, "modkit")
         note = "mod kit guardado"
     elif action == "prueba":
         write(os.path.join(DATA, "pruebas", vid, p["preset"] + ".json"), p["preview"])
         note = f"prueba «{p['preset']}» guardada (no llega al juego)"
     if "appearance" in p:
-        look = v.setdefault("appearance", {})
-        look.update(p["appearance"])
         if action == "apariencia":
-            look["materials"] = int(look.get("materials", 1)) + 1
-            note = "apariencia actualizada sin volver a subir el modelo"
+            bump(v, "materials", **p["appearance"])
+            note = "materiales actualizados sin volver a subir el modelo"
+        else:
+            v.setdefault("modules", {}).setdefault("materials", {"v": 1}).update(p["appearance"])
     hist["events"].append({"date": today(), "action": action, "issue": issue, "detail": note})
     write(os.path.join(CONFIG, "Vehiculos.json"), cat)
     write(os.path.join(DATA, "historial", vid + ".json"), hist)
@@ -379,6 +407,9 @@ def web(folder: str, online=False):
     cat = catalog()
     for vid, v in cat["vehicles"].items():
         h = history(vid)
+        g = module(v, "geometry")
+        v.update(asset=g.get("asset"), version=g.get("version", g.get("v")), profile=module(v, "chassis").get("profile"))
+        v["appearance"] = module(v, "materials")
         v["versions"] = [{k: x.get(k) for k in ("v", "asset", "date", "thumb", "tris", "issue")} for x in h["versions"]]
         v["events"] = h["events"][-8:]
         if online and v.get("asset"):
@@ -388,6 +419,7 @@ def web(folder: str, online=False):
         ) else []
     out = {
         "updated": today(),
+        "engines": cat.get("engines"),
         "vehicles": cat["vehicles"],
         "modkits": kits(),
         "accessories": read(os.path.join(CONFIG, "Accesorios.json"))["items"],
