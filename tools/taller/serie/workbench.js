@@ -1,12 +1,12 @@
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=forma3'
+import {studio,variant} from './design.js?v=vision1'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=forma3'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=vision1'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=forma3'
+import {init as garage} from './garaje.js?v=vision1'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -269,16 +269,16 @@ $('save').onclick=async()=>{
  try{
  $('save').disabled=true;message('Preparando mallas…')
  let name=code()
- const v=api.draftRecipe?.()?.forma
- car=v?variant(check,index(),{forma:v}):output(check,index())
+ const v=api.draftRecipe?.()
+ car=v?.forma?variant(check,index(),v):output(check,index())
  let result=await new GLTFExporter().parseAsync(car,{binary:true,maxTextureSize:1024,onlyVisible:true})
  download(result,name+'.glb','model/gltf-binary');message('GLB preparado · '+car.children.length+' mallas. En iPhone elige Guardar en Archivos.')
  }catch(e){message('Error de exportación. '+e.message)}
- finally{car?.children.forEach(o=>o.geometry.dispose());$('save').disabled=!!check.errors.length}
+ finally{car?.children.forEach(o=>{o.geometry.dispose();if(o.userData.detail)o.material.dispose()});$('save').disabled=!!check.errors.length}
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
+const api={renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)

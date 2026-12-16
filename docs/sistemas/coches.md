@@ -157,3 +157,11 @@ Cada línea LC1 describe una propuesta ligada al montaje. Se validan el identifi
 Si el cristal delantero tiene un nombre genérico, se busca una luna alta, centrada y ancha delante de la cabina. La selección se puede revisar o corregir. No se restaura automáticamente una pieza excluida.
 
 Ejecuta `node tools/taller/serie/forma.test.mjs` para probar la detección, los parámetros y la conservación de las piezas fijas.
+
+### Diseñar con vistas del modelo
+
+En Crear versión LaCity con IA elige ChatGPT o Claude y prepara las fotos. El navegador genera una lámina JPEG a partir del original y las piezas activas. Incluye vistas exteriores, cabina, motor si está identificado, muestras de color base, secciones y la solicitud. Copia la imagen al chat, compártela o guárdala para adjuntarla. Si hace falta, añade el inventario TXT con materiales, mapas disponibles, dimensiones, posiciones y triángulos de muestra de cada malla de exportación. El inventario no reproduce todas las texturas ni contiene el archivo original. Revisa los nombres de materiales antes de compartirlo. El taller no envía la información automáticamente a ningún proveedor.
+
+Pega la respuesta en la misma ficha. LC2 conserva los 16 parámetros de LC1 y añade ocho valores para acentos de faros, pilotos, rejilla, defensas delantera y trasera, interior y dos líneas de motor. Cero omite un acento. El visor proyecta las curvas sobre superficies disponibles, corta discontinuidades y entrega centros y radios en diezmilésimas de batalla a Blender en la receta details. Si falta geometría, se omite ese detalle. Es necesario revisar el ajuste y las posibles intersecciones. Los acentos no reemplazan los conjuntos mecánicos ni crean cabinas ausentes. Las respuestas LC1 siguen siendo válidas.
+
+Prueba con node tools/taller/serie/forma.test.mjs. En móvil comprueba la lámina, el pegado, la comparación con el original y la preparación del pedido sin enviarlo.

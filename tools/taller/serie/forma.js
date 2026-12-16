@@ -3,16 +3,17 @@ export function valid(v){
  return Array.isArray(v)&&v.length===16&&v.every(n=>Number.isInteger(n)&&Math.abs(n)<=100)&&v.some(n=>Math.abs(n)>=1)
 }
 export function parsePlans(text,key){
- const lines=text.trim().split(/\r?\n/).filter(x=>x.trim().startsWith('LC1|'))
- if(!lines.length||lines.length>3)throw Error('Pega las líneas LC1 de la respuesta, hasta tres.')
+ const lines=text.trim().split(/\r?\n/).filter(x=>/^LC[12]\|/.test(x.trim()))
+ if(!lines.length||lines.length>3)throw Error('Pega las líneas LC2 o LC1 de la respuesta, hasta tres.')
  const plans=lines.map(line=>{
-  const [,id,name,nums,...extra]=line.trim().split('|'),values=nums?.split(',')||[]
-  const v=values.map(Number)
+  const [version,id,name,nums,...extra]=line.trim().split('|'),values=nums?.split(',')||[]
+  const numbers=values.map(Number),v=numbers.slice(0,16)
+  if(values.length!==(version==='LC2'?24:16)||numbers.some(n=>!Number.isInteger(n)||Math.abs(n)>100))throw Error('Revisa la cantidad y el rango de los parámetros.')
   if(id!==key)throw Error('La respuesta es de otro montaje. Copia la solicitud de este carro.')
   if(extra.length||!name?.trim()||name.length>36||!valid(v)||!v.some(n=>Math.abs(n)>=20)||values.some(x=>! /^-?\d{1,3}$/.test(x.trim())))throw Error('Respuesta incompleta. Repite la solicitud sin cambiar el formato.')
-  return {name:name.trim(),v}
+  return version==='LC2'?{name:name.trim(),v,style:numbers.slice(16)}:{name:name.trim(),v}
  })
- if(new Set(plans.map(p=>p.v.join())).size!==plans.length)throw Error('Las propuestas son idénticas.')
+ if(new Set(plans.map(p=>p.v.concat(p.style||[]).join())).size!==plans.length)throw Error('Las propuestas son idénticas.')
  return plans
 }
 export function warp(p,b,v){

@@ -56,14 +56,24 @@
 <div class="line"><label>Propuestas<select id="dsCount"><option value="1">1</option><option value="3">3</option></select></label><label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label></div>
 <div id="dsRemote" hidden>
 <p id="dsInstructions"></p>
-<label>Qué quieres cambiar<input id="dsIntent" maxlength="350" placeholder="Frente más ancho, trasera deportiva…"></label>
-<button class="action full" id="dsCopy">1 · Copiar solicitud</button>
-<textarea id="dsPrompt" readonly hidden></textarea>
+<label>Qué quieres cambiar<input id="dsIntent" maxlength="220" placeholder="Frente más ancho, trasera deportiva…"></label>
+<button class="action full" id="dsPrepare">1 · Preparar fotos y medidas</button>
+<p id="dsSheetMsg" role="status"></p>
+<div id="dsFilesAI" hidden>
+<img id="dsPhoto" alt="Vistas y medidas del modelo para revisar antes de compartir" style="width:100%;max-height:28vh;object-fit:contain">
+<button class="action full" id="dsPastePhoto" hidden>2 · Copiar imagen para el chat</button>
+<button class="full" id="dsShare">Compartir imagen</button>
+<a id="dsPhotoLink" style="display:block;padding:12px 0">Guardar imagen para adjuntar</a>
 <a id="dsChat" target="_blank" rel="noopener noreferrer"></a>
-<label>3 · Pega aquí la respuesta<textarea id="dsReply" maxlength="6000" placeholder="LC1|…"></textarea></label>
+<details><summary>Datos opcionales para la IA</summary>
+<p>El inventario incluye nombres de materiales, texturas disponibles, posición, dimensiones y triángulos de muestra de cada malla. Revisa los nombres antes de compartirlo.</p>
+<button id="dsManifest" class="full">Guardar inventario de piezas</button>
+<button id="dsCopy" class="full">Copiar instrucciones y medidas</button>
+<textarea id="dsPrompt" readonly hidden></textarea></details></div>
+<label>3 · Vuelve y pega la respuesta del chat<textarea id="dsReply" maxlength="6000" placeholder="LC2|…"></textarea></label>
 </div>
 <button id="dsBuild" class="full action big">Crear versión LaCity</button>
-<p id="dsStatus" role="status"></p>
+<p id="dsDetailInfo"></p><p id="dsStatus" role="status"></p>
 <div id="dsChoices" class="chips"></div>
 <button class="action full" id="dsUse" hidden>Usar esta versión como coche nuevo</button>
 <p>Rediseña la geometría del frente y la trasera. Conserva el original, la cabina, el motor y las ruedas. Revisa las uniones.</p>
@@ -99,4 +109,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=forma3"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=vision1"></script></body></html>

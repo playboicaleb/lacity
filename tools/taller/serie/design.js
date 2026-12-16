@@ -1,9 +1,11 @@
-import {warp,valid,localPlans,parsePlans} from './forma.js'
+import {warp,valid,localPlans,parsePlans} from './forma.js?v=vision1'
+import {sheet} from './vision.js'
+import {trace,addDetails} from './detalles.js'
 import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {output,profiles,loadCar,inspect,audit} from './adapt.js?v=forma3'
+import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=forma3'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -11,7 +13,7 @@ const fixed=/^(FL|FR|RL|RR|Brake|Steering|Engine|Interior)$/
 const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3())
 
 // Work in the exporter's coordinate system. Leave the axle span and all pivots intact.
-export function variant(check,index,{shape,level,zone,forma}){
+export function variant(check,index,{shape,level,zone,forma,style,details}){
  const car=output(check,index)
  if(forma){
   if(!valid(forma))throw Error('Propuesta inválida')
@@ -25,6 +27,10 @@ export function variant(check,index,{shape,level,zone,forma}){
     v.sub(o.position);p.setXYZ(j,v.x,v.y,v.z)
    }
    p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()
+  }
+  if(style||details){
+   const b=profiles[index][0],lines=details||trace(car,b,style)
+   addDetails(car,b,lines);car.userData.lines=lines
   }
   return car
  }
@@ -123,26 +129,93 @@ export function studio(api,download,dispose){
   const name=$('Provider').value,local=name==='local'
   $('Remote').hidden=local
   $('Build').textContent=local?'Crear versión LaCity':'Aplicar diseño de '+name
-  $('Instructions').textContent='Usa tu suscripción en otra pestaña. Elige allí el modelo de razonamiento que prefieras. Solo copias medidas, grupos e instrucciones. El archivo queda aquí.'
+  $('Instructions').textContent='Prepara una imagen con las vistas 3D y la solicitud. Tú eliges si la compartes. El ZIP se queda en tu dispositivo.'
   $('Chat').href=name==='Claude'?'https://claude.ai/new':'https://chatgpt.com/'
-  $('Chat').textContent='2 · Abrir '+name+' y pegar la solicitud ↗'
+  $('Chat').textContent='Abrir '+name+' y adjuntar la imagen ↗'
   $('Prompt').hidden=true;$('Reply').value=''
  }
  $('Provider').onchange=provider
  provider()
- function requestText(){
-  const c=api.check
-  return ['Diseña '+$('Count').value+' propuestas distintas y originales para un vehículo ficticio LaCity, sin logotipos ni referencias de marca. Mantén el arquetipo, materiales y cabina. El taller aplicará tus parámetros a las mallas actuales.',
-  'Dimensiones ancho, alto y largo en studs '+c.size.toArray().map(x=>x.toFixed(2)).join(',')+' batalla '+profiles[api.index][0]+'. Grupos '+Object.keys(c.groups).join(',')+'.',
-  'Estilo '+$('Level').value+'. '+$('Intent').value,
-  'Responde exclusivamente una línea por propuesta con este formato: LC1|'+originalKey+'|Nombre ficticio|16 enteros separados por comas entre -100 y 100, sin espacios. Al menos uno debe superar 20 en magnitud.',
-  'Primeros 8 valores frente, otros 8 trasera. En cada extremo: ancho, ensanche superior, altura exterior, altura intermedia, altura central, saliente central, saliente lateral e inclinación longitudinal. Positivo ensancha, sube o alarga. Usa contrastes coherentes y evita extremos simultáneos.'].join('\n')
+ let bundle=null,serial=0
+ function resetSheet(){
+  serial++
+  if(bundle)URL.revokeObjectURL(bundle.url)
+  bundle=null;$('FilesAI').hidden=true;$('Photo').removeAttribute('src')
+  $('Prepare').disabled=false;$('Prepare').textContent='1 · Preparar fotos y medidas'
+  $('Prompt').hidden=true;$('SheetMsg').textContent=''
+ }
+ function instructions(){
+  const intent=$('Intent').value.trim().replace(/\s+/g,' ')
+  return [
+   'Analiza estas vistas. Diseña '+$('Count').value+' propuesta(s) distintas para LaCity. Conserva arquetipo, materiales y cabina. Sin marcas.',
+   'Devuelve solo una línea por propuesta, formato exacto LC2|'+originalKey+'|Nombre ficticio|24 enteros separados por comas',
+   'Enteros de −100 a 100. Sin espacios entre cifras. Al menos uno de los primeros 16 con valor absoluto ≥20.',
+   '1–8 frente y 9–16 trasera. En cada extremo controla ancho, ensanche superior, alturas exterior, intermedia y central,',
+   'salientes central y lateral e inclinación. Positivo ensancha, sube o alarga. Respeta las uniones y no satures los extremos.',
+   '17–24 detalles en faros, pilotos, parrilla, defensa frontal, defensa trasera, tablero y dos líneas de motor, en ese orden.',
+   '0 omite el detalle. El signo define la pendiente y la magnitud el grosor. Usa solo zonas visibles y reconocibles.',
+   'Transformación '+$('Level').value+'. '+(intent.slice(0,110)||'Define una firma visual original.'),
+   intent.slice(110,220)]
+ }
+ $('Prepare').onclick=async()=>{
+  resetSheet()
+  const id=serial,lines=instructions(),key=originalKey
+  $('Prepare').disabled=true;$('SheetMsg').textContent='Capturando el modelo original…'
+  let original
+  try{
+   await new Promise(r=>setTimeout(r,30))
+   if(id!==serial||document.getElementById('pane5').hidden)return
+   leave()
+   original=output(api.check,api.index)
+   const {info,canvas}=sheet(api,original,key,lines)
+   release(original);original=null
+   const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.92))
+   canvas.width=canvas.height=1
+   if(!blob)throw Error('No se pudo crear la imagen.')
+   if(id!==serial)return
+   const photo=new File([blob],'LaCity-'+key+'.jpg',{type:'image/jpeg'})
+   const url=URL.createObjectURL(photo)
+   bundle={info,photo,url}
+   $('Photo').src=url;$('FilesAI').hidden=false
+   $('PhotoLink').href=url;$('PhotoLink').download=photo.name
+   $('PastePhoto').hidden=!(window.ClipboardItem&&navigator.clipboard?.write)
+   $('Share').hidden=!navigator.canShare?.({files:[photo]})
+   $('Prompt').value=lines.join('\n')+'\nMedidas en studs '+info.size.join(' × ')+'. Batalla '+profiles[api.index][0]+'. Secciones Z, ancho, Y inferior y superior '+JSON.stringify(info.sections)+'. Grupos '+Object.keys(api.check.groups).join(', ')+'.'
+   $('Prepare').textContent='Volver a capturar'
+   $('SheetMsg').textContent='Lista. Adjunta la imagen completa al chat. Incluye la solicitud y el código '+key+'.'
+  }catch(e){if(id===serial)$('SheetMsg').textContent='No se creó la lámina. '+e.message}
+  finally{
+   if(original)release(original)
+   if(id===serial){$('Prepare').disabled=false;if(!document.getElementById('pane5').hidden&&!preview)draw()}
+  }
+ }
+ $('PastePhoto').onclick=async()=>{
+  if(!bundle)return
+  try{
+   const picture=$('Photo')
+   const png=picture.decode().then(()=>new Promise((resolve,reject)=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=picture.naturalWidth;canvas.height=picture.naturalHeight
+    canvas.getContext('2d').drawImage(picture,0,0)
+    canvas.toBlob(b=>{canvas.width=canvas.height=1;b?resolve(b):reject(Error('PNG'))},'image/png')
+   }))
+   await navigator.clipboard.write([new ClipboardItem({'image/png':png})])
+   $('SheetMsg').textContent='Imagen copiada. Pégala en el chat y escribe «Diseña las propuestas de la imagen».'
+  }catch{$('SheetMsg').textContent='Usa Compartir o guarda la imagen y adjúntala en el chat.'}
+ }
+ $('Share').onclick=async()=>{
+  if(!bundle)return
+  try{await navigator.share({files:[bundle.photo]})}
+  catch(e){if(e.name!=='AbortError')$('SheetMsg').textContent='Guarda la imagen y adjúntala desde el chat.'}
+ }
+ $('Manifest').onclick=()=>{
+  if(bundle)download(JSON.stringify(bundle.info),'Piezas-'+originalKey+'.txt','text/plain')
  }
  $('Copy').onclick=async()=>{
-  $('Prompt').value=requestText()
-  try{await navigator.clipboard.writeText($('Prompt').value);$('Status').textContent='Copiado. Abre el chat y pega la solicitud.'}
-  catch{$('Prompt').hidden=false;$('Prompt').select();$('Status').textContent='Copia el texto seleccionado.'}
+  try{await navigator.clipboard.writeText($('Prompt').value);$('SheetMsg').textContent='Texto copiado. Adjunta también la imagen para que la IA vea el carro.'}
+  catch{$('Prompt').hidden=false;$('Prompt').select();$('SheetMsg').textContent='Copia el texto seleccionado y adjunta la imagen.'}
  }
+ for(const k of ['Count','Intent','Level'])$(k).addEventListener('input',resetSheet)
  function pick(p){
   chosen=p
   $('Shape').selectedIndex=0;$('Zone').selectedIndex=0;$('View').selectedIndex=0
@@ -173,10 +246,10 @@ export function studio(api,download,dispose){
   if(!chosen)return
   if(!api.newDesign){$('Status').textContent='Catálogo no disponible. Puedes descargar el GLB.';return}
   const v=settings()
-  api.newDesign({v:v.forma,name:v.name||chosen.name,make:v.make||'LaCity',provider:chosen.provider})
+  api.newDesign({v:v.forma,details:preview?.userData.lines||[],name:v.name||chosen.name,make:v.make||'LaCity',provider:chosen.provider})
  }
 
- const settings=()=>({plan:chosen,forma:chosen?.v.map(n=>Math.round(n*[.8,.9,1][$('Level').selectedIndex])),shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
+ const settings=()=>({plan:chosen,style:chosen?.style,forma:chosen?.v.map(n=>Math.round(n*[.8,.9,1][$('Level').selectedIndex])),shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
   make:$('Make').value.trim(),name:$('Name').value.trim()})
  const leave=()=>{
   if(!preview)return
@@ -188,8 +261,12 @@ export function studio(api,download,dispose){
   leave()
   if(!api.model||api.check.errors.length)return
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
-  const final=Array.isArray(published)
-  preview=variant(api.check,api.index,final?{forma:published}:settings())
+  const final=Array.isArray(published?.v)
+  preview=variant(api.check,api.index,final?{forma:published.v,details:published.details}:settings())
+  if(!final&&chosen?.style){
+   const roles=[...new Set(preview.userData.lines.map(x=>x[0]))]
+   $('DetailInfo').textContent=roles.length?'Detalles ajustados en '+roles.map(r=>labels[r]||r).join(', ')+'. Comprueba las uniones.':'Sin superficie continua para los detalles. Se aplicó la silueta.'
+  }else $('DetailInfo').textContent=''
   const mode=final?0:$('View').selectedIndex
   let visible=0
   for(const o of preview.children){
@@ -225,6 +302,7 @@ export function studio(api,download,dispose){
   for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)
   if(key!=='lc:design:v1:'+hash){
    key='lc:design:v1:'+hash
+   resetSheet()
    originalKey=(hash>>>0).toString(36)
    proposals=[];chosen=null;$('Use').hidden=true;$('Status').textContent=''
    $('Choices').replaceChildren();$('Reply').value='';$('Prompt').hidden=true
@@ -290,7 +368,7 @@ export function studio(api,download,dispose){
  $('Run').onclick=async()=>{
   const files=[...$('Files').files],log=$('Log'),index=api.index,v=settings()
   if(!files.length||files.length>10){report('Elige de 1 a 10 archivos.');return}
-  if(!v.shape){report('Elige una propuesta distinta de Original para el lote.');return}
+  if(!v.shape&&!v.forma){report('Elige una propuesta distinta de Original para el lote.');return}
   urls.forEach(url=>URL.revokeObjectURL(url));urls=[];log.replaceChildren()
   stop=false;$('Run').disabled=true;$('Stop').disabled=false
   try{
