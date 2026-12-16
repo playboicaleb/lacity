@@ -152,6 +152,16 @@ export function studio(api,download,dispose){
   history();draw();selection()
  }
  document.getElementById('designOpen').onclick=()=>api.pane(5)
+ for(const button of document.querySelectorAll('[data-design]')){
+  button.onclick=()=>api.pane(5)
+ }
+ for(const button of document.querySelectorAll('[data-design-section]')){
+  button.onclick=()=>{
+   const details=document.getElementById(button.dataset.designSection)
+   details.open=true
+   details.scrollIntoView({block:'center'})
+  }
+ }
  for(const k of ['Shape','Zone','Level','View','Dummy','Finish'])$(k).onchange=draw
  $('Save').onclick=()=>{
   const v=settings()

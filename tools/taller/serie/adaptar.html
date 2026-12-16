@@ -4,7 +4,7 @@
 @media(max-width:800px) and (orientation:portrait){main{grid-template-columns:100%;grid-template-rows:41% minmax(0,1fr)}header{padding:5px 12px}header small{display:none}aside{padding-inline:14px}nav{padding:8px 0}h1{font-size:22px}#hint{font-size:11px}}
 @media(orientation:landscape) and (max-height:550px){header{padding:2px 10px}main{grid-template-columns:minmax(0,1fr) min(45%,350px)}aside{padding-inline:10px}}
 </style></head><body>
-<header><b>LACITY</b><small>Taller · Adaptación</small><a href="index.html">Serie V</a><button id="open" class="action">Abrir archivo</button><input id="in" type="file" accept=".glb,.kn5,.zip,.obj,.json"></header>
+<header><b>LACITY</b><small>Taller · Adaptación</small><a href="index.html">Serie V</a><button type="button" data-design aria-controls="pane5">Diseño</button><button id="open" class="action">Abrir archivo</button><input id="in" type="file" accept=".glb,.kn5,.zip,.obj,.json"></header>
 <main><section><canvas></canvas><div id="stats">Sin coche abierto</div><div id="empty"><button class="action big" data-open>Abrir archivo del coche</button></div><div id="hint">Gira con un dedo · Pellizca para acercar</div><button id="home">Centrar</button></section>
 <aside><nav><button>1 · Abrir</button><button>2 · Revisar</button><button>3 · Publicar</button><button>Probar</button><button style="order:-1">Mis coches</button></nav>
 <button id="designOpen" class="full action" aria-controls="pane5" aria-pressed="false">Diseño · Versiones y lotes</button>
@@ -33,7 +33,7 @@
 <details class="adv"><summary>Ajustes avanzados de publicación</summary><p class="how">Normalmente no hace falta tocar nada de esto.</p><label>Etiquetas (opcional)</label><div id="pubTags" class="chips"></div><div class="line"><label>Licencia<select id="pubLic"><option value="privado">Sin licencia · solo pruebas privadas</option><option value="libre">Libre (CC0 / CC-BY)</option><option value="propia">Propia</option></select></label><label>Marca real que tiene (para borrarla)<input id="pubMarca" placeholder="Lamborghini" autocomplete="off"></label></div><p>Código interno: <b id="pubIdShow"></b></p><label>Código del vehículo (no cambia nunca; para actualizar uno, pon su código)<input id="pubId" autocomplete="off"></label></details>
 <details class="adv"><summary>Ajustes avanzados de exportar (GLB, ficha, receta)</summary><button class="full" id="send">Copiar receta</button><textarea id="receta" readonly hidden aria-label="Receta para el taller"></textarea><p id="sendInfo"></p>
 <button class="full" id="save">Exportar GLB</button><button id="spec" class="full">Guardar ficha JSON</button><p>Pruebas en Studio: importa el GLB como modelo sin combinar mallas, con el nombre del perfil, dentro de ServerStorage / Workshop. <b id="code" hidden>LC01</b></p></details></div>
-<div id="pane3" hidden><small>Probar</small><h1>Prueba cómo queda</h1><p class="how">Toca un apartado y cambia lo que quieras: lo ves al momento. Es solo una prueba: el coche original no cambia. «Volver al original» lo deja como estaba.</p><div id="tallerEmpty" hidden><p class="warn">Primero abre el archivo del coche.</p><button class="action full big" data-open>Abrir archivo del coche</button></div><p id="tallerInfo"></p>
+<div id="pane3" hidden><small>Probar</small><h1>Prueba cómo queda</h1><button type="button" data-design class="action full" aria-controls="pane5">Diseño, versiones y modelos de IA</button><p class="how">Toca un apartado y cambia lo que quieras: lo ves al momento. Es solo una prueba: el coche original no cambia. «Volver al original» lo deja como estaba.</p><div id="tallerEmpty" hidden><p class="warn">Primero abre el archivo del coche.</p><button class="action full big" data-open>Abrir archivo del coche</button></div><p id="tallerInfo"></p>
 <div id="tallerSlots"></div>
 <div class="line"><input id="tName" placeholder="Nombre de la prueba" aria-label="Nombre de la prueba"><button id="tSave">Guardar prueba</button></div><button id="tBase" class="full">Volver al original</button><div id="tOut" class="out" hidden></div>
 <details class="adv"><summary>Ajustes avanzados de personalización</summary><p class="how">Rendimiento (aún sin vista 3D) y qué piezas admite este coche.</p><div id="tallerAdv"></div><details><summary>Qué piezas admite y dónde van</summary><p>Qué ranuras admite, dónde se anclan las piezas y qué piezas de serie sustituyen. Los anclajes salen de las piezas detectadas o de reglas sobre la caja del coche (punto rosa).</p>
@@ -50,7 +50,8 @@
 <p>Esconder un coche nunca borra nada: lo puedes volver a mostrar.</p></div>
 <div id="pane5" hidden>
 <small>DISEÑO · PILOTO LOCAL</small>
-<h1>Versiones de fábrica</h1>
+<h1>Diseño del vehículo</h1>
+<div class="line"><button type="button" data-design-section="dsReview">Modelos de IA</button><button type="button" data-design-section="dsBatch">Lotes de carros</button></div>
 <p id="dsReport" role="status"></p>
 <label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label>
 <label>Propuesta<select id="dsShape"><option>Original</option><option>01 · Punta central</option><option>02 · Hombros anchos</option><option>03 · Perfil bajo</option></select></label>
@@ -64,7 +65,7 @@
 <button id="dsSave">Guardar versión local</button>
 <label>Versiones de este montaje<select id="dsHistory"></select></label>
 <button id="dsExport" class="action full">Descargar GLB de fábrica</button>
-<details><summary>Modelos y revisión con IA</summary>
+<details id="dsReview"><summary>Modelos y revisión con IA</summary>
 <label>Trabajo<select id="dsTask"><option>Comprobar piezas y errores</option><option selected>Revisar diseño 3D y R15</option><option>Analizar interiores y físicas</option></select></label>
 <label>Agente<select id="dsAgent"><option value="auto">Automático según saldo</option><option value="Codex">ChatGPT · Codex</option><option>Claude</option><option value="both">Ambos · segundo solo si falla</option></select></label>
 <label>Presupuesto<select id="dsBudget"><option>Económico</option><option>Estándar</option><option>Máxima calidad</option></select></label>
@@ -77,10 +78,10 @@
 <p>La ficha incluye tu elección para usarla en el agente. La descarga no consume tokens.</p>
 <label>Instrucciones<textarea id="dsNotes" maxlength="1800"></textarea></label>
 <button id="dsBrief">Descargar ficha JSON</button></details>
-<details><summary>Lote local · hasta 10 carros</summary>
+<details id="dsBatch"><summary>Lote local · hasta 10 carros</summary>
 <p>Revisa y genera una variante por archivo con el perfil actual y la propuesta elegida. En ZIP se toma la malla más grande. Mantén abierta esta pestaña. Descarga cada resultado antes de iniciar otro lote.</p>
 <input id="dsFiles" type="file" multiple accept=".glb,.obj,.kn5,.zip">
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=diseno-2"></script></body></html>
