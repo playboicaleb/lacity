@@ -804,6 +804,8 @@ def run(args):
     if RECIPE.get("design") == "lacity-forma-v1":
         import forma
         forma.apply_shape(pieces, wheelbase, RECIPE.get("forma"))
+        if RECIPE.get("nose"):
+            forma.replace_front(pieces, wheelbase, {"spec": RECIPE["nose"], "v": RECIPE["forma"]}, RECIPE.get("paint"))
         forma.add_details(pieces, wheelbase, RECIPE.get("details", []))
     if RECIPE.get("design") == "lacity-pur-v1":
         import vertice
