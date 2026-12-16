@@ -1,7 +1,8 @@
+import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {output,profiles,archive,loadCar,inspect,audit} from './adapt.js'
+import {output,profiles,loadCar,inspect,audit} from './adapt.js?v=large1'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -206,13 +207,13 @@ export function studio(api,download,dispose){
     try{
      let name=file.name
      const zip=/\.zip$/i.test(name)
-     if(file.size>(zip?180:120)*1048576)throw Error('Archivo demasiado grande')
-     let data=await file.arrayBuffer()
+     checkSize(file.size,zip)
+     let data
      if(zip){
-      name=archive(data)[0].name
-      const prior=archive.skin
-      try{archive.skin='';data=archive(data,name)}finally{archive.skin=prior}
-     }
+      const pack=await openZip(file)
+      name=pack.models[0].name
+      data=await pack.read(name)
+     }else data=await file.arrayBuffer()
      root=await loadCar(name,data)
      const check=audit(inspect(root),index)
      if(check.errors.length)throw Error(check.errors.join(' · '))

@@ -2,7 +2,7 @@ import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
 import {readKN5,paintMaterial} from './kn5.js'
-import {unzipSync} from './lib/fflate.module.js'
+import {checkSize} from './large.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
 export const roles={FL:'Delantera izquierda',FR:'Delantera derecha',RL:'Trasera izquierda',RR:'Trasera derecha',Steering:'Volante',Interior:'Interior',Roof:'Parabrisas',Body:'Carrocería',DoorFL:'Puerta delantera izq.',DoorFR:'Puerta delantera der.',DoorRL:'Puerta trasera izq.',DoorRR:'Puerta trasera der.',BumperFront:'Parachoques delantero',BumperRear:'Parachoques trasero',MirrorL:'Espejo izquierdo',MirrorR:'Espejo derecho',LampFL:'Faro izquierdo',LampFR:'Faro derecho',LampRL:'Piloto izquierdo',LampRR:'Piloto derecho',Hood:'Capó',Deck:'Tapa trasera',Wing:'Alerón',SillL:'Faldón izquierdo',SillR:'Faldón derecho',Engine:'Motor',Exhaust:'Escape',Grille:'Rejillas',Brake:'Frenos',Glass:'Cristales',Off:'Excluir'}
@@ -33,46 +33,8 @@ function guess(name,path){
  if(/REAR_LIGHT|TAIL_?LIGHT|BRAKE_?LIGHT|LIGHT_?REAR|TS_|LIGHT|LAMP/.test(t))return 'LampR'
  return 'Body'
 }
-export function archive(buffer,choose=''){
- let list=[],total=0
- const skins=new Set(),extraFiles=[]
- const files=unzipSync(new Uint8Array(buffer),{filter:f=>{
- const sk=('/'+f.name).match(/\/skins\/([^/]+)\/[^/]+\.dds$/i)
- if(sk){skins.add(sk[1]);if(choose){extraFiles.push(f.name);return true}return false}
- if(/(^|\/)ui\/ui_car\.json$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
- if(/extension\/ext_config\.ini$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
- if(!/\.(glb|obj|kn5)$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false
- list.push({name:f.name,size:f.originalSize})
- if(f.name!==choose)return false
- total+=f.originalSize
- if(total>120*1024*1024)throw Error('Elige un archivo inferior a 120 MB.')
- return true
- }})
- if(!list.length)throw Error('El ZIP debe contener GLB, OBJ o KN5. Extrae antes los RAR o 7z.')
- if(!choose)return list.sort((a,b)=>b.size-a.size)
- const file=files[choose]
- if(!file)throw Error('No se encontró el modelo.')
- const out=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
- // pinturas y colores del primer skin (o el elegido) y materiales de pintura del mod
- const first=[...skins].sort()[0],chosen=archive.skin&&skins.has(archive.skin)?archive.skin:first
- const skin=new Map(),paint=new Set();let ui=null
- for(const n of extraFiles){
- const f=files[n];if(!f)continue
- if(/ui_car\.json$/i.test(n)){try{ui=JSON.parse(new TextDecoder().decode(f).replace(/[\u0000-\u001f]+/g,' '))}catch{}continue}
- if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gmi))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
- else if(chosen&&n.includes('/skins/'+chosen+'/'))skin.set(n.split('/').pop().toLowerCase(),f)
- }
- out.extra={skin,paint,ui,skinName:chosen||'',skins:[...skins].sort()}
- return out
-}
-// nombres de skins/ del ZIP, sin descomprimir nada
-archive.skinsOf=buffer=>{
- const set=new Set()
- unzipSync(new Uint8Array(buffer),{filter:f=>{const m=('/'+f.name).match(/\/skins\/([^/]+)\//);if(m)set.add(m[1]);return false}})
- return [...set].sort()
-}
 export async function loadCar(name,buffer){
- if(buffer.byteLength>120*1024*1024)throw Error('Elige un modelo inferior a 120 MB.')
+ checkSize(buffer.byteLength)
  if(/\.kn5$/i.test(name)){const root=await readKN5(buffer,buffer.extra);root.userData.ui=buffer.extra?.ui;return root}
  if(/\.obj$/i.test(name)){
  const root=new OBJLoader().parse(new TextDecoder().decode(buffer))

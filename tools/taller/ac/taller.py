@@ -88,6 +88,8 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
     """Extrae un ZIP de coche de AC y elige el KN5 principal (el más grande que no sea LOD)."""
     info = {}
     with zipfile.ZipFile(path) as z:
+        if sum(item.file_size for item in z.infolist()) > 8 << 30:
+            raise SystemExit("ZIP de más de 8 GB descomprimido")
         names = [n for n in z.namelist() if not n.startswith("__MACOSX/")]
         skins = sorted({m.group(1) for n in names if (m := re.search(r"/skins/([^/]+)/[^/]+$", "/" + n))})
         if skins:
@@ -111,9 +113,12 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
             raise SystemExit("El ZIP no trae KN5 ni GLB (si es RAR o 7z, hay que pasarlo a ZIP)")
         main = [n for n in models if not re.search(r"lod_?[b-d]|collider|driver", n, re.I)] or models
         main.sort(key=lambda n: z.getinfo(n).file_size, reverse=True)
+        if z.getinfo(main[0]).file_size > 384 << 20:
+            raise SystemExit("Modelo de más de 384 MB")
         out = os.path.join(work, os.path.basename(main[0]))
-        with open(out, "wb") as f:
-            f.write(z.read(main[0]))
+        with z.open(main[0]) as source, open(out, "wb") as f:
+            while chunk := source.read(1 << 20):
+                f.write(chunk)
         log(f"ZIP: {len(models)} modelos; elegido {main[0]}")
     return out, info
 

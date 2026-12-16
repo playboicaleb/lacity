@@ -1,9 +1,10 @@
-import {studio} from './design.js?v=diseno-2'
+import {checkSize,openZip} from './large.js'
+import {studio} from './design.js?v=large1'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
+import {loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=large1'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
 import {init as garage} from './garaje.js?v=vertice-v2'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
@@ -204,7 +205,7 @@ $('in').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value=''
  pane(0);zip=null;$('archive').hidden=true
  let token=++revision,compressed=/\.zip$/i.test(file.name)
- if(file.size>(compressed?180:120)*1024*1024){message('El archivo es demasiado grande para esta versión móvil.');return}
+ try{checkSize(file.size,compressed)}catch(err){message(err.message);return}
  if(/\.json$/i.test(file.name)){
  try{
  if(file.size>8*1024*1024)throw Error('La ficha supera 8 MB.')
@@ -226,14 +227,14 @@ $('in').onchange=async e=>{
  }
  if(!compressed)return load(file.name,()=>file.arrayBuffer())
  try{
- const data=await file.arrayBuffer();if(token!==revision)return
- let files=archive(data)
+ const data=await openZip(file);if(token!==revision)return
+ let files=data.models
  zip=data;$('files').replaceChildren(...files.map(f=>new Option(f.name+' · '+(f.size/1048576).toFixed(1)+' MB',f.name)))
- $('skin').replaceChildren(...(archive.skinsOf?.(data)||[]).map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
+ $('skin').replaceChildren(...data.skins.map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
  $('archive').hidden=false;message('Cargando el coche…');$('read').click()
  }catch(err){message(err.message)}
 }
-$('read').onclick=()=>{let n=$('files').value;archive.skin=$('skin').value;load(n,()=>archive(zip,n))}
+$('read').onclick=()=>{let n=$('files').value;const skin=$('skin').value;load(n,()=>zip.read(n,skin))}
 function download(data,name,type){
  if(saveURL)URL.revokeObjectURL(saveURL)
  saveURL=URL.createObjectURL(new Blob([data],{type}))

@@ -143,3 +143,7 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 ### Diseños de LaCity
 
 `madeForLaCity` identifica las versiones diseñadas con IA para el juego. Se conserva en el historial al restaurar versiones. V002 usa el diseño `lacity-pur-v1` y mantiene la restricción de pruebas privadas. Enlace directo del taller `adaptar.html?coche=V002`.
+
+### Archivos pesados
+
+ZIP estándar hasta 1 GiB, modelo hasta 384 MiB, pintura y metadatos hasta 128 MiB. El navegador lee el directorio del ZIP y extrae solo el modelo y la pintura seleccionados. Requiere DecompressionStream con deflate-raw. El modelo abierto sigue necesitando memoria para geometría y texturas. En móvil, revisar de uno en uno. No cambia el presupuesto de exportación a Roblox.
