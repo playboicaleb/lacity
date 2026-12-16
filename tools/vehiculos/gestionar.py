@@ -286,18 +286,23 @@ def fetch(p: dict, folder: str):
             total = 0
             while chunk := r.read(1 << 20):
                 total += len(chunk)
-                if total > 200 << 20:
-                    raise Error("La fuente pasa de 200 MB.")
+                if total > 1024 << 20:
+                    raise Error("La fuente pasa de 1 GB.")
                 f.write(chunk)
     else:
         with open(os.path.join(ROOT, src), "rb") as a, open(dest, "wb") as b:
             b.write(a.read())
-    data = open(dest, "rb").read()
+    with open(dest, "rb") as source:
+        data = source.read(2)
+        source.seek(0)
+        hasher = hashlib.sha256()
+        while chunk := source.read(1 << 20):
+            hasher.update(chunk)
     if data[:2] not in (b"PK",) and not src.lower().endswith((".kn5", ".glb")):
         raise Error("Lo descargado no es un ZIP (¿el enlace de Drive está compartido?).")
     if src.lower().endswith((".kn5", ".glb")):
         os.rename(dest, os.path.join(folder, "fuente" + os.path.splitext(src)[1].lower()))
-    digest = sha(data)
+    digest = hasher.hexdigest()[:16]
     recipe = sha(json.dumps(p["receta"], sort_keys=True).encode())
     last = (history(p["id"])["versions"] or [{}])[-1]
     dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe

@@ -67,3 +67,5 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Toda MaterialVariant nueva para el TERRENO sale blanca si no pasa por Studio (ver terreno-vegetacion).
 
 - 2026-12-16 · Ventura Vértice (V002) en Mis coches, separado de V001. Modelo 99542307508813 comprobado en servidor, solo pruebas privadas.
+
+- Taller · lectura selectiva del ZIP y descarga de Drive por bloques. Límites en coches.md.
