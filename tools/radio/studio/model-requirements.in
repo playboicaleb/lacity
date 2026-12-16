@@ -1,0 +1,12 @@
+certifi==2026.11.20
+demucs==4.1.0
+whisperx==3.8.6
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu
+torchvision==0.23.0+cpu
+pyannote-audio==4.0.2
+numpy==2.2.6
+soundfile==0.14.0
+setuptools==80.9.0
+silero-vad==6.3
+hatchling==1.30.1

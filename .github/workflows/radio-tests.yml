@@ -16,6 +16,15 @@ jobs:
       - run: python3 -m unittest discover -s tools/radio -p 'test_*.py'
       - run: node --check tools/radio/app.js
       - run: node tools/radio/test_station_ui.cjs
+      - name: Probar biblioteca, cola, API y publicación
+        run: |
+          python3 -m pip install -r tools/radio/studio/requirements.txt playwright==1.66.0
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          python3 -m unittest discover -s tools/radio/studio -p 'test_*.py'
+          node --check tools/radio/studio/web/app.js
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          python3 tools/radio/studio/check_mobile.py
       - name: Probar flujo real en Chromium móvil
         run: |
           npm install --prefix /tmp/radio-test --no-audit --no-fund playwright-core@1.51.1

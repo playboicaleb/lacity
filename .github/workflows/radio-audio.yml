@@ -1,0 +1,38 @@
+name: Radio Studio · audio Roblox
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Huella del audio autorizado
+        type: string
+        required: true
+      mode:
+        description: Subir o consultar una operación
+        type: choice
+        options: [upload, refresh]
+        default: upload
+permissions:
+  contents: read
+concurrency:
+  group: radio-audio-${{ inputs.file }}
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar FFmpeg
+        run: command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+      - name: Enviar audio o consultar operación
+        env:
+          RADIO_FILE: ${{ inputs.file }}
+          RADIO_MODE: ${{ inputs.mode }}
+          RADIO_BRIDGE_URL: ${{ vars.RADIO_BRIDGE_URL }}
+          RADIO_BRIDGE_TOKEN: ${{ secrets.RADIO_BRIDGE_TOKEN }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          RADIO_GRANT_PERMISSION: ${{ vars.RADIO_GRANT_PERMISSION }}
+        run: |
+          test -n "$RADIO_BRIDGE_URL" && test -n "$RADIO_BRIDGE_TOKEN" && test -n "$ROBLOX_API_KEY"
+          python3 tools/radio/studio/roblox_bridge.py "$RADIO_FILE" "$RADIO_MODE"

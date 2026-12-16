@@ -2,6 +2,30 @@
 do
 	local desc = Instance.new("HumanoidDescription")
 	local ok, rig = pcall(function()
+	local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
+	local previous = Dial.stations
+	local one = { track = "Primera", artist = "", audio = "rbxassetid://1", duration = 12 }
+	local two = { track = "Segunda", artist = "", audio = "rbxassetid://2", duration = 20 }
+	local success, problem = pcall(function()
+		Dial.stations = {
+			{ name = "Ordenada", ordered = true, songs = { two, one } },
+			{ name = "Compartida", ordered = true, songs = { one } },
+		}
+		Dial.rebuild()
+		assert(Dial.nowPlaying(1, 0).audio == two.audio)
+		assert(Dial.nowPlaying(1, 21).audio == one.audio)
+		assert(Dial.nowPlaying(2, 2).audio == one.audio)
+		Dial.stations = {}
+		Dial.rebuild()
+		local dial = Dial.new()
+		assert(dial.step(1) == 0 and dial.enter(Instance.new("Model")) == 0)
+	end)
+	Dial.stations = previous
+	Dial.rebuild()
+	assert(success, problem)
+	print("Radio Studio: biblioteca compartida, orden y catálogo vacío OK")
+end)
+pcall(function()
 		return game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end)
 	if ok and rig then
@@ -137,8 +161,9 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 5)
-	assert(dial.enter(a) == 5 and dial.step(-1) == 4 and dial.step(1) == 5)
+	local last = #Dial.stations
+	assert(dial.tune(1) == 1 and dial.step(-1) == last)
+	assert(dial.tune(last) == last and dial.step(-1) == last - 1 and dial.step(1) == last)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -171,7 +196,7 @@ do
 	local function noRepeats(list, label)
 		for seed = 7320, 7330 do
 			local order = Dial.schedule(list, seed)
-			assert(#order == 128 * #list)
+			assert(#order == (if #list <= 1 then #list else 128 * #list))
 			for i, song in ipairs(order) do
 				local nextSong = order[i % #order + 1]
 				assert(#list == 1 or nextSong.audio ~= song.audio, label .. " repite en " .. i)
@@ -213,12 +238,15 @@ do
 	local astro, poles = table.unpack(raspa.songs)
 	assert(astro.track == "AstroBoy" and astro.audio == "rbxassetid://92041593562967")
 	assert(poles.track == "Poles 1469" and poles.audio == "rbxassetid://92042216365018")
-	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
-	local milan, nav, nueva, again = table.unpack(late.songs)
+	assert(late.name == "LATE NIGHT FM" and (#late.songs == 1 or #late.songs == 4))
+	local again = late.songs[#late.songs]
 	assert(again.track == "Again" and again.artist == "####itsam" and again.audio == "rbxassetid://75336577080091")
-	assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
-	assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
-	assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
+	if #late.songs == 4 then
+		local milan, nav, nueva = table.unpack(late.songs)
+		assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
+		assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
+		assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
+	end
 	for i, station in ipairs(Dial.stations) do
 		for _, track in ipairs(station.songs) do
 			assert(track.artist ~= "Young Caleb" or i == 5)

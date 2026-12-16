@@ -286,7 +286,11 @@ function Dial.rebuild()
 			end
 		end
 		-- La misma semilla y el mismo reloj en todos los servidores.
-		schedules[index] = { order = Dial.schedule(songs, 7319 + index), duration = total, size = #songs }
+		schedules[index] = {
+			order = if station.ordered then songs else Dial.schedule(songs, 7319 + index),
+			duration = total,
+			size = #songs,
+		}
 	end
 end
 Dial.rebuild()
@@ -316,6 +320,9 @@ function Dial.new()
 	local index = 1
 	local random = Random.new()
 	local function enter(car: Instance)
+		if #Dial.stations == 0 then
+			return 0
+		end
 		if car ~= lastCar or schedules[index].size == 0 then
 			lastCar = car
 			local available = {}
@@ -335,6 +342,9 @@ function Dial.new()
 		return index
 	end
 	local function step(direction: number)
+		if #Dial.stations == 0 then
+			return tune(0)
+		end
 		return tune((index - 1 + direction) % #Dial.stations + 1)
 	end
 	return { enter = enter, step = step, tune = tune }

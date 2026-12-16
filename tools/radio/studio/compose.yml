@@ -1,0 +1,47 @@
+services:
+  web:
+    build:
+      context: ../../..
+      dockerfile: tools/radio/studio/Dockerfile
+      target: web
+    restart: unless-stopped
+    environment:
+      RADIO_DATA: /data
+      RADIO_ORIGIN: https://${RADIO_DOMAIN:?set RADIO_DOMAIN}
+      RADIO_GITHUB_CLIENT: ${RADIO_GITHUB_CLIENT:?set RADIO_GITHUB_CLIENT}
+      RADIO_GITHUB_SECRET: ${RADIO_GITHUB_SECRET:?set RADIO_GITHUB_SECRET}
+      RADIO_GITHUB_TOKEN: ${RADIO_GITHUB_TOKEN:?set RADIO_GITHUB_TOKEN}
+      RADIO_BRIDGE_TOKEN: ${RADIO_BRIDGE_TOKEN:?set RADIO_BRIDGE_TOKEN}
+      RADIO_CLEANER_ENABLED: "1"
+    volumes:
+      - library:/data
+  worker:
+    platform: linux/amd64
+    build:
+      context: ../../..
+      dockerfile: tools/radio/studio/Dockerfile
+      target: worker
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      RADIO_DATA: /data
+      RADIO_CPU_THREADS: "2"
+      TMPDIR: /data/tmp
+    volumes:
+      - library:/data
+      - models:/home/radio/.cache
+  https:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    environment:
+      RADIO_DOMAIN: ${RADIO_DOMAIN:?set RADIO_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  library:
+  models:
+  certificates:
