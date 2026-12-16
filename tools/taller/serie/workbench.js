@@ -1,4 +1,4 @@
-import {studio} from './design.js'
+import {studio} from './design.js?v=diseno-2'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
