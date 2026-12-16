@@ -140,7 +140,7 @@ C.addEventListener('pointerup',e=>{
  ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
  let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
  if(!hits.length)return
- let hit=hits.find(h=>!h.object.material?.transparent)||hits[0]
+let hit=hits[0]
  $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hit.object))
 })
 function dispose(root){
