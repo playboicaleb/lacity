@@ -7,7 +7,7 @@
 <header><b>LACITY</b><small>Taller · Adaptación</small><a href="index.html">Serie V</a><button type="button" data-design aria-controls="pane5">Diseño</button><button id="open" class="action">Abrir archivo</button><input id="in" type="file" accept=".glb,.kn5,.zip,.obj,.json"></header>
 <main><section><canvas></canvas><figure id="garagePreview" hidden></figure><div id="stats">Sin coche abierto</div><div id="empty"><button class="action big" data-open>Abrir archivo del coche</button></div><div id="hint">Gira con un dedo · Pellizca para acercar</div><button id="home">Centrar</button></section>
 <aside><nav><button>1 · Abrir</button><button>2 · Revisar</button><button>3 · Publicar</button><button>Probar</button><button style="order:-1">Mis coches</button></nav>
-<button id="designOpen" class="full action" aria-controls="pane5" aria-pressed="false">Diseño · Versiones y lotes</button>
+<button id="designOpen" class="full action" aria-controls="pane5" aria-pressed="false">Crear versión LaCity con IA</button>
 <div id="notice" role="status" class="warn"></div>
 <div id="pane0"><small>Paso 1 de 3</small><h1>Abre el coche</h1>
 <p class="how">Pulsa el botón verde, ve a <b>Archivos → Google Drive</b> y elige el ZIP del coche. Luego pulsa «Cargar coche».</p><button class="action full big" data-open>Abrir archivo del coche</button>
@@ -18,7 +18,7 @@
 <button id="next" class="action full">Siguiente: revisar piezas →</button>
 <details><summary>Cómo usar un mod de Assetto Corsa</summary><p>Usa archivos con permiso del autor para adaptarlos y distribuirlos en Roblox. Descomprime RAR o 7z antes de abrirlos. Busca el KN5 principal y prueba una variante LOD más ligera si pesa demasiado. El límite es 120 MB por archivo y 180 MB por ZIP.</p><p>El lector importa geometría estática y color base DDS compatible. Las animaciones, físicas, shaders de Assetto Corsa y archivos protegidos quedan fuera. Si faltan materiales, utiliza un GLB con texturas integradas.</p></details>
 <p id="sourceInfo"></p></div>
-<div id="pane1" hidden><small>Paso 2 de 3</small><h1>Revisa las piezas</h1><p class="how">Toca un grupo para quitarlo o ponerlo (por ejemplo, el alerón). Si todo se ve bien, pulsa «Siguiente» abajo del todo.</p>
+<div id="pane1" hidden><small>Paso 2 de 3</small><h1>Revisa las piezas</h1><button class="action full" data-design>Crear versión LaCity</button><p class="how">Toca un grupo para quitarlo o ponerlo (por ejemplo, el alerón). Si todo se ve bien, pulsa «Siguiente» abajo del todo.</p>
 <label>Pintura</label><div class="swatches" id="swatches"><input id="paint" type="color" value="#b01218" aria-label="Color de pintura"></div>
 <label>Grupos de piezas (tachado = quitado)</label><div id="groups"></div><details id="advParts" class="adv"><summary>Ajustes avanzados de quitar piezas (pieza por pieza)</summary><p class="how">Toca una pieza del coche (o búscala por nombre) y elige qué es. «Excluir» la quita. El recuadro verde marca la pieza elegida.</p>
 <input id="query" type="search" placeholder="Nombre, grupo o función" aria-label="Filtrar piezas">
@@ -28,7 +28,7 @@
 <p>El primer componente de cada rueda y volante marca su centro. Usa de centro la malla del neumático completo y el aro del volante. Excluye los duplicados de cabina o de otros LOD. A las pinzas fijas asígnales carrocería.</p>
 </details>
 <button class="full action" id="verify">Siguiente: publicar →</button></div>
-<div id="pane2" hidden><small>Paso 3 de 3</small><h1 id="result">Comprobación</h1><p class="how">Ponle nombre, pega el enlace de Drive del ZIP y pulsa el botón verde. Se abre GitHub: ahí pulsas «Create» y listo.</p><details class="adv"><summary>Ajustes avanzados de comprobación</summary><p id="report"></p></details>
+<div id="pane2" hidden><button class="action full" data-design>Crear versión LaCity</button><small>Paso 3 de 3</small><h1 id="result">Comprobación</h1><p class="how">Ponle nombre, pega el enlace de Drive del ZIP y pulsa el botón verde. Se abre GitHub: ahí pulsas «Create» y listo.</p><details class="adv"><summary>Ajustes avanzados de comprobación</summary><p id="report"></p></details>
 <p id="pubMode"></p><div class="line"><label>Nombre<input id="pubName" autocomplete="off"></label><label>Marca<input id="pubBrand" value="Taller" autocomplete="off"></label></div><label>Tipo de coche<select id="pubCat"></select></label><p id="pubSuggest"></p><label>Enlace de Drive del ZIP (en Drive: Compartir → Cualquiera con el enlace → Copiar)<input id="pubSource" placeholder="https://drive.google.com/file/d/…" autocomplete="off"></label><p>Se publica el coche tal como lo revisaste (piezas y pintura). Lo que pruebes en «Probar» no se publica. Chasis: <b id="pubProfile"></b>.</p><button class="action full" id="pubGo">Publicar en LaCity</button><div id="pubOut" class="out" hidden></div>
 <details class="adv"><summary>Ajustes avanzados de publicación</summary><p class="how">Normalmente no hace falta tocar nada de esto.</p><label>Etiquetas (opcional)</label><div id="pubTags" class="chips"></div><div class="line"><label>Licencia<select id="pubLic"><option value="privado">Sin licencia · solo pruebas privadas</option><option value="libre">Libre (CC0 / CC-BY)</option><option value="propia">Propia</option></select></label><label>Marca real que tiene (para borrarla)<input id="pubMarca" placeholder="Lamborghini" autocomplete="off"></label></div><p>Código interno: <b id="pubIdShow"></b></p><label>Código del vehículo (no cambia nunca; para actualizar uno, pon su código)<input id="pubId" autocomplete="off"></label></details>
 <details class="adv"><summary>Ajustes avanzados de exportar (GLB, ficha, receta)</summary><button class="full" id="send">Copiar receta</button><textarea id="receta" readonly hidden aria-label="Receta para el taller"></textarea><p id="sendInfo"></p>
@@ -49,12 +49,35 @@
 <div id="gList"></div><div id="gDetail" class="selected" hidden></div>
 <p>Esconder un coche nunca borra nada: lo puedes volver a mostrar.</p></div>
 <div id="pane5" hidden>
-<small>DISEÑO · PILOTO LOCAL</small>
-<h1>Diseño del vehículo</h1>
-<div class="line"><button type="button" data-design-section="dsReview">Modelos de IA</button><button type="button" data-design-section="dsBatch">Lotes de carros</button></div>
+<h1>Crear versión LaCity</h1>
+<button id="dsPilot" hidden class="action full big">Crear versión LaCity · Pur Sport</button>
+<button id="dsQuickSave" class="full">Descargar versión visible en GLB</button>
 <p id="dsReport" role="status"></p>
+<div id="dsReview" style="position:static;display:block;background:transparent;height:auto;overflow:visible">
+<label>Trabajo<select id="dsTask"><option>Comprobar piezas y errores</option><option selected>Crear versión LaCity</option><option>Analizar interiores y físicas</option></select></label>
+<label>Agente<select id="dsAgent"><option value="auto">Automático según saldo</option><option value="Codex">ChatGPT · Codex</option><option>Claude</option><option value="both">Ambos · segundo solo si falla</option></select></label>
+<label>Presupuesto<select id="dsBudget"><option>Económico</option><option>Estándar</option><option>Máxima calidad</option></select></label>
+<label>Modelo<select id="dsModel"></select></label>
+<p id="dsAdvice" role="status" style="color:#c6fa83"></p>
+<details><summary>Saldo disponible · opcional</summary>
+<p>Escribe el porcentaje que te queda en cada cuenta. El taller usa estos datos solo en esta pestaña. Deja vacío si lo desconoces.</p>
+<div class="line"><label>Codex %<input type="number" inputmode="numeric" id="dsCodex" min="0" max="100" placeholder="0 a 100"></label>
+<label>Claude %<input type="number" inputmode="numeric" id="dsClaude" min="0" max="100" placeholder="0 a 100"></label></div></details>
+
+<label>Instrucciones<textarea id="dsNotes" maxlength="1800"></textarea></label>
+<div id="dsCreate"><p>Esta prueba ajusta la forma del frente y la trasera. Conserva los faros, los logos y el interior del archivo.</p>
+<button id="dsCopy" class="action full">1 · Copiar pedido de diseño</button>
+<p>Pégalo en <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a> o <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> con una captura del carro. Trae la respuesta aquí.</p>
+<textarea id="dsPrompt" hidden readonly aria-label="Pedido para copiar"></textarea>
+<label>2 · Pega la respuesta de la IA<textarea id="dsAnswer" maxlength="1500"></textarea></label>
+<button id="dsApply" class="action full">3 · Aplicar diseño al carro</button>
+<p id="dsFeedback" role="status"></p>
+</div>
+<button id="dsBrief">Descargar ficha de revisión</button></div>
+
+<h2>Ajustes y vista previa</h2>
 <label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label>
-<label>Propuesta<select id="dsShape"><option>Original</option><option>01 · Punta central</option><option>02 · Hombros anchos</option><option>03 · Perfil bajo</option></select></label>
+<label>Propuesta<select id="dsShape"><option>Original</option><option>01 · Punta central</option><option>02 · Hombros anchos</option><option>03 · Perfil bajo</option><option disabled>Diseño de IA</option><option disabled>LaCity · Pur Sport</option></select></label>
 <label>Zona<select id="dsZone"><option>Ambos extremos</option><option>Frente</option><option>Parte trasera</option></select></label>
 <label>Inspección<select id="dsView"><option>Completo</option><option>Cabina</option><option>Mecánica</option><option>Sin capós</option><option>Despiece</option></select></label>
 <label><input type="checkbox" style="width:auto" id="dsDummy"> Mostrar guía R15 aproximada</label>
@@ -65,23 +88,10 @@
 <button id="dsSave">Guardar versión local</button>
 <label>Versiones de este montaje<select id="dsHistory"></select></label>
 <button id="dsExport" class="action full">Descargar GLB de fábrica</button>
-<details id="dsReview"><summary>Modelos y revisión con IA</summary>
-<label>Trabajo<select id="dsTask"><option>Comprobar piezas y errores</option><option selected>Revisar diseño 3D y R15</option><option>Analizar interiores y físicas</option></select></label>
-<label>Agente<select id="dsAgent"><option value="auto">Automático según saldo</option><option value="Codex">ChatGPT · Codex</option><option>Claude</option><option value="both">Ambos · segundo solo si falla</option></select></label>
-<label>Presupuesto<select id="dsBudget"><option>Económico</option><option>Estándar</option><option>Máxima calidad</option></select></label>
-<label>Modelo<select id="dsModel"></select></label>
-<p id="dsAdvice" role="status" style="color:#c6fa83"></p>
-<details><summary>Saldo disponible · opcional</summary>
-<p>Escribe el porcentaje que te queda en cada cuenta. El taller usa estos datos solo en esta pestaña. Deja vacío si lo desconoces.</p>
-<div class="line"><label>Codex %<input type="number" inputmode="numeric" id="dsCodex" min="0" max="100" placeholder="0 a 100"></label>
-<label>Claude %<input type="number" inputmode="numeric" id="dsClaude" min="0" max="100" placeholder="0 a 100"></label></div></details>
-<p>La ficha incluye tu elección para usarla en el agente. La descarga no consume tokens.</p>
-<label>Instrucciones<textarea id="dsNotes" maxlength="1800"></textarea></label>
-<button id="dsBrief">Descargar ficha JSON</button></details>
 <details id="dsBatch"><summary>Lote local · hasta 10 carros</summary>
 <p>Revisa y genera una variante por archivo con el perfil actual y la propuesta elegida. En ZIP se toma la malla más grande. Mantén abierta esta pestaña. Descarga cada resultado antes de iniciar otro lote.</p>
 <input id="dsFiles" type="file" multiple accept=".glb,.obj,.kn5,.zip">
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=vista-coches"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=crear124"></script></body></html>

@@ -278,9 +278,25 @@ function detail(id){
  const ver=el('select');(v.versions||[]).forEach(x=>ver.add(new Option(`v${x.v} · ${x.date||''} · Model ${x.asset}`,x.v)));ver.value=v.version
  const act=(label,fn,cls='')=>{const b=el('button',{textContent:label,className:cls});b.onclick=()=>{const p={id,...fn()},bad=p.name&&realName(p.name+' '+p.brand);bad?order0(out,`«${bad}» es una marca o modelo real. Usa uno inventado.`):order(p,out)};return b}
  const sec=(title,open,...kids)=>el('details',{open},el('summary',{textContent:title}),...kids)
+ const create=el('button',{textContent:'Crear versión LaCity',className:'action full big'})
+ const source=el('input',{type:'file',accept:'.glb,.zip,.obj,.kn5',hidden:true})
+ const note=el('p',{textContent:'Abre el archivo 3D de este carro para crear una copia. La imagen del catálogo solo sirve para verlo.'})
+ create.onclick=()=>{
+  if(current===id&&linkedModel===A.model&&A.model){A.pane(5);return}
+  source.click()
+ }
+ source.onchange=()=>{
+  const file=source.files[0]
+  if(!file)return
+  source.value=''
+  const zip=/\.zip$/i.test(file.name)
+  if(file.size>(zip?180:120)*1048576){note.textContent='Archivo demasiado grande.';return}
+  const profile=Number(v.profile?.slice(-1))-1
+  A.load(file.name,()=>file.arrayBuffer(),profile>=0&&profile<8?profile:0,id)
+ }
  const tryIt=el('button',{textContent:'Probarle piezas y colores',className:'action full big'})
  tryIt.onclick=()=>{if(current!==id)linkedModel=null;current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
- box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}`}),tryIt,
+ box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}`}),create,source,note,tryIt,
   sec('Cambiar nombre',false,el('div',{className:'line'},name,brand),act('Guardar nombre',()=>({action:'renombrar',name:name.value,brand:brand.value}))),
   sec('Cambiar tipo de coche y etiquetas',false,cat,chips,act('Guardar tipo',()=>({action:'clasificar',category:cat.value,tags:[...tags]}))),
   sec('Cambiar color del coche en el juego',false,el('div',{className:'line'},paint,fin),act('Guardar color',()=>({action:'apariencia',appearance:{paint:paint.value,finish:fin.value}}))),
@@ -351,7 +367,7 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.onload=()=>{unsnap();linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
+ api.onload=designId=>{unsnap();if(designId){current=designId;kit=structuredClone(C.vehicles[current]||{});$('pubId').value=nextId()}linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
   if(i===3){

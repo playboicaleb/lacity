@@ -1,11 +1,11 @@
-import {studio} from './design.js?v=diseno-2'
+import {studio} from './design.js?v=crear124'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=vista-coches'
+import {init as garage} from './garaje.js?v=crear124'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -173,10 +173,17 @@ function dispose(root){
  items.forEach(x=>{x.image?.close?.();x.dispose()})
 }
 function message(s){$('notice').textContent=s}
-async function load(name,read,profile){
+async function load(name,read,profile,designId=null){
  let token=++revision;message('Abriendo '+name+'…');pane(0)
  try{
- let root=await loadCar(name,await read())
+ let buffer=await read()
+ if(token!==revision)return
+ if(designId&&/\.zip$/i.test(name)){
+  name=archive(buffer)[0].name
+  const prior=archive.skin
+  try{archive.skin='';buffer=archive(buffer,name)}finally{archive.skin=prior}
+ }
+ let root=await loadCar(name,buffer)
  if(token!==revision){dispose(root);return}
  let next=inspect(root)
  if(model){scene.remove(model);dispose(model)}
@@ -188,8 +195,8 @@ async function load(name,read,profile){
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
  restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
- api.onload?.()
- if(openDesign) pane(5)
+ api.onload?.(designId)
+ if(openDesign||designId) pane(5)
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
 function sample(i){
@@ -252,7 +259,7 @@ $('save').onclick=async()=>{
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
+const api={load,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)
