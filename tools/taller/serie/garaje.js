@@ -1,7 +1,7 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
-import {install,direct} from './publicar.js'
+import {install,direct} from './publicar.js?v=direct3'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
@@ -18,7 +18,7 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
- if(box===$('pubOut')&&!$('manualJob').checked){direct(title,body,p);return}
+ if(box===$('pubOut')){direct(title,body,p);return}
  let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
  if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
  const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
