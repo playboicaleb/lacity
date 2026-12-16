@@ -31,6 +31,8 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
+El catálogo admite `hiddenArtists`: excluye del Luau las pistas de un artista sin modificar su configuración individual. Radio Studio incluye un control para ocultar/restaurar Young Caleb en una sola actualización. Las emisoras permanecen disponibles aunque queden vacías.
+
 Administrador independiente: `tools/radio/` (ver su README). El catálogo JSON genera el bloque de RadioDial; editar por pedidos de Radio Studio, no a mano. Inicio y final opcional afectan el reloj de emisión; las pistas ocultas conservan sus IDs en el catálogo, pero no se emiten. Los colaboradores con escritura pueden fusionar PR de radio y publicar según las protecciones de main.
 
 Raspa FM conserva AstroBoy de Devis V (92041593562967) y Poles 1469 de Pierre Bourne (92042216365018).
