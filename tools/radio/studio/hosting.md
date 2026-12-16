@@ -22,7 +22,7 @@ AMD64 sigue usando WhisperX por defecto. Ambos permiten ajustar cada fragmento.
 
 PyTorch 2.8, TorchAudio, CTranslate2, ONNX Runtime, NumPy y SciPy tienen distribuciones
 Linux ARM64 para el entorno fijado. TorchCodec 0.7 requerido por Pyannote 4.0.2 no ofrece
-una rueda ARM64 equivalente. El perfil ARM64 evita Pyannote y TorchCodec. El proyecto
+una rueda ARM64 equivalente. El perfil ARM64 evita Pyannote y TorchCodec y compila sphn durante la construcción. El proyecto
 audio-separator sí publica imágenes ARM64 con modelos UVR. Conservar Demucs evita
 cambiar el modelo que genera la instrumental y reutiliza la mezcla ya probada.
 

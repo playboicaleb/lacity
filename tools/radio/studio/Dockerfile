@@ -23,7 +23,11 @@ ARG TARGETARCH
 COPY tools/radio/studio/model-requirements.lock tools/radio/studio/model-arm64.lock /tmp/
 RUN case "$TARGETARCH" in \
       amd64) python -m pip install --no-cache-dir --require-hashes -r /tmp/model-requirements.lock ;; \
-      arm64) python -m pip install --no-cache-dir --no-deps -r /tmp/model-arm64.lock ;; \
+      arm64) apt-get update \
+        && apt-get install -y --no-install-recommends gcc libc6-dev \
+        && python -m pip install --no-cache-dir --no-deps -r /tmp/model-arm64.lock \
+        && apt-get purge -y --auto-remove gcc libc6-dev \
+        && rm -rf /var/lib/apt/lists/* ;; \
       *) exit 1 ;; \
     esac
 ADD --checksum=sha256:ccb98dbd28430408737a985632b775b53637f25c1a6c2e421c93763d19cda4e2 \
