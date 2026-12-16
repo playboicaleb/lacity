@@ -119,6 +119,18 @@ export function inspect(root){
  r.role=r.role==='Mirror'?(left?'MirrorL':'MirrorR'):r.role==='Door'?(left?'DoorFL':'DoorFR'):r.role+(left?'L':'R')
  r.home=r.role
  }
+ // Some KN5 files combine the windshield and side glazing in a single shell.
+ if(!rows.some(r=>r.role==='Roof')&&fl&&fr){
+ const track=fl.distanceTo(fr)
+ const shells=rows.filter(r=>r.role==='Glass'&&!/inside|insiide|lamp|light|tail|gauge/i.test(r.path+' '+r.o.material?.name))
+ .map(r=>({r,s:r.box.getSize(new T.Vector3())}))
+ .filter(({s})=>track>0&&Math.max(s.x,s.z)>.62*track&&Math.min(s.x,s.z)>.22*track&&s.y>.09*track)
+ .sort((a,b)=>b.s.x*b.s.z-a.s.x*a.s.z)
+ if(shells.length){
+ const r=shells[0].r
+ r.home=r.role='Roof';r.inferredGlass=true
+ }
+ }
  return rows
 }
 export function audit(rows,index){
@@ -148,6 +160,7 @@ export function audit(rows,index){
  if(Math.abs(fl.distanceTo(rl)-fr.distanceTo(rr))*scale>.45)errors.push('Los centros de rueda no están alineados.')
  }
  }
+ if(groups.Roof?.some(r=>r.inferredGlass))warnings.push('Verifica el parabrisas sugerido por tamaño. Puede incluir cristales laterales.')
  if(tris>120000)warnings.push('Malla pesada para móvil. Utiliza una variante LOD más ligera.')
  if(tris>550000)errors.push('Supera el presupuesto del exportador móvil de 550 000 triángulos.')
  if(live.some(r=>r.tri>10000))warnings.push('Se dividirán las mallas de más de 10 000 triángulos.')
