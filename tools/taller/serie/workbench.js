@@ -1,3 +1,4 @@
+import {studio} from './design.js'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
@@ -40,7 +41,8 @@ function pane(i){
  tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
- api.onpane?.(i)
+ design.leave();api.onpane?.(i)
+ if(i===5)design.enter()
  box.visible=!!picked&&i===1;render()
 }
 tabs.forEach((t,i)=>t.onclick=()=>pane(i))
@@ -152,7 +154,7 @@ $('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked)
 let start
 C.addEventListener('pointerdown',e=>start=e)
 C.addEventListener('pointerup',e=>{
- if(!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
+ if(tab===5||!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
  let b=C.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
  let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
@@ -246,5 +248,6 @@ $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
 const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
+const design=studio(api,download,dispose)
 garage(api)
 review();if(!document.body.dataset.nosample)sample(0)
