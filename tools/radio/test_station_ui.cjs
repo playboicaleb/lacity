@@ -11,11 +11,16 @@ const nodes=new Map();
 const make=()=>({value:'',hidden:false,checked:false,files:[],children:[],replaceChildren(...x){this.children=x;this.value=x[0]?.value??''},append(...x){this.children.push(...x)},setAttribute(){},scrollIntoView(){},getContext(){return {clearRect(){},fillRect(){}}}});
 const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
 let url='';
-const catalog={volume:.42,stations:[{name:'RASPA FM',songs:[]}]};
+const catalog={volume:.42,hiddenArtists:['Young Caleb'],stations:[{name:'RASPA FM',songs:[{track:'Test',artist:'Young Caleb',audio:'rbxassetid://99',duration:20}]}]};
 const ctx={document:{getElementById:$,createElement:make},Option:class{constructor(label,value){this.value=value}},localStorage:{getItem(){return null},setItem(){}},fetch:async()=>({ok:true,json:async()=>catalog}),window:{location:{assign(v){url=v}}},console};
 (async()=>{
   await vm.runInNewContext(app,ctx);
   assert.equal($('songPanel').hidden,true);
+  assert.equal($('artistToggle').textContent,'Restaurar canciones de Young Caleb');
+  $('artistToggle').onclick();
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('body')),{action:'artist_visibility',artist:'Young Caleb',hidden:false});
+  catalog.hiddenArtists=[];$('search').oninput();$('artistToggle').onclick();
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('body')),{action:'artist_visibility',artist:'Young Caleb',hidden:true});
   $('stationName').value='EMPTY FM';
   $('publishEmpty').onclick();
   assert.deepEqual(JSON.parse(new URL(url).searchParams.get('body')),{action:'station',name:'EMPTY FM'});

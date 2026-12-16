@@ -121,25 +121,6 @@ Dial.stations = {
 		name = "LATE NIGHT FM",
 		songs = {
 			{
-				track = "Milán",
-				artist = "Young Caleb",
-				audio = "rbxassetid://94370401634465",
-				duration = 155.29666666666665,
-				gain = 2.2,
-			},
-			{
-				track = "Old Nav",
-				artist = "Young Caleb",
-				audio = "rbxassetid://102252479049299",
-				duration = 175.15102040816328,
-			},
-			{
-				track = "Que Pasó?",
-				artist = "Young Caleb",
-				audio = "rbxassetid://133188723638349",
-				duration = 91.58195011337868,
-			},
-			{
 				track = "Again",
 				artist = "####itsam",
 				audio = "rbxassetid://75336577080091",
@@ -149,14 +130,7 @@ Dial.stations = {
 	},
 	{
 		name = "HOUSE FM",
-		songs = {
-			{
-				track = "Lastimar",
-				artist = "Young Caleb",
-				audio = "rbxassetid://122045821339553",
-				duration = 0,
-			},
-		},
+		songs = {},
 	},
 }
 -- END RADIO STUDIO CATALOG

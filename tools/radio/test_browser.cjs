@@ -8,12 +8,15 @@ const {chromium}=require('playwright-core');
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   let payload;
   // UI regression tests use an isolated fixture, never the evolving production catalog.
-  await page.route('**/catalog.json',route=>route.fulfill({json:{volume:.42,stations:[{name:'RASPA FM',songs:[]},{name:'HOUSE FM',songs:[]}]}}));
+  await page.route('**/catalog.json',route=>route.fulfill({json:{volume:.42,stations:[{name:'RASPA FM',songs:[{track:'Test artist',artist:'Young Caleb',audio:'rbxassetid://99',duration:20}]},{name:'HOUSE FM',songs:[]}]}}));
   await page.route('https://github.com/**',async route=>{
    payload=JSON.parse(new URL(route.request().url()).searchParams.get('body'));
    await route.fulfill({status:200,body:'GitHub request intercepted for test'});
   });
   const open=async()=>{await page.goto('http://127.0.0.1:8765/');await page.locator('#stationCards .station-card').first().waitFor()};
+  await open();
+  await Promise.all([page.waitForURL('https://github.com/**'),page.locator('#artistToggle').click()]);
+  assert.deepEqual(payload,{action:'artist_visibility',artist:'Young Caleb',hidden:true});
   await open();
   // Existing production-style uppercase station must be usable without createStation.
   await page.locator('.station-card').filter({hasText:'HOUSE FM'}).getByRole('button',{name:'+ Añadir canción',exact:true}).click();

@@ -39,8 +39,21 @@ def song(s, pending=False):
     out["enabled"]=s.get("enabled",True)
     return out
 
+def artist_key(name):
+    return name.strip().casefold()
+
+def artist_hidden(c, name):
+    return artist_key(name) in {artist_key(a) for a in c.get("hiddenArtists", [])}
+
+def in_rotation(c, s):
+    return s.get("enabled", True) and not artist_hidden(c, s.get("artist", ""))
+
 def validate(c):
     number(c["volume"],0,10)
+    hidden = c.get("hiddenArtists", [])
+    require(isinstance(hidden,list), "Lista de artistas ocultos inválida")
+    keys = [artist_key(string(a)) for a in hidden]
+    require(len(keys)==len(set(keys)), "Artista oculto duplicado")
     require(1<=len(c["stations"])<=12, "Entre 1 y 12 emisoras")
     names=set(); ids=set()
     for st in c["stations"]:
@@ -62,13 +75,13 @@ def render(c):
     lines=["Dial.VOLUME = "+str(c["volume"]), "Dial.stations = {"]
     for st in c["stations"]:
         lines += ["\t{","\t\tname = "+lua(st["name"])+","]
-        if not any(x.get("enabled",True) for x in st["songs"]):
+        if not any(in_rotation(c,x) for x in st["songs"]):
             lines += ["\t\tsongs = {},","\t},"]
             continue
         lines += ["\t\tsongs = {"]
         for item in st["songs"]:
             s=song(item)
-            if not s["enabled"]: continue
+            if not in_rotation(c,s): continue
             lines += ["\t\t\t{"]
             for k in ("track","artist","audio","duration","gain","startAt","endAt"):
                 if k in s and not (k=="gain" and s[k]==1) and not (k=="startAt" and s[k]==0):
@@ -82,6 +95,13 @@ def apply(c,p,uploaded=None):
     act=p.get("action")
     if act=="volume":
         c["volume"]=number(p["volume"],0,10)
+    elif act=="artist_visibility":
+        artist=string(p["artist"]).strip()
+        require(type(p.get("hidden")) is bool,"Estado de artista inválido")
+        require(any(artist_key(x.get("artist",""))==artist_key(artist) for st in c["stations"] for x in st["songs"]),"Artista no encontrado")
+        hidden=[a for a in c.get("hiddenArtists",[]) if artist_key(a)!=artist_key(artist)]
+        if p["hidden"]: hidden.append(artist)
+        c["hiddenArtists"]=hidden
     elif act=="station":
         name=string(p["name"],40)
         old=p.get("old")

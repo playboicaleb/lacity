@@ -40,6 +40,26 @@ class Radio(unittest.TestCase):
         self.assertEqual(self.c["stations"][-1],{"name":"EMPTY FM","songs":[]})
         self.assertEqual(sum(len(s["songs"]) for s in self.c["stations"]),before)
         self.assertIn("songs = {},",render(self.c))
+    def test_artist_visibility_preserves_individual_state_and_new_tracks(self):
+        self.c={"volume":0.42,"stations":[{"name":"Test FM","songs":[
+            {"track":"A","artist":"Young Caleb","audio":"rbxassetid://101","duration":20,"gain":2.2,"startAt":2,"enabled":True},
+            {"track":"B","artist":"young caleb","audio":"rbxassetid://102","duration":20,"enabled":False},
+            {"track":"C","artist":"Other","audio":"rbxassetid://103","duration":20,"enabled":True}]}]}
+        original=copy.deepcopy(self.c["stations"])
+        initial=render(self.c)
+        apply(self.c,{"action":"artist_visibility","artist":"Young Caleb","hidden":True})
+        self.assertEqual(self.c["stations"],original)
+        self.assertNotIn("rbxassetid://101",render(self.c))
+        self.assertIn("rbxassetid://103",render(self.c))
+        apply(self.c,{"action":"artist_visibility","artist":"young caleb","hidden":False})
+        self.assertEqual(render(self.c),initial)
+        self.assertNotIn("rbxassetid://102",render(self.c))
+        apply(self.c,{"action":"artist_visibility","artist":"Young Caleb","hidden":True})
+        apply(self.c,{"action":"upsert","station":"Test FM","song":{"track":"New","artist":"Young Caleb","audio":"rbxassetid://104","duration":20}})
+        self.assertNotIn("rbxassetid://104",render(self.c))
+        apply(self.c,{"action":"artist_visibility","artist":"Young Caleb","hidden":False})
+        self.assertIn("rbxassetid://104",render(self.c))
+        with self.assertRaises(ValueError): apply(self.c,{"action":"artist_visibility","artist":"Young Caleb","hidden":"false"})
     def test_station_and_volume(self):
         apply(self.c,{"action":"station","name":"NEW FM"})
         self.assertIn("songs = {},",render(self.c))
