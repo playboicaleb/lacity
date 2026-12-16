@@ -796,6 +796,9 @@ def run(args):
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
     pieces = flatten(live, frame)
+    if RECIPE.get("design") == "lacity-pur-v1":
+        import vertice
+        pieces = vertice.build(pieces, wheelbase)
     pieces = merge_groups(pieces)
 
     # parabrisas obligatorio: si el nombre no lo dice, el cristal más adelantado y alto
