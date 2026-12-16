@@ -1,0 +1,20 @@
+name: Radio Studio · CPU ARM64
+on:
+  push:
+    branches: ['codex/**']
+    paths: ['tools/radio/studio/**', '.github/workflows/radio-arm-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar los modelos con un audio generado para CI
+        run: |
+          docker build --target worker -f tools/radio/studio/Dockerfile -t lacity-radio-arm .
+          docker run --rm --cpus=2 --memory=10g -e RADIO_TRANSCRIBER=faster-whisper \
+            -v "$PWD/tools/radio/studio/check_models.sh:/app/tools/radio/studio/check_models.sh:ro" \
+            lacity-radio-arm sh ./check_models.sh

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --create-home radio \
     && install -d -o radio -g radio /data /home/radio/.cache
@@ -20,9 +20,16 @@ CMD ["gunicorn", "--workers", "2", "--threads", "2", "--timeout", "150", "--bind
 FROM base AS worker
 ENV HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_IMPLICIT_TOKEN=1 NLTK_DATA=/usr/share/nltk_data
 ARG TARGETARCH
-RUN test "$TARGETARCH" = amd64 || { echo 'El entorno de modelos está verificado solo para linux/amd64'; exit 1; }
-COPY tools/radio/studio/model-requirements.lock /tmp/model-requirements.lock
-RUN python -m pip install --no-cache-dir --require-hashes -r /tmp/model-requirements.lock
+COPY tools/radio/studio/model-requirements.lock tools/radio/studio/model-arm64.lock /tmp/
+RUN case "$TARGETARCH" in \
+      amd64) python -m pip install --no-cache-dir --require-hashes -r /tmp/model-requirements.lock ;; \
+      arm64) apt-get update \
+        && apt-get install -y --no-install-recommends build-essential pkg-config libopus-dev \
+        && CMAKE_POLICY_VERSION_MINIMUM=3.5 python -m pip install --no-cache-dir --no-deps -r /tmp/model-arm64.lock \
+        && apt-get purge -y --auto-remove build-essential pkg-config libopus-dev \
+        && rm -rf /var/lib/apt/lists/* ;; \
+      *) exit 1 ;; \
+    esac
 ADD --checksum=sha256:ccb98dbd28430408737a985632b775b53637f25c1a6c2e421c93763d19cda4e2 \
     https://codeload.github.com/GeiserX/Sanitune/tar.gz/238ac22e0916e364767514f6d366f2bceea2e9a3 /tmp/sanitune.tar.gz
 ADD --checksum=sha256:e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106 \

@@ -65,24 +65,18 @@ los cambios reduce el riesgo de perder ediciones locales.
 
 El taller previo usa GitHub Pages. Puede entregar la interfaz, pero carece de un proceso
 persistente para SQLite, Demucs o WhisperX. Esta implementación requiere un anfitrión
-Linux AMD64 persistente con Docker Compose, DNS y HTTPS. Como punto de partida para pruebas,
+Linux ARM64 o AMD64 persistente con Docker Compose, DNS y HTTPS. Como punto de partida para pruebas,
 usa 2 vCPU, 8 GB RAM y 25 GB de disco con un solo trabajo. Mide el consumo con canciones
 cercanas a siete minutos antes de admitir producción. Las pruebas locales se ejecutan en
 Linux AMD64, no en la VM de producción.
 
-Oracle ofrece dos Ampere A1 y 12 GB equivalentes de uso continuo gratis al momento de la revisión.
-Esa máquina es ARM64. El artefacto oficial `drumsergio/sanitune:0.5.3` solo publica Linux AMD64
-y la combinación fijada para WhisperX 3.8.6 requiere TorchCodec 0.7.0, que carece de rueda
-para Linux ARM64 con Python 3.12. PyTorch, TorchAudio y CTranslate2 sí ofrecen ruedas para
-esa arquitectura. Las formas AMD64 gratuitas
-pequeñas de Oracle ofrecen alrededor de 1 GB, por debajo de este perfil de procesamiento.
-La composición incluida requiere AMD64. No provisiona recursos, no activa APIs de paga
-ni valida tarifas de un proveedor para el proyecto. Una VM fuera de una cuota gratuita,
-el dominio, el almacenamiento y el egreso pueden tener costo según su proveedor.
+El [perfil de alojamiento con presupuesto de $0](hosting.md) documenta el uso de Oracle
+Ampere ARM64 y las diferencias entre los motores de transcripción. Para inferencia ARM64
+la composición selecciona Faster Whisper automáticamente.
 
 Para activar el taller:
 
-1. Prepara una VM AMD64 con Docker Compose y un dominio que apunte a la VM. Abre 80/443 para
+1. Prepara una VM ARM64 o AMD64 con Docker Compose y un dominio que apunte a la VM. Abre 80/443 para
    el proxy HTTPS y mantén privado el volumen de datos y el acceso SSH.
 2. Crea una aplicación OAuth de GitHub. El origen es `https://TU_DOMINIO` y el callback
    `https://TU_DOMINIO/oauth/callback`. La autorización usa `public_repo` para permitir al

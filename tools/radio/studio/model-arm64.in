@@ -1,0 +1,12 @@
+certifi==2026.11.20
+demucs==4.1.0
+torch==2.8.0
+torchaudio==2.8.0
+faster-whisper==1.2.1
+ctranslate2==4.9.3
+huggingface-hub==0.36.2
+numpy==2.2.6
+scipy==1.16.3
+soundfile==0.14.0
+setuptools==80.9.0
+hatchling==1.30.1
