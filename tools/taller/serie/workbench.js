@@ -5,7 +5,7 @@ import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=vista-coches'
+import {init as garage} from './garaje.js?v=vertice-v2'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -256,5 +256,5 @@ const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)
-review();if(!document.body.dataset.nosample)sample(0)
+review();if(!document.body.dataset.nosample&&!new URLSearchParams(location.search).has('coche'))sample(0)
 if(openDesign)pane(5)

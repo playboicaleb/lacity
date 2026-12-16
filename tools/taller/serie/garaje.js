@@ -246,7 +246,7 @@ function garage(){
   if(thumb){const i=el('img',{alt:'',src:thumb,loading:'lazy'});i.onerror=()=>i.remove();img.append(i)}
   const card=el('article',{className:'card'+(v.status==='oculto'?' hidden':'')},img,
    el('div',{},el('strong',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${id} · ${v.category} · v${v.version} · ${v.profile}`}),
-    el('div',{className:'pills'},el('span',{className:'pill '+v.status,textContent:STATUS[v.status]||v.status}),v.license==='privado'?el('span',{className:'pill warn',textContent:'Solo pruebas privadas'}):null,...(v.tags||[]).map(t=>el('span',{className:'pill',textContent:t})))))
+    el('div',{className:'pills'},el('span',{className:'pill '+v.status,textContent:STATUS[v.status]||v.status}),v.madeForLaCity?el('span',{className:'pill',textContent:'Hecho para LaCity'}):null,v.license==='privado'?el('span',{className:'pill warn',textContent:'Solo pruebas privadas'}):null,...(v.tags||[]).map(t=>el('span',{className:'pill',textContent:t})))))
   card.onclick=()=>detail(id);return card
  }))
 }
@@ -280,7 +280,7 @@ function detail(id){
  const sec=(title,open,...kids)=>el('details',{open},el('summary',{textContent:title}),...kids)
  const tryIt=el('button',{textContent:'Probarle piezas y colores',className:'action full big'})
  tryIt.onclick=()=>{if(current!==id)linkedModel=null;current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
- box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}`}),tryIt,
+ box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}${v.madeForLaCity?' · Hecho para LaCity':''}`}),tryIt,
   sec('Cambiar nombre',false,el('div',{className:'line'},name,brand),act('Guardar nombre',()=>({action:'renombrar',name:name.value,brand:brand.value}))),
   sec('Cambiar tipo de coche y etiquetas',false,cat,chips,act('Guardar tipo',()=>({action:'clasificar',category:cat.value,tags:[...tags]}))),
   sec('Cambiar color del coche en el juego',false,el('div',{className:'line'},paint,fin),act('Guardar color',()=>({action:'apariencia',appearance:{paint:paint.value,finish:fin.value}}))),
@@ -324,6 +324,7 @@ function publish(){
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
  const receta=A.recipe()
+ if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
  order({action:v?'actualizar':'publicar',id,name:$('pubName').value.trim(),brand:$('pubBrand').value.trim()||'Taller',category:$('pubCat').value,tags:pubTags(),profile:v?.profile||A.code(),
   source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
 }
@@ -351,7 +352,7 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.onload=()=>{unsnap();linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
+ api.onload=()=>{unsnap();$('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
   if(i===3){
@@ -361,5 +362,8 @@ export async function init(api){
   }else unsnap()
   if(i===2){suggest();fillPublish()}
  }
- garage();if(window.NOSAMPLE||document.body.dataset.nosample)A.pane(4)
+ garage()
+ const focus=new URLSearchParams(location.search).get('coche')
+ if(focus&&Object.hasOwn(data.vehicles,focus)){A.pane(4);detail(focus);return}
+ if(window.NOSAMPLE||document.body.dataset.nosample)A.pane(4)
 }
