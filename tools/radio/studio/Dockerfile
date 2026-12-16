@@ -24,9 +24,9 @@ COPY tools/radio/studio/model-requirements.lock tools/radio/studio/model-arm64.l
 RUN case "$TARGETARCH" in \
       amd64) python -m pip install --no-cache-dir --require-hashes -r /tmp/model-requirements.lock ;; \
       arm64) apt-get update \
-        && apt-get install -y --no-install-recommends gcc libc6-dev \
-        && python -m pip install --no-cache-dir --no-deps -r /tmp/model-arm64.lock \
-        && apt-get purge -y --auto-remove gcc libc6-dev \
+        && apt-get install -y --no-install-recommends build-essential pkg-config libopus-dev \
+        && CMAKE_POLICY_VERSION_MINIMUM=3.5 python -m pip install --no-cache-dir --no-deps -r /tmp/model-arm64.lock \
+        && apt-get purge -y --auto-remove build-essential pkg-config libopus-dev \
         && rm -rf /var/lib/apt/lists/* ;; \
       *) exit 1 ;; \
     esac
