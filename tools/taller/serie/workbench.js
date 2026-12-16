@@ -55,8 +55,9 @@ function select(r){
  picked=r;box.visible=!!r&&tab===1
  $('picked').textContent=r?r.path+' · '+r.tri.toLocaleString('es')+' triángulos':'Sin coincidencias'
  for(let id of ['role','pivot','isolate','undo'])$(id).disabled=!r
+ $('parts').selectedIndex=-1
  if(r){
- $('parts').value=rows.indexOf(r);$('role').value=r.role
+ $('parts').value=String(r.id);$('role').value=r.role
  box.box.copy(r.box)
  $('pivot').disabled=!['FL','FR','RL','RR','Steering'].includes(r.role)
  }else solo=false
@@ -67,11 +68,11 @@ function list(prefer){
  $('restoreList').hidden=!$('query').value.trim()
  let q=$('query').value.trim().toLowerCase(),first=null,found=false,frag=document.createDocumentFragment()
  rows.forEach((r,i)=>{
- if(!(r.path+' '+roles[r.role]).toLowerCase().includes(q))return
+ if(!(r.path+' '+roles[r.role]+' '+roles[r.prev||r.home]).toLowerCase().includes(q))return
  first??=r;found ||= r===prefer
- frag.append(new Option((r.role==='Off'?'× ':'')+r.name+' · '+roles[r.role],i))
+ frag.append(new Option((r.role==='Off'?'× ':'')+r.name+' · '+roles[r.prev||r.role]+' #'+r.id,r.id))
  })
- $('parts').replaceChildren(frag);select(found?prefer:first)
+ $('parts').replaceChildren(frag);select(found?prefer:$('parts').options.length===1?first:null)
 }
 function review(){
  check=audit(rows,index())
@@ -86,7 +87,11 @@ function review(){
 }
 $('profile').onchange=review
 $('query').oninput=()=>list()
-$('parts').onchange=()=>select(rows[+$('parts').value])
+function current(){
+ const opt=$('parts').selectedOptions[0]
+ return opt&&rows.find(r=>String(r.id)===opt.value)
+}
+$('parts').onchange=()=>select(current())
 $('isolate').onclick=()=>{solo=!solo;visibility();fit()}
 function update(){ $('query').value='';list(picked);review();groups();remember() }
 // grupos: quitar o poner todas las piezas de una función de una vez
@@ -95,9 +100,9 @@ function groups(){
  for(const r of rows){const g=r.role==='Off'?r.prev:r.role;if(!g)continue;count[g]=(count[g]||0)+1;if(r.role==='Off')off[g]=(off[g]||0)+1}
  $('groups').replaceChildren(...Object.keys(roles).filter(g=>count[g]&&g!=='Off').map(g=>{
  const b=document.createElement('button'),all=off[g]===count[g]
- b.textContent=roles[g]+' · '+count[g];b.className=all?'off':''
+ b.textContent=(off[g]?'Restaurar '+off[g]+' · ':'')+roles[g]+' · '+count[g];b.className=all?'off':''
  b.onclick=()=>{
- for(const r of rows){if(all){if(r.role==='Off'&&r.prev===g){r.role=g;delete r.prev}}else if(r.role===g){r.prev=g;r.role='Off'}}
+ for(const r of rows){if(off[g]){if(r.role==='Off'&&r.prev===g){r.role=g;delete r.prev}}else if(r.role===g){r.prev=g;r.role='Off'}}
  update()
  }
  return b
@@ -129,17 +134,19 @@ $('send').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);message('Receta copiada ('+rows.filter(r=>r.role!==r.home).length+' cambios tuyos).')}
  catch{$('receta').select();message('Mantén pulsado el texto para copiarlo y pégalo en el chat del proyecto.')}
 }
-$('role').onchange=()=>{picked.role=$('role').value;update()}
+$('role').onchange=()=>{
+ const r=current()
+ if(!r||r!==picked)return
+ if($('role').value==='Off'&&r.role!=='Off')r.prev=r.role
+ else if($('role').value!=='Off')delete r.prev
+ r.role=$('role').value;update()
+}
 $('undo').onclick=()=>{
-  const option=$('parts').selectedOptions[0]
-  if(!option)return
-
-  const r=rows[Number(option.value)]
-  if(!r)return
-
-  r.role=r.home
-  select(r)
-  update()
+ const r=current()
+ if(!r||r!==picked)return
+ r.role=r.prev||r.home
+ delete r.prev
+ update()
 }
 $('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
 let start
@@ -149,7 +156,7 @@ C.addEventListener('pointerup',e=>{
  let b=C.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
  let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
- if(!hits.length)return
+ if(!hits.length){select(null);return}
 let hit=hits[0]
  $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hit.object))
 })

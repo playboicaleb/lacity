@@ -214,7 +214,10 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 				-2 * skin.seat.X,
 				skin.model:GetAttribute("FourSeats") == true
 			)
-			eye.Position = Vector3.new(0, roof - 0.95, 0.24)
+			-- Adelantar la vista al respaldo y mantenerla por encima del volante.
+			local ceiling = math.max(1.05, roof - 0.68)
+			local height = math.min(ceiling, math.max(center.Y + 0.92, roof - 1.05))
+			eye.Position = Vector3.new(0, height, math.clamp(center.Z * 0.25, -0.68, -0.22))
 		end
 		seat:SetAttribute("GripCenter", center)
 		Rig.hands(seat, center)

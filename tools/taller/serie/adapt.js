@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5} from './kn5.js'
+import {readKN5,paintMaterial} from './kn5.js'
 import {unzipSync} from './lib/fflate.module.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
@@ -59,7 +59,7 @@ export function archive(buffer,choose=''){
  for(const n of extraFiles){
  const f=files[n];if(!f)continue
  if(/ui_car\.json$/i.test(n)){try{ui=JSON.parse(new TextDecoder().decode(f).replace(/[\u0000-\u001f]+/g,' '))}catch{}continue}
- if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gm))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
+ if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gmi))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
  else if(chosen&&n.includes('/skins/'+chosen+'/'))skin.set(n.split('/').pop().toLowerCase(),f)
  }
  out.extra={skin,paint,ui,skinName:chosen||'',skins:[...skins].sort()}
@@ -94,6 +94,9 @@ export function inspect(root){
  root.traverse(o=>{
  if(!o.isMesh||!o.geometry.attributes.position)return
  if(o.isInstancedMesh||o.isSkinnedMesh)throw Error('Aplica instancias y armaduras en Blender antes de exportar el GLB.')
+ for(const m of [o.material].flat()){
+ if(m&&m.userData.paint==null&&!m.transmission&&!/glass|window|windscreen|windshield/i.test(m.name))m.userData.paint=paintMaterial(m.name)
+ }
  let path=[],omit=false
  for(let p=o;p;p=p.parent){path.unshift(p.name);omit ||= !!p.userData.omit||!p.visible}
  const name=o.name||'Pieza '+(rows.length+1)
