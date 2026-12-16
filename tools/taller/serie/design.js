@@ -1,3 +1,4 @@
+import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {output,profiles,archive,loadCar,inspect,audit} from './adapt.js'
@@ -98,6 +99,7 @@ const read=(key,fallback=[])=>{
 }
 export function studio(api,download,dispose){
  let preview,key,stop=false,urls=[]
+ const selection=setupModels(()=>api.model&&!api.check.errors.length)
  const report=s=>$('Report').textContent=s
  const settings=()=>({shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
   make:$('Make').value.trim(),name:$('Name').value.trim()})
@@ -147,7 +149,7 @@ export function studio(api,download,dispose){
    $('Name').value='';$('Make').value=''
    for(const k of ['Shape','Zone','Level','View'])$(k).selectedIndex=0
   }
-  history();draw()
+  history();draw();selection()
  }
  document.getElementById('designOpen').onclick=()=>api.pane(5)
  for(const k of ['Shape','Zone','Level','View','Dummy','Finish'])$(k).onchange=draw
@@ -172,7 +174,7 @@ export function studio(api,download,dispose){
  }
  $('Brief').onclick=()=>{
   const c=api.check
-  const brief={source:api.source,settings:settings(),profile:api.code(),agent:$('Agent').value,model:$('Model').value,
+  const brief={source:api.source,settings:settings(),profile:api.code(),...selection(),
    review:['Solo bloqueos','Bloqueos y coherencia visual','Auditar también uniones, cabina, materiales y piezas ocultas'][$('Budget').selectedIndex],
    notes:$('Notes').value,triangles:c.tris,groups:Object.fromEntries(Object.entries(c.groups).map(([r,a])=>[r,a.length])),
    warnings:c.warnings,task:'Revisar solo la versión de fábrica. Conservar original, pivotes, UV y compatibilidad R15. Priorizar correcciones locales. No publicar.'}

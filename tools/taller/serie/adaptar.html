@@ -64,11 +64,17 @@
 <button id="dsSave">Guardar versión local</button>
 <label>Versiones de este montaje<select id="dsHistory"></select></label>
 <button id="dsExport" class="action full">Descargar GLB de fábrica</button>
-<details><summary>Preparar revisión con IA</summary>
-<p>Descarga una ficha para tu agente. No conecta cuentas ni envía archivos. El nivel solo cambia el encargo de revisión.</p>
-<label>Agente<select id="dsAgent"><option>Codex</option><option>Claude</option><option>Ambos · segunda revisión si hay fallos</option></select></label>
-<label>Modelo preferido<input id="dsModel" maxlength="80"></label>
+<details><summary>Modelos y revisión con IA</summary>
+<label>Trabajo<select id="dsTask"><option>Comprobar piezas y errores</option><option selected>Revisar diseño 3D y R15</option><option>Analizar interiores y físicas</option></select></label>
+<label>Agente<select id="dsAgent"><option value="auto">Automático según saldo</option><option value="Codex">ChatGPT · Codex</option><option>Claude</option><option value="both">Ambos · segundo solo si falla</option></select></label>
 <label>Presupuesto<select id="dsBudget"><option>Económico</option><option>Estándar</option><option>Máxima calidad</option></select></label>
+<label>Modelo<select id="dsModel"></select></label>
+<p id="dsAdvice" role="status" style="color:#c6fa83"></p>
+<details><summary>Saldo disponible · opcional</summary>
+<p>Escribe el porcentaje que te queda en cada cuenta. El taller usa estos datos solo en esta pestaña. Deja vacío si lo desconoces.</p>
+<div class="line"><label>Codex %<input type="number" inputmode="numeric" id="dsCodex" min="0" max="100" placeholder="0 a 100"></label>
+<label>Claude %<input type="number" inputmode="numeric" id="dsClaude" min="0" max="100" placeholder="0 a 100"></label></div></details>
+<p>La ficha incluye tu elección para usarla en el agente. La descarga no consume tokens.</p>
 <label>Instrucciones<textarea id="dsNotes" maxlength="1800"></textarea></label>
 <button id="dsBrief">Descargar ficha JSON</button></details>
 <details><summary>Lote local · hasta 10 carros</summary>
