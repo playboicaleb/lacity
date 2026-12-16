@@ -364,7 +364,7 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,madeForLaCity:true}:{}
+ api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,details:draft.details,madeForLaCity:true}:{}
  api.newDesign=p=>{
   draft=p
   $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
@@ -386,7 +386,7 @@ export async function init(api){
    if(readyToEdit()){kitEditor();apply()}
    $('tSave').disabled=!readyToEdit()
   }else unsnap()
-  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft.v)}
+  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft)}
  }
  garage()
  const focus=new URLSearchParams(location.search).get('coche')

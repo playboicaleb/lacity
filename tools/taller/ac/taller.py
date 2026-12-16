@@ -804,6 +804,7 @@ def run(args):
     if RECIPE.get("design") == "lacity-forma-v1":
         import forma
         forma.apply_shape(pieces, wheelbase, RECIPE.get("forma"))
+        forma.add_details(pieces, wheelbase, RECIPE.get("details", []))
     if RECIPE.get("design") == "lacity-pur-v1":
         import vertice
         pieces = vertice.build(pieces, wheelbase)

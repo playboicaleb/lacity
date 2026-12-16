@@ -35,3 +35,26 @@ assert.throws(()=>parsePlans(answer+'\n'+answer,'xyz'))
 rows.find(r=>r.role==='Roof').role='Off'
 assert.match(audit(rows,0).errors[0],/cristal delantero/)
 console.log('OK · parabrisas, exclusión, original, tres propuestas, piezas fijas y respuesta')
+
+import {measure} from './vision.js'
+import {trace,addDetails} from './detalles.js'
+const id='test123'
+const stats=measure(base,id)
+assert.equal(stats.parts.length,base.children.length)
+assert.equal(stats.sections.length,13)
+assert.ok(stats.parts.every(p=>p.samples.length%3===0))
+const reply='LC2|'+id+'|Río|'+plans[1].v.join(',')+',33,44,21,0,-40,10,60,-5'
+const plan=parsePlans(reply,id)[0]
+assert.equal(plan.style.length,8)
+assert.throws(()=>parsePlans(reply+',1',id))
+assert.throws(()=>parsePlans(reply.replace('33,44','33,120'),id))
+const before=base.children.length
+add('LampFL',-.7,.25,-2.38,.4,.2,.1)
+const car=variant(audit(inspect(model),0),0,{shape:0})
+const lines=trace(car,9.6,plan.style)
+assert.ok(lines.some(([k])=>k==='LampFL'))
+assert.ok(!lines.some(([k])=>k==='Engine'))
+addDetails(car,9.6,lines)
+assert.equal(car.children.length,before+1+lines.length)
+assert.ok(car.children.at(-1).geometry.attributes.position.array.every(Number.isFinite))
+console.log('OK · inventario, LC2, proyección y omisión de motor ausente')
