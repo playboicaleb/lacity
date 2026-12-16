@@ -74,6 +74,11 @@ function diffuse(bytes,budget,opaque){
  return tex
 }
 // extra.skin: texturas de skins/<nombre>/ del ZIP (sustituyen a las del KN5)
+export function paintMaterial(name,shader='',configured=new Set()){
+ const key=name.trim().toLowerCase()
+ return [...configured].some(x=>x.trim().toLowerCase()===key)||
+  /car[ _.-]*paint|body[ _.-]*paint|^(?:paint|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$/i.test(key)||/carpaint/i.test(shader)
+}
 // extra.paint: materiales de pintura (CarPaintMaterial de extension/ext_config.ini)
 export function readKN5(buffer,extra={}){
  const skin=extra.skin||new Map(),paintSet=extra.paint||new Set()
@@ -96,8 +101,8 @@ export function readKN5(buffer,extra={}){
   const slots={}
   for(let j=count(512);j--;){let slot=str();take(4);slots[slot]=str()}
   const key=slots.txDiffuse||''
-  const glass=/glass|window|windscreen/i.test(shader+' '+name)||blend===1
-  const paint=paintSet.size?paintSet.has(name):/carpaint|car_paint/i.test(name)
+  const glass=/glass|window|windscreen|windshield/i.test(shader+' '+name)||blend===1
+  const paint=!glass&&paintMaterial(name,shader,paintSet)
   const m=new T.MeshStandardMaterial({name,color:paint?0xc48b36:glass?0x1b2228:0x555961,side:T.DoubleSide,roughness:paint?.22:.57,metalness:paint?.45:.12,transparent:glass||blend>0,opacity:glass?.45:1,alphaTest:cut?.45:0})
   m.userData.paint=paint;m.userData.glass=glass
   if(key&&!glass){

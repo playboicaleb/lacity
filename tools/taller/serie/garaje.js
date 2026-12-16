@@ -29,7 +29,7 @@ function order(p,box){
 // ---------- clasificación por reglas (ficha ui_car.json de AC, medidas y piezas) ----------
 const JDM=/toyota|nissan|honda|mazda|subaru|mitsubishi|lexus|acura|infiniti|datsun|suzuki/i
 export function classify(ui,rows){
- const why=[],tags=new Set(),t=((ui?.tags||[]).join(' ')+' '+(ui?.class||'')+' '+(ui?.name||'')).toLowerCase()
+ const why=[],tags=new Set(),t=([ui?.tags||[]].flat().join(' ')+' '+(ui?.class||'')+' '+(ui?.name||'')).toLowerCase()
  const bhp=parseFloat(ui?.specs?.bhp)||0,year=+ui?.year||0
  const at=k=>rows.find(r=>r.role===k)?.box.getCenter(new T.Vector3())
  const wheels=['FL','FR','RL','RR'].filter(at).length,box=new T.Box3()
@@ -39,14 +39,14 @@ export function classify(ui,rows){
  const L=Math.max(s.x,s.z)*k,H=s.y*k,doors4=rows.some(r=>/Door(RL|RR)/.test(r.role))
  if(bhp)why.push(bhp+' CV');if(year)why.push('año '+year);why.push(`${L.toFixed(1)} × ${H.toFixed(2)} m`)
  let c
- if(wheels&&wheels<3)c=/bicycle|bike|bmx/.test(t)&&!bhp?'Cycles':'Motorcycles'
+ if(wheels===2&&/bicycle|bike|bmx|motorcycle|scooter/.test(t))c=/bicycle|bike|bmx/.test(t)&&!bhp?'Cycles':'Motorcycles'
  else if(/formula|open.?wheel|\bf1\b|single.?seater/.test(t))c='Open Wheel'
  else if(/\bvan\b|minibus/.test(t))c='Vans'
- else if(/truck|lorry|semi/.test(t))c='Industrial'
- else if(/police|ambulance|fire|sheriff/.test(t))c='Emergency'
+ else if(/\b(police|ambulance|fire truck|sheriff)\b/.test(t))c='Emergency'
+ else if(/\bpick[ _-]?up\b/.test(t)){c='Off-Road';tags.add('Pickup')}
+ else if(/\b(truck|lorry|semi[ -]?truck|tractor trailer)\b/.test(t)||/^semi$/i.test(ui?.class||''))c='Industrial'
  else if(/offroad|off-road|4x4|rally.?raid|crawler/.test(t))c='Off-Road'
  else if(/\bsuv\b/.test(t)||H>1.62&&L>4.2)c='SUVs'
- else if(/pickup|pick-up/.test(t)){c='Off-Road';tags.add('Pickup')}
  else if(/muscle/.test(t))c='Muscle'
  else if(year&&year<1980)c=/v8|american/.test(t)?'Muscle':'Sports Classics'
  else if(bhp>=550||/hypercar|supercar/.test(t))c='Super'

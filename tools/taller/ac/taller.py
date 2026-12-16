@@ -50,6 +50,12 @@ def path_key(path: str) -> str:
     return " / ".join(p.strip() for p in path.split("/") if p.strip())
 
 
+def paint_material(name, shader=""):
+    key = name.strip().lower()
+    return (any(key == item.lower() for item in PAINT_MATS)
+            or bool(re.search(r"car[ _.-]*paint|body[ _.-]*paint|^(?:paint|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$", key)) or "carpaint" in shader.lower())
+
+
 def load_recipe(text: str) -> dict:
     """RECETA-TALLER:<base64 de JSON comprimido con deflate> (la copia el adaptador web)."""
     text = text.strip()
@@ -92,7 +98,7 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
             log(f"Skin: {chosen} ({len(SKIN)} texturas; hay {len(skins)})")
         for n in names:
             if n.lower().endswith("extension/ext_config.ini"):
-                for m in re.finditer(r"^\s*CarPaintMaterial\s*=\s*(.+)$", z.read(n).decode("utf-8", "replace"), re.M):
+                for m in re.finditer(r"^\s*CarPaintMaterial\s*=\s*(.+)$", z.read(n).decode("utf-8", "replace"), re.M | re.I):
                     PAINT_MATS.update(x.strip() for x in m.group(1).split(";")[0].split(",") if x.strip())
         for n in names:
             if n.lower().endswith("ui/ui_car.json"):
@@ -182,7 +188,7 @@ def ac_material(mat: dict, images: dict) -> bpy.types.Material:
     detail = images.get(tex.get("txDetail"))
     if detail and "multimap" in shader and tex.get("txDetail") != tex.get("txDiffuse"):
         m["ac_detail"] = detail.name
-    if mat["name"] in PAINT_MATS or (not PAINT_MATS and re.search(r"carpaint|car_paint", mat["name"], re.I)):
+    if paint_material(mat["name"], shader):
         m["paint"] = True
     if re.search(r"glass|window|windscreen|windshield", name) or mat["blend"] == 1:
         m["glass"] = True
@@ -277,6 +283,8 @@ def load_glb(path: str):
             t = b.inputs.get("Transmission Weight")
             if (t and t.default_value > 0.3) or re.search(r"glass|window", m.name, re.I):
                 m["glass"] = True
+            elif paint_material(m.name):
+                m["paint"] = True
 
 
 # ---------------------------------------------------------------- piezas
