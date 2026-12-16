@@ -37,8 +37,13 @@ function fit(){
 }
 new ResizeObserver(()=>{let w=C.clientWidth,h=C.clientHeight;if(w*h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fit()}}).observe(C.parentElement)
 $('home').onclick=fit
+const openDesign = new URLSearchParams(location.search).get('vista') === 'diseno'
 function pane(i){
- tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
+ tab=i
+ tabs.forEach((button,index)=>button.classList.toggle('on',index===i))
+ for(let index=0;index<=5;index++)$('pane'+index).hidden=index!==i
+ $('designOpen').classList.toggle('on',i===5)
+ $('designOpen').setAttribute('aria-pressed',String(i===5))
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
  design.leave();api.onpane?.(i)
@@ -184,6 +189,7 @@ async function load(name,read,profile){
  restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
  api.onload?.()
+ if(openDesign) pane(5)
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
 function sample(i){
@@ -251,3 +257,4 @@ const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
 const design=studio(api,download,dispose)
 garage(api)
 review();if(!document.body.dataset.nosample)sample(0)
+if(openDesign)pane(5)
