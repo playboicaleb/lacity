@@ -1,12 +1,12 @@
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=vision1'
+import {studio,variant} from './design.js?v=frontal2'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=vision1'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=frontal2'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=vision1'
+import {init as garage} from './garaje.js?v=frontal2'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -270,7 +270,7 @@ $('save').onclick=async()=>{
  $('save').disabled=true;message('Preparando mallas…')
  let name=code()
  const v=api.draftRecipe?.()
- car=v?.forma?variant(check,index(),v):output(check,index())
+ car=v?.forma?variant(check,index(),{...v,paint:recipe().paint}):output(check,index())
  let result=await new GLTFExporter().parseAsync(car,{binary:true,maxTextureSize:1024,onlyVisible:true})
  download(result,name+'.glb','model/gltf-binary');message('GLB preparado · '+car.children.length+' mallas. En iPhone elige Guardar en Archivos.')
  }catch(e){message('Error de exportación. '+e.message)}

@@ -73,3 +73,5 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Taller · Crear versión LaCity, con tres propuestas locales o parámetros de ChatGPT/Claude por portapapeles. Comprobación en servidor V900, ejecución 49789835357.
 
 - Taller · Lámina visual del coche abierto, inventario opcional y detalles LC2 ajustados sobre las superficies. Se conservan las respuestas LC1.
+ 
+- Taller · frente paramétrico experimental, fuente reutilizable y publicación desde la pestaña. Ver coches.md.

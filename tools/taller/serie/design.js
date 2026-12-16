@@ -1,3 +1,4 @@
+import {section,build,applyNose} from './frente.js'
 import {warp,valid,localPlans,parsePlans} from './forma.js?v=vision1'
 import {sheet} from './vision.js'
 import {trace,addDetails} from './detalles.js'
@@ -5,7 +6,7 @@ import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=forma3'
+import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=frontal2'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -13,7 +14,7 @@ const fixed=/^(FL|FR|RL|RR|Brake|Steering|Engine|Interior)$/
 const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3())
 
 // Work in the exporter's coordinate system. Leave the axle span and all pivots intact.
-export function variant(check,index,{shape,level,zone,forma,style,details}){
+export function variant(check,index,{shape,level,zone,forma,style,details,nose,paint}){
  const car=output(check,index)
  if(forma){
   if(!valid(forma))throw Error('Propuesta inválida')
@@ -28,8 +29,17 @@ export function variant(check,index,{shape,level,zone,forma,style,details}){
    }
    p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()
   }
+  if(nose){
+   const b=profiles[index][0],s=nose===true?section(car,b):null
+   const spec=s?{version:1,section:s,style:style||[]}:nose
+   if(spec!==true){
+    for(const o of [...car.children])if(o.userData.badge){car.remove(o);o.geometry.dispose()}
+    applyNose(car,b,build(spec.section,forma,spec.style),paint||'#889397')
+    car.userData.nose=spec
+   }
+  }
   if(style||details){
-   const b=profiles[index][0],lines=details||trace(car,b,style)
+   const b=profiles[index][0],lines=details||trace(car,b,car.userData.nose?[0,style[1],0,0,...style.slice(4)]:style)
    addDetails(car,b,lines);car.userData.lines=lines
   }
   return car
@@ -153,7 +163,7 @@ export function studio(api,download,dispose){
    '1–8 frente y 9–16 trasera. En cada extremo controla ancho, ensanche superior, alturas exterior, intermedia y central,',
    'salientes central y lateral e inclinación. Positivo ensancha, sube o alarga. Respeta las uniones y no satures los extremos.',
    '17–24 detalles en faros, pilotos, parrilla, defensa frontal, defensa trasera, tablero y dos líneas de motor, en ese orden.',
-   '0 omite el detalle. El signo define la pendiente y la magnitud el grosor. Usa solo zonas visibles y reconocibles.',
+   $('Nose').value==='new'?'Nuevo frente. Parámetro 6 para cada propuesta en orden +80, -65, +35. El 17 ajusta luces, 19 parrilla y 20 tomas.':'0 omite el detalle. El signo define la pendiente y la magnitud el grosor. Usa solo zonas visibles y reconocibles.',
    'Transformación '+$('Level').value+'. '+(intent.slice(0,110)||'Define una firma visual original.'),
    intent.slice(110,220)]
  }
@@ -215,7 +225,7 @@ export function studio(api,download,dispose){
   try{await navigator.clipboard.writeText($('Prompt').value);$('SheetMsg').textContent='Texto copiado. Adjunta también la imagen para que la IA vea el carro.'}
   catch{$('Prompt').hidden=false;$('Prompt').select();$('SheetMsg').textContent='Copia el texto seleccionado y adjunta la imagen.'}
  }
- for(const k of ['Count','Intent','Level'])$(k).addEventListener('input',resetSheet)
+ for(const k of ['Count','Intent','Level','Nose'])$(k).addEventListener('input',resetSheet)
  function pick(p){
   chosen=p
   $('Shape').selectedIndex=0;$('Zone').selectedIndex=0;$('View').selectedIndex=0
@@ -235,7 +245,7 @@ export function studio(api,download,dispose){
   try{
    const provider=$('Provider').value
    const items=provider==='local'?localPlans(api.check,Number($('Count').value)):parsePlans($('Reply').value,originalKey)
-   if(provider!=='local'&&items.length!==Number($('Count').value))throw Error('La cantidad de propuestas no coincide. Ajusta el selector.')
+   if(provider!=='local')$('Received').textContent='Se recibieron '+items.length+' de '+$('Count').value+' propuestas. Puedes usar cualquiera de las recibidas.'
    proposals=items.map(p=>({...p,provider:provider==='local'?'Taller local':provider}))
    choices();pick(proposals[0])
    try{localStorage.setItem(key+':plans',JSON.stringify(proposals))}catch{}
@@ -246,10 +256,12 @@ export function studio(api,download,dispose){
   if(!chosen)return
   if(!api.newDesign){$('Status').textContent='Catálogo no disponible. Puedes descargar el GLB.';return}
   const v=settings()
-  api.newDesign({v:v.forma,details:preview?.userData.lines||[],name:v.name||chosen.name,make:v.make||'LaCity',provider:chosen.provider})
+  if(v.nose&&!preview?.userData.nose){$('Status').textContent='No se pudo construir el frente. Selecciona Conservar frente para continuar.';return}
+  api.newDesign({v:v.forma,nose:preview?.userData.nose,details:preview?.userData.lines||[],name:v.name||chosen.name,make:v.make||'LaCity',provider:chosen.provider})
  }
 
- const settings=()=>({plan:chosen,style:chosen?.style,forma:chosen?.v.map(n=>Math.round(n*[.8,.9,1][$('Level').selectedIndex])),shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
+ $('Nose').onchange=()=>draw()
+ const settings=()=>({nose:!!chosen&&$('Nose').value==='new',paint:api.recipe().paint,plan:chosen,style:chosen?.style,forma:chosen?.v.map(n=>Math.round(n*[.8,.9,1][$('Level').selectedIndex])),shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
   make:$('Make').value.trim(),name:$('Name').value.trim()})
  const leave=()=>{
   if(!preview)return
@@ -262,11 +274,14 @@ export function studio(api,download,dispose){
   if(!api.model||api.check.errors.length)return
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
   const final=Array.isArray(published?.v)
-  preview=variant(api.check,api.index,final?{forma:published.v,details:published.details}:settings())
+  preview=variant(api.check,api.index,final?{forma:published.v,details:published.details,nose:published.nose,paint:api.recipe().paint}:settings())
   if(!final&&chosen?.style){
    const roles=[...new Set(preview.userData.lines.map(x=>x[0]))]
    $('DetailInfo').textContent=roles.length?'Detalles ajustados en '+roles.map(r=>labels[r]||r).join(', ')+'. Comprueba las uniones.':'Sin superficie continua para los detalles. Se aplicó la silueta.'
   }else $('DetailInfo').textContent=''
+  if(!final&&chosen&&$('Nose').value==='new'){
+   $('DetailInfo').textContent=preview.userData.nose?'Frente nuevo · parachoques, parrilla, tomas y faros. Revisa el encuentro con el capó y los guardabarros.':'No hay suficiente espacio delante de las ruedas. Se conserva el frente.'
+  }
   const mode=final?0:$('View').selectedIndex
   let visible=0
   for(const o of preview.children){
@@ -304,7 +319,7 @@ export function studio(api,download,dispose){
    key='lc:design:v1:'+hash
    resetSheet()
    originalKey=(hash>>>0).toString(36)
-   proposals=[];chosen=null;$('Use').hidden=true;$('Status').textContent=''
+   $('Received').textContent='';proposals=[];chosen=null;$('Use').hidden=true;$('Status').textContent=''
    $('Choices').replaceChildren();$('Reply').value='';$('Prompt').hidden=true
    const stored=read(key+':plans')
    if(Array.isArray(stored)&&stored.length&&stored.length<=3&&stored.every(p=>valid(p?.v))){
@@ -346,7 +361,7 @@ export function studio(api,download,dispose){
  $('History').onchange=()=>{
   const v=read(key)[$('History').value];if(!v)return
   for(const k of ['Shape','Zone','Level'])$(k).selectedIndex=v[k.toLowerCase()]
-  chosen=v.plan||null;$('Use').hidden=!chosen
+  $('Nose').value=v.nose?'new':'keep';chosen=v.plan||null;$('Use').hidden=!chosen
   proposals=chosen?[chosen]:[];choices()
   $('Name').value=v.name;$('Make').value=v.make;draw()
  }

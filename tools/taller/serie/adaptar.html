@@ -28,8 +28,15 @@
 <p>El primer componente de cada rueda y volante marca su centro. Usa de centro la malla del neumático completo y el aro del volante. Excluye los duplicados de cabina o de otros LOD. A las pinzas fijas asígnales carrocería.</p>
 </details>
 <button class="full action" id="verify">Siguiente: publicar →</button></div>
-<div id="pane2" hidden><small>Paso 3 de 3</small><h1 id="result">Comprobación</h1><p class="how">Ponle nombre, pega el enlace de Drive del ZIP y pulsa el botón verde. Se abre GitHub: ahí pulsas «Create» y listo.</p><details class="adv"><summary>Ajustes avanzados de comprobación</summary><p id="report"></p></details>
-<div id="chosenDesign" hidden><b id="designTitle"></b><button id="cancelDesign" class="full">Descartar selección y ver original</button></div><p id="pubMode"></p><div class="line"><label>Nombre<input id="pubName" autocomplete="off"></label><label>Marca<input id="pubBrand" value="Taller" autocomplete="off"></label></div><label>Tipo de coche<select id="pubCat"></select></label><p id="pubSuggest"></p><label>Enlace de Drive del ZIP (en Drive: Compartir → Cualquiera con el enlace → Copiar)<input id="pubSource" placeholder="https://drive.google.com/file/d/…" autocomplete="off"></label><p>Se publica el coche tal como lo revisaste (piezas y pintura). Lo que pruebes en «Probar» no se publica. Chasis: <b id="pubProfile"></b>.</p><button class="action full" id="pubGo">Publicar en LaCity</button><div id="pubOut" class="out" hidden></div>
+<div id="pane2" hidden><small>Paso 3 de 3</small><h1 id="result">Comprobación</h1><p class="how">Revisa el coche y envíalo. Cuando termine la comprobación, confirma la publicación aquí.</p><details class="adv"><summary>Ajustes avanzados de comprobación</summary><p id="report"></p></details>
+<div id="chosenDesign" hidden><b id="designTitle"></b><button id="cancelDesign" class="full">Descartar selección y ver original</button></div><p id="pubMode"></p><div class="line"><label>Nombre<input id="pubName" autocomplete="off"></label><label>Marca<input id="pubBrand" value="Taller" autocomplete="off"></label></div><label>Tipo de coche<select id="pubCat"></select></label><p id="pubSuggest"></p><p id="sourceHelp">La nube usa el ZIP original para montar la versión que ves. No subas el resultado de la IA a Drive.</p><button id="changeSource" hidden>Usar otro enlace</button><label id="sourceLabel">Drive · ZIP original compartido<input id="pubSource" placeholder="https://drive.google.com/file/d/…" autocomplete="off"></label><p>Se publican la geometría elegida, las piezas y la pintura. Lo que pruebes en «Probar» no se publica. Chasis: <b id="pubProfile"></b>.</p><details id="auth"><summary id="authLabel">Conectar GitHub</summary>
+<p>Para usar los botones necesitas un token de GitHub de acceso preciso solo para este repositorio. Escritura en Issues, Pull requests y Contents, lectura en Actions. Permite modificar código. Usa un vencimiento corto. Nunca lo envíes por chat.</p>
+<label>Acceso temporal de GitHub<input type="password" id="access" autocomplete="off" autocapitalize="none"></label>
+<button class="full" id="setAccess">Usar en esta pestaña</button>
+<p>Se borra al recargar. Para desconectar, deja el campo vacío y pulsa el botón.</p></details>
+<label><input style="width:auto" type="checkbox" id="manualJob"> Usar GitHub manualmente</label>
+<p>El pedido, incluidos los enlaces que pegues, se registra en el repositorio público.</p>
+<button class="action full" id="pubGo">Publicar en LaCity</button><div id="job" hidden><p role="status" id="jobStatus"></p><button id="makePR" hidden class="full">Preparar confirmación</button><button id="confirmJob" hidden class="full action">Confirmar publicación en Roblox</button><button class="full" id="refreshJob">Consultar estado</button><button class="full" id="clearJob">Quitar del panel sin cancelar</button></div><div id="pubOut" class="out" hidden></div>
 <label><input type="checkbox" id="pubAI"> Mostrar «Hecho para LaCity» en la ficha</label><details class="adv"><summary>Ajustes avanzados de publicación</summary><p class="how">Normalmente no hace falta tocar nada de esto.</p><label>Etiquetas (opcional)</label><div id="pubTags" class="chips"></div><div class="line"><label>Licencia<select id="pubLic"><option value="privado">Sin licencia · solo pruebas privadas</option><option value="libre">Libre (CC0 / CC-BY)</option><option value="propia">Propia</option></select></label><label>Marca real que tiene (para borrarla)<input id="pubMarca" placeholder="Lamborghini" autocomplete="off"></label></div><p>Código interno: <b id="pubIdShow"></b></p><label>Código del vehículo (no cambia nunca; para actualizar uno, pon su código)<input id="pubId" autocomplete="off"></label></details>
 <details class="adv"><summary>Ajustes avanzados de exportar (GLB, ficha, receta)</summary><button class="full" id="send">Copiar receta</button><textarea id="receta" readonly hidden aria-label="Receta para el taller"></textarea><p id="sendInfo"></p>
 <button class="full" id="save">Exportar GLB</button><button id="spec" class="full">Guardar ficha JSON</button><p>Pruebas en Studio: importa el GLB como modelo sin combinar mallas, con el nombre del perfil, dentro de ServerStorage / Workshop. <b id="code" hidden>LC01</b></p></details></div>
@@ -54,6 +61,8 @@
 <div id="dsControls">
 <label>Diseñador<select id="dsProvider"><option>ChatGPT</option><option>Claude</option><option value="local">Taller local · inmediato y sin tokens</option></select></label>
 <div class="line"><label>Propuestas<select id="dsCount"><option value="1">1</option><option value="3">3</option></select></label><label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label></div>
+<label>Geometría delantera<select id="dsNose"><option value="new">Reconstruir frente · experimental</option><option value="keep">Conservar frente</option></select></label>
+<p>Compara con el original antes de publicar. El nuevo frente sustituye la parte delantera por piezas independientes.</p>
 <div id="dsRemote" hidden>
 <p id="dsInstructions"></p>
 <label>Qué quieres cambiar<input id="dsIntent" maxlength="220" placeholder="Frente más ancho, trasera deportiva…"></label>
@@ -73,7 +82,7 @@
 <label>3 · Vuelve y pega la respuesta del chat<textarea id="dsReply" maxlength="6000" placeholder="LC2|…"></textarea></label>
 </div>
 <button id="dsBuild" class="full action big">Crear versión LaCity</button>
-<p id="dsDetailInfo"></p><p id="dsStatus" role="status"></p>
+<small id="dsReceived"></small><p id="dsDetailInfo"></p><p id="dsStatus" role="status"></p>
 <div id="dsChoices" class="chips"></div>
 <button class="action full" id="dsUse" hidden>Usar esta versión como coche nuevo</button>
 <p>Rediseña la geometría del frente y la trasera. Conserva el original, la cabina, el motor y las ruedas. Revisa las uniones.</p>
@@ -109,4 +118,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=vision1"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=frontal2"></script></body></html>

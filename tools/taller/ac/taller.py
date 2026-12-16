@@ -53,7 +53,7 @@ def path_key(path: str) -> str:
 def paint_material(name, shader=""):
     key = name.strip().lower()
     return (any(key == item.lower() for item in PAINT_MATS)
-            or bool(re.search(r"car[ _.-]*paint|body[ _.-]*paint|^(?:paint|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$", key)) or "carpaint" in shader.lower())
+            or bool(re.search(r"car[ _.-]*paint|body[ _.-]*paint|^(?:paint|extbody|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$", key)) or "carpaint" in shader.lower())
 
 
 def load_recipe(text: str) -> dict:
@@ -783,9 +783,15 @@ def run(args):
             for n in m.node_tree.nodes
             if n.type == "TEX_IMAGE" and n.image
         )
-        text = (o.name + " " + mats + " " + imgs).lower()
-        hit = next((w for w in words if w in text), None)
-        if hit and role not in ("FL", "FR", "RL", "RR"):
+        text = (o.name + " " + mats).lower()
+        if RECIPE.get("nose"):
+            # Muchos mapas del tablero llevan el nombre del coche. No son insignias.
+            hit = next((w for w in BRAND_WORDS if w in text or w in imgs.lower()), None)
+            hit = hit or next((w for w in words if w in o.name.lower()), None)
+        else:
+            hit = next((w for w in words if w in text or w in imgs.lower()), None)
+        wheel_logo = RECIPE.get("nose") and re.search(r"logo|emblem|badge", o.name, re.I)
+        if hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
             role = "Off"
         o["role"] = role
@@ -804,6 +810,8 @@ def run(args):
     if RECIPE.get("design") == "lacity-forma-v1":
         import forma
         forma.apply_shape(pieces, wheelbase, RECIPE.get("forma"))
+        if RECIPE.get("nose"):
+            forma.replace_front(pieces, wheelbase, {"spec": RECIPE["nose"], "v": RECIPE["forma"]}, RECIPE.get("paint"))
         forma.add_details(pieces, wheelbase, RECIPE.get("details", []))
     if RECIPE.get("design") == "lacity-pur-v1":
         import vertice
