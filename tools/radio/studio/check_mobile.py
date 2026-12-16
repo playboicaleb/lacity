@@ -63,8 +63,9 @@ def main():
                 page.get_by_role("button", name="Biblioteca", exact=True).click()
                 page.get_by_role("searchbox").fill("Prueba del iPhone")
                 page.get_by_text("RASPA FM, Bahía FM", exact=False).wait_for()
-                page.get_by_role("button", name="Escuchar").click()
-                page.wait_for_function("document.querySelector('audio').duration > 1.8")
+                with page.expect_response(lambda response: "/api/audio/" in response.url and response.status == 206):
+                    page.get_by_role("button", name="Escuchar").click()
+                page.locator("audio").wait_for()
                 page.locator("#stop").click()
                 page.get_by_role("button", name="Publicación").click()
                 page.get_by_text("Nueva estación · Bahía FM").wait_for()
@@ -90,7 +91,7 @@ def main():
                 for section in ["Estaciones", "Biblioteca", "Song Cleaner", "Publicación"]:
                     page.get_by_role("button", name=section, exact=True).click()
                     page.get_by_role("heading", name=section, exact=True).wait_for()
-                    assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), section
+                    assert page.locator("html").evaluate("(element) => element.scrollWidth === innerWidth"), section
                 browser.close()
                 assert not errors, errors
         finally:

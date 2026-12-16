@@ -9,10 +9,11 @@ import sys
 import time
 from pathlib import Path
 
+STUDIO = Path(__file__).resolve().parent
+sys.path.insert(0, str(STUDIO.parent))
 import media
 from store import Store, dump
 
-STUDIO = Path(__file__).resolve().parent
 RETENTION = 7 * 86400
 MAX_CHECKPOINTS = 8
 TIME_LIMIT = 45 * 60
