@@ -137,8 +137,9 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 5)
-	assert(dial.enter(a) == 5 and dial.step(-1) == 4 and dial.step(1) == 5)
+	local last = #Dial.stations
+	assert(dial.tune(1) == 1 and dial.step(-1) == last)
+	assert(dial.step(-1) == last - 1 and dial.step(1) == last)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -209,26 +210,23 @@ do
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local raspa, late = Dial.stations[1], Dial.stations[5]
-	assert(raspa.name == "RASPA FM" and #raspa.songs == 2)
-	local astro, poles = table.unpack(raspa.songs)
-	assert(astro.track == "AstroBoy" and astro.audio == "rbxassetid://92041593562967")
-	assert(poles.track == "Poles 1469" and poles.audio == "rbxassetid://92042216365018")
-	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
-	local milan, nav, nueva, again = table.unpack(late.songs)
-	assert(again.track == "Again" and again.artist == "####itsam" and again.audio == "rbxassetid://75336577080091")
-	assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
-	assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
-	assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
-	for i, station in ipairs(Dial.stations) do
+	local function has(station, id)
 		for _, track in ipairs(station.songs) do
-			assert(track.artist ~= "Young Caleb" or i == 5)
+			if track.audio == "rbxassetid://" .. id then
+				return true
+			end
 		end
+		return false
 	end
+	assert(raspa.name == "RASPA FM" and #raspa.songs == 1)
+	local astro = raspa.songs[1]
+	assert(astro.audio == "rbxassetid://92041593562967")
+	assert(late.name == "LATE NIGHT FM" and #late.songs == 3)
+	assert(has(late, "92042216365018") and has(late, "102252479049299") and has(late, "75293005977932"))
+	assert(not has(late, "75336577080091"))
 	noRepeats(late.songs, "Late Night FM")
 	local measured, blocked = Dial.durationKey(astro.audio), Dial.statusKey(astro.audio)
-	local other = Dial.statusKey(poles.audio)
-	local previous, unavailable, oldOther = module:GetAttribute(measured), module:GetAttribute(blocked), module:GetAttribute(other)
-	module:SetAttribute(other, true)
+	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
 	module:SetAttribute(blocked, nil)
 	module:SetAttribute(measured, 100)
 	Dial.rebuild()
@@ -238,7 +236,6 @@ do
 	assert(Dial.nowPlaying(1, 0) == nil)
 	module:SetAttribute(measured, previous)
 	module:SetAttribute(blocked, unavailable)
-	module:SetAttribute(other, oldOther)
 	Dial.rebuild()
 	print("Raspa OK")
  local key = Dial.statusKey(songs[1].audio)
@@ -255,23 +252,12 @@ do
 	end
 	assert(restored)
 	print("Playlist OK", #songs)
-	local red = Dial.stations[3]
-	assert(red.songs[3].track == "FANTA" and red.songs[3].audio == "rbxassetid://93079809666405")
-	local song = red.songs[1]
-	local under = Dial.stations[4]
-	assert(under.songs[3].track == "Polo Sport" and under.songs[3].audio == "rbxassetid://127231848593474")
-	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 3 and under.songs[2].audio == "rbxassetid://103649716056872")
-	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
-	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
+	local rage, under = Dial.stations[3], Dial.stations[4]
+	assert(rage.name == "RAGE" and #rage.songs == 1 and has(rage, "98336475569397"))
+	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
+	local song = rage.songs[1]
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
-	-- Aislar Talkative: la otra pista de RED queda fuera mientras se mide el reloj.
-	local keyStyle = Dial.statusKey(red.songs[2].audio)
-	local oldStyle = module:GetAttribute(keyStyle)
-	module:SetAttribute(keyStyle, true)
-	local keyFanta = Dial.statusKey(red.songs[3].audio)
-	local oldFanta = module:GetAttribute(keyFanta)
-	module:SetAttribute(keyFanta, true)
 	module:SetAttribute(keyRed, true)
 	Dial.rebuild()
 	assert(Dial.nowPlaying(3, 1) == nil)
@@ -291,8 +277,6 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
-	module:SetAttribute(keyStyle, oldStyle)
-	module:SetAttribute(keyFanta, oldFanta)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()

@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Radio · Ajuste de LATE NIGHT FM, RAGE y EL UNDER del 16 de diciembre. Old Nav vuelve a emisión como excepción individual de Young Caleb.
 - Taller (`codex/taller-r15-restaurar`), selección y grupos, pintura, categoría y cabina R15. Pendiente validación en Roblox y móvil.
 - Radio: control general Young Caleb (`codex/radio-artist-visibility`); 4 pistas ocultas en el catálogo propuesto y restaurables en bloque sin perder ajustes. Pendiente revisión/merge y publicación. Ver `tools/radio/README.md`.
 - Radio Studio (codex/radio-studio): panel web independiente, catálogo editable, subida privada y pedidos con PR sin IA. Caleb autoriza a colaboradores con escritura a publicar cambios de radio fusionando sus PR. Pages activado y desplegado; pendiente configurar entrada privada y probar subida/transición en Roblox. Mejora de interfaz: tarjetas de emisoras y borradores, selección persistente y publicar emisora + primera canción en un único pedido con pruebas de interfaz. Ver `tools/radio/README.md`.

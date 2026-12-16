@@ -13,12 +13,6 @@ Dial.stations = {
 				duration = 136.75102040816327,
 				gain = 2.2,
 			},
-			{
-				track = "Poles 1469",
-				artist = "Pierre Bourne",
-				audio = "rbxassetid://92042216365018",
-				duration = 59.06285714285714,
-			},
 		},
 	},
 	{
@@ -71,26 +65,13 @@ Dial.stations = {
 		},
 	},
 	{
-		name = "RED",
+		name = "RAGE",
 		songs = {
 			{
-				track = "Talkative",
-				artist = "Playboi Carti",
-				audio = "rbxassetid://82657217102757",
+				track = "average",
+				artist = "m4ks",
+				audio = "rbxassetid://98336475569397",
 				duration = 0,
-			},
-			{
-				track = "Going Outta Style",
-				artist = "Playboi Carti",
-				audio = "rbxassetid://81620533051484",
-				duration = 103.39845804988663,
-				gain = 2.2,
-			},
-			{
-				track = "FANTA",
-				artist = "6aru",
-				audio = "rbxassetid://93079809666405",
-				duration = 96.59733333333334,
 			},
 		},
 	},
@@ -115,16 +96,34 @@ Dial.stations = {
 				audio = "rbxassetid://127231848593474",
 				duration = 114.0564172335601,
 			},
+			{
+				track = "FANTA",
+				artist = "6aru",
+				audio = "rbxassetid://93079809666405",
+				duration = 96.59733333333334,
+			},
 		},
 	},
 	{
 		name = "LATE NIGHT FM",
 		songs = {
 			{
-				track = "Again",
-				artist = "####itsam",
-				audio = "rbxassetid://75336577080091",
-				duration = 63.64589569160998,
+				track = "Old Nav",
+				artist = "Young Caleb",
+				audio = "rbxassetid://102252479049299",
+				duration = 175.15102040816328,
+			},
+			{
+				track = "Poles 1469",
+				artist = "Pierre Bourne",
+				audio = "rbxassetid://92042216365018",
+				duration = 59.06285714285714,
+			},
+			{
+				track = "olvidarte, quise",
+				artist = "Vera",
+				audio = "rbxassetid://75293005977932",
+				duration = 0,
 			},
 		},
 	},
