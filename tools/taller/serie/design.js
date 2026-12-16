@@ -1,8 +1,9 @@
+import {warp,valid,localPlans,parsePlans} from './forma.js'
 import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {output,profiles,loadCar,inspect,audit} from './adapt.js?v=large1'
+import {output,profiles,loadCar,inspect,audit} from './adapt.js?v=forma3'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -10,8 +11,23 @@ const fixed=/^(FL|FR|RL|RR|Brake|Steering|Engine|Interior)$/
 const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3())
 
 // Work in the exporter's coordinate system. Leave the axle span and all pivots intact.
-export function variant(check,index,{shape,level,zone}){
+export function variant(check,index,{shape,level,zone,forma}){
  const car=output(check,index)
+ if(forma){
+  if(!valid(forma))throw Error('Propuesta inválida')
+  const v=new T.Vector3()
+  for(const o of car.children){
+   if(fixed.test(role(o)))continue
+   const g=o.geometry,p=g.attributes.position
+   for(let j=0;j<p.count;j++){
+    v.fromBufferAttribute(p,j).add(o.position)
+    warp(v,profiles[index][0],forma)
+    v.sub(o.position);p.setXYZ(j,v.x,v.y,v.z)
+   }
+   p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()
+  }
+  return car
+ }
  if(!shape)return car
  const bounds=new T.Box3().setFromObject(car),half=profiles[index][0]/2
  const width=Math.max(.1,bounds.max.x,-bounds.min.x)
@@ -90,7 +106,7 @@ async function encode(check,index,settings){
  const car=variant(check,index,settings)
  try{
   car.userData.lacity={version:1,shape:settings.shape,zone:settings.zone,level:settings.level,
-   manufacturer:settings.make,name:settings.name,profile:'LC0'+(index+1)}
+   forma:settings.forma,manufacturer:settings.make,name:settings.name,profile:'LC0'+(index+1)}
   return await new GLTFExporter().parseAsync(car,{binary:true,maxTextureSize:1024})
  }finally{release(car)}
 }
@@ -102,7 +118,65 @@ export function studio(api,download,dispose){
  let preview,key,stop=false,urls=[]
  const selection=setupModels(()=>api.model&&!api.check.errors.length)
  const report=s=>$('Report').textContent=s
- const settings=()=>({shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
+ let chosen=null,proposals=[],originalKey=''
+ function provider(){
+  const name=$('Provider').value,local=name==='local'
+  $('Remote').hidden=local
+  $('Build').textContent=local?'Crear versión LaCity':'Aplicar diseño de '+name
+  $('Instructions').textContent='Usa tu suscripción en otra pestaña. Elige allí el modelo de razonamiento que prefieras. Solo copias medidas, grupos e instrucciones. El archivo queda aquí.'
+  $('Chat').href=name==='Claude'?'https://claude.ai/new':'https://chatgpt.com/'
+  $('Chat').textContent='2 · Abrir '+name+' y pegar la solicitud ↗'
+  $('Prompt').hidden=true;$('Reply').value=''
+ }
+ $('Provider').onchange=provider
+ provider()
+ function requestText(){
+  const c=api.check
+  return ['Diseña '+$('Count').value+' propuestas distintas y originales para un vehículo ficticio LaCity, sin logotipos ni referencias de marca. Mantén el arquetipo, materiales y cabina. El taller aplicará tus parámetros a las mallas actuales.',
+  'Dimensiones ancho, alto y largo en studs '+c.size.toArray().map(x=>x.toFixed(2)).join(',')+' batalla '+profiles[api.index][0]+'. Grupos '+Object.keys(c.groups).join(',')+'.',
+  'Estilo '+$('Level').value+'. '+$('Intent').value,
+  'Responde exclusivamente una línea por propuesta con este formato: LC1|'+originalKey+'|Nombre ficticio|16 enteros separados por comas entre -100 y 100, sin espacios. Al menos uno debe superar 20 en magnitud.',
+  'Primeros 8 valores frente, otros 8 trasera. En cada extremo: ancho, ensanche superior, altura exterior, altura intermedia, altura central, saliente central, saliente lateral e inclinación longitudinal. Positivo ensancha, sube o alarga. Usa contrastes coherentes y evita extremos simultáneos.'].join('\n')
+ }
+ $('Copy').onclick=async()=>{
+  $('Prompt').value=requestText()
+  try{await navigator.clipboard.writeText($('Prompt').value);$('Status').textContent='Copiado. Abre el chat y pega la solicitud.'}
+  catch{$('Prompt').hidden=false;$('Prompt').select();$('Status').textContent='Copia el texto seleccionado.'}
+ }
+ function pick(p){
+  chosen=p
+  $('Shape').selectedIndex=0;$('Zone').selectedIndex=0;$('View').selectedIndex=0
+  $('Name').value=p?.name||''
+  $('Use').hidden=!p
+  for(const [i,b] of [...$('Choices').children].entries())b.classList.toggle('on',i===proposals.indexOf(p)+1)
+  draw()
+  $('Status').textContent=p?'Vista 3D · '+p.name+' · '+p.provider:'Original'
+ }
+ function choices(){
+  $('Choices').replaceChildren(...[null,...proposals].map(p=>{
+   const b=document.createElement('button')
+   b.textContent=p?.name||'Original';b.onclick=()=>pick(p);return b
+  }))
+ }
+ $('Build').onclick=()=>{
+  try{
+   const provider=$('Provider').value
+   const items=provider==='local'?localPlans(api.check,Number($('Count').value)):parsePlans($('Reply').value,originalKey)
+   if(provider!=='local'&&items.length!==Number($('Count').value))throw Error('La cantidad de propuestas no coincide. Ajusta el selector.')
+   proposals=items.map(p=>({...p,provider:provider==='local'?'Taller local':provider}))
+   choices();pick(proposals[0])
+   try{localStorage.setItem(key+':plans',JSON.stringify(proposals))}catch{}
+   $('Choices').scrollIntoView({block:'nearest'})
+  }catch(e){$('Status').textContent=e.message}
+ }
+ $('Use').onclick=()=>{
+  if(!chosen)return
+  if(!api.newDesign){$('Status').textContent='Catálogo no disponible. Puedes descargar el GLB.';return}
+  const v=settings()
+  api.newDesign({v:v.forma,name:v.name||chosen.name,make:v.make||'LaCity',provider:chosen.provider})
+ }
+
+ const settings=()=>({plan:chosen,forma:chosen?.v.map(n=>Math.round(n*[.8,.9,1][$('Level').selectedIndex])),shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
   make:$('Make').value.trim(),name:$('Name').value.trim()})
  const leave=()=>{
   if(!preview)return
@@ -110,12 +184,13 @@ export function studio(api,download,dispose){
   document.getElementById('hint').textContent='Toca una pieza para editarla'
   api.model.visible=true;api.render()
  }
- function draw(){
+ function draw(published){
   leave()
   if(!api.model||api.check.errors.length)return
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
-  preview=variant(api.check,api.index,settings())
-  const mode=$('View').selectedIndex
+  const final=Array.isArray(published)
+  preview=variant(api.check,api.index,final?{forma:published}:settings())
+  const mode=final?0:$('View').selectedIndex
   let visible=0
   for(const o of preview.children){
    const r=role(o)
@@ -124,12 +199,12 @@ export function studio(api,download,dispose){
    if(mode===3)o.visible=!['Hood','Deck'].includes(r)
    if(mode===4)o.position.addScaledVector(o.position.clone().normalize(),1.3)
    if(o.visible)visible++
-   if($('Finish').checked&&o.material.userData.paint){
+   if(!final&&$('Finish').checked&&o.material.userData.paint){
     o.material=o.material.clone();o.userData.preview=true
     o.material.metalness=.5;o.material.roughness=.32
    }
   }
-  if($('Dummy').checked)guide(preview,api.index)
+  if(!final&&$('Dummy').checked)guide(preview,api.index)
   preview.applyMatrix4(api.check.transform.clone().invert())
   api.model.visible=false;api.scene.add(preview);api.render()
   report(visible?visible+' mallas visibles · '+api.check.tris+' triángulos en total. '+api.check.warnings.join(' '):'No hay piezas asignadas a esta capa.')
@@ -139,22 +214,39 @@ export function studio(api,download,dispose){
   $('Brands').replaceChildren(...read('lc:brands').map(n=>new Option(n,n)))
  }
  function enter(){
+  document.getElementById('notice').textContent=''
+  $('Source').textContent=api.source||'Abre el archivo del carro'
   const invalid=!api.model||!!api.check.errors.length
   for(const k of ['Export','Save','Brief','History'])$(k).disabled=invalid
-  if(invalid){report(api.model?api.check.errors.join(' · '):'Abre un carro o procesa un lote.');return}
+  $('Controls').hidden=invalid
+  if(invalid){$('Status').textContent='';report(api.model?api.check.errors.join(' · '):'Abre un carro o procesa un lote.');return}
   const data=JSON.stringify([api.source,api.index,api.recipe(),api.check.live.map(r=>[r.id,r.tri,r.box.min,r.box.max])])
   let hash=2166136261
   for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)
   if(key!=='lc:design:v1:'+hash){
    key='lc:design:v1:'+hash
+   originalKey=(hash>>>0).toString(36)
+   proposals=[];chosen=null;$('Use').hidden=true;$('Status').textContent=''
+   $('Choices').replaceChildren();$('Reply').value='';$('Prompt').hidden=true
+   const stored=read(key+':plans')
+   if(Array.isArray(stored)&&stored.length&&stored.length<=3&&stored.every(p=>valid(p?.v))){
+    proposals=stored;choices();$('Status').textContent='Propuestas guardadas. Elige una para verla.'
+   }
    $('Name').value='';$('Make').value=''
    for(const k of ['Shape','Zone','Level','View'])$(k).selectedIndex=0
   }
   history();draw();selection()
  }
- document.getElementById('designOpen').onclick=()=>api.pane(5)
+ const launch=()=>{
+  if(api.model){api.pane(5);return}
+  api.designAfterOpen=true
+  const input=document.getElementById('in')
+  input.oncancel=()=>{api.designAfterOpen=false}
+  input.click()
+ }
+ document.getElementById('designOpen').onclick=launch
  for(const button of document.querySelectorAll('[data-design]')){
-  button.onclick=()=>api.pane(5)
+  button.onclick=launch
  }
  for(const button of document.querySelectorAll('[data-design-section]')){
   button.onclick=()=>{
@@ -164,6 +256,7 @@ export function studio(api,download,dispose){
   }
  }
  for(const k of ['Shape','Zone','Level','View','Dummy','Finish'])$(k).onchange=draw
+ for(const k of ['Shape','Zone'])$(k).onchange=()=>{chosen=null;$('Use').hidden=true;$('Status').textContent='Ajuste manual';draw()}
  $('Save').onclick=()=>{
   const v=settings()
   try{
@@ -175,6 +268,8 @@ export function studio(api,download,dispose){
  $('History').onchange=()=>{
   const v=read(key)[$('History').value];if(!v)return
   for(const k of ['Shape','Zone','Level'])$(k).selectedIndex=v[k.toLowerCase()]
+  chosen=v.plan||null;$('Use').hidden=!chosen
+  proposals=chosen?[chosen]:[];choices()
   $('Name').value=v.name;$('Make').value=v.make;draw()
  }
  $('Export').onclick=async()=>{
@@ -227,5 +322,6 @@ export function studio(api,download,dispose){
    }
   }finally{$('Run').disabled=false;$('Stop').disabled=true}
  }
+ api.previewDesign=v=>v?draw(v):leave()
  return {enter,leave}
 }

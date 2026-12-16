@@ -4,7 +4,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {roles} from './adapt.js'
+import {roles} from './adapt.js?v=forma3'
 const $=id=>document.getElementById(id),REPO='playboicaleb/lacity'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
@@ -278,9 +278,19 @@ function detail(id){
  const ver=el('select');(v.versions||[]).forEach(x=>ver.add(new Option(`v${x.v} · ${x.date||''} · Model ${x.asset}`,x.v)));ver.value=v.version
  const act=(label,fn,cls='')=>{const b=el('button',{textContent:label,className:cls});b.onclick=()=>{const p={id,...fn()},bad=p.name&&realName(p.name+' '+p.brand);bad?order0(out,`«${bad}» es una marca o modelo real. Usa uno inventado.`):order(p,out)};return b}
  const sec=(title,open,...kids)=>el('details',{open},el('summary',{textContent:title}),...kids)
+ const create=el('button',{textContent:'Crear versión LaCity con IA',className:'action full big'})
+ create.onclick=()=>{
+  if(linkedModel===A.model&&A.model&&current===id){A.pane(5);return}
+  current=null;linkedModel=null
+  A.pane(0);A.message('Selecciona el ZIP o modelo original de '+v.brand+' '+v.name+'. La miniatura del catálogo no contiene las piezas 3D.')
+  const input=$('in')
+  A.designAfterOpen=true
+  input.oncancel=()=>{A.designAfterOpen=false;current=null}
+  input.click()
+ }
  const tryIt=el('button',{textContent:'Probarle piezas y colores',className:'action full big'})
  tryIt.onclick=()=>{if(current!==id)linkedModel=null;current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
- box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}${v.madeForLaCity?' · Hecho para LaCity':''}`}),tryIt,
+ box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}${v.madeForLaCity?' · Hecho para LaCity':''}`}),create,tryIt,
   sec('Cambiar nombre',false,el('div',{className:'line'},name,brand),act('Guardar nombre',()=>({action:'renombrar',name:name.value,brand:brand.value}))),
   sec('Cambiar tipo de coche y etiquetas',false,cat,chips,act('Guardar tipo',()=>({action:'clasificar',category:cat.value,tags:[...tags]}))),
   sec('Cambiar color del coche en el juego',false,el('div',{className:'line'},paint,fin),act('Guardar color',()=>({action:'apariencia',appearance:{paint:paint.value,finish:fin.value}}))),
@@ -294,7 +304,7 @@ function detail(id){
 
 // ---------- publicar (solo la base aprobada: receta + clasificación; nunca la prueba) ----------
 function pubTags(){return [...document.querySelectorAll('#pubTags .on')].map(b=>b.textContent)}
-let suggestion=null
+let suggestion=null,draft=null
 function fillPublish(){
  if(!data.modkits)return
  const id=$('pubId').value.trim(),v=data.vehicles[id]
@@ -323,7 +333,9 @@ function publish(){
  if(!$('pubSource').value.trim())return order0(out,'Pega el enlace de Drive (compartido) del ZIP o del KN5.')
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
+ if(draft&&v)return order0(out,'Elige un código libre para conservar el original.')
  const receta=A.recipe()
+ Object.assign(receta,A.draftRecipe())
  if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
  order({action:v?'actualizar':'publicar',id,name:$('pubName').value.trim(),brand:$('pubBrand').value.trim()||'Taller',category:$('pubCat').value,tags:pubTags(),profile:v?.profile||A.code(),
   source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
@@ -352,7 +364,21 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.onload=()=>{unsnap();$('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
+ api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,madeForLaCity:true}:{}
+ api.newDesign=p=>{
+  draft=p
+  $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
+  $('pubAI').checked=true;$('pubAI').disabled=true
+  $('chosenDesign').hidden=false;$('designTitle').textContent='Hecho para LaCity · '+p.name+' · '+p.provider
+  $('pubOut').hidden=true;A.pane(2);A.message('Nueva versión. El original se conserva.')
+ }
+ $('cancelDesign').onclick=()=>{
+  A.previewDesign(null);A.message('');draft=null;$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
+  $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;fillPublish()
+ }
+ api.onload=()=>{unsnap();draft=null;$('chosenDesign').hidden=true;$('pubAI').disabled=false;
+ $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value=''
+ $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('')}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
   if(i===3){
@@ -360,7 +386,7 @@ export async function init(api){
    if(readyToEdit()){kitEditor();apply()}
    $('tSave').disabled=!readyToEdit()
   }else unsnap()
-  if(i===2){suggest();fillPublish()}
+  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft.v)}
  }
  garage()
  const focus=new URLSearchParams(location.search).get('coche')
