@@ -1,3 +1,4 @@
+import {compatible,buildPilot} from './pilot.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
@@ -10,7 +11,9 @@ const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3())
 
 // Work in the exporter's coordinate system. Leave the axle span and all pivots intact.
 export function variant(check,index,{shape,level,zone,plan}){
+ if(shape===5&&!compatible(check))throw Error('Este diseño requiere la malla original del Pur Sport.')
  const car=output(check,index)
+ if(shape===5)return buildPilot(car,profiles[index][0])
  if(!shape)return car
  const bounds=new T.Box3().setFromObject(car),half=profiles[index][0]/2
  const width=Math.max(.1,bounds.max.x,-bounds.min.x)
@@ -117,6 +120,7 @@ export function studio(api,download,dispose){
   leave()
   if(!api.model||api.check.errors.length)return
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
+  $('Pilot').textContent=$('Shape').selectedIndex===5?'Comparar con original':'Crear versión LaCity · Pur Sport'
   preview=variant(api.check,api.index,settings())
   const mode=$('View').selectedIndex
   let visible=0
@@ -142,6 +146,9 @@ export function studio(api,download,dispose){
   $('Brands').replaceChildren(...read('lc:brands').map(n=>new Option(n,n)))
  }
  function enter(){
+  $('QuickSave').disabled=!api.model||!!api.check.errors.length
+  $('QuickSave').onclick=()=>$('Export').click()
+  $('Pilot').hidden=!api.model||!!api.check.errors.length||!compatible(api.check)
   const invalid=!api.model||!!api.check.errors.length
   for(const k of ['Export','Save','Brief','History','Copy','Apply'])$(k).disabled=invalid
   if(invalid){report(api.model?api.check.errors.join(' · '):'Abre un carro o procesa un lote.');return}
@@ -181,6 +188,7 @@ export function studio(api,download,dispose){
  }
  $('History').onchange=()=>{
   const v=read(key)[$('History').value];if(!v)return
+  if(v.shape===5&&!compatible(api.check))return
   plan=v.plan||null
   for(const k of ['Shape','Zone','Level'])$(k).selectedIndex=v[k.toLowerCase()]
   $('Name').value=v.name;$('Make').value=v.make;draw()
@@ -190,6 +198,11 @@ export function studio(api,download,dispose){
   $('Export').disabled=true
   try{download(await encode(api.check,api.index,v),(v.name||'LaCity')+'.glb','model/gltf-binary')}
   catch(e){report(e.message)}finally{$('Export').disabled=false}
+ }
+ $('Pilot').onclick=()=>{
+  $('Shape').selectedIndex=$('Shape').selectedIndex===5?0:5
+  $('View').selectedIndex=0
+  draw()
  }
  function updateTask(){
   const creating=$('Task').selectedIndex===1
