@@ -16,7 +16,6 @@ services:
     volumes:
       - library:/data
   worker:
-    platform: linux/amd64
     build:
       context: ../../..
       dockerfile: tools/radio/studio/Dockerfile

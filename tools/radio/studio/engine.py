@@ -5,6 +5,7 @@ import ctypes
 import json
 import math
 import os
+import platform
 import re
 import signal
 import subprocess
@@ -76,13 +77,44 @@ def separate(source, folder):
         wave.unlink(missing_ok=True)
 
 
-def transcribe(folder, language, dictionary):
-    import numpy as np
-    import whisperx
+def speech_model_path():
     from huggingface_hub import snapshot_download
     from huggingface_hub.errors import LocalEntryNotFoundError
-    from sanitune.detector import load_wordlist
-    from scipy.signal import resample_poly
+
+    model_source = {
+        "repo_id": "Systran/faster-whisper-small",
+        "revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cache_dir": Path.home() / ".cache" / "whisperx",
+        "allow_patterns": ["config.json", "model.bin", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+        "token": False,
+    }
+    try:
+        return snapshot_download(**model_source, local_files_only=True)
+    except LocalEntryNotFoundError:
+        return snapshot_download(**model_source)
+
+
+def faster_words(audio, primary, duration, mixed):
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(speech_model_path(), device="cpu", compute_type="int8",
+                         cpu_threads=int(os.environ.get("RADIO_CPU_THREADS", "2")), local_files_only=True)
+    def decode(language):
+        segments, info = model.transcribe(audio, language=language, word_timestamps=True, vad_filter=False,
+                                          condition_on_previous_text=False)
+        if info.language not in {"es", "en"}:
+            return decode("es")
+        return [
+            {"text": word.word.strip()[:120], "start": round(word.start, 3),
+             "end": round(min(duration, word.end), 3), "score": float(word.probability)}
+            for segment in segments for word in segment.words or ()
+            if 0 <= word.start < word.end <= duration + .03
+        ]
+    return [decode(primary), decode("en")] if mixed else [decode(primary)]
+
+
+def whisperx_words(audio, primary, duration, mixed):
+    import whisperx
     from silero_vad import get_speech_timestamps, load_silero_vad
     from whisperx.vads.silero import Silero
     from whisperx.vads.vad import Vad
@@ -95,28 +127,13 @@ def transcribe(folder, language, dictionary):
             self.vad_pipeline = load_silero_vad()
             self.get_speech_timestamps = get_speech_timestamps
 
-    with np.load(folder / "stems.npz", allow_pickle=False) as stems:
-        rate = int(stems["rate"])
-        audio = resample_poly(stems["vocals"].mean(axis=1), 16000, rate).astype(np.float32)
-    duration = len(audio) / 16000
-    primary = None if language == "auto" else ("es" if language == "mixed" else language)
-    model_source = {
-        "repo_id": "Systran/faster-whisper-small",
-        "revision": "536b0662742c02347bc0e980a01041f333bce120",
-        "cache_dir": Path.home() / ".cache" / "whisperx",
-        "allow_patterns": ["config.json", "model.bin", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
-        "token": False,
-    }
-    try:
-        model_dir = snapshot_download(**model_source, local_files_only=True)
-    except LocalEntryNotFoundError:
-        model_dir = snapshot_download(**model_source)
+    model_dir = speech_model_path()
     model = whisperx.load_model(model_dir, "cpu", compute_type="int8", language=primary, vad_model=PinnedVAD(),
                                 threads=int(os.environ.get("RADIO_CPU_THREADS", "2")), local_files_only=True)
     result = model.transcribe(audio, batch_size=2, language=primary, task="transcribe")
     if result["language"] not in {"es", "en"}:
         result = model.transcribe(audio, batch_size=2, language="es", task="transcribe")
-    if language == "mixed":
+    if mixed:
         # A second pass gives reviewers candidates from the other vocabulary.
         alternate = model.transcribe(audio, batch_size=2, language="en", task="transcribe")
         results = [result, alternate]
@@ -140,7 +157,24 @@ def transcribe(folder, language, dictionary):
                               "score": float(word["score"]) if word.get("score") is not None else None})
         return words
 
-    aligned_passes = [align(transcription) for transcription in results]
+    return [align(transcription) for transcription in results]
+
+
+def transcribe(folder, language, dictionary):
+    import numpy as np
+    from sanitune.detector import load_wordlist
+    from scipy.signal import resample_poly
+
+    with np.load(folder / "stems.npz", allow_pickle=False) as stems:
+        rate = int(stems["rate"])
+        audio = resample_poly(stems["vocals"].mean(axis=1), 16000, rate).astype(np.float32)
+    duration = len(audio) / 16000
+    primary = None if language == "auto" else ("es" if language == "mixed" else language)
+    mode = os.environ.get("RADIO_TRANSCRIBER", "faster-whisper" if platform.machine() in {"aarch64", "arm64"} else "whisperx")
+    if mode not in {"whisperx", "faster-whisper"}:
+        raise ValueError("Motor de transcripción inválido.")
+    transcriber = faster_words if mode == "faster-whisper" else whisperx_words
+    aligned_passes = transcriber(audio, primary, duration, language == "mixed")
     defaults = load_wordlist("es") | load_wordlist("en")
     candidates = []
     for words in aligned_passes:

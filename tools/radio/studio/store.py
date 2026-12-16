@@ -25,6 +25,14 @@ def unpack(row, *keys):
     return result
 
 
+DAILY_ATTEMPTS = 24
+
+
+def remaining_attempts(db):
+    used = db.execute("SELECT count(*) FROM job_attempts WHERE started>=?", (time.time() - 86400,)).fetchone()[0]
+    return max(0, DAILY_ATTEMPTS - used)
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -58,6 +66,8 @@ class Store:
                     error TEXT, attempt INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL, updated REAL NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, created);
+                CREATE TABLE IF NOT EXISTS job_attempts (started REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS job_attempts_time ON job_attempts(started);
                 CREATE TABLE IF NOT EXISTS assets (
                     hash TEXT PRIMARY KEY, state TEXT NOT NULL, operation TEXT, asset TEXT, moderation TEXT,
                     error TEXT, updated REAL NOT NULL
@@ -172,7 +182,9 @@ class Store:
         return self.files / row["hash"], unpack(row, "metadata")
 
     def enqueue(self, db, track, kind, actor, payload):
-        busy = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+        if not remaining_attempts(db):
+            raise ValueError("Se alcanzó la cuota del taller. La cola se reanuda al liberarse cupo en las siguientes 24 horas.")
+        busy = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running','cancelling','retry_wait')").fetchone()[0]
         if busy >= 10:
             raise ValueError("La cola está llena. Vuelve a intentarlo cuando termine un trabajo.")
         jid = library.identifier()
@@ -189,10 +201,15 @@ class Store:
 
     def claim(self):
         with self.connect(True) as db:
-            row = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1").fetchone()
+            clock = time.time()
+            if not remaining_attempts(db):
+                return None
+            row = db.execute("SELECT * FROM jobs WHERE state='queued' OR (state='retry_wait' AND updated<=?) "
+                             "ORDER BY created LIMIT 1", (clock,)).fetchone()
             if row is None:
                 return None
-            db.execute("UPDATE jobs SET state='running',stage='starting',attempt=attempt+1,updated=? WHERE id=?", (time.time(), row["id"]))
+            db.execute("INSERT INTO job_attempts VALUES(?)", (clock,))
+            db.execute("UPDATE jobs SET state='running',stage='starting',attempt=attempt+1,updated=? WHERE id=?", (clock, row["id"]))
             return unpack(row, "payload", "result")
 
 

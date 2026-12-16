@@ -20,7 +20,7 @@ import gestionar as radio
 import library
 import media
 import publishing
-from store import Conflict, MAX_UPLOAD, Store, dump, unpack
+from store import Conflict, MAX_UPLOAD, Store, dump, remaining_attempts, unpack
 
 WEB = Path(__file__).resolve().parent / "web"
 HEX = re.compile(r"[a-f0-9]{32}\Z")
@@ -202,12 +202,13 @@ def create_app(config=None):
             assets = {row["hash"]: dict(row) for row in db.execute(
                 "SELECT a.hash,a.state,a.asset,a.error,a.moderation,p.status AS permission FROM assets a "
                 "LEFT JOIN asset_permissions p ON p.hash=a.hash")}
+            quota = remaining_attempts(db)
             runtime = db.execute("SELECT * FROM runtime_checks ORDER BY checked DESC LIMIT 1").fetchone()
             availability = unpack(runtime, "result") if runtime else None
         heartbeat = store.root / "worker.heartbeat"
         worker = app.config["RADIO_CLEANER_ENABLED"] and heartbeat.exists() and time.time() - heartbeat.stat().st_mtime < 15
         return jsonify(actor=g.actor, revision=draft["revision"], library=draft["document"], history=history,
-                       jobs=jobs, releases=releases, files=files, assets=assets, availability=availability, clean_online=worker,
+                       jobs=jobs, releases=releases, files=files, assets=assets, availability=availability, clean_online=worker, cleaner_quota=quota,
                        pending=(pending != published or draft["document"]["dictionary"] != draft["published"]["dictionary"]
                                 or set(draft["document"]["songs"]) != set(draft["published"]["songs"])),
                        previous=published, projected=pending)
@@ -312,7 +313,7 @@ def create_app(config=None):
             state = job["state"]
             action = data["action"]
             if action == "cancel":
-                radio.require(state in {"queued", "running", "cancelling", "cancelled"}, "El trabajo ya terminó.")
+                radio.require(state in {"queued", "running", "cancelling", "cancelled", "retry_wait"}, "El trabajo ya terminó.")
                 updated = "cancelling" if state in {"running", "cancelling"} else "cancelled"
                 db.execute("UPDATE jobs SET state=?,updated=? WHERE id=?", (updated, time.time(), jid))
             elif action == "retry":

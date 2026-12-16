@@ -105,7 +105,7 @@ const jobStage = {
   queued: "En cola", recovered: "Recuperando el trabajo", starting: "Preparando audio",
   separate: "Separando voces e instrumental", transcribe: "Transcribiendo y alineando palabras",
   render: "Generando versión limpia", done: "Completado", cancelled: "Cancelado", failed: "Error",
-  cancelling: "Cancelando",
+  cancelling: "Cancelando", retry_wait: "En espera de reintento",
 };
 const releases = {
   preparing: "Preparando revisión", review: "Lista para publicar", building: "Esperando confirmación de Roblox",
@@ -652,6 +652,7 @@ function cleanerPage() {
   main.append(heading("Song Cleaner", "Revisa y limpia la voz de tus canciones.",
     button("Analizar canción", () => cleanerStart(), "primary")));
   const body = element("div", {className: "stack"});
+  if (state.cleaner_quota === 0) body.append(element("p", {className: "card"}, "Cuota de procesamiento agotada. La cola continuará cuando se libere cupo."));
   if (!state.clean_online) {
     body.append(element("p", {className: "card"}, "El servidor de procesamiento no está disponible. Los archivos y los trabajos existentes siguen guardados."));
   }
@@ -665,7 +666,7 @@ function cleanerPage() {
       element("small", {}, `${job.kind === "analyze" ? "Análisis" : "Versión limpia"} · ${jobStage[status] || status} · ${job.actor}`));
     if (job.error) row.append(element("p", {className: "error"}, job.error));
     const controls = element("div", {className: "toolbar"});
-    if (["queued", "running"].includes(job.state)) {
+    if (["queued", "running", "retry_wait"].includes(job.state)) {
       if (job.state === "running") {
         const completed = job.stage === "transcribe" ? 1 : 0;
         row.append(element("progress", {value: completed, max: job.kind === "analyze" ? 2 : 1,
@@ -787,7 +788,7 @@ byId("nav").onclick = event => {
 reload().catch(error => loginPanel(error.message));
 setInterval(() => {
   if (!state || posting || sheet.open || document.hidden) return;
-  if (page === "cleaner" && !review && state.jobs.some(job => ["running", "queued", "cancelling"].includes(job.state))) {
+  if (page === "cleaner" && !review && state.jobs.some(job => ["running", "queued", "cancelling", "retry_wait"].includes(job.state))) {
     reload().catch(error => notify(error.message, true));
   }
 }, 3500);

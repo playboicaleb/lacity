@@ -23,6 +23,10 @@ class Cancelled(Exception):
     pass
 
 
+class Retryable(Exception):
+    pass
+
+
 class Shutdown(BaseException):
     pass
 
@@ -60,6 +64,8 @@ def stage(store, jid, name, folder, payload):
             if time.monotonic() > end:
                 raise ValueError("La etapa excedió el tiempo máximo. Reintenta con un audio más corto.")
             time.sleep(1)
+        if process.returncode in (-9, -15, 75):
+            raise Retryable("El proceso se interrumpió. El taller intentará continuar.")
         if process.returncode:
             raise ValueError({"separate": "Demucs no pudo separar el audio. Revisa los modelos o la memoria del servidor.",
                               "transcribe": "WhisperX no pudo transcribir el audio. Revisa los modelos y el idioma.",
@@ -110,6 +116,12 @@ def run_job(store, job):
                 result["file"] = store.add_file(db, filename, "mp3", result)
             db.execute("UPDATE jobs SET state='done',stage='done',result=?,error=NULL,updated=? WHERE id=?",
                        (dump(result), time.time(), jid))
+    except Retryable as error:
+        retry = job["attempt"] < 2
+        with store.connect(True) as db:
+            db.execute("UPDATE jobs SET state=?,stage=?,error=?,updated=? WHERE id=?",
+                       ("retry_wait" if retry else "failed", "retry_wait" if retry else "failed",
+                        str(error) if retry else "El proceso falló tras tres intentos.", time.time() + (30 if retry else 0), jid))
     except (OSError, ValueError, Cancelled) as error:
         state = "cancelled" if isinstance(error, Cancelled) else "failed"
         message = None if state == "cancelled" else str(error) if isinstance(error, ValueError) else "No se pudo leer o guardar el audio."
@@ -125,6 +137,7 @@ def run_job(store, job):
 def clean(store):
     with store.connect(True) as db:
         threshold = time.time() - RETENTION
+        db.execute("DELETE FROM job_attempts WHERE started<?", (time.time() - 86400,))
         jobs = db.execute("SELECT id FROM jobs WHERE state IN ('done','failed','cancelled') AND updated<?", (threshold,))
         for job in jobs:
             shutil.rmtree(store.jobs / job["id"], ignore_errors=True)
