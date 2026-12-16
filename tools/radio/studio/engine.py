@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Sanitune adapter. Runs in a separate process with a persistent model cache."""
 import argparse
+import ctypes
 import json
 import math
 import os
 import re
+import signal
 import subprocess
+import sys
 import unicodedata
 from pathlib import Path
 
@@ -200,6 +203,12 @@ def render(folder, destination, intervals, mode):
 
 
 def main():
+    parent = os.environ.get("RADIO_WORKER_PID")
+    if parent and sys.platform.startswith("linux"):
+        # Do not leave an inference subprocess writing checkpoints after a hard worker stop.
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or os.getppid() != int(parent):
+            raise SystemExit("No se pudo comprobar el proceso de la cola.")
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["separate", "transcribe", "render"])
     parser.add_argument("folder", type=Path)

@@ -22,6 +22,14 @@ class Cancelled(Exception):
     pass
 
 
+class Shutdown(BaseException):
+    pass
+
+
+def stop(_signal, _frame):
+    raise Shutdown()
+
+
 def heartbeat(store):
     (store.root / "worker.heartbeat").touch()
 
@@ -35,7 +43,8 @@ def stage(store, jid, name, folder, payload):
     task = store.tmp / (jid + ".json")
     task.write_text(dump(payload))
     env = dict(os.environ, OMP_NUM_THREADS=os.environ.get("RADIO_CPU_THREADS", "2"),
-               MKL_NUM_THREADS=os.environ.get("RADIO_CPU_THREADS", "2"))
+               MKL_NUM_THREADS=os.environ.get("RADIO_CPU_THREADS", "2"),
+               RADIO_WORKER_PID=str(os.getpid()))
     command = [os.environ.get("RADIO_MODEL_PYTHON", sys.executable), str(STUDIO / "engine.py"), name, str(folder), str(task)]
     process = None
     try:
@@ -161,4 +170,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        main()
+    except Shutdown:
+        pass

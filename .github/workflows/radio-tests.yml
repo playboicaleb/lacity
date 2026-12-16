@@ -18,7 +18,7 @@ jobs:
       - run: node tools/radio/test_station_ui.cjs
       - name: Probar biblioteca, cola, API y publicación
         run: |
-          python3 -m pip install -r tools/radio/studio/requirements.txt playwright==1.51.1
+          python3 -m pip install -r tools/radio/studio/requirements.txt playwright==1.66.0
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
           python3 -m unittest discover -s tools/radio/studio -p 'test_*.py'
           node --check tools/radio/studio/web/app.js
