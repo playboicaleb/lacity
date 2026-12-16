@@ -147,3 +147,13 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 ### Archivos pesados
 
 ZIP estándar hasta 1 GiB, modelo hasta 384 MiB, pintura y metadatos hasta 128 MiB. El navegador lee el directorio del ZIP y extrae solo el modelo y la pintura seleccionados. Requiere DecompressionStream con deflate-raw. El modelo abierto sigue necesitando memoria para geometría y texturas. En móvil, revisar de uno en uno. No cambia el presupuesto de exportación a Roblox.
+
+### Crear versión LaCity
+
+Abre el modelo y pulsa Crear versión LaCity con IA. Desde Mis coches, el taller pide la fuente si solo tiene una miniatura. En ChatGPT o Claude copia la solicitud, elige el modelo en el chat y pega la respuesta en el taller. El taller no tiene acceso a las cuentas y no llama a una API de pago. La alternativa local usa fórmulas geométricas. El original se conserva. El botón Usar esta versión como coche nuevo reserva un código libre en el formulario, antes del pedido habitual. Mantén el ZIP original en Drive.
+
+Cada línea LC1 describe una propuesta ligada al montaje. Se validan el identificador, el número de propuestas y 16 enteros acotados. Los ocho primeros modifican el frente y los otros ocho la trasera. La receta lacity-forma-v1 contiene las intensidades finales. El navegador y Blender usan la batalla como unidad. La cabina, motor, dirección, frenos y ruedas mantienen sus mallas. Revisar en 3D antes de publicar. Esta función no reconstruye piezas ausentes.
+
+Si el cristal delantero tiene un nombre genérico, se busca una luna alta, centrada y ancha delante de la cabina. La selección se puede revisar o corregir. No se restaura automáticamente una pieza excluida.
+
+Ejecuta `node tools/taller/serie/forma.test.mjs` para probar la detección, los parámetros y la conservación de las piezas fijas.

@@ -15,7 +15,7 @@ function guess(name,path){
  let w=t.match(/(?:WHEEL|RIM|TYRE|TIRE)[_. -]*(LF|RF|LR|RL|FL|FR|RR)/)
  if(w&&!/CALIPER|BRAKE_PAD/.test(t))return corner[w[1]]
  if(/STEER(ING)?(_WHEEL|_HR|_LR|ING)?($|[ _/])/.test(t))return 'Steering'
- if(/WINDSCREEN|WINDSHIELD|GLASS_FRONT/.test(t))return 'Roof'
+ if(/WIND[ _.-]?(SCREEN|SHIELD)|PARABRISAS|GLASS[ _.-]?FRONT|FRONT[ _.-]?(GLASS|WINDOW)|WINDOW[ _.-]?FRONT/.test(t)&&!/WIPER|SEAL|GASKET|RUBBER|SIDE|DOOR|LEFT|RIGHT/.test(t))return 'Roof'
  if(/GLASS|WINDOW/.test(t))return 'Glass'
  if(/COCKPIT|DASH|INTERIOR|SEAT/.test(t))return 'Interior'
  if(/CALIPER|BRAKE|DISC|DISK|SUSP/.test(t))return 'Brake'
@@ -81,12 +81,43 @@ export function inspect(root){
  r.role=r.role==='Mirror'?(left?'MirrorL':'MirrorR'):r.role==='Door'?(left?'DoorFL':'DoorFR'):r.role+(left?'L':'R')
  r.home=r.role
  }
+ if(!rows.some(r=>r.role==='Roof')){
+  const r=findWind(rows)
+  if(r){r.role=r.home='Roof';r.inferred=true}
+ }
  return rows
 }
+// Deduce solo lunas anchas, centradas y por encima del eje delantero.
+// Si el usuario la excluyó, respeta su decisión y ofrece restaurarla.
+export function findWind(rows){
+ const old=rows.find(r=>r.role==='Off'&&(r.prev||r.home)==='Roof')
+ if(old)return old
+ const pts=['FL','FR','RL','RR'].map(k=>rows.find(r=>r.role===k)?.box.getCenter(new T.Vector3()))
+ if(!pts.every(Boolean))return
+ const [fl,fr,rl,rr]=pts,front=fl.clone().lerp(fr,.5)
+ const x=fr.clone().sub(fl),z=rl.clone().lerp(rr,.5).sub(front)
+ const w=x.length(),l=z.length()
+ if(!w||!l)return
+ z.normalize();x.normalize()
+ const y=z.clone().cross(x).normalize()
+ const frame=new T.Matrix4().makeBasis(x,y,z).setPosition(front).invert()
+ const candidates=[]
+ for(const r of rows){
+  if(!['Glass','Body','Interior'].includes(r.role))continue
+  const desc=[r.name,...[r.o.material].flat().map(m=>m?.name)].join(' ')
+  if(!/glass|window|windscreen|windshield|cristal|vidrio|parabrisas|vetr[oi]/i.test(desc)||/wiper|gasket|mirror|headlight|rear|rubber|seal|lamp/i.test(desc))continue
+  const b=r.o.geometry.boundingBox.clone().applyMatrix4(frame.clone().multiply(r.o.matrixWorld))
+  const c=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
+  if(Math.abs(c.x)>.17*w||d.x<.48*w||d.x>1.35*w||d.y<.065*l||c.y<.1*l||c.z<-.12*l||c.z>.6*l)continue
+  candidates.push({r,score:Math.abs(c.z/l-.2)+Math.abs(c.x/w)})
+ }
+ return candidates.sort((a,b)=>a.score-b.score)[0]?.r
+}
+
 export function audit(rows,index){
  let errors=[],warnings=[],live=rows.filter(r=>r.role!=='Off'),groups={}
  for(let r of live)(groups[r.role]??=[]).push(r)
- for(let k of Object.keys(roles).slice(0,7))if(!groups[k])errors.push('Falta '+roles[k])
+ for(let k of Object.keys(roles).slice(0,7))if(!groups[k])errors.push(k==='Roof'?'No identificamos el cristal delantero. Toca «Identificar parabrisas».':'Falta '+roles[k])
  let box=new T.Box3(),tris=0
  for(let r of live){box.union(r.box);tris+=r.tri}
  let size=box.getSize(new T.Vector3()),scale=1,transform=new T.Matrix4()

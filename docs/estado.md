@@ -69,3 +69,5 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - 2026-12-16 · Ventura Vértice (V002) en Mis coches, separado de V001. Modelo 99542307508813 comprobado en servidor, solo pruebas privadas.
 
 - Taller · lectura selectiva del ZIP y descarga de Drive por bloques. Límites en coches.md.
+
+- Taller · Crear versión LaCity, con tres propuestas locales o parámetros de ChatGPT/Claude por portapapeles. Comprobación en servidor V900, ejecución 49789835357.
