@@ -37,6 +37,9 @@ def song(s, pending=False):
         require(out["endAt"]>out["startAt"] and (out["duration"]==0 or out["endAt"]<=out["duration"]), "Final inválido")
     require(type(s.get("enabled",True)) is bool, "Estado inválido")
     out["enabled"]=s.get("enabled",True)
+    if "showWhenArtistHidden" in s:
+        require(type(s["showWhenArtistHidden"]) is bool, "Excepción de visibilidad inválida")
+        out["showWhenArtistHidden"] = s["showWhenArtistHidden"]
     return out
 
 def artist_key(name):
@@ -46,7 +49,7 @@ def artist_hidden(c, name):
     return artist_key(name) in {artist_key(a) for a in c.get("hiddenArtists", [])}
 
 def in_rotation(c, s):
-    return s.get("enabled", True) and not artist_hidden(c, s.get("artist", ""))
+    return s.get("enabled", True) and (s.get("showWhenArtistHidden", False) or not artist_hidden(c, s.get("artist", "")))
 
 def validate(c):
     number(c["volume"],0,10)
@@ -101,6 +104,11 @@ def apply(c,p,uploaded=None):
         require(any(artist_key(x.get("artist",""))==artist_key(artist) for st in c["stations"] for x in st["songs"]),"Artista no encontrado")
         hidden=[a for a in c.get("hiddenArtists",[]) if artist_key(a)!=artist_key(artist)]
         if p["hidden"]: hidden.append(artist)
+        if p["hidden"]:
+            for station in c["stations"]:
+                for track in station["songs"]:
+                    if artist_key(track["artist"]) == artist_key(artist):
+                        track.pop("showWhenArtistHidden", None)
         c["hiddenArtists"]=hidden
     elif act=="station":
         name=string(p["name"],40)

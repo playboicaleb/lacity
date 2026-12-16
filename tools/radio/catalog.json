@@ -11,13 +11,6 @@
           "duration": 136.75102040816327,
           "gain": 2.2,
           "enabled": true
-        },
-        {
-          "track": "Poles 1469",
-          "artist": "Pierre Bourne",
-          "audio": "rbxassetid://92042216365018",
-          "duration": 59.06285714285714,
-          "enabled": true
         }
       ]
     },
@@ -78,14 +71,14 @@
       ]
     },
     {
-      "name": "RED",
+      "name": "RAGE",
       "songs": [
         {
           "track": "Talkative",
           "artist": "Playboi Carti",
           "audio": "rbxassetid://82657217102757",
           "duration": 0,
-          "enabled": true
+          "enabled": false
         },
         {
           "track": "Going Outta Style",
@@ -93,13 +86,13 @@
           "audio": "rbxassetid://81620533051484",
           "duration": 103.39845804988663,
           "gain": 2.2,
-          "enabled": true
+          "enabled": false
         },
         {
-          "track": "FANTA",
-          "artist": "6aru",
-          "audio": "rbxassetid://93079809666405",
-          "duration": 96.59733333333334,
+          "track": "average",
+          "artist": "m4ks",
+          "audio": "rbxassetid://98336475569397",
+          "duration": 0,
           "enabled": true
         }
       ]
@@ -127,6 +120,13 @@
           "audio": "rbxassetid://127231848593474",
           "duration": 114.0564172335601,
           "enabled": true
+        },
+        {
+          "track": "FANTA",
+          "artist": "6aru",
+          "audio": "rbxassetid://93079809666405",
+          "duration": 96.59733333333334,
+          "enabled": true
         }
       ]
     },
@@ -146,7 +146,8 @@
           "artist": "Young Caleb",
           "audio": "rbxassetid://102252479049299",
           "duration": 175.15102040816328,
-          "enabled": true
+          "enabled": true,
+          "showWhenArtistHidden": true
         },
         {
           "track": "Que Pasó?",
@@ -160,6 +161,20 @@
           "artist": "####itsam",
           "audio": "rbxassetid://75336577080091",
           "duration": 63.64589569160998,
+          "enabled": false
+        },
+        {
+          "track": "Poles 1469",
+          "artist": "Pierre Bourne",
+          "audio": "rbxassetid://92042216365018",
+          "duration": 59.06285714285714,
+          "enabled": true
+        },
+        {
+          "track": "olvidarte, quise",
+          "artist": "Vera",
+          "audio": "rbxassetid://75293005977932",
+          "duration": 0,
           "enabled": true
         }
       ]
