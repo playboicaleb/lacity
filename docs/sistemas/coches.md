@@ -87,7 +87,7 @@ El objetivo es diseñar siluetas y cabinas de LaCity. Las carrocerías antiguas 
 
 - Ejecutar `bash tools/taller/prepare.sh` para obtener Three.js 0.160.0. Servir tools/taller por HTTP. El visor local ofrece ocho arquetipos originales y exporta GLB con cada conjunto separado por material. Kit y vista interactiva usan las mismas geometrías. Presets LC01 y LC02 para dos cuñas, LC03 gran turismo, LC04 berlinetta, LC05 sedán, LC06 familiar, LC07 todoterreno, LC08 pickup.
 - En una copia de Studio importar GLB sin fusionar mallas, mantener nombres, geometría de doble cara y jerarquía. Colocar el Model LC05 en ServerStorage/Workshop antes de Play. El servidor comprueba identificadores, orienta según ejes y normaliza por batalla. Solo modelos válidos aparecen en Generar coche. No hay identificadores publicados para estos prototipos. La importación manual en Studio no persiste en la compilación Rojo hasta empaquetar los assets con el proyecto.
-- Probar en Conductor con arrastre a la derecha de la pantalla, botón derecho o stick derecho. Libre conserva el ángulo. Seguir centra al soltar. Atrás mira entre asientos. SeatWeld baja hasta 1,65 studs según cabeza, pelo y sombrero a los 0,32 y 1,2 segundos. La cámara del taller se adelanta según el volante. Cabello voluminoso y posturas no estándar requieren ajuste. IK de manos para R15. El volante de las carrocerías antiguas es estático y el agarre es aproximado.
+- Probar en Conductor con arrastre a la derecha de la pantalla, botón derecho o stick derecho. Libre conserva el ángulo. Seguir centra al soltar. Atrás mira entre asientos. SeatWeld baja hasta 1,35 studs según altura estimada. Cabello voluminoso y posturas no estándar requieren ajuste. IK de manos para R15. El volante de las carrocerías antiguas es estático y el agarre es aproximado.
 - Solo los GLB del taller tienen plazas extra, volante articulado y piezas desprendibles. Probar con un segundo cliente entrando por la puerta. Los fragmentos duran dos segundos sin colisión. Comprobar propiedad de red, animación remota y coste en iPhone antes de producción.
 - Referencias: [Seat](https://create.roblox.com/docs/reference/engine/classes/Seat), [IKControl](https://create.roblox.com/docs/reference/engine/classes/IKControl), [postura](https://devforum.roblox.com/t/4854119), [limitaciones R6](https://devforum.roblox.com/t/2270766).
 
@@ -135,7 +135,11 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
   pilotos, neón, polarizado, quitar piezas de serie y accesorios GLB importados. Neumáticos, hidráulicos,
   rendimiento, bocina y humo solo se guardan (sin vista 3D). Las piezas de la tienda se ven en el juego.
 
-### Regresión del taller móvil
-- Filtrar por Parabrisas tras excluirlo, restaurarlo y comprobar que las demás funciones no cambiaron. Una búsqueda con varias coincidencias requiere elegir una. Un grupo parcialmente excluido recupera primero las piezas ausentes.
-- Probar un C8 de 495 CV con etiqueta semi-automatic (Sports), pickup truck (Off-Road) y semi truck (Industrial).
-- Probar CarPaintMaterial con distinta capitalización, Body.001 y Car Paint en vista y exportación. En modelos antiguos sin sufijo de pintura hay que volver a generar la geometría para incorporar la marca.
+### Diseño de fábrica · piloto local
+En Adaptar, abrir Diseño tras revisar el montaje. La geometría se calcula en coordenadas del chasis sobre copias. Los parámetros de cada versión se guardan en el navegador, asociados a la receta y al montaje. Conservar fuente, ficha y GLB. El botón Publicar sigue usando el montaje base. La guía de volumen R15 es aproximada. La inspección depende de las funciones identificadas y no inventa piezas ausentes. El lote usa el mismo perfil para todos y toma el modelo de mayor tamaño del ZIP. Los enlaces temporales caducan al salir o iniciar otro lote.
+
+Pruebas con node tools/taller/tests/design.mjs y en navegador con Pur Sport privado. Comprobar cristales combinados y materiales DDS sin convertir. Probar al menos un error entre dos archivos válidos. No añadir archivos de mods al repositorio.
+
+Decisiones de Caleb. Conservar original y versiones independientes, transformación conservadora inicial, nombres elegidos por Caleb, fabricantes ficticios. El acabado provisional no se hornea. Mantener materiales, conducción y físicas intercambiables. Publicar solo la versión de fábrica, dejar los accesorios al jugador. Priorizar operaciones locales sin tokens y revisión acotada con un agente, segundo agente solo ante dudas. La ficha JSON prepara la revisión manual. No existe integración automática con suscripciones.
+
+Pendiente para producción. Identidad propia, desmontaje real con caras interiores, habitáculo R15 completo, arquitectura mecánica, puntos de montaje, daños por componente, instrumentación funcional, LOD por distancia y exposición, validación Roblox, cola persistente y recuperación por etapas.
