@@ -67,7 +67,13 @@ jobs:
           ARGS=(--perfil "$PERFIL" --salida /tmp/v/out --receta /tmp/v/dl/receta.json --sin-capturas)
           [ -n "$SKIN" ] && ARGS+=(--skin "$SKIN")
           [ -n "$MARCA" ] && ARGS+=(--marca "$MARCA")
-          python taller.py "$F" "${ARGS[@]}" 2>&1 | grep -v -E "INFO|WARNING|Deprecat|use_nodes" | tail -30
+          if ! python taller.py "$F" "${ARGS[@]}" > /tmp/v/blender.log 2>&1; then
+            tail -30 /tmp/v/blender.log
+            reason=$(grep -E 'No encuentro la rueda|FALTAN piezas|Formato no admitido' /tmp/v/blender.log | tail -1 || true)
+            printf '%s\n' "${reason:-Blender no pudo adaptar el modelo. Revisa los grupos de piezas en el taller.}" > /tmp/v/resultado.md
+            exit 1
+          fi
+          tail -12 /tmp/v/blender.log
           ls /tmp/v/out/*-A.glb
       - name: Subir y comprobar en un servidor de Roblox
         id: s

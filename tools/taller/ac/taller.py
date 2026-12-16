@@ -290,6 +290,13 @@ def load_glb(path: str):
                 m["glass"] = True
             elif paint_material(m.name):
                 m["paint"] = True
+    for ob in bpy.data.objects:
+        tag = re.fullmatch(r"[A-Za-z]+_\d+([pg])(?:\.\d+)?", ob.name)
+        if ob.type == "MESH" and tag:
+            kind = "paint" if tag.group(1) == "p" else "glass"
+            for material in ob.data.materials:
+                if material:
+                    material[kind] = True
 
 
 # ---------------------------------------------------------------- piezas
@@ -308,7 +315,7 @@ def corner_of(text: str):
     return None
 
 
-CONTRACT = re.compile(r"^([A-Za-z]+)_\d+(\.\d+)?$")
+CONTRACT = re.compile(r"^([A-Za-z]+)_\d+[pg]?(?:\.\d+)?$")
 
 
 def contract_role(ob):
@@ -766,8 +773,8 @@ def run(args):
     words = debrand_words(args.marca, info)
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.data.polygons]
     global CONTRACT_MODE
-    names = {o.name for o in meshes}
-    CONTRACT_MODE = all(f"{k}_1" in names for k in REQUIRED)
+    detected_roles = {contract_role(o) for o in meshes}
+    CONTRACT_MODE = set(REQUIRED).issubset(detected_roles)
     if CONTRACT_MODE:
         log("GLB con el contrato de WorkshopBody: se conservan sus roles")
     removed = []
