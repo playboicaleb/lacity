@@ -132,6 +132,46 @@
 				}
 			},
 			"madeForLaCity": true
+		},
+		"V003": {
+			"name": "Costa 003",
+			"brand": "Taller",
+			"category": "SUVs",
+			"tags": [],
+			"status": "publicado",
+			"license": "privado",
+			"modules": {
+				"materials": {
+					"v": 2,
+					"paint": "#ffffff",
+					"finish": "Metálico",
+					"set": null
+				},
+				"physics": {
+					"v": 1,
+					"tune": {}
+				},
+				"sound": {
+					"v": 1,
+					"preset": "stock"
+				},
+				"modkit": {
+					"v": 1
+				},
+				"chassis": {
+					"v": 1,
+					"profile": "LC01"
+				},
+				"geometry": {
+					"v": 1,
+					"asset": 74590192521815,
+					"scale": 4.8,
+					"version": 1,
+					"wheelbase_m": 3.003,
+					"track_m": 1.714
+				}
+			},
+			"madeForLaCity": false
 		}
 	}
 }
