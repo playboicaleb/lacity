@@ -9,7 +9,7 @@ const fixed=/^(FL|FR|RL|RR|Brake|Steering|Engine|Interior)$/
 const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3())
 
 // Work in the exporter's coordinate system. Leave the axle span and all pivots intact.
-export function variant(check,index,{shape,level,zone}){
+export function variant(check,index,{shape,level,zone,plan}){
  const car=output(check,index)
  if(!shape)return car
  const bounds=new T.Box3().setFromObject(car),half=profiles[index][0]/2
@@ -18,7 +18,7 @@ export function variant(check,index,{shape,level,zone}){
   const u=T.MathUtils.clamp((value-min)/(max-min),0,1)
   return 6*u*(1-u)/(max-min)
  }
- const weight=[.12,.23,.36][level],v=new T.Vector3()
+ const strength=[.12,.23,.36][level],v=new T.Vector3()
  for(const o of car.children){
   if(fixed.test(role(o)))continue
   const g=o.geometry,p=g.attributes.position
@@ -31,28 +31,31 @@ export function variant(check,index,{shape,level,zone}){
    if(end<=half+.05)continue
    const t=T.MathUtils.smoothstep(Math.abs(v.z),half+.05,end)
    if(!t)continue
+   const endPlan=shape===4?plan[back?'trasera':'frente']:null
+   const style=endPlan?endPlan.forma:shape
+   const weight=endPlan?strength*endPlan.intensidad:strength
    const a=weight*t,x=v.x/width
    // Inverse transpose of the deformation keeps imported smooth shading at seams.
    const n=g.attributes.normal,sign=Math.sign(v.z)
    const dz=sign*weight*slope(Math.abs(v.z),half+.05,end)
    const normal=new T.Vector3().fromBufferAttribute(n,i)
-   if(shape===1){
+   if(style===1){
     normal.z/=1+sign*dz*(1-1.6*x*x)
     normal.x+=normal.z*sign*a*3.2*x/width
    }
-   if(shape===2){
+   if(style===2){
     normal.x/=1+a/width
     normal.z-=normal.x*x*dz
    }
-   if(shape===3){
+   if(style===3){
     normal.y/=1-a*slope(v.y,bounds.min.y,bounds.max.y)
     normal.z+=normal.y*dz*T.MathUtils.smoothstep(v.y,bounds.min.y,bounds.max.y)
    }
    normal.normalize()
    n.setXYZ(i,normal.x,normal.y,normal.z)
-   if(shape===1)v.z+=Math.sign(v.z)*a*(1-1.6*x*x)
-   if(shape===2)v.x+=x*a
-   if(shape===3)v.y-=a*T.MathUtils.smoothstep(v.y,bounds.min.y,bounds.max.y)
+   if(style===1)v.z+=Math.sign(v.z)*a*(1-1.6*x*x)
+   if(style===2)v.x+=x*a
+   if(style===3)v.y-=a*T.MathUtils.smoothstep(v.y,bounds.min.y,bounds.max.y)
    v.sub(o.position)
    p.setXYZ(i,v.x,v.y,v.z)
    changed=true
@@ -98,10 +101,11 @@ const read=(key,fallback=[])=>{
  try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
 }
 export function studio(api,download,dispose){
+ let plan=null
  let preview,key,stop=false,urls=[]
  const selection=setupModels(()=>api.model&&!api.check.errors.length)
  const report=s=>$('Report').textContent=s
- const settings=()=>({shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
+ const settings=()=>({plan:$('Shape').selectedIndex===4?plan:null,shape:$('Shape').selectedIndex,level:$('Level').selectedIndex,zone:$('Zone').selectedIndex,
   make:$('Make').value.trim(),name:$('Name').value.trim()})
  const leave=()=>{
   if(!preview)return
@@ -139,12 +143,16 @@ export function studio(api,download,dispose){
  }
  function enter(){
   const invalid=!api.model||!!api.check.errors.length
-  for(const k of ['Export','Save','Brief','History'])$(k).disabled=invalid
+  for(const k of ['Export','Save','Brief','History','Copy','Apply'])$(k).disabled=invalid
   if(invalid){report(api.model?api.check.errors.join(' · '):'Abre un carro o procesa un lote.');return}
   const data=JSON.stringify([api.source,api.index,api.recipe(),api.check.live.map(r=>[r.id,r.tri,r.box.min,r.box.max])])
   let hash=2166136261
   for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)
   if(key!=='lc:design:v1:'+hash){
+   plan=null
+   $('Answer').value=''
+   $('Prompt').hidden=true
+   $('Feedback').textContent=''
    key='lc:design:v1:'+hash
    $('Name').value='';$('Make').value=''
    for(const k of ['Shape','Zone','Level','View'])$(k).selectedIndex=0
@@ -173,6 +181,7 @@ export function studio(api,download,dispose){
  }
  $('History').onchange=()=>{
   const v=read(key)[$('History').value];if(!v)return
+  plan=v.plan||null
   for(const k of ['Shape','Zone','Level'])$(k).selectedIndex=v[k.toLowerCase()]
   $('Name').value=v.name;$('Make').value=v.make;draw()
  }
@@ -181,6 +190,48 @@ export function studio(api,download,dispose){
   $('Export').disabled=true
   try{download(await encode(api.check,api.index,v),(v.name||'LaCity')+'.glb','model/gltf-binary')}
   catch(e){report(e.message)}finally{$('Export').disabled=false}
+ }
+ function updateTask(){
+  const creating=$('Task').selectedIndex===1
+  $('Create').hidden=!creating
+  $('Brief').hidden=creating
+ }
+ $('Task').onchange=updateTask
+ updateTask()
+ $('Copy').onclick=async()=>{
+  const chosen=selection()
+  if($('Brief').disabled){$('Feedback').textContent='Revisa el saldo del agente o el montaje.';return}
+  const prompt=[
+   'Diseña una versión de fábrica de LaCity para este vehículo. Usa la captura y las medidas. Conserva ejes, ruedas y cabina R15. Propón un frente y una trasera coherentes con la marca y deja espacio para emblemas.',
+   'Devuelve solo JSON con frente y trasera. Cada uno lleva forma (1 punta central, 2 hombros anchos, 3 perfil bajo) e intensidad decimal entre 0.1 y 1. Personaliza cada extremo según su silueta.',
+   'Formato: {"frente":{"forma":1,"intensidad":0.7},"trasera":{"forma":2,"intensidad":0.5}}',
+   JSON.stringify({archivo:api.source,marca:$('Make').value,medidas:api.check.size.toArray(),piezas:Object.keys(api.check.groups),estilo:$('Level').value,preferencias:$('Notes').value})
+  ].join('\n')
+  $('Prompt').value=prompt
+  try{
+   await navigator.clipboard.writeText(prompt)
+   $('Feedback').textContent='Pedido copiado. Pégalo en '+chosen.agent+' usando '+chosen.model+'.'
+  }catch{
+   $('Prompt').hidden=false
+   $('Prompt').select()
+   $('Feedback').textContent='Copia el texto seleccionado.'
+  }
+ }
+ $('Apply').onclick=()=>{
+  try{
+   const parsed=JSON.parse($('Answer').value.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''))
+   for(const part of [parsed.frente,parsed.trasera]){
+    if(![1,2,3].includes(part?.forma)||!Number.isFinite(part.intensidad)||part.intensidad<0.1||part.intensidad>1)throw Error()
+   }
+   plan={frente:parsed.frente,trasera:parsed.trasera}
+   $('Shape').selectedIndex=4
+   $('Zone').selectedIndex=0
+   $('View').selectedIndex=0
+   draw()
+   $('Feedback').textContent='Forma aplicada. Compara con Original y guarda la copia con Descargar GLB.'
+  }catch{
+   $('Feedback').textContent='Pega el JSON completo con frente y trasera. Cada extremo necesita forma e intensidad.'
+  }
  }
  $('Brief').onclick=()=>{
   const c=api.check
