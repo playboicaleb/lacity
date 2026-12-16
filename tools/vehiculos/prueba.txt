@@ -1,3 +1,4 @@
-Prueba en seco del workflow Vehículos (CarConcept, CC-BY, Khronos).
-
-PEDIDO-VEHICULO:bZFBS0MxDMe/yqhXt27iwe3mHuhBBWHDi3jI68veK/Y1JWmVMfbdbTtBxV0K+eWf5J/0oMBES16tJiqk1lkDrC4nynaFvCzn8xJ5GLHEz5ywhUlD3mCIVFItg6/aLTiHtdZAxJ54X+gmEEcpNEIvmbyqbfJZ95ZRYNpZVzs/NvOrosoG0EtFzraMhQklNhUNMQZZac3wOettHFKbBNmQj+jjzNCoHwYmT3LPlILu3fZuuoExOJzeimAUPYL1+ok6dKIb4O9NTsq19cD7X3jWu7YYYDQYIRs4qI/8Lv54+i+Xd1vvqc6vGLKFWMDForvGm+WJlSuVAT/timRN3V4dj1kBISDkW9ehh7NNdtZbGeo/ITvIdV8=
+Prueba de forma, sin publicación.
+```json
+{"action":"publicar","id":"V900","name":"Prueba Concepto","brand":"Taller","category":"Sports","tags":["Tuner"],"profile":"LC02","license":"libre","source":"https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb","receta":{"v":1,"source":"CarConcept.glb","skin":"","profile":"LC02","paint":"#1d4e89","parts":{"CarConcept":"Body"},"design":"lacity-forma-v1","forma":[50,-25,32,-17,-35,73,-42,21,34,22,21,16,-18,-27,41,23],"madeForLaCity":true},"appearance":{"paint":"#1d4e89","finish":"Perla"}}
+```
