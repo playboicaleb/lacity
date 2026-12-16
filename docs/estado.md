@@ -65,3 +65,5 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
   pedirle capturas concretas antes de tocar nada). ~2.9 % de puntos de cruce sin asfalto medido.
 - Ruedas de los coches de la tienda no giran (van soldadas al coche arcade).
 - Toda MaterialVariant nueva para el TERRENO sale blanca si no pasa por Studio (ver terreno-vegetacion).
+
+- 2026-12-16 · Ventura Vértice (V002) en Mis coches, separado de V001. Modelo 99542307508813 comprobado en servidor, solo pruebas privadas.

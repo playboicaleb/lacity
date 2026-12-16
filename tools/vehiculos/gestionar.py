@@ -332,6 +332,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 },
             }
         v["license"] = p["license"]
+        v["madeForLaCity"] = p["receta"].get("design") == "lacity-pur-v1" or p["receta"].get("madeForLaCity") is True
         if module(v, "chassis").get("profile") != p["profile"]:
             bump(v, "chassis", profile=p["profile"])
         for key in ("name", "brand", "category", "tags"):
@@ -347,6 +348,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             "source_sha": digest,
             "receta_sha": sha(json.dumps(p["receta"], sort_keys=True).encode()),
             "receta": rec,
+            "madeForLaCity": v["madeForLaCity"],
             "issue": issue,
         }
         if informe and os.path.isfile(informe) and p["license"] != "privado":
@@ -380,6 +382,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
         note = "visible otra vez"
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
+        v["madeForLaCity"] = old.get("madeForLaCity", False)
         bump(v, "geometry", asset=old["asset"], version=old["v"])
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":

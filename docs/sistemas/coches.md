@@ -139,3 +139,7 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 - Filtrar por Parabrisas tras excluirlo, restaurarlo y comprobar que las demás funciones no cambiaron. Una búsqueda con varias coincidencias requiere elegir una. Un grupo parcialmente excluido recupera primero las piezas ausentes.
 - Probar un C8 de 495 CV con etiqueta semi-automatic (Sports), pickup truck (Off-Road) y semi truck (Industrial).
 - Probar CarPaintMaterial con distinta capitalización, Body.001 y Car Paint en vista y exportación. En modelos antiguos sin sufijo de pintura hay que volver a generar la geometría para incorporar la marca.
+
+### Diseños de LaCity
+
+`madeForLaCity` identifica las versiones diseñadas con IA para el juego. Se conserva en el historial al restaurar versiones. V002 usa el diseño `lacity-pur-v1` y mantiene la restricción de pruebas privadas. Enlace directo del taller `adaptar.html?coche=V002`.
