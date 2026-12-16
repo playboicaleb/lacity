@@ -6,7 +6,7 @@ import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
 import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=frontal2'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=frontal2'
+import {init as garage} from './garaje.js?v=direct3'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})

@@ -31,7 +31,7 @@ function validPR(p){
 }
 async function refresh(){
  if(!active||busy)return
- busy=true;$('confirmJob').hidden=true
+ busy=true;$('confirmJob').hidden=$('makePR').hidden=true
  try{
   if(active.sha){
    const runs=await call('/actions/runs?head_sha='+active.sha+'&event=push')
@@ -51,7 +51,7 @@ async function refresh(){
    if(msg.includes('/compare/main...')&&issue.user.login===active.owner){
     $('makePR').hidden=false;status('Modelo procesado. Pulsa Preparar confirmación.');return
    }
-   status(msg.split('[Registro]')[0].slice(0,600)||'El pedido se cerró sin crear una propuesta.');return
+   status((msg.includes('no es un ZIP')?'La descarga falló con el validador anterior. Vuelve a abrir el GLB y envíalo desde el taller actualizado.':msg.split('[Registro]')[0].trim()).slice(0,600)||'El pedido se cerró sin crear una propuesta.');return
   }
   if(pr.merged_at){active.sha=pr.merge_commit_sha;save();status('Verificando el despliegue…',true);return}
   if(pr.state!=='open'){status('Cambio cerrado sin publicar.');return}
@@ -80,6 +80,21 @@ export function install(){
   key=$('access').value.trim();$('access').value=''
   $('auth').open=!key;$('authLabel').textContent=key?'Acceso cargado · desconectar o cambiar':'Conectar GitHub'
   if(active)refresh()
+ }
+ $('recoverJob').onclick=async()=>{
+  if(busy)return
+  const n=Number($('recoverNumber').value)
+  if(!Number.isSafeInteger(n)||n<1){status('Escribe el número de un pedido válido.');return}
+  if(active&&n!==active.issue){status('Quita el pedido actual del panel antes de cargar otro.');return}
+  busy=true
+  try{
+   const issue=await call('/issues/'+n)
+   const found=issue.title.match(/^Vehículo: (publicar|actualizar) ([A-Za-z0-9_]+)$/)
+   if(!found)throw Error('Ese número no corresponde a un pedido de vehículo.')
+   active={issue:n,owner:issue.user.login,name:found[2],id:found[2],title:issue.title}
+   save()
+  }catch(e){status(e.message);return}finally{busy=false}
+  refresh()
  }
  $('refreshJob').onclick=refresh
  $('clearJob').onclick=()=>{

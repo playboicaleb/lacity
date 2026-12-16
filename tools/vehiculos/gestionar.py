@@ -317,15 +317,19 @@ def fetch(p: dict, folder: str):
         with open(os.path.join(ROOT, src), "rb") as a, open(dest, "wb") as b:
             b.write(a.read())
     with open(dest, "rb") as source:
-        data = source.read(2)
+        data = source.read(12)
         source.seek(0)
         hasher = hashlib.sha256()
         while chunk := source.read(1 << 20):
             hasher.update(chunk)
-    if data[:2] not in (b"PK",) and not src.lower().endswith((".kn5", ".glb")):
-        raise Error("Lo descargado no es un ZIP (¿el enlace de Drive está compartido?).")
-    if src.lower().endswith((".kn5", ".glb")):
-        os.rename(dest, os.path.join(folder, "fuente" + os.path.splitext(src)[1].lower()))
+    if data.startswith(b"glTF"):
+        os.rename(dest, os.path.join(folder, "fuente.glb"))
+    elif data.startswith(b"sc6969"):
+        os.rename(dest, os.path.join(folder, "fuente.kn5"))
+    elif not data.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        if data.lstrip().startswith(b"<"):
+            raise Error("Drive devolvió una página. Verifica que el enlace permita descargar sin iniciar sesión.")
+        raise Error("El archivo descargado debe ser ZIP, GLB o KN5.")
     digest = hasher.hexdigest()[:16]
     if p.get("expected_sha") and digest != p["expected_sha"]:
         raise Error("El archivo original cambió. Revisa la fuente antes de publicar.")

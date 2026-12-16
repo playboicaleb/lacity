@@ -34,7 +34,7 @@
 <label>Acceso temporal de GitHub<input type="password" id="access" autocomplete="off" autocapitalize="none"></label>
 <button class="full" id="setAccess">Usar en esta pestaña</button>
 <p>Se borra al recargar. Para desconectar, deja el campo vacío y pulsa el botón.</p></details>
-<label><input style="width:auto" type="checkbox" id="manualJob"> Usar GitHub manualmente</label>
+<details><summary>Consultar un pedido anterior</summary><label>Número del pedido<input id="recoverNumber" type="number" min="1" inputmode="numeric"></label><button id="recoverJob" class="full">Abrir pedido en el taller</button></details>
 <p>El pedido, incluidos los enlaces que pegues, se registra en el repositorio público.</p>
 <button class="action full" id="pubGo">Publicar en LaCity</button><div id="job" hidden><p role="status" id="jobStatus"></p><button id="makePR" hidden class="full">Preparar confirmación</button><button id="confirmJob" hidden class="full action">Confirmar publicación en Roblox</button><button class="full" id="refreshJob">Consultar estado</button><button class="full" id="clearJob">Quitar del panel sin cancelar</button></div><div id="pubOut" class="out" hidden></div>
 <label><input type="checkbox" id="pubAI"> Mostrar «Hecho para LaCity» en la ficha</label><details class="adv"><summary>Ajustes avanzados de publicación</summary><p class="how">Normalmente no hace falta tocar nada de esto.</p><label>Etiquetas (opcional)</label><div id="pubTags" class="chips"></div><div class="line"><label>Licencia<select id="pubLic"><option value="privado">Sin licencia · solo pruebas privadas</option><option value="libre">Libre (CC0 / CC-BY)</option><option value="propia">Propia</option></select></label><label>Marca real que tiene (para borrarla)<input id="pubMarca" placeholder="Lamborghini" autocomplete="off"></label></div><p>Código interno: <b id="pubIdShow"></b></p><label>Código del vehículo (no cambia nunca; para actualizar uno, pon su código)<input id="pubId" autocomplete="off"></label></details>
@@ -118,4 +118,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=frontal2"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=direct3"></script></body></html>
