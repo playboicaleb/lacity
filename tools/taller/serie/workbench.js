@@ -85,7 +85,7 @@ function review(){
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
 }
 $('profile').onchange=review
-$('query').oninput=()=>list(picked)
+$('query').oninput=()=>list()
 $('parts').onchange=()=>select(rows[+$('parts').value])
 $('isolate').onclick=()=>{solo=!solo;visibility();fit()}
 function update(){ $('query').value='';list(picked);review();groups();remember() }
@@ -130,7 +130,17 @@ $('send').onclick=async()=>{
  catch{$('receta').select();message('Mantén pulsado el texto para copiarlo y pégalo en el chat del proyecto.')}
 }
 $('role').onchange=()=>{picked.role=$('role').value;update()}
-$('undo').onclick=()=>{picked.role=picked.home;update()}
+$('undo').onclick=()=>{
+  const option=$('parts').selectedOptions[0]
+  if(!option)return
+
+  const r=rows[Number(option.value)]
+  if(!r)return
+
+  r.role=r.home
+  select(r)
+  update()
+}
 $('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
 let start
 C.addEventListener('pointerdown',e=>start=e)
