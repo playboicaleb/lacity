@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5,paintMaterial} from './kn5.js'
+import {readKN5,paintMaterial} from './kn5.js?v=frontal2'
 import {checkSize} from './large.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
@@ -180,6 +180,7 @@ export function output(check,index){
  const center=geo.boundingBox.getCenter(new T.Vector3())
  geo.translate(-center.x,-center.y,-center.z)
  const part=new T.Mesh(geo,materials[range.materialIndex]||materials[0])
+ part.userData.badge=/logo|badge|emblem|licenseplate|geo_plate/i.test(row.name+' '+part.material.name)
  part.position.copy(center)
  counts[role]=(counts[role]||0)+1
  part.name=role+'_'+counts[role]

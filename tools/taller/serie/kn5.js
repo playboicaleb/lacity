@@ -77,7 +77,7 @@ function diffuse(bytes,budget,opaque){
 export function paintMaterial(name,shader='',configured=new Set()){
  const key=name.trim().toLowerCase()
  return [...configured].some(x=>x.trim().toLowerCase()===key)||
-  /car[ _.-]*paint|body[ _.-]*paint|^(?:paint|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$/i.test(key)||/carpaint/i.test(shader)
+  /car[ _.-]*paint|body[ _.-]*paint|^(?:paint|extbody|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$/i.test(key)||/carpaint/i.test(shader)
 }
 // extra.paint: materiales de pintura (CarPaintMaterial de extension/ext_config.ini)
 export function readKN5(buffer,extra={}){

@@ -165,3 +165,9 @@ En Crear versión LaCity con IA elige ChatGPT o Claude y prepara las fotos. El n
 Pega la respuesta en la misma ficha. LC2 conserva los 16 parámetros de LC1 y añade ocho valores para acentos de faros, pilotos, rejilla, defensas delantera y trasera, interior y dos líneas de motor. Cero omite un acento. El visor proyecta las curvas sobre superficies disponibles, corta discontinuidades y entrega centros y radios en diezmilésimas de batalla a Blender en la receta details. Si falta geometría, se omite ese detalle. Es necesario revisar el ajuste y las posibles intersecciones. Los acentos no reemplazan los conjuntos mecánicos ni crean cabinas ausentes. Las respuestas LC1 siguen siendo válidas.
 
 Prueba con node tools/taller/serie/forma.test.mjs. En móvil comprueba la lámina, el pegado, la comparación con el original y la preparación del pedido sin enviarlo.
+
+### Frente y publicación desde el taller
+
+El visor y Blender comparten el generador de frente. Requiere Node moderno junto a Blender. Revisar el corte delante de las ruedas antes de publicar. Conservar frente desactiva la reconstrucción. Los modelos derivados mantienen las restricciones de la fuente. La clave de fuente compara nombre y rutas, y el servidor verifica el digest guardado. Los archivos nuevos necesitan Drive.
+
+El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.

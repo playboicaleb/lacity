@@ -58,3 +58,15 @@ addDetails(car,9.6,lines)
 assert.equal(car.children.length,before+1+lines.length)
 assert.ok(car.children.at(-1).geometry.attributes.position.array.every(Number.isFinite))
 console.log('OK · inventario, LC2, proyección y omisión de motor ausente')
+
+for(const plan of plans){
+ const car=variant(checked,0,{forma:plan.v,nose:true,paint:'#d6d7d6'})
+ assert.equal(car.userData.nose.version,1)
+ const panels=car.children.filter(o=>o.userData.detail)
+ assert.equal(panels.length,8)
+ assert.ok(panels.every(o=>o.geometry.attributes.position.array.every(Number.isFinite)))
+ const restored=variant(checked,0,{forma:plan.v,nose:car.userData.nose})
+ assert.deepEqual(geom(restored,'BumperFront'),geom(car,'BumperFront'))
+ assert.deepEqual(geom(base,'FL'),geom(car,'FL'))
+}
+console.log('OK · tres frentes, reconstrucción y ruedas')

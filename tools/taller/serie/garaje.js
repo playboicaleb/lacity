@@ -1,10 +1,11 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
+import {install,direct} from './publicar.js'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {roles} from './adapt.js?v=forma3'
+import {roles} from './adapt.js?v=frontal2'
 const $=id=>document.getElementById(id),REPO='playboicaleb/lacity'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
@@ -17,6 +18,7 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
+ if(box===$('pubOut')&&!$('manualJob').checked){direct(title,body,p);return}
  let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
  if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
  const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
@@ -308,9 +310,10 @@ let suggestion=null,draft=null
 function fillPublish(){
  if(!data.modkits)return
  const id=$('pubId').value.trim(),v=data.vehicles[id]
+ if(!v&&!$('pubName').value.trim())$('pubName').value='Costa '+id.slice(1)
  $('pubMode').textContent=v?`Vas a subir la versión ${(v.version||0)+1} de «${v.brand} ${v.name}» (la ${v.version} se guarda).`:'Coche nuevo.'
  if(v){$('pubName').value=v.name;$('pubBrand').value=v.brand;$('pubCat').value=v.category;setTags(v.tags||[]);$('pubProfile').textContent=v.profile}
- $('pubGo').textContent=v?'Subir versión nueva de «'+v.name+'»':'Publicar en el juego';if($('pubIdShow'))$('pubIdShow').textContent=id
+ $('pubGo').textContent=v?'Preparar actualización de «'+v.name+'»':'Enviar coche a revisión';if($('pubIdShow'))$('pubIdShow').textContent=id
 }
 function setTags(list){$('pubTags').replaceChildren(...data.modkits.tags.map(t=>{const b=el('button',{textContent:t,className:list.includes(t)?'on':''});b.onclick=()=>{b.classList.toggle('on')};return b}))}
 function suggest(){
@@ -324,13 +327,44 @@ function suggest(){
 const REAL='lamborghini ferrari porsche bmw mercedes audi toyota nissan honda ford chevrolet chevy dodge bugatti mclaren koenigsegg pagani aston bentley rolls jaguar mazda subaru mitsubishi lexus tesla jeep hyundai kia volkswagen maserati alfa lotus cadillac lincoln chrysler pontiac buick gmc ducati yamaha kawasaki suzuki harley gallardo aventador huracan chiron skyline supra mustang camaro corvette'.split(' ')
 const realName=t=>REAL.find(b=>new RegExp('\\b'+b+'\\b','i').test(t))
 function nextId(){let n=1;while(data.vehicles['V'+String(n).padStart(3,'0')])n++;return 'V'+String(n).padStart(3,'0')}
+const supplied=new URLSearchParams(location.hash.slice(1))
+let sourceRef=null
+function manualSource(){
+ sourceRef=null
+ $('sourceLabel').hidden=false;$('changeSource').hidden=true
+ $('sourceHelp').textContent='Comparte en Drive el ZIP original que contiene '+(A.source||'el modelo')+'. La nube reconstruye tu diseño con ese archivo. No tienes que subir el resultado de la IA.'
+}
+async function reuseSource(){
+ manualSource()
+ if(!A.model||!globalThis.crypto?.subtle)return
+ const model=A.model,r=A.recipe(),input=JSON.stringify([r.source,Object.keys(r.parts).sort()])
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
+ const key=[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)
+ if(model!==A.model||$('pubSource').value.trim())return
+ const match=Object.entries(data.vehicles).find(([,v])=>v.sourceKey===key)
+ if(!match){
+  const drive=supplied.get('drive')
+  if(supplied.get('modelo')===key&&/^[a-zA-Z0-9_-]{15,100}$/.test(drive||'')){
+   $('pubSource').value='https://drive.google.com/file/d/'+drive+'/view'
+   $('sourceHelp').textContent='ZIP original precargado desde tu enlace. Al publicar, el pedido de GitHub incluirá ese enlace. Verifica la fuente.'
+  }
+  return
+ }
+ const [id,v]=match
+ sourceRef={id,version:v.version}
+ $('sourceHelp').textContent='Se usará el archivo original de '+v.brand+' '+v.name+' ('+id+'). La nube aplicará el diseño que elegiste.'
+ $('sourceLabel').hidden=true;$('changeSource').hidden=false
+}
 function publish(){
  const out=$('pubOut'),id=$('pubId').value.trim(),v=data.vehicles[id],check=A.check
  if(!A.model)return order0(out,'Abre primero el modelo y revisa sus piezas.')
  if(check?.errors?.length)return order0(out,'Corrige el montaje antes de publicar: '+check.errors[0])
  if(!$('pubName').value.trim())return order0(out,'Ponle un nombre al coche.')
  const bad=realName($('pubName').value+' '+$('pubBrand').value);if(bad)return order0(out,`«${bad}» es una marca o modelo real. Usa un nombre y una marca inventados.`)
- if(!$('pubSource').value.trim())return order0(out,'Pega el enlace de Drive (compartido) del ZIP o del KN5.')
+ if(!sourceRef&&!$('pubSource').value.trim()){
+  $('pubSource').focus()
+  return order0(out,'Falta el enlace de Drive del ZIP original que contiene '+A.source+'. La versión LaCity se construye al publicar.')
+ }
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
  if(draft&&v)return order0(out,'Elige un código libre para conservar el original.')
@@ -338,13 +372,13 @@ function publish(){
  Object.assign(receta,A.draftRecipe())
  if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
  order({action:v?'actualizar':'publicar',id,name:$('pubName').value.trim(),brand:$('pubBrand').value.trim()||'Taller',category:$('pubCat').value,tags:pubTags(),profile:v?.profile||A.code(),
-  source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
+  sourceRef,source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
 }
 function order0(box,text){box.replaceChildren(el('p',{className:'warn',textContent:text}));box.hidden=false}
 
 // ---------- arranque ----------
 export async function init(api){
- A=api
+ A=api;install()
  try{const r=await fetch('catalogo.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch{}
  if(!data.modkits){$('gCount').textContent='No se pudo leer el catálogo (catalogo.json).';return}
  const C=data.modkits
@@ -364,7 +398,8 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,details:draft.details,madeForLaCity:true}:{}
+ $('changeSource').onclick=()=>{manualSource();$('pubOut').hidden=true;$('pubSource').focus()}
+ api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,nose:draft.nose,details:draft.details,madeForLaCity:true}:{}
  api.newDesign=p=>{
   draft=p
   $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
@@ -377,7 +412,7 @@ export async function init(api){
   $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;fillPublish()
  }
  api.onload=()=>{unsnap();draft=null;$('chosenDesign').hidden=true;$('pubAI').disabled=false;
- $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value=''
+ $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value='';reuseSource()
  $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('')}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
