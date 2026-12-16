@@ -7,6 +7,7 @@
 <header><b>LACITY</b><small>Taller · Adaptación</small><a href="index.html">Serie V</a><button id="open" class="action">Abrir archivo</button><input id="in" type="file" accept=".glb,.kn5,.zip,.obj,.json"></header>
 <main><section><canvas></canvas><div id="stats">Sin coche abierto</div><div id="empty"><button class="action big" data-open>Abrir archivo del coche</button></div><div id="hint">Gira con un dedo · Pellizca para acercar</div><button id="home">Centrar</button></section>
 <aside><nav><button>1 · Abrir</button><button>2 · Revisar</button><button>3 · Publicar</button><button>Probar</button><button style="order:-1">Mis coches</button></nav>
+<button id="designOpen" class="full">Diseño · Versiones y lotes</button>
 <div id="notice" role="status" class="warn"></div>
 <div id="pane0"><small>Paso 1 de 3</small><h1>Abre el coche</h1>
 <p class="how">Pulsa el botón verde, ve a <b>Archivos → Google Drive</b> y elige el ZIP del coche. Luego pulsa «Cargar coche».</p><button class="action full big" data-open>Abrir archivo del coche</button>
@@ -47,4 +48,39 @@
 <select id="gCat" aria-label="Tipo"><option value="">Todos los tipos</option></select><details class="adv"><summary>Ajustes avanzados de búsqueda</summary><div class="line"><select id="gStatus" aria-label="Estado"><option value="">Todos</option><option value="publicado">En el juego</option><option value="oculto">Escondidos</option></select><select id="gTag" aria-label="Etiqueta"><option value="">Todas las etiquetas</option></select></div></details>
 <div id="gList"></div><div id="gDetail" class="selected" hidden></div>
 <p>Esconder un coche nunca borra nada: lo puedes volver a mostrar.</p></div>
+<div id="pane5" hidden>
+<small>DISEÑO · PILOTO LOCAL</small>
+<h1>Versiones de fábrica</h1>
+<p id="dsReport" role="status"></p>
+<label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label>
+<label>Propuesta<select id="dsShape"><option>Original</option><option>01 · Punta central</option><option>02 · Hombros anchos</option><option>03 · Perfil bajo</option></select></label>
+<label>Zona<select id="dsZone"><option>Ambos extremos</option><option>Frente</option><option>Parte trasera</option></select></label>
+<label>Inspección<select id="dsView"><option>Completo</option><option>Cabina</option><option>Mecánica</option><option>Sin capós</option><option>Despiece</option></select></label>
+<label><input type="checkbox" style="width:auto" id="dsDummy"> Mostrar guía R15 aproximada</label>
+<label><input type="checkbox" style="width:auto" id="dsFinish"> Probar acabado satinado</label>
+<p>La forma cambia en los extremos. Revisa las uniones antes de usarla. El acabado, la guía y el despiece solo se ven aquí.</p>
+<label>Fabricante<input id="dsMake" list="dsBrands" maxlength="64" placeholder="Opcional"><datalist id="dsBrands"></datalist></label>
+<label>Nombre de versión<input id="dsName" maxlength="64" placeholder="Lo decides tú"></label>
+<button id="dsSave">Guardar versión local</button>
+<label>Versiones de este montaje<select id="dsHistory"></select></label>
+<button id="dsExport" class="action full">Descargar GLB de fábrica</button>
+<details><summary>Modelos y revisión con IA</summary>
+<label>Trabajo<select id="dsTask"><option>Comprobar piezas y errores</option><option selected>Revisar diseño 3D y R15</option><option>Analizar interiores y físicas</option></select></label>
+<label>Agente<select id="dsAgent"><option value="auto">Automático según saldo</option><option value="Codex">ChatGPT · Codex</option><option>Claude</option><option value="both">Ambos · segundo solo si falla</option></select></label>
+<label>Presupuesto<select id="dsBudget"><option>Económico</option><option>Estándar</option><option>Máxima calidad</option></select></label>
+<label>Modelo<select id="dsModel"></select></label>
+<p id="dsAdvice" role="status" style="color:#c6fa83"></p>
+<details><summary>Saldo disponible · opcional</summary>
+<p>Escribe el porcentaje que te queda en cada cuenta. El taller usa estos datos solo en esta pestaña. Deja vacío si lo desconoces.</p>
+<div class="line"><label>Codex %<input type="number" inputmode="numeric" id="dsCodex" min="0" max="100" placeholder="0 a 100"></label>
+<label>Claude %<input type="number" inputmode="numeric" id="dsClaude" min="0" max="100" placeholder="0 a 100"></label></div></details>
+<p>La ficha incluye tu elección para usarla en el agente. La descarga no consume tokens.</p>
+<label>Instrucciones<textarea id="dsNotes" maxlength="1800"></textarea></label>
+<button id="dsBrief">Descargar ficha JSON</button></details>
+<details><summary>Lote local · hasta 10 carros</summary>
+<p>Revisa y genera una variante por archivo con el perfil actual y la propuesta elegida. En ZIP se toma la malla más grande. Mantén abierta esta pestaña. Descarga cada resultado antes de iniciar otro lote.</p>
+<input id="dsFiles" type="file" multiple accept=".glb,.obj,.kn5,.zip">
+<button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
+<div id="dsLog" role="status"></div></details>
+</div>
 </aside></main><script type="module" src="workbench.js"></script></body></html>
