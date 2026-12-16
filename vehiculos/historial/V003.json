@@ -1,0 +1,24 @@
+{
+	"versions": [
+		{
+			"v": 1,
+			"asset": 74590192521815,
+			"date": "2026-12-16 18:58",
+			"source": "https://drive.usercontent.google.com/download?id=17sGwcAynhVgCx3jU4He-OeEr74r6Of7t&export=download&confirm=t",
+			"source_sha": "22baac8ccadf0198",
+			"receta_sha": "ce4387ab047f7a2e",
+			"receta": "vehiculos/recetas/V003/v1.json",
+			"madeForLaCity": false,
+			"issue": 135,
+			"thumb": "https://tr.rbxcdn.com/180DAY-98d9ee6c3777ccf9712639b9f3be3acd/420/420/Model/Png/noFilter"
+		}
+	],
+	"events": [
+		{
+			"date": "2026-12-16 18:58",
+			"action": "publicar",
+			"issue": 135,
+			"detail": "versión 1, Model 74590192521815"
+		}
+	]
+}
