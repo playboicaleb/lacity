@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>LaCity · Radio Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="identity"><span class="mark" aria-hidden="true">◒</span><span>LaCity <small>Radio Studio</small></span></div>
+    <div id="account"></div>
+  </header>
+  <nav id="nav" aria-label="Secciones del taller" hidden>
+    <button data-page="stations">Estaciones</button>
+    <button data-page="library">Biblioteca</button>
+    <button data-page="cleaner">Song Cleaner</button>
+    <button data-page="publish">Publicación</button>
+  </nav>
+  <main id="main"><p>Cargando taller…</p></main>
+  <aside id="player" aria-label="Reproductor" hidden>
+    <div class="player-label"><strong id="playing"></strong><button type="button" id="stop">Cerrar</button></div>
+    <canvas id="wave" width="400" height="32" aria-hidden="true" hidden></canvas>
+    <audio id="audio" controls preload="metadata"></audio>
+  </aside>
+  <div id="message" role="status" aria-live="polite" hidden></div>
+  <dialog id="sheet"><div id="sheetBody"></div></dialog>
+</body>
+</html>

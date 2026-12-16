@@ -8,6 +8,9 @@ on:
     # un cambio solo de documentación no publica el juego
     paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
+concurrency:
+  group: roblox-production-publish
+  cancel-in-progress: false
 env:
   UNIVERSE: "8161362986"
 jobs:
@@ -33,10 +36,18 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         run: rojo build -o build.rbxl
       - name: Publicar
+        id: publish
         if: steps.cfg.outputs.ready == 'true'
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
+          # A queued or rerun workflow must never overwrite a newer revision.
+          test "$GITHUB_REF" = refs/heads/main
+          git fetch --depth=1 origin main
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude,glob)**/*.md' ':(exclude)docs' || {
+            echo "Esta revisión fue reemplazada por una versión más reciente de main."
+            exit 1
+          }
           INFO=$(curl -sS "https://develop.roblox.com/v1/universes/$UNIVERSE"); echo "$INFO"
           PLACE=$(echo "$INFO" | jq -r '.rootPlaceId // empty')
           echo "Lugar inicial: $PLACE"
@@ -47,3 +58,14 @@ jobs:
             --data-binary @build.rbxl)
           cat resp.json; echo
           test "$code" = 200
+          jq -e '(.versionNumber | tonumber) > 0' resp.json >/dev/null
+          echo "place=$PLACE" >> "$GITHUB_OUTPUT"
+      - name: Comprobar reproducción de radio
+        if: steps.publish.outcome == 'success' && vars.RADIO_BRIDGE_URL != ''
+        continue-on-error: true
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          RADIO_PLACE: ${{ steps.publish.outputs.place }}
+          RADIO_BRIDGE_URL: ${{ vars.RADIO_BRIDGE_URL }}
+          RADIO_BRIDGE_TOKEN: ${{ secrets.RADIO_BRIDGE_TOKEN }}
+        run: python3 tools/radio/studio/verify_runtime.py

@@ -23,12 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Catálogo
+        env:
+          RADIO_STUDIO_URL: ${{ vars.RADIO_BRIDGE_URL }}
         run: |
           mkdir -p _site && cp -r tools/taller/serie/* _site/
           cp _site/adaptar.html _site/garaje.html
           python3 tools/vehiculos/gestionar.py web _site --miniaturas
           mkdir -p _site/radio
           cp tools/radio/{index.html,app.js,catalog.json} _site/radio/
+          jq -n --arg url "$RADIO_STUDIO_URL" '{url:$url}' > _site/radio/studio.json
       - uses: actions/upload-pages-artifact@v3
         with: {path: _site}
       - id: d

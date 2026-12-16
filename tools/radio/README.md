@@ -29,3 +29,10 @@ Pruebas sin clave:
     node --check tools/radio/app.js
  
 La prueba de subida real, permisos de reproducción, Pages y transición en dos clientes está pendiente de activación y aprobación.
+
+## Taller con biblioteca compartida
+
+La implementación nueva vive en [studio/](studio/README.md). El taller con servidor mantiene una
+biblioteca común para colaboradores, organiza varias estaciones por canción y publica los cambios
+desde una sola pantalla. GitHub Pages puede enlazarlo mediante `RADIO_BRIDGE_URL`. El catálogo
+publicado y los identificadores de audio existentes se importan al abrir por primera vez.

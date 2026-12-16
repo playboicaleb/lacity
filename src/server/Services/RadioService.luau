@@ -44,8 +44,13 @@ end
 
 function RadioService.start()
 	Net.get("CarRadio").OnServerEvent:Connect(carRadio)
+	local probes: { [string]: boolean } = {}
 	for _, station in ipairs(Dial.stations) do
 		for _, song in ipairs(station.songs) do
+			if probes[song.audio] then
+				continue
+			end
+			probes[song.audio] = true
 			task.spawn(function()
 				local key = Dial.statusKey(song.audio)
 				while true do
@@ -57,7 +62,7 @@ function RadioService.start()
 						task.wait(5 * attempt)
 						ok, duration = available(song.audio)
 					end
-					if ok and song.duration == 0 then
+					if ok then
 						Shared.RadioDial:SetAttribute(Dial.durationKey(song.audio), duration)
 					end
 					if (Shared.RadioDial:GetAttribute(key) == true) ~= not ok then

@@ -88,6 +88,14 @@ function Radio.start()
 		local size = math.min(56, step - 6)
 		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * step, 43 - size / 2, size, size)
 		tile.Name = station.name
+		if station.logo then
+			local logo = Instance.new("ImageLabel")
+			logo.BackgroundTransparency = 1
+			logo.Size = UDim2.fromScale(1, 1)
+			logo.Image = station.logo
+			logo.ScaleType = Enum.ScaleType.Fit
+			logo.Parent = tile
+		end
 		local stroke = Instance.new("UIStroke")
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Color = mint
@@ -135,6 +143,10 @@ function Radio.start()
 		end
 		nextChange = now + Dial.endTime(song) - target
 		local sound = sounds[song.audio]
+		if not sound then
+			return
+		end
+		sound.Volume = math.clamp(Dial.VOLUME * (song.gain or 1), 0, 10)
 		if current ~= sound then
 			stop()
 			current = sound

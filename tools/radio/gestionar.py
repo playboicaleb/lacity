@@ -54,16 +54,21 @@ def validate(c):
     require(isinstance(hidden,list), "Lista de artistas ocultos inválida")
     keys = [artist_key(string(a)) for a in hidden]
     require(len(keys)==len(set(keys)), "Artista oculto duplicado")
-    require(1<=len(c["stations"])<=12, "Entre 1 y 12 emisoras")
-    names=set(); ids=set()
+    require(0<=len(c["stations"])<=12, "Máximo de 12 emisoras")
+    names=set()
     for st in c["stations"]:
         n=string(st["name"],40)
         require(n.casefold() not in names,"Emisora duplicada")
         names.add(n.casefold())
         require(isinstance(st["songs"],list),"Lista inválida")
+        if "description" in st: string(st["description"], 250, empty=True)
+        if "logo" in st:
+            require(isinstance(st["logo"], str) and ASSET.fullmatch(st["logo"]), "Logo inválido")
+        require(type(st.get("ordered", False)) is bool, "Orden inválido")
+        ids=set()
         for item in st["songs"]:
             s=song(item)
-            require(s["audio"] not in ids,"ID repetido: el reproductor comparte Sound por ID")
+            require(s["audio"] not in ids,"ID repetido en la misma emisora")
             ids.add(s["audio"])
     return c
 
@@ -75,6 +80,9 @@ def render(c):
     lines=["Dial.VOLUME = "+str(c["volume"]), "Dial.stations = {"]
     for st in c["stations"]:
         lines += ["\t{","\t\tname = "+lua(st["name"])+","]
+        for key in ("logo", "description", "ordered"):
+            if st.get(key):
+                lines.append("\t\t" + key + " = " + (lua(st[key]) if key != "ordered" else "true") + ",")
         if not any(in_rotation(c,x) for x in st["songs"]):
             lines += ["\t\tsongs = {},","\t},"]
             continue
@@ -130,6 +138,8 @@ def apply(c,p,uploaded=None):
             else:
                 prior["songs"].pop(i); st["songs"].append(new)
         else:
+            require(not any(x["audio"]==new["audio"] for st in c["stations"] for x in st["songs"]),
+                    "ID existente. Usa la biblioteca para asignarlo a otra emisora")
             st["songs"].append(new)
     else:
         raise ValueError("Acción desconocida")

@@ -2,6 +2,30 @@
 do
 	local desc = Instance.new("HumanoidDescription")
 	local ok, rig = pcall(function()
+	local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
+	local previous = Dial.stations
+	local one = { track = "Primera", artist = "", audio = "rbxassetid://1", duration = 12 }
+	local two = { track = "Segunda", artist = "", audio = "rbxassetid://2", duration = 20 }
+	local success, problem = pcall(function()
+		Dial.stations = {
+			{ name = "Ordenada", ordered = true, songs = { two, one } },
+			{ name = "Compartida", ordered = true, songs = { one } },
+		}
+		Dial.rebuild()
+		assert(Dial.nowPlaying(1, 0).audio == two.audio)
+		assert(Dial.nowPlaying(1, 21).audio == one.audio)
+		assert(Dial.nowPlaying(2, 2).audio == one.audio)
+		Dial.stations = {}
+		Dial.rebuild()
+		local dial = Dial.new()
+		assert(dial.step(1) == 0 and dial.enter(Instance.new("Model")) == 0)
+	end)
+	Dial.stations = previous
+	Dial.rebuild()
+	assert(success, problem)
+	print("Radio Studio: biblioteca compartida, orden y catálogo vacío OK")
+end)
+pcall(function()
 		return game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end)
 	if ok and rig then
@@ -137,8 +161,9 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 5)
-	assert(dial.enter(a) == 5 and dial.step(-1) == 4 and dial.step(1) == 5)
+	local last = #Dial.stations
+	assert(dial.tune(1) == 1 and dial.step(-1) == last)
+	assert(dial.tune(last) == last and dial.step(-1) == last - 1 and dial.step(1) == last)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
