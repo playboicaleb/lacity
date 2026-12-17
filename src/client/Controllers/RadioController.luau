@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local Actions = game:GetService("ContextActionService")
 local Input = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 local player = Players.LocalPlayer
 local Dial = require(game:GetService("ReplicatedStorage").Shared.RadioDial)
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
@@ -109,6 +110,7 @@ function Radio.start()
 	local timeoutAt = 0
 
 	local nextChange = math.huge
+	local captionSong, captionWidth, shortCaption = "", 0, false
 	local function refresh()
 		local station = Dial.stations[selected]
 		for i, stroke in ipairs(outlines) do
@@ -144,7 +146,23 @@ function Radio.start()
 			track.Text = if os.clock() < timeoutAt then "Sintonizando…" else "Sin señal"
 			return
 		end
-		track.Text = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
+		local caption = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
+		if song.shortArtist then
+			local width = track.AbsoluteSize.X
+			if captionSong ~= caption or captionWidth ~= width then
+				captionSong, captionWidth = caption, width
+				shortCaption = TextService:GetTextSize(
+					caption,
+					track.TextSize,
+					track.Font,
+					Vector2.new(10000, 100)
+				).X > width
+			end
+			if shortCaption then
+				caption = song.track .. "  ·  " .. song.shortArtist
+			end
+		end
+		track.Text = caption
 		if not sound.IsPlaying then
 			sound.TimePosition = target
 			sound:Play()

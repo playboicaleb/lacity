@@ -27,6 +27,8 @@ def number(v, lo, hi):
 def song(s, pending=False):
     require(isinstance(s,dict), "Canción inválida")
     out = {"track":string(s.get("track")), "artist":string(s.get("artist",""),empty=True)}
+    if "shortArtist" in s:
+        out["shortArtist"] = string(s["shortArtist"])
     a=s.get("audio","")
     require((pending and a=="") or (isinstance(a,str) and ASSET.fullmatch(a)), "ID de Roblox inválido")
     out.update(audio=a, duration=number(s.get("duration",0),0,86400),
@@ -86,7 +88,7 @@ def render(c):
             s=song(item)
             if not in_rotation(c,s): continue
             lines += ["\t\t\t{"]
-            for k in ("track","artist","audio","duration","gain","startAt","endAt"):
+            for k in ("track","artist","shortArtist","audio","duration","gain","startAt","endAt"):
                 if k in s and not (k=="gain" and s[k]==1) and not (k=="startAt" and s[k]==0):
                     lines += ["\t\t\t\t"+k+" = "+lua(s[k])+","]
             lines += ["\t\t\t},"]

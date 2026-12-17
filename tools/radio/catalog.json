@@ -160,8 +160,8 @@
           "track": "Again",
           "artist": "####itsam",
           "audio": "rbxassetid://75336577080091",
-          "duration": 0,
-          "enabled": true
+          "duration": 63.64589569160998,
+          "enabled": false
         },
         {
           "track": "Poles 1469",
@@ -198,7 +198,8 @@
           "duration": 0,
           "gain": 1,
           "startAt": 0,
-          "enabled": true
+          "enabled": true,
+          "shortArtist": "Samy y Sandra"
         }
       ]
     }
