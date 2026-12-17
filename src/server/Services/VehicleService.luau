@@ -107,7 +107,6 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 	chassis.CFrame = cf
 	chassis.Color = spec.color
 	chassis.Material = Enum.Material.SmoothPlastic
-	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0, 0, 100, 100)
 	chassis.TopSurface = Enum.SurfaceType.Smooth
 	chassis.BottomSurface = Enum.SurfaceType.Smooth
 	chassis.Parent = model
@@ -329,6 +328,9 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 			occupant.Sit = false
 			return
 		end
+		if model:GetAttribute("PhysicsEngine") ~= "arcade-v1" then
+			Engines.setParked(chassis, player == nil)
+		end
 		if chassis:CanSetNetworkOwnership() then
 			chassis:SetNetworkOwner(player)
 		end
@@ -437,9 +439,9 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	local engine = if player:GetAttribute("SkyDev") == true
 		then player:GetAttribute("StreetEngine") or "raycer"
 		else Cars.ENGINES.physics
-	local car = VehicleService.makeCar(id, cf, player, engine)
-	player:SetAttribute("StreetEngine", car:GetAttribute("PhysicsEngine"))
-	table.insert(owned[player], car)
+	local streetCar = VehicleService.makeCar(id, cf, player, engine)
+	player:SetAttribute("StreetEngine", streetCar:GetAttribute("PhysicsEngine"))
+	table.insert(owned[player], streetCar)
 
 	-- el coche de la tienda, al otro lado, para comparar
 	if libraryTemplate then

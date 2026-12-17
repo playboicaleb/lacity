@@ -1,4 +1,11 @@
 --!strict
+-- En pendiente el coche sin conductor debe quedarse junto al probador.
+local driving = PhysicalProperties.new(0.6, 0, 0, 100, 100)
+local parked = PhysicalProperties.new(0.6, 0.9, 0, 100, 100)
+local function setParked(chassis: Part, stationary: boolean)
+	chassis.CustomPhysicalProperties = if stationary then parked else driving
+end
+
 -- Los actuadores arcade se sustituyen solo en parado.
 local function arcade(model: Model, chassis: Part, cf: CFrame)
 	model:SetAttribute("ArcadeCar", true)
@@ -60,6 +67,7 @@ local function attach(id: string, model: Model, chassis: Part, cf: CFrame)
 	local install = engines[id] or arcade
 	model:SetAttribute("PhysicsEngine", if engines[id] then id else "arcade-v1")
 	install(model, chassis, cf)
+	setParked(chassis, install ~= arcade)
 end
 local function cycle(model: Model, player: Player): string?
 	local chassis = model.PrimaryPart
@@ -89,4 +97,4 @@ local function cycle(model: Model, player: Player): string?
 	attach(id, model, chassis, chassis.CFrame)
 	return id
 end
-return table.freeze({ attach = attach, stop = stop, nextId = nextId, cycle = cycle })
+return table.freeze({ setParked = setParked, attach = attach, stop = stop, nextId = nextId, cycle = cycle })

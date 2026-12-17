@@ -101,6 +101,7 @@ do
 		assert(not engines.cycle(street, { UserId = 101 }))
 		for _, expected in { "open-tire", "arcade-v1", "raycer", "open-tire", "arcade-v1", "raycer" } do
 			assert(engines.cycle(street, owner) == expected)
+			assert((chassis.CustomPhysicalProperties.Friction > 0) == (expected ~= "arcade-v1"))
 			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
 			local n = 0
 			for _, item in chassis:GetChildren() do
