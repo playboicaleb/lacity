@@ -33,7 +33,6 @@ export function variant(check,index,{shape,level,zone,forma,style,details,nose,p
    const b=profiles[index][0],s=nose===true?section(car,b):null
    const spec=s?{version:1,section:s,style:style||[]}:nose
    if(spec!==true){
-    for(const o of [...car.children])if(o.userData.badge){car.remove(o);o.geometry.dispose()}
     applyNose(car,b,build(spec.section,forma,spec.style),paint||'#889397')
     car.userData.nose=spec
    }

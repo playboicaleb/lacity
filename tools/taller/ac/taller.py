@@ -285,6 +285,8 @@ def load_glb(path: str):
             b = m.node_tree.nodes["Principled BSDF"]
             m["ac_rough"] = b.inputs["Roughness"].default_value
             m["ac_metal"] = b.inputs["Metallic"].default_value
+            if any(b.inputs[k].is_linked for k in ("Roughness", "Metallic")):
+                m["keep_pbr"] = True
             t = b.inputs.get("Transmission Weight")
             if (t and t.default_value > 0.3) or re.search(r"glass|window", m.name, re.I):
                 m["glass"] = True
@@ -502,6 +504,8 @@ def roblox_material(m):
         return
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
+    if m.get("keep_pbr") and not m.get("glass"):
+        return
     for sock in ("Roughness", "Metallic"):
         for link in list(b.inputs[sock].links):
             nt.links.remove(link)
@@ -798,7 +802,9 @@ def run(args):
         else:
             hit = next((w for w in words if w in text or w in imgs.lower()), None)
         wheel_logo = RECIPE.get("nose") and re.search(r"logo|emblem|badge", o.name, re.I)
-        if hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
+        if hit and RECIPE.get("reviewedParts"):
+            log(f"Revisar marca: {o.name} ({hit})")
+        elif hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
             role = "Off"
         o["role"] = role
@@ -810,6 +816,9 @@ def run(args):
     for r in removed:
         log(f"  - quitada: {r}")
 
+    if RECIPE.get("finishes"):
+        import components
+        components.apply(live, RECIPE["finishes"], path_key)
     frame, mirrored, wheelbase, track, _ = car_frame(live)
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
