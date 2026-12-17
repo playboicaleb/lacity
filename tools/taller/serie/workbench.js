@@ -189,11 +189,14 @@ async function load(name,read,profile){
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
  skinName=root.userData.skinName||''
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
- if(!first.length){
-  // sin material de pintura declarado (mods sin CarPaintMaterial, GLB): el opaco de carrocería con más superficie
+ {
+  // sin pintura declarada, o si la declarada es una pieza pequeña (mods sin CarPaintMaterial, GLB):
+  // se añade el material opaco de carrocería con más superficie
   const area=new Map()
   for(const r of rows)if(/^(Body|Hood|Deck|Door|Bumper)/.test(r.role))for(const m of [r.o.material].flat()){if(!m||m.transparent)continue;const z=r.box.getSize(new T.Vector3());area.set(m,(area.get(m)||0)+z.x*z.y+z.y*z.z+z.x*z.z)}
-  const best=[...area].sort((a,b)=>b[1]-a[1])[0]?.[0]
+  const sorted=[...area].sort((a,b)=>b[1]-a[1]),dull=/black|plastic|carbon|chrome|rubber|grill|matte|under|interior/i
+  const top=sorted.find(([m])=>!dull.test(m.name))||sorted[0],painted=sorted.reduce((t,[m,a])=>t+(m.userData.paint?a:0),0)
+  const best=top&&painted<.25*top[1]?top[0]:null
   if(best){root.traverse(o=>{for(const m of [o.material].flat())if(m===best||best.name&&m?.name===best.name)m.userData.paint=true});first.push(best)}
  }
  if(first[0])$('paint').value='#'+first[0].color.getHexString()

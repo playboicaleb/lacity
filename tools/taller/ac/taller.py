@@ -648,22 +648,25 @@ def split_limits(objs):
 
 
 def guess_paint(objs):
-    """Sin CarPaintMaterial ni material llamado carpaint, nada se podría teñir: se toma como pintura
+    """Si no hay pintura declarada (o cubre poco), nada o casi nada se tiñe: se toma como pintura
     el material de carrocería opaco con más superficie (y los de nombre paint/body/carroceria)."""
     mats = [bpy.data.materials.get(o.get("mat", "")) for o in objs]
-    if any(m and m.get("paint") for m in mats):
-        return
     area: dict = {}
     for o, m in zip(objs, mats):
         if m and o["role"] == "Body" and not m.get("glass"):
             area[m.name] = area.get(m.name, 0.0) + sum(f.area for f in o.data.polygons) * max(o.scale) ** 2
     if not area:
         return
-    best = max(area, key=area.get)
+    dull = r"black|plastic|carbon|chrome|rubber|grill|matte|under|interior"
+    best = max((n for n in area if not re.search(dull, n, re.I)), key=area.get, default=max(area, key=area.get))
+    painted = sum(a for n, a in area.items() if bpy.data.materials[n].get("paint"))
+    if painted >= 0.25 * area[best]:
+        return  # la pintura declarada cubre la carrocería
+    # (también si lo marcado como pintura es una pieza pequeña: así el Chuchon solo teñía 1 pieza)
     for n in area:
-        if n == best or re.search(r"paint|body|carroc", n, re.I) and not re.search(r"black|plastic|carbon|chrome|rubber|grill|matte", n, re.I):
+        if n == best or re.search(r"paint|body|carroc", n, re.I) and not re.search(dull, n, re.I):
             bpy.data.materials[n]["paint"] = True
-    log(f"Sin material de pintura declarado: se usa {best} (el de más superficie)")
+    log(f"Pintura no declarada o pequeña: se añade {best} (el de más superficie)")
 
 
 def name_parts(objs):
