@@ -265,7 +265,7 @@ do
 		city.release(rig)
 		assert(not rig:GetAttribute("R15Fallen") and #rig:GetDescendants() == original)
 		root.AssemblyLinearVelocity = Vector3.zero
-		local collision = service.makeCar(cars.MENU[1], CFrame.new(15, 2203, 730))
+		local collision = service.makeCar(cars.MENU[1], CFrame.new(15, 2203, 780))
 		collision.Parent = track
 		local bumper = collision.PrimaryPart
 		local driver = { Parent = collision }
