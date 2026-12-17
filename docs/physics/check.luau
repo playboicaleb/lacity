@@ -19,3 +19,32 @@ assert(core.contactDelta(10, 40, 20) == 16)
 assert(core.contactDelta(40, 10, 20) == 4)
 assert(core.contactDelta(10, 10, -2) == 0)
 print("OK: contact mass, closing, separation")
+
+-- Contacto OpenChassis aislado, sin red ni simulación del mundo Roblox.
+local tire = require("../../src/shared/Vendor/TireContact")
+local c = tire.newContact()
+c.radiusMeters = 0.4
+c.vLongMs = 12
+c.vLatMs = 2
+c.lateralSlip = 0.8
+c.optimalSlipRatio = 0.14
+c.slipDenomMs = 12
+c.stiffnessB = 9
+c.shapeC = 1.55
+c.curveE = 0.7
+c.gripN = 2500
+c.longSlipWeight = 1
+c.latSlipWeight = 1
+c.latCapN = 4000
+c.stopCapN = 4000
+for _, hz in { 30, 60, 120 } do
+	for _, drive in { -500, 0, 500 } do
+		c.driveTorqueNm = drive
+		local omega = tire.solveWheel(c, 30, 1 / hz)
+		local fx, fy = tire.force(c, omega)
+		assert(fx * drive >= 0 and fy < 0)
+		assert(fx * fx + fy * fy <= c.gripN ^ 2 + 0.001)
+		assert(math.abs(tire.residual(c, 30, omega, 0, 1 / hz)) < 0.001)
+	end
+end
+print("OK: OpenChassis TireContact, 9 cases")

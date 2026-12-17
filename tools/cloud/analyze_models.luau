@@ -106,6 +106,40 @@ do
 				and not rig:GetAttribute("LabFallen")
 				and before == #rig:GetDescendants()
 		)
+		local run = game:GetService("RunService")
+		if run:IsRunning() then
+			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.
+			local id = cars.MENU[1]
+			for _, engine in { "raycer", "open-tire" } do
+				local car = service.makeCar(id, CFrame.new(0, 2201.5, 730), nil, engine)
+				car.Parent = track
+				local p = car.PrimaryPart
+				local seat = car.DriveSeat
+				local h = rig.Humanoid
+				seat:Sit(h)
+				task.wait(0.15)
+				local step = require(shared.Physics.Raycer).new(p, cars.MODELS[id], rig)
+				local frames, elapsed, peak = 0, 0, 0
+				local start = p.Position
+				local connection = run.PreSimulation:Connect(function(dt)
+					frames += 1
+					elapsed += dt
+					local v = -p.AssemblyLinearVelocity.Z
+					peak = math.max(peak, v)
+					step(dt, if elapsed < 1.2 then 1 elseif v > 3 then -1 else 0, 0, 1, 1)
+				end)
+				task.wait(2.2)
+				connection:Disconnect()
+				print("[PhysicsLab] piloto", engine, seat.Occupant == h, frames, elapsed, start.Z - p.Position.Z, peak, -p.AssemblyLinearVelocity.Z, p.CFrame.UpVector.Y)
+				h.Sit = false
+				task.wait(0.1)
+				car:Destroy()
+				rig:PivotTo(CFrame.new(15, 2205, 730))
+				rig.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+			end
+		else
+			print("[PhysicsLab] sin simulación continua")
+		end
 		-- Peticiones reales con dobles de Player y RemoteEvent. Sin cliente ni red.
 		track.Parent = nil
 		rig.Parent = workspace
