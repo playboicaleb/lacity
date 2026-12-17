@@ -107,6 +107,16 @@ do
 					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
 				end
 				local rest = p.SuspensionFL.VectorForce.Force.Y
+				-- Misma perturbación vertical durante un paso largo: la variación de velocidad
+				-- no debe invertir el movimiento por usar la fuerza de un paso corto.
+				p.AssemblyLinearVelocity = Vector3.new(0, -4, 0)
+				for _, hz in { 60, 30, 20, 15, 10 } do
+					step(1 / hz, 0, 0, 1, 1)
+					local dv = (p.SuspensionFL.VectorForce.Force.Y - rest) * 4 / p.AssemblyMass / hz
+					assert(dv > 0 and dv < 2.1, "amortiguación inestable " .. id .. " " .. hz .. " " .. dv)
+				end
+				p.AssemblyLinearVelocity = Vector3.zero
+				print("[Suspensión]", id, engine, "60 a 10 Hz OK")
 				for _, direction in { 1, -1 } do
 					local name = if direction == 1 then "FL" else "RL"
 					local mount = p["Wheel" .. name]
@@ -168,6 +178,19 @@ do
 		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
 		testCar.Parent = track
 		local state = { car = testCar, stuck = false }
+		own.SetAttribute = function(self, k, v)
+			self[k] = v
+		end
+		assert(not own:GetAttribute("SkyDev"))
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "open-tire")
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "raycer")
+		own.UserId = 101
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "raycer")
+		own.UserId = 100
+		print("[Ciudad] selector público y propietario OK")
 		assert(not recovery.eligible(own, state), "aparcado")
 		state.stuck = true
 		assert(not recovery.eligible(own, state), "falso atasco")
@@ -242,6 +265,18 @@ do
 		city.release(rig)
 		assert(not rig:GetAttribute("R15Fallen") and #rig:GetDescendants() == original)
 		root.AssemblyLinearVelocity = Vector3.zero
+		local collision = service.makeCar(cars.MENU[1], CFrame.new(15, 2203, 730))
+		collision.Parent = track
+		local bumper = collision.PrimaryPart
+		local driver = { Parent = collision }
+		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(not rig:GetAttribute("R15Fallen"))
+		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
+		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
+		city.release(rig)
+		collision:Destroy()
+		print("[Ciudad] impacto validado y recuperación OK")
 		local run = game:GetService("RunService")
 		if run:IsRunning() then
 			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.

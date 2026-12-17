@@ -1,4 +1,5 @@
 --!strict
+local players = game:GetService("Players")
 local run = game:GetService("RunService")
 local damage = require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
 local workshop = require(script.Parent.WorkshopBody)
@@ -28,9 +29,16 @@ function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: 
 			seat.Occupant
 			and not model:GetAttribute("LabVehicle")
 			and part.Parent
+			and part.Parent:IsA("Model")
 			and part.Parent:FindFirstChildOfClass("Humanoid")
 		then
-			CityRagdoll.hit(part.Parent, chassis, seat.Occupant, previous, top)
+			CityRagdoll.hit(
+				players:GetPlayerFromCharacter(part.Parent),
+				chassis,
+				seat.Occupant,
+				previous,
+				top
+			)
 		end
 	end)
 	local function stop()

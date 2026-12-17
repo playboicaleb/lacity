@@ -283,7 +283,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid and humanoid.Health > 0 then
+		if humanoid and humanoid.Health > 0 and character and not character:GetAttribute("R15Fallen") then
 			seat:Sit(humanoid)
 		end
 	end)
@@ -396,14 +396,13 @@ local function streamRoad(player: Player)
 	end
 end
 
-function VehicleService.cycleStreet(player: Player): string?
+function VehicleService.cycleStreet(player: Player, car: Model?): string?
 	if player:GetAttribute("InPhysicsLab") then
 		return nil
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local human = character and character:FindFirstChildOfClass("Humanoid")
-	local car = owned[player] and owned[player][1]
 	if
 		not human
 		or human.Health <= 0
@@ -412,7 +411,7 @@ function VehicleService.cycleStreet(player: Player): string?
 		or not root
 		or not root:IsA("BasePart")
 		or not car
-		or car.Parent ~= folder
+		or not car:IsDescendantOf(workspace)
 		or not car.PrimaryPart
 		or (car.PrimaryPart.Position - root.Position).Magnitude > 25
 	then
@@ -456,7 +455,7 @@ function VehicleService.start()
 			return
 		end
 		lastChange[player] = now
-		local message = VehicleService.cycleStreet(player)
+		local message = VehicleService.cycleStreet(player, owned[player] and owned[player][1])
 		if message then
 			Net.get("Notify"):FireClient(player, message)
 		end

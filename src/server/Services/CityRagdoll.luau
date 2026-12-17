@@ -40,13 +40,12 @@ local function track(player)
 end
 
 -- Touched de un chasis real, con límites de proximidad y velocidad en el servidor.
-function City.hit(character, chassis, driver, previous, top)
-	local player = Players:GetPlayerFromCharacter(character)
-	if not player or driver.Parent == character then
+function City.hit(player, chassis, driver, previous, top)
+	if not player or not player.Character or driver.Parent == player.Character then
 		return
 	end
 	local state = track(player)
-	if not state or state.h.Sit or state.h.SeatPart or character:GetAttribute("R15Fallen") then
+	if not state or state.h.Sit or state.h.SeatPart or state.character:GetAttribute("R15Fallen") then
 		return
 	end
 	local localPos = chassis.CFrame:PointToObjectSpace(state.root.Position)

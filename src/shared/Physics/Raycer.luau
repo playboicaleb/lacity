@@ -3,6 +3,7 @@
 local Materials = require(script.Parent.Materials)
 local Curb = require(script.Parent.Curb)
 local Core = require(script.Parent.Core)
+local Suspension = require(script.Parent.Suspension)
 local function getDriveAcceleration(config, throttle: number, speed: number, dt: number): number
 	if throttle > 0 then
 		if speed < -1 then
@@ -75,7 +76,10 @@ local function new(chassis, spec, character)
 	local steer = 0
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
 	local function step(dt, throttle, input, power, limit)
-		dt = math.clamp(dt, 0.001, 0.05)
+		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
+		-- amortiguador anterior mantenía durante 100 ms la fuerza de un paso corto.
+		local stiffness, damping = Suspension.gains(omega, dt)
+		dt = math.clamp(dt, 0.001, 0.2)
 		local frame = chassis.CFrame
 		local up = frame.UpVector
 		local speed = frame.LookVector:Dot(chassis.AssemblyLinearVelocity)
@@ -132,7 +136,7 @@ local function new(chassis, spec, character)
 				end
 				local load = wheelMass
 					* math.clamp(
-						workspace.Gravity + omega ^ 2 * offset - 1.36 * omega * normal:Dot(velocity),
+						workspace.Gravity + stiffness * offset - damping * normal:Dot(velocity),
 						0,
 						workspace.Gravity * 3.5
 					)
