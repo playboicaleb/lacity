@@ -174,5 +174,5 @@ El modo directo usa un token de acceso preciso de corta duración limitado al re
 
 ## Física intercambiable
 VehicleService.makeCar recibe un engineId opcional del servidor. VehicleEngines.attach instala un solo
-juego de actuadores y devuelve la función de parada. El cliente reconoce ArcadeCar. Para pruebas
+juego de actuadores y devuelve la función de parada. El cliente conserva ArcadeCar para cámara y radio. PhysicsEngine elige el controlador. Para pruebas
 privadas y límites de la implementación ver [Physics Lab](../physics/STATUS.md).

@@ -1,8 +1,6 @@
-# Próximo PR · validar el circuito de entrada y salida
-En rama desde la versión revisada, añadir prueba de servidor de PhysicsLab con dos jugadores y catálogo controlado. Usar el flujo Analizar modelos para comprobaciones de servidor compatibles, sin publicar. Validar aparte la interfaz y conducción en cliente.
+# Siguiente tarea · primera conducción en iPhone
+Tras autorización explícita de Caleb para #141 y publicación privada, probar en servidor nuevo siguiendo STATUS. Antes de cambiar parámetros registrar coche, modo, FPS, red y síntoma reproducible.
 
-Criterios de aceptación
-- Apagado implica cero pista, remoto e interfaz. Encendido, denegar jugador sin SkyDev, acción falsa y ráfaga. Segundo dev no ocupa pista activa.
-- Verificar con streaming entrada, espera de catálogo, cambio de coche y potencia, salida, muerte y desconexión. Cero piezas o coches de prueba residuales. Coche urbano intacto y retorno sin caída.
-- Verificar en cliente que solo el conductor posee el chasis, se conserva el control táctil y hay un único Move/Upright. Registrar límites de la prueba en BENCHMARKS.
-- Mantener false en el PR. Después, auditar el subconjunto de Raycer fijado en candidates.sh y sus dependencias antes de ejecutar. PR separado para comparar con arcade-v1 en la misma carrocería.
+- Comparar el mismo coche al 100 % en los tres modos. Verificar arranque y frenada, curva, arena, baches, rampa, muñeco, volante, cámara, radio y salida. Revisar contactos y pérdida de tracción al cambiar el propietario de red.
+- Comparar ambos modos R15 a pie, esprint, cambio de dirección, rampa, las dos alturas y caja. Recuperar control, escalar al asiento y volver a la ciudad sin estado ni restricciones residuales.
+- Comprobar con segundo cliente real acceso denegado, pista ocupada, limpieza por desconexión y reaparición. Medir la ciudad con pista vacía y activa. Registrar en BENCHMARKS, corregir primero bloqueos y mantener experimentos fuera de la ciudad.

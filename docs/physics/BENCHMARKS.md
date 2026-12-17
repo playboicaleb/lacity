@@ -1,4 +1,10 @@
 # Evidencia inicial
 - Luau CLI 0.659, `luau docs/physics/check.luau` pasó. Conversión de 29 studs, ida y vuelta de cinco velocidades, fuerza, impulso, resolución de 13 perfiles congelados y superficie desconocida.
 - StyLua 0.20.0 y Rojo 7.4.4 pasaron localmente. Selene 0.27.1 local no pudo descargar API-Dump. [CI 49969060335](https://github.com/playboicaleb/lacity/actions/runs/49969060335) pasó formato, Selene y construcción.
-- Sin ejecución en Roblox ni iPhone. Pendientes tiempos, distancias, FPS, coste con pista apagada/activa y 1/6 coches. Comparar en mismo vehículo, superficie, frecuencia y red. El pico de velocidad de la interfaz se muestrea a 5 Hz y puede omitir máximos breves.
+
+## PR #141 · pista activada
+- Luau CLI pasó también choque inelástico, separación y nueve combinaciones de torque y paso de tiempo de TireContact (30, 60, 120 Hz). Magnitud acotada por agarre, resistencia al deslizamiento y residuo inferior a 0,001. Son pruebas matemáticas.
+- [Servidor Roblox, versión guardada 214](https://github.com/playboicaleb/lacity/actions/runs/50037158451). Se crearon LC04, V001, V002 y V003 en los tres modos. Solo arcade-v1 instaló Move/Upright. Raycer y open-tire detectaron 4 contactos por coche en plano en un paso de 1/60 s. R15 desactivó 14 articulaciones y recuperó estado y recuento de instancias.
+- El manejador de servidor con dos dobles de Player y remoto simulado pasó acceso, acción inválida, exclusión, ráfaga, cambios de motor, activación R15, órdenes de caída/caja, reinicio y vuelta sin pista. No prueba red real ni la reacción temporal al impacto.
+- Sin cliente ni iPhone. Pendientes FPS, streaming, control, tiempos de aceleración, estabilidad y comparativa multijugador. La interfaz muestra velocidad local y pico a 5 Hz.
+- [Ensayo con piloto](https://github.com/playboicaleb/lacity/actions/runs/50037526990) repitió los resultados sobre la misma versión guardada. RunService:IsRunning() devolvió false. Se omitió el tramo dinámico de aceleración y frenada.
