@@ -143,6 +143,18 @@ Dial.stations = {
 				audio = "rbxassetid://73371616928369",
 				duration = 0,
 			},
+			{
+				track = "Jet Set",
+				artist = "Can U",
+				audio = "rbxassetid://79685748270767",
+				duration = 0,
+			},
+			{
+				track = "Step by Step",
+				artist = "Royal Intention",
+				audio = "rbxassetid://102999289833471",
+				duration = 0,
+			},
 		},
 	},
 }

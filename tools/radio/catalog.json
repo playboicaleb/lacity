@@ -209,6 +209,24 @@
           "gain": 1,
           "startAt": 0,
           "enabled": true
+        },
+        {
+          "track": "Jet Set",
+          "artist": "Can U",
+          "audio": "rbxassetid://79685748270767",
+          "duration": 0,
+          "gain": 1,
+          "startAt": 0,
+          "enabled": true
+        },
+        {
+          "track": "Step by Step",
+          "artist": "Royal Intention",
+          "audio": "rbxassetid://102999289833471",
+          "duration": 0,
+          "gain": 1,
+          "startAt": 0,
+          "enabled": true
         }
       ]
     }
