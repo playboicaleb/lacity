@@ -55,6 +55,59 @@ do
 		end
 	end
 end
+-- Prueba de servidor sin clientes ni publicación. Misma geometría y mismo solver que el laboratorio.
+do
+	local services = game:GetService("ServerScriptService").Server.Services
+	local shared = game:GetService("ReplicatedStorage").Shared
+	local lab = require(services.PhysicsLab)
+	local track = lab.build(Enum.Material.Asphalt)
+	local ok, err = pcall(function()
+		local cars = require(shared.Config.Cars)
+		local service = require(services.VehicleService)
+		local id = cars.MENU[1] or cars.FIRST
+		local cf = CFrame.new(0, 2201.5, 730)
+		for _, engine in { "arcade-v1", "raycer" } do
+			local car = service.makeCar(id, cf, nil, engine)
+			car.Parent = track
+			local p = car.PrimaryPart
+			assert(car:GetAttribute("PhysicsEngine") == engine)
+			assert((p:FindFirstChild("Move") ~= nil) == (engine == "arcade-v1"))
+			assert((p:FindFirstChild("Upright") ~= nil) == (engine == "arcade-v1"))
+			if engine == "raycer" then
+				local step = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
+				local count = step(1 / 60, 1, 0, 1, 1)
+				print("[PhysicsLab] contactos", id, count, p.AssemblyMass)
+				assert(count == 4, "faltan contactos")
+			end
+			car:Destroy()
+		end
+		local rig = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(
+			Instance.new("HumanoidDescription"),
+			Enum.HumanoidRigType.R15
+		)
+		rig:PivotTo(CFrame.new(15, 2205, 730))
+		rig.Parent = track
+		local body = require(services.LabCharacter).new(rig)
+		local before = #rig:GetDescendants()
+		assert(body.fall(1))
+		local disabled = 0
+		for _, joint in rig:GetDescendants() do
+			if (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and not joint.Enabled then
+				disabled += 1
+			end
+		end
+		print("[PhysicsLab] articulaciones", disabled)
+		assert(disabled >= 12 and rig.Humanoid.PlatformStand)
+		body.recover()
+		assert(
+			not rig.Humanoid.PlatformStand
+				and not rig:GetAttribute("LabFallen")
+				and before == #rig:GetDescendants()
+		)
+	end)
+	track:Destroy()
+	print("[PhysicsLab] servidor", ok, err)
+end
 -- Taller del juego: qué alerones de la tienda puede cargar el juego y montaje sobre el Gallardo.
 do
 	local services = game:GetService("ServerScriptService").Server.Services

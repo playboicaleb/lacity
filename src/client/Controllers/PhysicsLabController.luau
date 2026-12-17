@@ -6,94 +6,109 @@ local function mount(remote)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PhysicsLab"
 	gui.ResetOnSpawn = false
-	local function row(i, label)
-		local button = Instance.new("TextButton")
-		button.Size = UDim2.fromOffset(148, 44)
-		button.Position = UDim2.new(0, 8, 0, 6 + 46 * i)
-		button.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
-		button.TextColor3 = Color3.new(1, 1, 1)
-		button.TextSize = 15
-		button.Text = label
-		button.Parent = gui
-		return button
+	gui.DisplayOrder = 12
+	local function button(label, x, y, width)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.fromOffset(width, 44)
+		b.Position = UDim2.fromOffset(6 + x, 4 + y)
+		b.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
+		b.BackgroundTransparency = 0.12
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.TextSize = 14
+		b.Text = label
+		b.Parent = gui
+		return b
 	end
-	local entry = row(0, "Physics Lab")
+	local main = button("Physics Lab", 0, 0, 192)
 	local buttons = {}
-	local stats = row(0, "arcade-v1")
-	stats.AutoButtonColor = false
-	for i, action in { "Otro", "Potencia", "Reiniciar", "Ciudad" } do
-		local button = row(i, action)
-		button.Activated:Connect(function()
-			remote:FireServer(action)
-		end)
-		table.insert(buttons, button)
-	end
-	entry.Activated:Connect(function()
-		remote:FireServer("Entrar")
-	end)
+	local open = false
+	local previous, peak = nil, 0
+	local message
 	local function refresh()
+		local inside = player:GetAttribute("InPhysicsLab")
 		gui.Enabled = player:GetAttribute("SkyDev") == true
-		local inside = player:GetAttribute("InPhysicsLab") == true
-		entry.Visible = not inside
-		stats.Visible = inside
-		for _, button in buttons do
-			button.Visible = inside
+		for _, b in buttons do
+			b.Visible = inside == true and open
+		end
+		buttons.Motor.Text = "Motor · "
+			.. (if player:GetAttribute("LabEngine") == "raycer" then "Raycer" else "Arcade")
+		buttons.Personaje.Text = if player:GetAttribute("LabMotion") then "R15 · nuevo" else "R15 · actual"
+		if not inside then
+			main.Text = message or "Physics Lab"
 		end
 	end
-	for _, key in { "SkyDev", "InPhysicsLab" } do
-		player:GetAttributeChangedSignal(key):Connect(refresh)
+	for i, action in { "Motor", "Personaje", "Otro", "Potencia", "Caída", "Impacto", "Reiniciar", "Ciudad" } do
+		local b = button(action, (i - 1) % 2 * 98, 46 * math.ceil(i / 2), 96)
+		buttons[action] = b
+		b.Activated:Connect(function()
+			remote:FireServer(action)
+		end)
 	end
-	refresh()
-	gui.Parent = player:WaitForChild("PlayerGui")
-	remote.OnClientEvent:Connect(function(message)
-		local target = if entry.Visible then entry else buttons[4]
-		local label = if target == entry then "Physics Lab" else "Ciudad"
-		target.Text = message
-		task.delay(1.5, function()
-			target.Text = label
+	main.Activated:Connect(function()
+		if player:GetAttribute("InPhysicsLab") then
+			open = not open
+			refresh()
+		else
+			open = true
+			remote:FireServer("Entrar")
+		end
+	end)
+	remote.OnClientEvent:Connect(function(text)
+		message = text
+		refresh()
+		task.delay(1.6, function()
+			message = nil
+			refresh()
 		end)
 	end)
-	local peak = 0
-	local previous
 	local function sample()
-		if not stats.Visible then
+		if not player:GetAttribute("InPhysicsLab") then
 			return
 		end
 		local character = player.Character
-		local human = character and character:FindFirstChildOfClass("Humanoid")
-		local seat = human and human.SeatPart
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = h and h.SeatPart
 		if seat ~= previous then
 			previous = seat
 			peak = 0
+			if seat then
+				open = false
+				refresh()
+			end
 		end
 		local speed = if seat then Core.kmh(seat.AssemblyLinearVelocity.Magnitude) else 0
 		peak = math.max(peak, speed)
-		stats.Text = ("%s\n%.0f km/h · máx %.0f"):format(
-			player:GetAttribute("LabCar") or "arcade-v1",
-			speed,
-			peak
-		)
+		main.Text = message
+			or ("☰ %s · %s\n%.0f km/h · máx %.0f"):format(
+				player:GetAttribute("LabEngine") or "",
+				player:GetAttribute("LabCar") or "",
+				speed,
+				peak
+			)
 		task.delay(0.2, sample)
 	end
-	stats:GetPropertyChangedSignal("Visible"):Connect(function()
-		if stats.Visible then
-			sample()
+	for _, key in { "SkyDev", "LabMotion", "LabEngine" } do
+		player:GetAttributeChangedSignal(key):Connect(refresh)
+	end
+	player:GetAttributeChangedSignal("InPhysicsLab"):Connect(function()
+		refresh()
+		sample()
+	end)
+	refresh()
+	sample()
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+local function start()
+	task.spawn(function()
+		while not player:GetAttribute("SkyDev") do
+			player:GetAttributeChangedSignal("SkyDev"):Wait()
+		end
+		local remote = storage:WaitForChild("PhysicsLab", 30)
+		if remote then
+			require(script.Parent.LabMotion).bind(player)
+			mount(remote)
 		end
 	end)
-	sample()
-end
-local function start()
-	local remote = storage:FindFirstChild("PhysicsLab")
-	if remote then
-		mount(remote)
-	else
-		local connection
-		connection = storage.ChildAdded:Connect(function(child)
-			if child.Name == "PhysicsLab" then
-				connection:Disconnect()
-				mount(child)
-			end
-		end)
-	end
 end
 return { start = start }

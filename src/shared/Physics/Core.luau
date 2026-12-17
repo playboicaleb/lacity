@@ -23,4 +23,12 @@ function Core.impulse(mass: number, deltaVelocity: number): number
 	return mass * deltaVelocity
 end
 
+-- Cambio de velocidad de un choque inelástico unidimensional.
+function Core.contactDelta(mass: number, otherMass: number, closing: number): number
+	if mass <= 0 or otherMass <= 0 or closing <= 0 then
+		return 0
+	end
+	return closing / (1 + mass / otherMass)
+end
+
 return table.freeze(Core)

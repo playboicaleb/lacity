@@ -14,3 +14,8 @@ end
 assert(count == 13 and materials.resolve("Unknown") == nil)
 assert(materials.resolve("Asphalt", true).grip < materials.resolve("Asphalt").grip)
 print("OK: units, force, impulse, 13 surfaces")
+assert(core.contactDelta(10, 10, 20) == 10)
+assert(core.contactDelta(10, 40, 20) == 16)
+assert(core.contactDelta(40, 10, 20) == 4)
+assert(core.contactDelta(10, 10, -2) == 0)
+print("OK: contact mass, closing, separation")
