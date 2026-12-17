@@ -129,7 +129,15 @@ Dial.stations = {
 	},
 	{
 		name = "HOUSE FM",
-		songs = {},
+		songs = {
+			{
+				track = "Mar de Leva",
+				artist = "D.Lacrux, Gian Varela, Samy y Sandra Sandoval",
+				shortArtist = "Samy y Sandra",
+				audio = "rbxassetid://112573922001443",
+				duration = 0,
+			},
+		},
 	},
 }
 -- END RADIO STUDIO CATALOG
@@ -138,6 +146,7 @@ Dial.stations = {
 type Song = {
 	track: string,
 	artist: string,
+	shortArtist: string?,
 	audio: string,
 	duration: number,
 	startAt: number?,
