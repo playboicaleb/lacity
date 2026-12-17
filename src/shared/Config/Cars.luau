@@ -214,6 +214,8 @@ for id, v in Cars.CATALOG.vehicles do
 			(spec :: any)[k] = value
 		end
 		local g = m.geometry or {}
+		local configured: any = spec
+		configured.cabin = g.cabin
 		if g.wheelbase then
 			spec.wheelbase = g.wheelbase
 		end

@@ -104,7 +104,7 @@ export function readKN5(buffer,extra={}){
   const glass=/glass|window|windscreen|windshield/i.test(shader+' '+name)||blend===1
   const paint=!glass&&paintMaterial(name,shader,paintSet)
   const m=new T.MeshStandardMaterial({name,color:paint?0xc48b36:glass?0x1b2228:0x555961,side:T.DoubleSide,roughness:paint?.22:.57,metalness:paint?.45:.12,transparent:glass||blend>0,opacity:glass?.45:1,alphaTest:cut?.45:0})
-  m.userData.paint=paint;m.userData.glass=glass
+  m.userData.slots=Object.values(slots);m.userData.paint=paint;m.userData.glass=glass
   if(key&&!glass){
    const opaque=!blend&&!cut,id=key+(opaque?'':'#alfa')
    if(!maps.has(id)){let t;try{if(tex(key))t=diffuse(tex(key),budget,opaque)}catch{}maps.set(id,t);if(!t)missing++}

@@ -1,7 +1,7 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
-import {install,direct} from './publicar.js?v=direct3'
+import {install,direct} from './publicar.js?v=studio4'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
@@ -18,7 +18,14 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
- if(box===$('pubOut')){direct(title,body,p);return}
+ if(!['prueba','modkit'].includes(p.action)){
+  if(box!==$('pubOut')){
+   const b=el('button',{textContent:'Enviar a procesamiento · '+p.action+' '+p.id,className:'action full'})
+   b.onclick=()=>direct(title,body,p)
+   A.pane(2);$('pubOut').hidden=false;$('pubOut').replaceChildren(b);return
+  }
+  direct(title,body,p);return
+ }
  let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
  if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
  const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
@@ -47,6 +54,7 @@ export function classify(ui,rows){
  else if(/\b(police|ambulance|fire truck|sheriff)\b/.test(t))c='Emergency'
  else if(/\bpick[ _-]?up\b/.test(t)){c='Off-Road';tags.add('Pickup')}
  else if(/\b(truck|lorry|semi[ -]?truck|tractor trailer)\b/.test(t)||/^semi$/i.test(ui?.class||''))c='Industrial'
+ else if(/\burus\b/.test(t))c='SUVs'
  else if(/offroad|off-road|4x4|rally.?raid|crawler/.test(t))c='Off-Road'
  else if(/\bsuv\b/.test(t)||H>1.62&&L>4.2)c='SUVs'
  else if(/muscle/.test(t))c='Muscle'
@@ -399,21 +407,22 @@ export async function init(api){
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
  $('changeSource').onclick=()=>{manualSource();$('pubOut').hidden=true;$('pubSource').focus()}
+ api.getDraft=()=>draft
  api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,nose:draft.nose,details:draft.details,madeForLaCity:true}:{}
  api.newDesign=p=>{
-  draft=p
+  draft=p;api.remember()
   $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
   $('pubAI').checked=true;$('pubAI').disabled=true
   $('chosenDesign').hidden=false;$('designTitle').textContent='Hecho para LaCity · '+p.name+' · '+p.provider
   $('pubOut').hidden=true;A.pane(2);A.message('Nueva versión. El original se conserva.')
  }
  $('cancelDesign').onclick=()=>{
-  A.previewDesign(null);A.message('');draft=null;$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
+  A.previewDesign(null);A.message('');draft=null;api.remember();$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
   $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;fillPublish()
  }
  api.onload=()=>{unsnap();draft=null;$('chosenDesign').hidden=true;$('pubAI').disabled=false;
  $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value='';reuseSource()
- $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('')}
+ $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('');if(api.restored){api.newDesign(api.restored);api.restored=null}}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
   if(i===3){

@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import {fileURLToPath} from "node:url"
 process.chdir(fileURLToPath(new URL(".",import.meta.url)))
 import assert from 'node:assert/strict'
-import {loadCar,inspect,audit,output,archive} from './adapt.js'
+import {loadCar,inspect,audit,output} from './adapt.js'
+import {openZip} from './large.js'
 import {zipSync} from './lib/fflate.module.js'
 globalThis.ProgressEvent=class{}
 globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}}
@@ -10,9 +11,9 @@ globalThis.self=globalThis
 const {GLTFExporter}=await import('./lib/GLTFExporter.js')
 for(let i=1;i<3;i++){
  let name='LC0'+i+'.glb',bytes=fs.readFileSync(name)
- let zip=zipSync({[name]:bytes}),list=archive(zip.buffer)
- assert.equal(list[0].name,name)
- let root=await loadCar(name,archive(zip.buffer,name))
+ let zip=zipSync({[name]:bytes}),list=await openZip(new Blob([zip]))
+ assert.equal(list.models[0].name,name)
+ let root=await loadCar(name,await list.read(name))
  let rows=inspect(root),check=audit(rows,i-1)
  console.log(name,rows.length,check.errors,check.warnings,check.scale,check.tris)
  let car=output(check,i-1),glb=await new GLTFExporter().parseAsync(car,{binary:true})

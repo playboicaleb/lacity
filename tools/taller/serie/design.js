@@ -1,3 +1,4 @@
+import {anchors} from './cabin.js'
 import {section,build,applyNose} from './frente.js'
 import {warp,valid,localPlans,parsePlans} from './forma.js?v=vision1'
 import {sheet} from './vision.js'
@@ -6,7 +7,7 @@ import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=frontal2'
+import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=studio4'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -94,22 +95,25 @@ export function variant(check,index,{shape,level,zone,forma,style,details,nose,p
  return car
 }
 
-function guide(car,index){
- const wheel=center(car.getObjectByName('Steering_1'))
- const base=profiles[index][0],seat=wheel.clone()
- seat.z+=base*.24
- seat.y=-car.getObjectByName('FL_1').geometry.boundingBox.getSize(new T.Vector3()).y/2+base*.1
+function guide(car,{seat,grip,floor,roof}){
  const dummy=new T.Group(),mat=new T.MeshBasicMaterial({color:0xb8ff70,wireframe:true,depthTest:false})
  function block(x,y,z,w,h,d){
   const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat)
   o.position.set(x,y,z);o.userData.preview=true;o.renderOrder=5;dummy.add(o)
  }
+ if(roof<3.2)mat.color.set(0xff6347)
  block(0,2.6,0,1.2,1.2,1.2)
  block(0,1,0,2,2,1)
  for(const s of [-1,1]){
-  block(s*1.23,1.42,-.75,.52,.55,1.8)
+  const hand=grip.clone().add(new T.Vector3(s*.72,.16,0))
+  const shoulder=new T.Vector3(s*1.05,1.7,0)
+  const arm=hand.clone().sub(shoulder)
+  block(...hand.clone().lerp(shoulder,.5).toArray(),.42,.42,arm.length())
+  dummy.children.at(-1).quaternion.setFromUnitVectors(new T.Vector3(0,0,1),arm.normalize())
+  block(...hand.toArray(),.45,.4,.4)
   block(s*.48,.2,-.85,.86,.65,1.7)
-  block(s*.48,-.45,-1.7,.75,1.45,.7)
+  block(s*.48,floor/2+.25,-1.7,.65,Math.max(.1,-floor),.65)
+  block(s*.48,floor+.4,Math.max(-2.9,Math.min(-1.85,grip.z-.45)),.65,.48,1)
  }
  dummy.position.copy(seat);car.add(dummy)
 }
@@ -295,7 +299,7 @@ export function studio(api,download,dispose){
     o.material.metalness=.5;o.material.roughness=.32
    }
   }
-  if(!final&&$('Dummy').checked)guide(preview,api.index)
+  if(!final&&$('Dummy').checked)guide(preview,anchors(api.check,api.index,api.cabin))
   preview.applyMatrix4(api.check.transform.clone().invert())
   api.model.visible=false;api.scene.add(preview);api.render()
   report(visible?visible+' mallas visibles · '+api.check.tris+' triángulos en total. '+api.check.warnings.join(' '):'No hay piezas asignadas a esta capa.')

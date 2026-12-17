@@ -200,6 +200,10 @@ def validate(p: dict) -> dict:
             recipe = json.loads(zlib.decompress(base64.b64decode(recipe.split(":", 1)[1]), -15))
         if not isinstance(recipe, dict) or not isinstance(recipe.get("parts"), dict) or not recipe["parts"]:
             raise Error("Falta la receta del adaptador (piezas).")
+        if "cabin" in recipe:
+            c = recipe["cabin"]
+            if not isinstance(c, list) or len(c) != 4 or any(type(n) not in (float, int) or not -.6 <= n <= .6 for n in c):
+                raise Error("Anclajes de cabina fuera de rango")
         recipe["profile"] = prof
         out["receta"] = recipe
         if p.get("sourceRef"):
@@ -400,6 +404,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             rep = read(informe)
             geo["wheelbase_m"], geo["track_m"] = rep.get("batalla_m"), rep.get("via_m")
             bump(v, "materials", set=entry.get("materiales"))
+        entry["cabin"] = geo["cabin"] = p["receta"].get("cabin")
         bump(v, "geometry", **geo)
         hist["versions"].append(entry)
         note = f"versión {n}, Model {asset}"
@@ -418,7 +423,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
         v["madeForLaCity"] = old.get("madeForLaCity", False)
-        bump(v, "geometry", asset=old["asset"], version=old["v"])
+        bump(v, "geometry", asset=old["asset"], version=old["v"], cabin=old.get("cabin"))
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":
         k = kits()

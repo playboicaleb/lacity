@@ -3,7 +3,7 @@ export const finishes={
  cuero:[.62,0],satinado:[.39,.12],aluminio:[.28,.87],goma:[.8,0],lacado:[.22,.34]
 }
 export function candidates(r){
- const s=[r.name,...[r.o.material].flat().flatMap(m=>[m.name,m.map?.name,m.normalMap?.name])].join(' ')
+ const s=[r.name,...[r.o.material].flat().flatMap(m=>[m.name,...(m.userData.slots||[]),m.map?.name,m.normalMap?.name])].join(' ')
  return /bugatti|lamborghini|chiron|urus|badge|emblem|logo|insign|brand|bull|crest|pur.?sport|monogram/i.test(s)
 }
 export function operations(rows,ops){

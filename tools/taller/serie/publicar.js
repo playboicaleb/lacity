@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 let key='',timer,active,busy=false
 const storage='lc:pedido:1'
 async function call(path,method='GET',data){
- const res=await fetch(base+path,{method,cache:'no-store',redirect:'error',credentials:'omit',
+ const res=await fetch(base+path,{signal:AbortSignal.timeout(45000),method,cache:'no-store',redirect:'error',credentials:'omit',
  headers:{Accept:'application/vnd.github+json',...(key?{Authorization:'Bearer '+key}:{}),...(data?{'Content-Type':'application/json'}:{})},
  body:data?JSON.stringify(data):undefined})
  if(!res.ok){
@@ -18,6 +18,10 @@ function save(){
 function status(text,poll=false){
  clearTimeout(timer)
  $('job').hidden=false;$('jobStatus').textContent=text
+ if(poll&&active){
+  active.since??=Date.now()
+  if(Date.now()-active.since>1800000){$('jobStatus').textContent+=' · Seguimiento pausado. Actualiza el estado sin repetir el pedido.';return}
+ }
  if(poll)timer=setTimeout(refresh,22000)
 }
 function connect(){
@@ -71,7 +75,7 @@ export function direct(title,body,p){
  busy=true;$('pubGo').disabled=true
  status('Enviando el pedido a GitHub…')
  call('/issues','POST',{title,body}).then(issue=>{
-  active={issue:issue.number,owner:issue.user.login,name:p.brand+' '+p.name,id:p.id,title}
+  active={issue:issue.number,owner:issue.user.login,name:p.name?[p.brand,p.name].filter(Boolean).join(' '):title,id:p.id,title}
   save();status('Pedido #'+issue.number+' enviado. Te avisaremos aquí.',true)
  }).catch(e=>status(e.message+' Si se cortó la conexión, comprueba si ya se envió.')).finally(()=>{busy=false;$('pubGo').disabled=false})
 }
@@ -89,14 +93,14 @@ export function install(){
   busy=true
   try{
    const issue=await call('/issues/'+n)
-   const found=issue.title.match(/^Vehículo: (publicar|actualizar) ([A-Za-z0-9_]+)$/)
+   const found=issue.title.match(/^Vehículo: (publicar|actualizar|ocultar|restaurar|revertir|renombrar|clasificar|apariencia) ([A-Za-z0-9_]+)$/)
    if(!found)throw Error('Ese número no corresponde a un pedido de vehículo.')
    active={issue:n,owner:issue.user.login,name:found[2],id:found[2],title:issue.title}
    save()
   }catch(e){status(e.message);return}finally{busy=false}
   refresh()
  }
- $('refreshJob').onclick=refresh
+ $('refreshJob').onclick=()=>{if(active)active.since=Date.now();return refresh()}
  $('clearJob').onclick=()=>{
   if(busy)return
   active=null;save();clearTimeout(timer);$('job').hidden=true;$('confirmJob').hidden=$('makePR').hidden=true
