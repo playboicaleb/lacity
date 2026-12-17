@@ -5,6 +5,7 @@ local LabCharacter = require(script.Parent.LabCharacter)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
 local Players = game:GetService("Players")
 local storage = game:GetService("ReplicatedStorage")
+local Landing = require(storage.Shared.Physics.Landing)
 local origin = CFrame.new(0, 2200, 0)
 local session
 local function build(material)
@@ -71,6 +72,22 @@ local function resetTargets(current)
 	end)
 end
 
+-- El conductor autorizado simula el muñeco y su coche en el mismo equipo.
+local function syncDummy(current)
+	if current ~= session or not current.dummy then
+		return
+	end
+	local seat = current.car and current.car:FindFirstChild("DriveSeat")
+	local driving = seat
+		and seat.Occupant
+		and seat.Occupant.Parent == current.character
+		and current.player:GetAttribute("SkyDev") == true
+	local root = current.dummy:FindFirstChild("HumanoidRootPart")
+	if root and root:CanSetNetworkOwnership() then
+		root:SetNetworkOwner(if driving then current.player else nil)
+	end
+end
+
 local function addDummy(current)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(
@@ -90,8 +107,12 @@ local function addDummy(current)
 	rig:PivotTo(origin * CFrame.new(0, 4, 640))
 	rig.Parent = current.track
 	current.dummy = rig
-	current.target = LabCharacter.new(rig)
-	rig.HumanoidRootPart:SetNetworkOwner(nil)
+	current.target = LabCharacter.new(rig, true)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { rig }
+	current.targetParams = params
+	syncDummy(current)
 end
 
 local function watch(current)
@@ -100,23 +121,61 @@ local function watch(current)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { current.character }
 	params.RespectCanCollide = true
-	current.monitor = game:GetService("RunService").PreSimulation:Connect(function()
+	local peak, previousDown = root.Position.Y, 0
+	current.monitor = game:GetService("RunService").PreSimulation:Connect(function(dt)
 		if current ~= session or not root.Parent then
 			return
 		end
 		if current.box then
 			current.boxVelocity = current.box.AssemblyLinearVelocity - root.AssemblyLinearVelocity
 		end
-		if current.car and current.car.PrimaryPart and current.dummy then
-			current.hitVelocity = current.car.PrimaryPart.AssemblyLinearVelocity
-				- current.dummy.HumanoidRootPart.AssemblyLinearVelocity
-		end
-		if current.motion and not h.SeatPart then
-			local down = -root.AssemblyLinearVelocity.Y
-			if down > 55 and workspace:Raycast(root.Position, -Vector3.yAxis * (4 + down * 0.14), params) then
-				current.body.fall(1.35)
+		if
+			current.car
+			and current.car.PrimaryPart
+			and current.dummy
+			and current.dummy:FindFirstChild("HumanoidRootPart")
+		then
+			local chassis = current.car.PrimaryPart
+			local target = current.dummy.HumanoidRootPart
+			current.hitVelocity = chassis.AssemblyLinearVelocity - target.AssemblyLinearVelocity
+			-- Barrer solo el próximo paso contra el R15. Touched cubre contactos ya iniciados.
+			local sweep = current.hitVelocity * math.min(dt, 1 / 30)
+			if
+				not current.dummy:GetAttribute("LabFallen")
+				and current.hitVelocity.Magnitude > 16
+				and sweep.Magnitude > 0
+				and sweep.Magnitude < 100
+				and (target.Position - chassis.Position).Magnitude < chassis.Size.Magnitude / 2 + sweep.Magnitude + 5
+				and workspace:Blockcast(chassis.CFrame, chassis.Size, sweep, current.targetParams)
+			then
+				current.target.impact(chassis, current.hitVelocity)
 			end
 		end
+		local y = root.Position.Y
+		local down = -root.AssemblyLinearVelocity.Y
+		if
+			not current.motion
+			or h.SeatPart
+			or current.character:GetAttribute("LabFallen")
+			or down <= 0 and previousDown < 75
+		then
+			peak = y
+			previousDown = 0
+			return
+		end
+		peak = math.max(peak, y)
+		local height = h.HipHeight + root.Size.Y / 2
+		local ground = workspace:Raycast(root.Position, -Vector3.yAxis * (height + 1.5), params)
+		if ground and ground.Normal.Y > 0.45 then
+			local gap = ground.Distance - height
+			if Landing.hard(peak - y + gap, math.max(down, previousDown), gap) then
+				current.body.fall(1.35)
+			end
+			if gap <= 0.35 then
+				peak = y
+			end
+		end
+		previousDown = down
 	end)
 end
 
@@ -127,9 +186,9 @@ local function close(player, restore)
 	local old = session
 	session = nil
 	old.monitor:Disconnect()
-	old.body.recover()
+	old.body.destroy()
 	if old.target then
-		old.target.recover()
+		old.target.destroy()
 	end
 	player:SetAttribute("LabMotion", nil)
 	player:SetAttribute("LabEngine", nil)
@@ -170,6 +229,7 @@ local function guard(current)
 	if car and outside(car:GetPivot().Position) then
 		car:Destroy()
 		current.car = nil
+		syncDummy(current)
 		current.player:SetAttribute("LabCar", "Reiniciar")
 	end
 	for _, other in Players:GetPlayers() do
@@ -305,6 +365,11 @@ local function makeHandler(remote, last)
 		end
 		local car = service.makeCar(id, origin * CFrame.new(0, 4, 730), player, session.engine)
 		session.car = car
+		local ownerSession = session
+		car.DriveSeat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			syncDummy(ownerSession)
+		end)
+		syncDummy(session)
 		session.hitVelocity = nil
 		car:SetAttribute("LabVehicle", true)
 		for _, seat in car:GetDescendants() do

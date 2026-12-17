@@ -48,3 +48,11 @@ for _, hz in { 30, 60, 120 } do
 	end
 end
 print("OK: OpenChassis TireContact, 9 cases")
+
+local landing = require("../../src/shared/Physics/Landing")
+assert(not landing.hard(6, 55, 0))
+assert(not landing.hard(12, 92, 0))
+assert(not landing.hard(28, 50, 0))
+assert(not landing.hard(28, 100, 5))
+assert(landing.hard(29, 100, 0.4))
+print("OK: 5 landing cases")

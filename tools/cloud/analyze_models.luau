@@ -117,9 +117,24 @@ do
 		)
 		rig:PivotTo(CFrame.new(15, 2205, 730))
 		rig.Parent = track
-		local body = require(services.LabCharacter).new(rig)
+		local original = #rig:GetDescendants()
+		local body = require(services.LabCharacter).new(rig, true)
 		local before = #rig:GetDescendants()
-		assert(body.fall(1))
+		local box = Instance.new("Part")
+		box.Name = "LabBox"
+		box.Size = Vector3.new(3, 3, 3)
+		box.Parent = track
+		local root = rig.HumanoidRootPart
+		box.Position = root.Position - Vector3.new(0.2, 4, 0)
+		assert(not body.impact(box, Vector3.new(20, 90, 0)))
+		box.Position = root.Position - Vector3.new(2, 0, 0)
+		assert(not body.impact(box, Vector3.new(0, 90, 0)))
+		assert(not body.impact(box, Vector3.new(10, 0, 0)))
+		assert(not rig:GetAttribute("LabFallen"))
+		assert(body.impact(box, Vector3.new(90, 0, 0)))
+		assert(not body.fall(1))
+		assert(before == #rig:GetDescendants())
+		box:Destroy()
 		local disabled = 0
 		for _, joint in rig:GetDescendants() do
 			if (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and not joint.Enabled then
@@ -134,6 +149,9 @@ do
 				and not rig:GetAttribute("LabFallen")
 				and before == #rig:GetDescendants()
 		)
+		body.destroy()
+		assert(#rig:GetDescendants() == original)
+		print("[PhysicsLab] caja, impacto lateral y limpieza R15 OK")
 		local run = game:GetService("RunService")
 		if run:IsRunning() then
 			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.
