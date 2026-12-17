@@ -31,7 +31,12 @@ local function drive(seat: VehicleSeat)
 	local step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
 	local connection
 	connection = RunService.PreSimulation:Connect(function(dt)
-		if not model.Parent or not seat.Occupant or seat.Occupant.Parent ~= player.Character then
+		if
+			not model.Parent
+			or model:GetAttribute("Flooded")
+			or not seat.Occupant
+			or seat.Occupant.Parent ~= player.Character
+		then
 			cleanup()
 			connection:Disconnect()
 			return
@@ -169,7 +174,7 @@ function VehicleController.start()
 	local function updateEngine()
 		selector.Enabled = not player:GetAttribute("InPhysicsLab")
 		button.Position = UDim2.fromOffset(if player:GetAttribute("SkyDev") then 106 else 6, 4)
-		button.Text = if player:GetAttribute("StreetEngine") == "open-tire"
+		button.Text = if (player:GetAttribute("StreetEngine") or Cars.ENGINES.physics) == "open-tire"
 			then "Motor · Open-Tire"
 			else "Motor · Raycer"
 	end

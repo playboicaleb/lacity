@@ -172,10 +172,27 @@ local function new(character, dummy)
 			closing = math.max(closing, previous:Dot(delta.Unit))
 		end
 		local change = Core.contactDelta(root.AssemblyMass, other.AssemblyMass, closing)
-		-- El solver resuelve el impulso de contacto. Solo estimamos su gravedad.
-		if change > 16 then
-			return fall(math.clamp(change / 20, 0.85, 2))
+		if change <= 16 or not fall(math.clamp(change / 20, 0.85, 2)) then
+			return false
 		end
+		local car = other.Parent
+		if car and car:GetAttribute("ArcadeCar") then
+			local away = delta.Unit
+			local velocity = root.AssemblyLinearVelocity
+			local forward = math.max(0, math.min(change * 0.24, 20, 65 - velocity:Dot(away)))
+			local rise = math.max(0, math.clamp(change * 0.35, 10, 32) - velocity.Y)
+			local launch = away * forward + Vector3.yAxis * rise
+			local assemblies = { [root.AssemblyRootPart or root] = true }
+			for limb in limbs do
+				assemblies[limb.AssemblyRootPart or limb] = true
+			end
+			for assembly in assemblies do
+				if not assembly.Anchored then
+					assembly:ApplyImpulse(launch * assembly.AssemblyMass)
+				end
+			end
+		end
+		return true
 	end
 	local function destroy()
 		recover()

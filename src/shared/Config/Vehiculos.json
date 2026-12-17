@@ -2,7 +2,7 @@
 	"version": 2,
 	"engines": {
 		"graphics": "pbr-v1",
-		"physics": "raycer",
+		"physics": "open-tire",
 		"sound": "basic-v1"
 	},
 	"vehicles": {

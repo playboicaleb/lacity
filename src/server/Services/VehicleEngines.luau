@@ -31,6 +31,7 @@ local function cycle(model: Model, player: Player): string?
 		or not chassis:IsA("Part")
 		or model:GetAttribute("OwnerUserId") ~= player.UserId
 		or model:GetAttribute("LabVehicle")
+		or model:GetAttribute("Flooded")
 		or chassis.AssemblyLinearVelocity.Magnitude > 1
 		or chassis.AssemblyAngularVelocity.Magnitude > 0.3
 	then

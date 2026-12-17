@@ -173,8 +173,10 @@ El visor y Blender comparten el generador de frente. Requiere Node moderno junto
 El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.
 
 ## Física intercambiable
-Vehiculos.json fija Raycer. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
+Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
 
 Ambos modos usan Physics/Curb y comparten altura de bordillo con MapService. VehicleRecovery supervisa la salida del propietario y comprueba los requisitos del botón **Voltear coche**. Ver [pruebas](../physics/NEXT.md).
 
-Desde #144 cualquier propietario accede a StreetEngine. Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension.
+Desde #144 cualquier propietario accede a StreetEngine. Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension. Se recortan los giros extremos y el chasis pierde velocidad al raspar suelo de costado o de techo. Al despegar de una rampa se reduce brevemente la gravedad efectiva. Open-Tire sincroniza el giro del neumático con su velocidad de rodadura al retomar contacto.
+
+Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll y añaden un impulso acotado hacia arriba y lejos del coche.

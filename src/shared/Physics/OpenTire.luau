@@ -12,7 +12,10 @@ local function new(radius)
 	c.longSlipWeight = 1
 	c.latSlipWeight = 1
 	local omega = 0
-	return function(dt, mass, velocity, lateral, drive, grip, rolling)
+	return function(dt, mass, velocity, lateral, drive, grip, rolling, recontact)
+		if recontact then
+			omega = math.clamp(Core.meters(velocity) / c.radiusMeters, -Tire.MAX_OMEGA, Tire.MAX_OMEGA)
+		end
 		c.vLongMs = Core.meters(velocity)
 		c.vLatMs = Core.meters(lateral)
 		c.slipDenomMs = math.max(math.abs(c.vLongMs), 4)
