@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- [Automotive Studio, PR 147](sistemas/coches.md#automotive-studio--pr-147-en-curso). Rama codex/automotive-studio. Pendientes Urus autorizado, Roblox y Safari.
 - Físicas · sobre #144, Open-Tire al entrar, ajuste de saltos, giros y vuelcos, inundación del coche y mayor impulso R15 al atropellar. [Estado](physics/STATUS.md) y [pruebas](physics/NEXT.md).
 - Radio · Ajuste de LATE NIGHT FM, RAGE y EL UNDER del 16 de diciembre. Old Nav vuelve a emisión como excepción individual de Young Caleb.
 - Taller (`codex/taller-r15-restaurar`), selección y grupos, pintura, categoría y cabina R15. Pendiente validación en Roblox y móvil.

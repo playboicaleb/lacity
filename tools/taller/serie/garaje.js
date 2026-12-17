@@ -6,8 +6,7 @@ import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
 import {roles} from './adapt.js?v=frontal2'
-const $=id=>document.getElementById(id),REPO='playboicaleb/lacity'
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const $=id=>document.getElementById(id)
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
 let A,data={vehicles:{},modkits:null,accessories:[]},current=null, selected=null, linkedModel=null // selección del catálogo y modelo cargado para editar
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}}
@@ -18,21 +17,13 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
- if(!['prueba','modkit'].includes(p.action)){
-  if(box!==$('pubOut')){
-   const b=el('button',{textContent:'Enviar a procesamiento · '+p.action+' '+p.id,className:'action full'})
-   b.onclick=()=>direct(title,body,p)
-   A.pane(2);$('pubOut').hidden=false;$('pubOut').replaceChildren(b);return
-  }
-  direct(title,body,p);return
- }
- let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
- if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
- const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
- copy.onclick=async()=>{try{await navigator.clipboard.writeText(body);copy.textContent='Copiado'}catch{ta.select();copy.textContent='Mantén pulsado para copiar'}}
- box.replaceChildren(...[el('p',{className:'how',innerHTML:`<b>Casi listo:</b> esto ${esc(SAY[p.action])}.<br>1. Toca «Abrir en GitHub».<br>2. Allí pulsa <b>Create</b> (abajo).<br>3. En unos minutos aparece un comentario con el resultado${['publicar','actualizar','renombrar','clasificar','apariencia','ocultar','restaurar','revertir'].includes(p.action)?' y un enlace: ábrelo y pulsa <b>Merge</b> para que llegue al juego':''}.`}),
-  el('a',{href:url,className:'action full',target:'_blank',rel:'noopener',textContent:'Abrir en GitHub'}),long?el('p',{className:'warn',textContent:'El pedido es largo: cópialo y pégalo en el cuerpo del issue.'}):null,copy,ta].filter(Boolean))
- box.hidden=false
+ if(box===$('pubOut'))return direct(title,body,p)
+ const b=el('button',{textContent:'Enviar a procesamiento · '+p.action+' '+p.id,className:'action full'})
+ b.onclick=()=>direct(title,body,p)
+ A.pane(2)
+ $('pubOut').hidden=false
+ $('pubOut').replaceChildren(el('p',{textContent:SAY[p.action]}),b)
+ b.scrollIntoView({block:'nearest'})
 }
 
 // ---------- clasificación por reglas (ficha ui_car.json de AC, medidas y piezas) ----------
