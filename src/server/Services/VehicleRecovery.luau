@@ -85,11 +85,13 @@ local function destination(car, character)
 	local function candidate(center)
 		local low, high = math.huge, -math.huge
 		for _, v in
-			{ Vector3.zero, Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(
-				1,
-				0,
-				1
-			) }
+			{
+				Vector3.zero,
+				Vector3.new(-1, 0, -1),
+				Vector3.new(1, 0, -1),
+				Vector3.new(-1, 0, 1),
+				Vector3.new(1, 0, 1),
+			}
 		do
 			local hit =
 				workspace:Raycast(center * (v * half * 0.87) + Vector3.yAxis * 3, -Vector3.yAxis * 11, params)

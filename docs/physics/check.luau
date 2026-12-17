@@ -57,10 +57,10 @@ assert(not landing.hard(28, 100, 5))
 assert(landing.hard(29, 100, 0.4))
 print("OK: 5 landing cases")
 
-local curb=require("../../src/shared/Physics/Curb")
-for _,tall in {false,true} do
- assert(curb.clearance(tall)>curb.height)
+local curb = require("../../src/shared/Physics/Curb")
+for _, tall in { false, true } do
+	assert(curb.clearance(tall) > curb.height)
 end
-assert(curb.lift(1,0.65,0.8)>0 and curb.lift(1,0.65,0.8)<0.8)
-assert(curb.lift(1,0.65,0)==0 and curb.lift(1,0.65,2)==0)
+assert(curb.lift(1, 0.65, 0.8) > 0 and curb.lift(1, 0.65, 0.8) < 0.8)
+assert(curb.lift(1, 0.65, 0) == 0 and curb.lift(1, 0.65, 2) == 0)
 print("OK: curb clearance, wheel arc, flat road and wall")
