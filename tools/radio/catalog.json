@@ -160,8 +160,8 @@
           "track": "Again",
           "artist": "####itsam",
           "audio": "rbxassetid://75336577080091",
-          "duration": 63.64589569160998,
-          "enabled": false
+          "duration": 0,
+          "enabled": true
         },
         {
           "track": "Poles 1469",
@@ -186,6 +186,15 @@
           "track": "Lastimar",
           "artist": "Young Caleb",
           "audio": "rbxassetid://122045821339553",
+          "duration": 0,
+          "gain": 1,
+          "startAt": 0,
+          "enabled": true
+        },
+        {
+          "track": "Mar de Leva",
+          "artist": "D.Lacrux, Gian Varela, Samy y Sandra Sandoval",
+          "audio": "rbxassetid://112573922001443",
           "duration": 0,
           "gain": 1,
           "startAt": 0,

@@ -114,6 +114,12 @@ Dial.stations = {
 				duration = 175.15102040816328,
 			},
 			{
+				track = "Again",
+				artist = "####itsam",
+				audio = "rbxassetid://75336577080091",
+				duration = 0,
+			},
+			{
 				track = "Poles 1469",
 				artist = "Pierre Bourne",
 				audio = "rbxassetid://92042216365018",
@@ -129,7 +135,14 @@ Dial.stations = {
 	},
 	{
 		name = "HOUSE FM",
-		songs = {},
+		songs = {
+			{
+				track = "Mar de Leva",
+				artist = "D.Lacrux, Gian Varela, Samy y Sandra Sandoval",
+				audio = "rbxassetid://112573922001443",
+				duration = 0,
+			},
+		},
 	},
 }
 -- END RADIO STUDIO CATALOG

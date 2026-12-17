@@ -221,9 +221,11 @@ do
 	assert(raspa.name == "RASPA FM" and #raspa.songs == 1)
 	local astro = raspa.songs[1]
 	assert(astro.audio == "rbxassetid://92041593562967")
-	assert(late.name == "LATE NIGHT FM" and #late.songs == 3)
+	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
 	assert(has(late, "92042216365018") and has(late, "102252479049299") and has(late, "75293005977932"))
-	assert(not has(late, "75336577080091"))
+	assert(has(late, "75336577080091"))
+	local house = Dial.stations[6]
+	assert(house.name == "HOUSE FM" and has(house, "112573922001443"))
 	noRepeats(late.songs, "Late Night FM")
 	local measured, blocked = Dial.durationKey(astro.audio), Dial.statusKey(astro.audio)
 	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
