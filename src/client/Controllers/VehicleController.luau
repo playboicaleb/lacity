@@ -59,17 +59,16 @@ local function drive(seat: VehicleSeat)
 	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
 	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
 	local turn = 0
-	local step = if ray then require(Shared.Physics.Raycer).new(chassis, spec, player.Character) else nil
+	local step, cleanup
+	if ray then
+		step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
+	end
 	local connection
 	local signal = if ray then RunService.PreSimulation else RunService.Heartbeat
 	connection = signal:Connect(function(dt)
 		if not model.Parent or not seat.Occupant or seat.Occupant.Parent ~= player.Character then
-			if ray and model.Parent then
-				for _, item in chassis:GetChildren() do
-					if item:IsA("Motor6D") then
-						item:SetAttribute("LabTravel", nil)
-					end
-				end
+			if cleanup then
+				cleanup()
 			end
 			connection:Disconnect()
 			return

@@ -47,7 +47,20 @@ local function new(chassis, spec, character)
 				(if front then -1 else 1) * (spec.wheelbase or chassis.Size.Z * 0.62) / 2
 			)
 		local radius = if joint then joint:GetAttribute("Radius") or 1 else 1
+		-- Roblox integra la fuerza durante los subpasos físicos, sin un golpe por fotograma.
+		local anchor = Instance.new("Attachment")
+		anchor.Name = "Suspension" .. name
+		anchor.Parent = chassis
+		local force = Instance.new("VectorForce")
+		force.RelativeTo = Enum.ActuatorRelativeTo.World
+		force.ApplyAtCenterOfMass = false
+		force.Attachment0 = anchor
+		force.Force = Vector3.zero
+		force.Parent = anchor
 		table.insert(wheels, {
+			anchor = anchor,
+			force = force,
+			visual = 0,
 			point = Vector3.new(p.X, travel - chassis.Size.Y / 2 - clearance + radius, p.Z),
 			radius = radius,
 			front = front,
@@ -60,13 +73,16 @@ local function new(chassis, spec, character)
 	params.FilterDescendantsInstances = { model, character }
 	local steer = 0
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
-	return function(dt, throttle, input, power, limit)
+	local function step(dt, throttle, input, power, limit)
 		dt = math.clamp(dt, 0.001, 0.05)
 		local frame = chassis.CFrame
 		local up = frame.UpVector
 		local speed = frame.LookVector:Dot(chassis.AssemblyLinearVelocity)
 		local mass = chassis.AssemblyMass
 		if mass == math.huge then
+			for _, w in wheels do
+				w.force.Force = Vector3.zero
+			end
 			return 0
 		end
 		local wheelMass = mass / 4
@@ -82,10 +98,10 @@ local function new(chassis, spec, character)
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
 		local count = 0
-		-- Muestrear antes de aplicar impulsos para no sesgar el eje siguiente.
+		-- En el aire solo actúa la gravedad nativa.
 		for _, w in wheels do
 			local hit = workspace:Raycast(frame * w.point, -up * (2 * travel + w.radius), params)
-			w.impulse = nil
+			local force = Vector3.zero
 			local offset = -travel
 			if hit and hit.Instance.Anchored and hit.Normal:Dot(up) > 0.35 and up.Y > 0 then
 				local normal = hit.Normal
@@ -126,20 +142,26 @@ local function new(chassis, spec, character)
 						tire = tire.Unit * grip
 					end
 				end
-				w.impulse = (normal * load + tire) * dt
-				w.contact = hit.Position
+				force = normal * load + tire
+				w.anchor.Position = frame:PointToObjectSpace(hit.Position)
 				count += 1
 			end
+			w.force.Force = force
 			if w.joint then
-				w.joint:SetAttribute("LabTravel", offset - clearance)
-			end
-		end
-		for _, w in wheels do
-			if w.impulse then
-				chassis:ApplyImpulseAtPosition(w.impulse, w.contact)
+				w.visual += (offset - clearance - w.visual) * (1 - math.exp(-26 * dt))
+				w.joint:SetAttribute("LabTravel", w.visual)
 			end
 		end
 		return count
 	end
+	local function destroy()
+		for _, w in wheels do
+			w.anchor:Destroy()
+			if w.joint and w.joint.Parent then
+				w.joint:SetAttribute("LabTravel", nil)
+			end
+		end
+	end
+	return step, destroy
 end
 return { new = new }

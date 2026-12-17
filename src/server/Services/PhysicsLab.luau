@@ -1,5 +1,6 @@
 -- Acceso por SkyDev resuelto por SkyService en el servidor.
 local ENABLED = true
+local Engines = require(script.Parent.VehicleEngines)
 local LabCharacter = require(script.Parent.LabCharacter)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
 local Players = game:GetService("Players")
@@ -225,6 +226,13 @@ local function makeHandler(remote, last)
 			remote:FireClient(player, "Baja del coche")
 			return
 		end
+		if action == "MotorCiudad" and not player:GetAttribute("InPhysicsLab") then
+			local message = service.cycleStreet(player)
+			if message then
+				remote:FireClient(player, message)
+			end
+			return
+		end
 		if action == "Entrar" then
 			if session then
 				remote:FireClient(player, "Pista ocupada")
@@ -270,10 +278,7 @@ local function makeHandler(remote, last)
 			box:ApplyImpulse(Vector3.zAxis * Core.impulse(box.AssemblyMass, 64))
 			return
 		elseif action == "Motor" then
-			session.engine = if session.engine == "arcade-v1"
-				then "raycer"
-				elseif session.engine == "raycer" then "open-tire"
-				else "arcade-v1"
+			session.engine = Engines.nextId(session.engine)
 		elseif action == "Otro" then
 			session.index += 1
 		elseif action == "Potencia" then

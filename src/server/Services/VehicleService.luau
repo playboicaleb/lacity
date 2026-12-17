@@ -309,7 +309,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 		end
 	end)
 
-	local stop = Engines.attach(engineId or "arcade-v1", model, chassis, cf)
+	Engines.attach(engineId or "arcade-v1", model, chassis, cf)
 	-- quien se sienta toma el control físico del coche
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
@@ -333,7 +333,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 			chassis:SetNetworkOwner(player)
 		end
 		if not player then
-			stop()
+			Engines.stop(chassis)
 		end
 	end)
 end
@@ -434,7 +434,12 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	end
 	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
-	table.insert(owned[player], VehicleService.makeCar(id, cf, player))
+	local engine = if player:GetAttribute("SkyDev") == true
+		then player:GetAttribute("StreetEngine") or "raycer"
+		else Cars.ENGINES.physics
+	local car = VehicleService.makeCar(id, cf, player, engine)
+	player:SetAttribute("StreetEngine", car:GetAttribute("PhysicsEngine"))
+	table.insert(owned[player], car)
 
 	-- el coche de la tienda, al otro lado, para comparar
 	if libraryTemplate then
@@ -477,6 +482,36 @@ local function streamRoad(player: Player)
 			end
 		end
 	end
+end
+
+function VehicleService.cycleStreet(player: Player): string?
+	if player:GetAttribute("SkyDev") ~= true or player:GetAttribute("InPhysicsLab") then
+		return nil
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local human = character and character:FindFirstChildOfClass("Humanoid")
+	local car = owned[player] and owned[player][1]
+	if
+		not human
+		or human.Health <= 0
+		or human.Sit
+		or human.SeatPart
+		or not root
+		or not root:IsA("BasePart")
+		or not car
+		or car.Parent ~= folder
+		or not car.PrimaryPart
+		or (car.PrimaryPart.Position - root.Position).Magnitude > 25
+	then
+		return "Acércate a tu coche"
+	end
+	local engine = Engines.cycle(car, player)
+	if not engine then
+		return "Detén y vacía el coche"
+	end
+	player:SetAttribute("StreetEngine", engine)
+	return nil
 end
 
 function VehicleService.start()

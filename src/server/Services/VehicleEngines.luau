@@ -1,5 +1,5 @@
 --!strict
--- Cada adaptador instala sus actuadores y devuelve cómo detenerlos al liberar el asiento.
+-- Los actuadores arcade se sustituyen solo en parado.
 local function arcade(model: Model, chassis: Part, cf: CFrame)
 	model:SetAttribute("ArcadeCar", true)
 	-- restricciones de movimiento
@@ -26,23 +26,67 @@ local function arcade(model: Model, chassis: Part, cf: CFrame)
 	align.Responsiveness = 25
 	align.MaxTorque = 4e6
 	align.Parent = chassis
+end
 
-	return function()
+local function stop(chassis: Part)
+	local move = chassis:FindFirstChild("Move")
+	local align = chassis:FindFirstChild("Upright")
+	if move and move:IsA("LinearVelocity") and align and align:IsA("AlignOrientation") then
 		move.PlaneVelocity = Vector2.zero
 		local look = chassis.CFrame.LookVector
-		align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude > 0.01 then
+			align.CFrame = CFrame.lookAt(Vector3.zero, flat)
+		end
 	end
 end
 
+local function nextId(id: string): string
+	if id == "arcade-v1" then
+		return "raycer"
+	end
+	if id == "raycer" then
+		return "open-tire"
+	end
+	return "arcade-v1"
+end
+
+-- Los dos motores por rueda se instalan en el cliente al ocupar el asiento.
 local function raycer(model: Model, _chassis: Part, _cf: CFrame)
-	-- Etiqueta histórica que usan radio, cámara, volante y taller.
 	model:SetAttribute("ArcadeCar", true)
-	return function() end
 end
 local engines = { ["open-tire"] = raycer, ["raycer"] = raycer, ["arcade-v1"] = arcade }
 local function attach(id: string, model: Model, chassis: Part, cf: CFrame)
 	local install = engines[id] or arcade
 	model:SetAttribute("PhysicsEngine", if engines[id] then id else "arcade-v1")
-	return install(model, chassis, cf)
+	install(model, chassis, cf)
 end
-return table.freeze({ attach = attach })
+local function cycle(model: Model, player: Player): string?
+	local chassis = model.PrimaryPart
+	if
+		not chassis
+		or not chassis:IsA("Part")
+		or model:GetAttribute("OwnerUserId") ~= player.UserId
+		or model:GetAttribute("LabVehicle")
+		or model:GetAttribute("SeatDriven")
+		or chassis.AssemblyLinearVelocity.Magnitude > 1
+		or chassis.AssemblyAngularVelocity.Magnitude > 0.3
+	then
+		return nil
+	end
+	for _, part in model:GetDescendants() do
+		if (part:IsA("Seat") or part:IsA("VehicleSeat")) and part.Occupant then
+			return nil
+		end
+	end
+	local id = nextId(model:GetAttribute("PhysicsEngine") :: string)
+	for _, name in { "Move", "Upright", "Drive" } do
+		local old = chassis:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	attach(id, model, chassis, chassis.CFrame)
+	return id
+end
+return table.freeze({ attach = attach, stop = stop, nextId = nextId, cycle = cycle })
