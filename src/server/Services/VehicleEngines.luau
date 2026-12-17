@@ -1,48 +1,41 @@
 --!strict
--- Cada adaptador instala sus actuadores y devuelve cómo detenerlos al liberar el asiento.
-local function arcade(model: Model, chassis: Part, cf: CFrame)
+-- En pendiente el coche sin conductor debe quedarse junto al probador.
+local driving = PhysicalProperties.new(0.6, 0, 0, 100, 100)
+local parked = PhysicalProperties.new(0.6, 0.9, 0, 100, 100)
+local function setParked(chassis: Part, stationary: boolean)
+	chassis.CustomPhysicalProperties = if stationary then parked else driving
+end
+
+local function nextId(id: string): string
+	return if id == "raycer" then "open-tire" else "raycer"
+end
+
+local function attach(id: string, model: Model, chassis: Part)
+	-- Etiqueta histórica de cámara, radio y taller, independiente del motor.
 	model:SetAttribute("ArcadeCar", true)
-	-- restricciones de movimiento
-	local attach = Instance.new("Attachment")
-	attach.Name = "Drive"
-	attach.Parent = chassis
+	model:SetAttribute("PhysicsEngine", if id == "open-tire" then id else "raycer")
+	setParked(chassis, true)
+end
 
-	local move = Instance.new("LinearVelocity")
-	move.Name = "Move"
-	move.Attachment0 = attach
-	move.RelativeTo = Enum.ActuatorRelativeTo.World
-	move.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	move.PrimaryTangentAxis = Vector3.xAxis
-	move.SecondaryTangentAxis = Vector3.zAxis
-	move.PlaneVelocity = Vector2.zero
-	move.MaxForce = 4e5
-	move.Parent = chassis
-
-	local align = Instance.new("AlignOrientation")
-	align.Name = "Upright"
-	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	align.Attachment0 = attach
-	align.CFrame = cf.Rotation
-	align.Responsiveness = 25
-	align.MaxTorque = 4e6
-	align.Parent = chassis
-
-	return function()
-		move.PlaneVelocity = Vector2.zero
-		local look = chassis.CFrame.LookVector
-		align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+local function cycle(model: Model, player: Player): string?
+	local chassis = model.PrimaryPart
+	if
+		not chassis
+		or not chassis:IsA("Part")
+		or model:GetAttribute("OwnerUserId") ~= player.UserId
+		or model:GetAttribute("LabVehicle")
+		or chassis.AssemblyLinearVelocity.Magnitude > 1
+		or chassis.AssemblyAngularVelocity.Magnitude > 0.3
+	then
+		return nil
 	end
+	for _, part in model:GetDescendants() do
+		if (part:IsA("Seat") or part:IsA("VehicleSeat")) and part.Occupant then
+			return nil
+		end
+	end
+	local id = nextId(model:GetAttribute("PhysicsEngine") :: string)
+	model:SetAttribute("PhysicsEngine", id)
+	return id
 end
-
-local function raycer(model: Model, _chassis: Part, _cf: CFrame)
-	-- Etiqueta histórica que usan radio, cámara, volante y taller.
-	model:SetAttribute("ArcadeCar", true)
-	return function() end
-end
-local engines = { ["open-tire"] = raycer, ["raycer"] = raycer, ["arcade-v1"] = arcade }
-local function attach(id: string, model: Model, chassis: Part, cf: CFrame)
-	local install = engines[id] or arcade
-	model:SetAttribute("PhysicsEngine", if engines[id] then id else "arcade-v1")
-	return install(model, chassis, cf)
-end
-return table.freeze({ attach = attach })
+return table.freeze({ setParked = setParked, attach = attach, nextId = nextId, cycle = cycle })

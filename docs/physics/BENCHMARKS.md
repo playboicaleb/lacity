@@ -8,3 +8,6 @@
 - El manejador de servidor con dos dobles de Player y remoto simulado pasó acceso, acción inválida, exclusión, ráfaga, cambios de motor, activación R15, órdenes de caída/caja, reinicio y vuelta sin pista. No prueba red real ni la reacción temporal al impacto.
 - Sin cliente ni iPhone. Pendientes FPS, streaming, control, tiempos de aceleración, estabilidad y comparativa multijugador. La interfaz muestra velocidad local y pico a 5 Hz.
 - [Ensayo con piloto](https://github.com/playboicaleb/lacity/actions/runs/50037526990) repitió los resultados sobre la misma versión guardada. RunService:IsRunning() devolvió false. Se omitió el tramo dinámico de aceleración y frenada.
+
+## #142 · [servidor Roblox v217 guardada](https://github.com/playboicaleb/lacity/actions/runs/50043385814)
+V001, V002, V003 y LC04 con Raycer y Open-Tire. Ocho casos con cuatro fuerzas de apoyo en plano y cero contactos y fuerzas tras elevar el coche 20 studs. Se desmontaron los actuadores. Cambio repetido sobre el mismo chasis, rechazo de otro propietario, fricción de estacionamiento y ausencia de Move/Upright verificados. Pasaron CI, construcción y check.luau. Sin simulación continua. Pendiente fluidez en iPhone, vuelo y aterrizaje reales.

@@ -9,3 +9,6 @@
 - ArcadeCar sigue siendo la etiqueta que esperan cámara, streaming, taller y radio. PhysicsEngine decide si se instalan Move/Upright o cuatro contactos con impulsos en PreSimulation del conductor. El coche aparcado descansa sobre su chasis. Solo el suelo anclado soporta suspensión. Roblox resuelve contactos dinámicos.
 - open-tire sustituye la fuerza tangencial de Raycer por TireContact. Longitudes convertidas con Core, masa nativa coherente. No sumar dos modelos de fricción. El servidor estima severidad por masa y velocidad de cierre para gatillar caídas, sin segundo empujón.
 - R15 mantiene PlayerModule, SprintService y Animator. Se filtra la dirección después de la entrada táctil. La recuperación restaura articulaciones y colisión. En AJU se reutilizan sockets existentes. Sin active ragdoll ni IK aún.
+
+## #142 · calle
+Por petición posterior de Caleb se retira Arcade, incluida la comparación de tienda desactivada. Mantener el atributo histórico para compatibilidad. La selección urbana se guarda solo en el servidor actual. El cliente instala cuatro VectorForce en los puntos de contacto y los destruye al bajar. Sin apoyo, fuerza cero. El chasis aparcado recupera fricción. La cámara sigue una referencia del chasis durante el vuelo para evitar saltos al perder la lectura del suelo.

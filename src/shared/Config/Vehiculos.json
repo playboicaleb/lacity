@@ -2,7 +2,7 @@
 	"version": 2,
 	"engines": {
 		"graphics": "pbr-v1",
-		"physics": "arcade-v1",
+		"physics": "raycer",
 		"sound": "basic-v1"
 	},
 	"vehicles": {

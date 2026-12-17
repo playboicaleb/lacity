@@ -173,6 +173,4 @@ El visor y Blender comparten el generador de frente. Requiere Node moderno junto
 El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.
 
 ## Física intercambiable
-VehicleService.makeCar recibe un engineId opcional del servidor. VehicleEngines.attach instala un solo
-juego de actuadores y devuelve la función de parada. El cliente conserva ArcadeCar para cámara y radio. PhysicsEngine elige el controlador. Para pruebas
-privadas y límites de la implementación ver [Physics Lab](../physics/STATUS.md).
+Vehiculos.json fija Raycer. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
