@@ -11,3 +11,6 @@
 
 ## #142 · [servidor Roblox v217 guardada](https://github.com/playboicaleb/lacity/actions/runs/50043385814)
 V001, V002, V003 y LC04 con Raycer y Open-Tire. Ocho casos con cuatro fuerzas de apoyo en plano y cero contactos y fuerzas tras elevar el coche 20 studs. Se desmontaron los actuadores. Cambio repetido sobre el mismo chasis, rechazo de otro propietario, fricción de estacionamiento y ausencia de Move/Upright verificados. Pasaron CI, construcción y check.luau. Sin simulación continua. Pendiente fluidez en iPhone, vuelo y aterrizaje reales.
+
+## #143 · [análisis de servidor](https://github.com/playboicaleb/lacity/actions/runs/50044152679)
+Cinco casos matemáticos de aterrizaje pasaron en Luau. En Roblox, con R15 real y posiciones y velocidades de prueba, el contacto superior, la velocidad vertical y el roce leve no activaron la caída. El golpe lateral fuerte activó 14 articulaciones sin crear instancias en el contacto. Se verificó recuperación y limpieza. Sin simulación continua ni cliente. Falta medir la fluidez del atropello y ejecutar saltos reales en iPhone.

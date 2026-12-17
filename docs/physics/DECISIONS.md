@@ -12,3 +12,7 @@
 
 ## #142 · calle
 Por petición posterior de Caleb se retira Arcade, incluida la comparación de tienda desactivada. Mantener el atributo histórico para compatibilidad. La selección urbana se guarda solo en el servidor actual. El cliente instala cuatro VectorForce en los puntos de contacto y los destruye al bajar. Sin apoyo, fuerza cero. El chasis aparcado recupera fricción. La cámara sigue una referencia del chasis durante el vuelo para evitar saltos al perder la lectura del suelo.
+
+## #143 · sensibilidad R15
+En pista el aterrizaje exige al menos 16 studs de caída efectiva, 75 studs/s descendentes y suelo a 1,5 studs o menos de los pies. Para golpes se usa la componente horizontal de cierre y se excluye el contacto superior con la caja. Valores iniciales para prueba.
+Las restricciones se preparan desactivadas al entrar y se eliminan al salir. Mientras conduce el probador autorizado se asigna a su cliente la simulación del muñeco de prueba. El servidor mantiene la decisión de caída, barre hasta un paso por delante y espera a que el muñeco se estabilice antes de recuperarlo. Sin impulsos extra ni recompensas.
