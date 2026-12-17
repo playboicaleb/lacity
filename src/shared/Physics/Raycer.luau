@@ -63,6 +63,7 @@ local function new(chassis, spec, character)
 			anchor = anchor,
 			force = force,
 			visual = 0,
+			grounded = false,
 			point = Vector3.new(p.X, travel - chassis.Size.Y / 2 - clearance + radius, p.Z),
 			radius = radius,
 			front = front,
@@ -70,10 +71,21 @@ local function new(chassis, spec, character)
 			solve = if hybrid then require(script.Parent.OpenTire).new(radius) else nil,
 		})
 	end
+	local center = Instance.new("Attachment")
+	center.Name = "AirAssist"
+	center.Parent = chassis
+	local lift = Instance.new("VectorForce")
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.Attachment0 = center
+	lift.ApplyAtCenterOfMass = true
+	lift.Force = Vector3.zero
+	lift.Parent = center
 	local params = RaycastParams.new()
+	params.IgnoreWater = true
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = { model, character }
 	local steer = 0
+	local airTime = math.huge
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
 	local function step(dt, throttle, input, power, limit)
 		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
@@ -84,7 +96,8 @@ local function new(chassis, spec, character)
 		local up = frame.UpVector
 		local speed = frame.LookVector:Dot(chassis.AssemblyLinearVelocity)
 		local mass = chassis.AssemblyMass
-		if mass == math.huge then
+		lift.Force = Vector3.zero
+		if mass == math.huge or model:GetAttribute("Flooded") then
 			for _, w in wheels do
 				w.force.Force = Vector3.zero
 			end
@@ -103,12 +116,17 @@ local function new(chassis, spec, character)
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
 		local count = 0
-		-- En el aire solo actúa la gravedad nativa.
 		for _, w in wheels do
-			local hit = workspace:Raycast(frame * w.point, -up * (2 * travel + w.radius), params)
+			local hit = if up.Y > 0.35
+				then workspace:Raycast(frame * w.point, -up * (2 * travel + w.radius), params)
+				else nil
 			local force = Vector3.zero
 			local offset = -travel
-			if hit and hit.Instance.Anchored and hit.Normal:Dot(up) > 0.35 and up.Y > 0 then
+			local grounded = hit ~= nil
+				and hit.Instance.Anchored
+				and hit.Normal.Y > 0.35
+				and hit.Normal:Dot(up) > 0.35
+			if grounded then
 				local normal = hit.Normal
 				local velocity = chassis:GetVelocityAtPosition(hit.Position)
 					- hit.Instance:GetVelocityAtPosition(hit.Position)
@@ -155,7 +173,8 @@ local function new(chassis, spec, character)
 						slip,
 						drive,
 						load * surface.grip,
-						surface.rolling
+						surface.rolling,
+						not w.grounded
 					)
 					tire = forward * longitudinal + right * lateral
 				else
@@ -172,15 +191,41 @@ local function new(chassis, spec, character)
 				w.anchor.Position = frame:PointToObjectSpace(hit.Position)
 				count += 1
 			end
+			w.grounded = grounded
 			w.force.Force = force
 			if w.joint then
 				w.visual += (math.clamp(offset, -0.24, 0.24) - w.visual) * (1 - math.exp(-26 * dt))
 				w.joint:SetAttribute("LabTravel", w.visual)
 			end
 		end
+		-- Recortar solo el giro excesivo para conservar contravolante, balanceo e inercia en los saltos.
+		local spin = chassis.AssemblyAngularVelocity
+		local spinSpeed = spin.Magnitude
+		local capped = 4.5
+		local scraping = up.Y <= 0.35
+			and workspace:Blockcast(frame + Vector3.yAxis, chassis.Size * 0.95, -Vector3.yAxis * 1.8, params)
+		if scraping and scraping.Normal.Y > 0.35 then
+			local velocity = chassis.AssemblyLinearVelocity
+			local tangent = velocity - scraping.Normal * velocity:Dot(scraping.Normal)
+			chassis.AssemblyLinearVelocity = velocity - tangent * (1 - math.exp(-2.8 * dt))
+			chassis.AssemblyAngularVelocity = spin * math.exp(-3.6 * dt)
+		elseif spinSpeed > capped then
+			local excess = (spinSpeed - capped) * (1 - math.exp(-10 * dt))
+			chassis.AssemblyAngularVelocity = spin * (1 - excess / spinSpeed)
+		end
+		if count >= 2 then
+			airTime = 0
+		elseif count == 0 then
+			airTime += dt
+			if up.Y > 0.35 then
+				local assist = 0.3 * (1 - math.clamp((airTime - 0.45) / 0.55, 0, 1))
+				lift.Force = Vector3.yAxis * (mass * workspace.Gravity * assist)
+			end
+		end
 		return count
 	end
 	local function destroy()
+		center:Destroy()
 		for _, w in wheels do
 			w.anchor:Destroy()
 			if w.joint and w.joint.Parent then

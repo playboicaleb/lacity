@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Engines = require(script.Parent.VehicleEngines)
 local Recovery = require(script.Parent.VehicleRecovery)
+local Water = require(script.Parent.VehicleWater)
 local Curb = require(Shared.Physics.Curb)
 local Cars = require(Shared.Config.Cars)
 local Net = require(Shared.Net)
@@ -274,7 +275,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = chassis
 	prompt.Triggered:Connect(function(player)
-		if seat.Occupant then
+		if seat.Occupant or model:GetAttribute("Flooded") then
 			return
 		end
 		local ownerId = model:GetAttribute("OwnerUserId")
@@ -294,7 +295,10 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
 		-- con alguien al volante, el aviso "Manejar" se esconde
-		prompt.Enabled = occupant == nil
+		prompt.Enabled = occupant == nil and not model:GetAttribute("Flooded")
+		if model:GetAttribute("Flooded") then
+			return
+		end
 		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
 		if
 			occupant
@@ -312,6 +316,15 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 		Engines.setParked(chassis, player == nil)
 		if chassis:CanSetNetworkOwnership() then
 			chassis:SetNetworkOwner(player)
+		end
+	end)
+	Water.watch(model, chassis, function()
+		prompt.Enabled = false
+		seat.CanTouch = false
+		local driver = seat.Occupant
+		local player = driver and Players:GetPlayerFromCharacter(driver.Parent)
+		if player then
+			Net.get("Notify"):FireClient(player, "El coche se inundó")
 		end
 	end)
 end

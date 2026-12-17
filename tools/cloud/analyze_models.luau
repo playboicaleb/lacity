@@ -135,6 +135,23 @@ do
 				for _, name in { "FL", "FR", "RL", "RR" } do
 					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
 				end
+				assert(p.AirAssist.VectorForce.Force.Y > 0)
+				for _ = 1, 36 do
+					step(1 / 30, 1, 0, 1, 1)
+				end
+				assert(p.AirAssist.VectorForce.Force == Vector3.zero, "asistencia permanente")
+				p.AssemblyAngularVelocity = Vector3.yAxis * 15
+				step(1 / 30, 1, 0, 1, 1)
+				assert(p.AssemblyAngularVelocity.Magnitude < 15)
+				p.AssemblyAngularVelocity = Vector3.yAxis
+				step(1 / 30, 1, 0, 1, 1)
+				assert(p.AssemblyAngularVelocity == Vector3.yAxis, "frenó un giro normal")
+				place(CFrame.new(0, 2200 + p.Size.Y / 2 + 0.18, 730) * CFrame.Angles(0, 0, math.pi))
+				p.AssemblyLinearVelocity = Vector3.zAxis * 50
+				for _ = 1, 60 do
+					assert(step(1 / 60, 1, 0.5, 1, 1) == 0)
+				end
+				assert(p.AssemblyLinearVelocity.Magnitude < 5, "el techo sigue deslizándose")
 				cleanup()
 				assert(not p:FindFirstChild("SuspensionFL"))
 				car:Destroy()
@@ -143,11 +160,11 @@ do
 		local engines = require(services.VehicleEngines)
 		local owner = { UserId = 100 }
 		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
-		assert(street:GetAttribute("PhysicsEngine") == "raycer")
+		assert(street:GetAttribute("PhysicsEngine") == "open-tire")
 		street.Parent = track
 		local chassis = street.PrimaryPart
 		assert(not engines.cycle(street, { UserId = 101 }))
-		for _, expected in { "open-tire", "raycer", "open-tire", "raycer" } do
+		for _, expected in { "raycer", "open-tire", "raycer", "open-tire" } do
 			assert(engines.cycle(street, owner) == expected)
 			assert(chassis.CustomPhysicalProperties.Friction > 0)
 			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
@@ -183,12 +200,12 @@ do
 		end
 		assert(not own:GetAttribute("SkyDev"))
 		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		service.cycleStreet(own, testCar)
 		assert(own.StreetEngine == "raycer")
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "open-tire")
 		own.UserId = 101
 		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "raycer")
+		assert(own.StreetEngine == "open-tire")
 		own.UserId = 100
 		print("[Ciudad] selector público y propietario OK")
 		assert(not recovery.eligible(own, state), "aparcado")
@@ -278,6 +295,46 @@ do
 		collision:Destroy()
 		print("[Ciudad] impacto validado y recuperación OK")
 		local run = game:GetService("RunService")
+		local water = require(services.VehicleWater)
+		local pool = CFrame.new(128, -20, 732)
+		local poolSize = Vector3.new(32, 40, 32)
+		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Water)
+		task.wait()
+		local wet = service.makeCar(cars.MENU[1], pool + Vector3.yAxis * 25)
+		wet.Parent = track
+		local hull = wet.PrimaryPart
+		assert(not water.submerged(hull), "se inundó encima del agua")
+		wet:PivotTo(CFrame.new(128, -1, 732) * hull.CFrame:ToObjectSpace(wet:GetPivot()))
+		assert(water.submerged(hull), "el sensor no detectó Terrain.Water")
+		local wetStep, cleanWet = require(shared.Physics.Raycer).new(hull, cars.MODELS[cars.MENU[1]], nil)
+		assert(wetStep(1 / 60, 1, 0, 1, 1) == 0, "las ruedas se apoyaron en agua")
+		cleanWet()
+		if run:IsRunning() then
+			hull.AssemblyLinearVelocity = Vector3.zAxis * 25
+			task.wait(0.6)
+			assert(wet:GetAttribute("Flooded"), "no se apagó el coche inundado")
+			assert(hull.Position.Y < -4 and math.abs(hull.AssemblyLinearVelocity.Z) < 10)
+		else
+			local probe = Instance.new("Model")
+			probe.Parent = track
+			local testHull = Instance.new("Part")
+			testHull.CFrame = hull.CFrame
+			testHull.Parent = probe
+			local notified = 0
+			local updateWater = water.watch(probe, testHull, function()
+				notified += 1
+			end)
+			testHull.AssemblyLinearVelocity = Vector3.zAxis * 25
+			updateWater(0.1)
+			updateWater(0.1)
+			assert(notified == 1 and probe:GetAttribute("Flooded"))
+			local force = testHull.WaterDrag.VectorForce.Force
+			assert(force.Y < 0 and force.Z < 0, "faltó fuerza de hundimiento o arrastre")
+			probe:Destroy()
+		end
+		wet:Destroy()
+		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Air)
+		print("[PhysicsLab] detección de agua y ruedas sin apoyo OK")
 		if run:IsRunning() then
 			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.
 			local id = cars.MENU[1]
@@ -357,16 +414,16 @@ do
 		action("Falso")
 		assert(not a.InPhysicsLab)
 		action("Entrar")
-		assert(a.InPhysicsLab and a.LabEngine == "raycer")
+		assert(a.InPhysicsLab and a.LabEngine == "open-tire")
 		dispatch(b, "Entrar")
 		assert(not b.InPhysicsLab and replies[b] == "Pista ocupada")
 		last[a] = os.clock()
 		dispatch(a, "Motor")
-		assert(a.LabEngine == "raycer")
-		action("Motor")
 		assert(a.LabEngine == "open-tire")
 		action("Motor")
 		assert(a.LabEngine == "raycer")
+		action("Motor")
+		assert(a.LabEngine == "open-tire")
 		action("Personaje")
 		assert(a.LabMotion)
 		action("Caída")
@@ -380,6 +437,7 @@ do
 	end)
 	track:Destroy()
 	print("[PhysicsLab] servidor", ok, err)
+	assert(ok, err)
 end
 -- Taller del juego: qué alerones de la tienda puede cargar el juego y montaje sobre el Gallardo.
 do

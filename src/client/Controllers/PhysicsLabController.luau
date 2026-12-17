@@ -31,7 +31,7 @@ local function mount(remote)
 			b.Visible = inside == true and open
 		end
 		local engine = player:GetAttribute("LabEngine")
-		buttons.Motor.Text = if engine == "open-tire" then "Open-Tire" else "Motor · Raycer"
+		buttons.Motor.Text = if engine == "open-tire" then "Motor · Open-Tire" else "Motor · Raycer"
 		buttons.Personaje.Text = if player:GetAttribute("LabMotion") then "R15 · nuevo" else "R15 · actual"
 		main.Size = UDim2.fromOffset(if inside or message then 234 else 96, 44)
 		if not inside then

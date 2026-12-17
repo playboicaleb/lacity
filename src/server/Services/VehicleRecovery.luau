@@ -48,6 +48,7 @@ local function eligible(player, state)
 	if
 		not p
 		or not car:IsDescendantOf(workspace)
+		or car:GetAttribute("Flooded")
 		or not root
 		or not h
 		or h.Health <= 0
