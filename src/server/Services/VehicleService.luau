@@ -181,6 +181,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 	eye.Parent = seat
 	if skin then
 		local own = skin.model:GetAttribute("Workshop")
+		seat:SetAttribute("CabinFloor", -skin.bottom - skin.seat.Y + 0.28)
 		Rig.fit(seat, roof)
 		local center = Vector3.new(0, eye.Position.Y - 0.86, -1.48)
 		if own then

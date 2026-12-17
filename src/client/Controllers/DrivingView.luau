@@ -63,7 +63,7 @@ end
 
 local hidden: { [BasePart]: number } = {}
 local hiddenCharacter: Model? = nil
-local function cabin(character: Model?)
+local function cabin(character: Model?, eye: Vector3?)
 	if hiddenCharacter ~= character then
 		for part, value in hidden do
 			if part.Parent then
@@ -73,21 +73,25 @@ local function cabin(character: Model?)
 		table.clear(hidden)
 		hiddenCharacter = character
 		if character then
-			local head = character:FindFirstChild("Head")
 			for _, d in character:GetDescendants() do
-				if d:IsA("BasePart") and (d == head or d:FindFirstAncestorOfClass("Accessory")) then
+				if d:IsA("BasePart") and not d:FindFirstAncestorOfClass("Tool") then
 					hidden[d] = d.LocalTransparencyModifier
 				end
 			end
 		end
 	end
-	for part in hidden do
-		part.LocalTransparencyModifier = 1
+	for part, value in hidden do
+		if part.Parent and eye then
+			local localEye = part.CFrame:PointToObjectSpace(eye)
+			local half = part.Size * 0.5
+			local distance = (localEye - localEye:Max(-half):Min(half)).Magnitude
+			part.LocalTransparencyModifier = if distance < 0.45 then 1 else value
+		end
 	end
 end
 
 local function clear()
-	cabin(nil)
+	cabin(nil, nil)
 	local h, c = owner, camera
 	if not h then
 		return
@@ -264,6 +268,7 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 		local eye = marker.WorldPosition + driver.CFrame.RightVector * shoulder * 1.08
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)
+		cabin(player.Character, eye)
 		c.CFrame = CFrame.new(eye)
 			* driver.CFrame.Rotation
 			* CFrame.Angles(0, angle, 0)
@@ -469,7 +474,9 @@ function DrivingView.start()
 		elseif driver ~= seat then
 			enter(h, c, driver)
 		end
-		cabin(if driver and pov == 4 then char else nil)
+		if not driver or pov ~= 4 then
+			cabin(nil, nil)
+		end
 		if driver then
 			drive(
 				c,
