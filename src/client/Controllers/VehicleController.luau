@@ -1,14 +1,12 @@
 --!strict
--- Manejo arcade del coche cuando vas en su asiento (DriveSeat). El VehicleSeat ya traduce el
--- joystick del móvil, el teclado y el mando a ThrottleFloat/SteerFloat; aquí se convierten en
--- velocidad (LinearVelocity) y orientación pegada al suelo (AlignOrientation).
-
+-- El asiento traduce joystick, teclado y mando. Las fuerzas solo existen mientras conducimos.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
+local recover = require(Shared.Net).get("CarRecover")
 local Damage = require(Shared.VehicleDamage)
 local Cars = require(Shared.Config.Cars)
 
@@ -16,57 +14,43 @@ local player = Players.LocalPlayer
 
 local VehicleController = {}
 
-local BRAKE = 160 -- frenada (studs/s²)
-local ROLL = 14 -- pérdida de velocidad sin acelerar
-local REVERSE_TOP = 35
-
 local function drive(seat: VehicleSeat)
 	local model = seat.Parent :: Model
-	-- coche arcade propio: empuja la pieza Chassis; coche A-Chassis: empuja el asiento
-	local chassis = (model:FindFirstChild("Chassis") or seat) :: BasePart
-	local move = chassis:FindFirstChild("Move") :: LinearVelocity
-	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
-	if not (move and align) then
+	local chassis = model:FindFirstChild("Chassis")
+	if not chassis or not chassis:IsA("BasePart") then
 		return
 	end
 	local spec = Cars.MODELS[model:GetAttribute("CarModel") :: string] or Cars.MODELS[Cars.STARTER]
-
-	-- traductor del A-Chassis: fuera su interfaz (relojes, radar, botones y su script de manejo),
-	-- ruedas libres que ruedan solas y fuerza según el peso real del coche
-	local hinges: { HingeConstraint } = {}
-	if model:GetAttribute("SeatDriven") then
-		for _, d in model:GetDescendants() do
-			if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
-				table.insert(hinges, d)
-			end
-		end
-		local mass = chassis.AssemblyMass
-		move.MaxForce = math.max(4e5, mass * 220)
-		align.MaxTorque = math.max(4e6, mass * 4000)
-	end
-
-	local look = chassis.CFrame.LookVector
-	local yaw = math.atan2(-look.X, -look.Z)
-	local speed = 0
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { model, player.Character :: Instance }
 
 	local center = seat:GetAttribute("GripCenter")
 	local left = seat:FindFirstChild("LeftGrip") :: Attachment?
 	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
 	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
 	local turn = 0
+	local stalled = 0
+	local step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
 	local connection
-	connection = RunService.Heartbeat:Connect(function(dt)
-		if seat.Occupant == nil or not model.Parent then
+	connection = RunService.PreSimulation:Connect(function(dt)
+		if
+			not model.Parent
+			or model:GetAttribute("Flooded")
+			or not seat.Occupant
+			or seat.Occupant.Parent ~= player.Character
+		then
+			cleanup()
 			connection:Disconnect()
 			return
 		end
-		for _, hinge in hinges do
-			hinge.ActuatorType = Enum.ActuatorType.None
-		end
 		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		if math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
+			stalled += math.min(dt, 0.1)
+			if stalled >= 1.5 then
+				stalled = 0
+				recover:FireServer("stall")
+			end
+		else
+			stalled = 0
+		end
 		if center and left and rightGrip then
 			turn += (-steer * 1.05 - turn) * (1 - math.exp(-12 * dt))
 			local rot = CFrame.Angles(0, 0, turn)
@@ -77,49 +61,11 @@ local function drive(seat: VehicleSeat)
 			rightGrip.Position = center + rot:VectorToWorldSpace(Vector3.new(0.72, 0.16, 0))
 		end
 
-		-- velocidad real hacia delante: si chocamos con algo, se pierde
-		local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-		local actual = chassis.AssemblyLinearVelocity:Dot(forward)
-		if math.abs(actual) < math.abs(speed) - 25 then
-			speed = actual
-		end
-
 		local power, limit = Damage.performance(model:GetAttribute("Integrity") or 100)
-		local top = spec.top * limit
-		if speed > top then
-			speed = math.max(top, speed - BRAKE * dt)
-		elseif throttle > 0 then
-			if speed < 0 then
-				speed = math.min(0, speed + BRAKE * dt)
-			else
-				speed = math.min(top, speed + spec.acc * power * throttle * dt * (1 - speed / (top * 1.15)))
-			end
-		elseif throttle < 0 then
-			if speed > 0 then
-				speed = math.max(0, speed - BRAKE * dt)
-			else
-				speed = math.max(-REVERSE_TOP, speed - spec.acc * power * 0.6 * dt)
-			end
-		else
-			speed -= math.sign(speed) * math.min(math.abs(speed), ROLL * dt)
+		if model:GetAttribute("LabReducedPower") then
+			power *= 0.8
 		end
-
-		-- giro: más suave a alta velocidad, invertido marcha atrás
-		local grip = math.clamp(math.abs(speed) / 25, 0, 1)
-			* (1 - (spec.fade or 0.35) * math.clamp(math.abs(speed) / spec.top, 0, 1))
-		yaw -= steer * spec.turn * grip * math.sign(speed) * dt
-		forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-		move.PlaneVelocity = Vector2.new(forward.X * speed, forward.Z * speed)
-
-		-- orientación: sigue la pendiente del suelo
-		local up = Vector3.yAxis
-		local hit = workspace:Raycast(chassis.Position, Vector3.new(0, -20, 0), params)
-		if hit then
-			up = hit.Normal
-		end
-		local f = (forward - up * forward:Dot(up)).Unit
-		local right = f:Cross(up)
-		align.CFrame = CFrame.fromMatrix(Vector3.zero, right, up)
+		step(dt, throttle, steer, power, limit)
 	end)
 end
 
@@ -192,6 +138,54 @@ function VehicleController.start()
 	task.spawn(keepControls)
 	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar
 	local playerGui = player:WaitForChild("PlayerGui")
+	local guiRecovery = Instance.new("ScreenGui")
+	guiRecovery.Name = "CarRecovery"
+	guiRecovery.ResetOnSpawn = false
+	guiRecovery.DisplayOrder = 15
+	local flip = Instance.new("TextButton")
+	flip.AnchorPoint = Vector2.new(0.5, 1)
+	flip.Position = UDim2.fromScale(0.5, 0.9)
+	flip.Size = UDim2.fromOffset(174, 48)
+	flip.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
+	flip.TextColor3 = Color3.new(1, 1, 1)
+	flip.TextSize = 17
+	flip.Text = "Voltear coche"
+	flip.Parent = guiRecovery
+	flip.Activated:Connect(function()
+		recover:FireServer("recover")
+	end)
+	local function refresh()
+		guiRecovery.Enabled = player:GetAttribute("CanRecoverCar") == true
+	end
+	player:GetAttributeChangedSignal("CanRecoverCar"):Connect(refresh)
+	refresh()
+	guiRecovery.Parent = playerGui
+	local selector = Instance.new("ScreenGui")
+	selector.Name = "StreetEngine"
+	selector.ResetOnSpawn = false
+	selector.DisplayOrder = 11
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(142, 44)
+	button.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
+	button.BackgroundTransparency = 0.12
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextSize = 14
+	button.Parent = selector
+	local function updateEngine()
+		selector.Enabled = not player:GetAttribute("InPhysicsLab")
+		button.Position = UDim2.fromOffset(if player:GetAttribute("SkyDev") then 106 else 6, 4)
+		button.Text = if (player:GetAttribute("StreetEngine") or Cars.ENGINES.physics) == "open-tire"
+			then "Motor · Open-Tire"
+			else "Motor · Raycer"
+	end
+	for _, key in { "InPhysicsLab", "StreetEngine", "SkyDev" } do
+		player:GetAttributeChangedSignal(key):Connect(updateEngine)
+	end
+	updateEngine()
+	button.Activated:Connect(function()
+		require(Shared.Net).get("StreetEngine"):FireServer()
+	end)
+	selector.Parent = playerGui
 	local function strip(gui: Instance)
 		if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
 			gui:Destroy()

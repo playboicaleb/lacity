@@ -50,6 +50,12 @@ def path_key(path: str) -> str:
     return " / ".join(p.strip() for p in path.split("/") if p.strip())
 
 
+def paint_material(name, shader=""):
+    key = name.strip().lower()
+    return (any(key == item.lower() for item in PAINT_MATS)
+            or bool(re.search(r"car[ _.-]*paint|body[ _.-]*paint|^(?:paint|extbody|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$", key)) or "carpaint" in shader.lower())
+
+
 def load_recipe(text: str) -> dict:
     """RECETA-TALLER:<base64 de JSON comprimido con deflate> (la copia el adaptador web)."""
     text = text.strip()
@@ -82,6 +88,8 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
     """Extrae un ZIP de coche de AC y elige el KN5 principal (el más grande que no sea LOD)."""
     info = {}
     with zipfile.ZipFile(path) as z:
+        if sum(item.file_size for item in z.infolist()) > 8 << 30:
+            raise SystemExit("ZIP de más de 8 GB descomprimido")
         names = [n for n in z.namelist() if not n.startswith("__MACOSX/")]
         skins = sorted({m.group(1) for n in names if (m := re.search(r"/skins/([^/]+)/[^/]+$", "/" + n))})
         if skins:
@@ -92,7 +100,7 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
             log(f"Skin: {chosen} ({len(SKIN)} texturas; hay {len(skins)})")
         for n in names:
             if n.lower().endswith("extension/ext_config.ini"):
-                for m in re.finditer(r"^\s*CarPaintMaterial\s*=\s*(.+)$", z.read(n).decode("utf-8", "replace"), re.M):
+                for m in re.finditer(r"^\s*CarPaintMaterial\s*=\s*(.+)$", z.read(n).decode("utf-8", "replace"), re.M | re.I):
                     PAINT_MATS.update(x.strip() for x in m.group(1).split(";")[0].split(",") if x.strip())
         for n in names:
             if n.lower().endswith("ui/ui_car.json"):
@@ -105,9 +113,12 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
             raise SystemExit("El ZIP no trae KN5 ni GLB (si es RAR o 7z, hay que pasarlo a ZIP)")
         main = [n for n in models if not re.search(r"lod_?[b-d]|collider|driver", n, re.I)] or models
         main.sort(key=lambda n: z.getinfo(n).file_size, reverse=True)
+        if z.getinfo(main[0]).file_size > 384 << 20:
+            raise SystemExit("Modelo de más de 384 MB")
         out = os.path.join(work, os.path.basename(main[0]))
-        with open(out, "wb") as f:
-            f.write(z.read(main[0]))
+        with z.open(main[0]) as source, open(out, "wb") as f:
+            while chunk := source.read(1 << 20):
+                f.write(chunk)
         log(f"ZIP: {len(models)} modelos; elegido {main[0]}")
     return out, info
 
@@ -182,7 +193,7 @@ def ac_material(mat: dict, images: dict) -> bpy.types.Material:
     detail = images.get(tex.get("txDetail"))
     if detail and "multimap" in shader and tex.get("txDetail") != tex.get("txDiffuse"):
         m["ac_detail"] = detail.name
-    if mat["name"] in PAINT_MATS or (not PAINT_MATS and re.search(r"carpaint|car_paint", mat["name"], re.I)):
+    if paint_material(mat["name"], shader):
         m["paint"] = True
     if re.search(r"glass|window|windscreen|windshield", name) or mat["blend"] == 1:
         m["glass"] = True
@@ -277,6 +288,15 @@ def load_glb(path: str):
             t = b.inputs.get("Transmission Weight")
             if (t and t.default_value > 0.3) or re.search(r"glass|window", m.name, re.I):
                 m["glass"] = True
+            elif paint_material(m.name):
+                m["paint"] = True
+    for ob in bpy.data.objects:
+        tag = re.fullmatch(r"[A-Za-z]+_\d+([pg])(?:\.\d+)?", ob.name)
+        if ob.type == "MESH" and tag:
+            kind = "paint" if tag.group(1) == "p" else "glass"
+            for material in ob.data.materials:
+                if material:
+                    material[kind] = True
 
 
 # ---------------------------------------------------------------- piezas
@@ -295,7 +315,7 @@ def corner_of(text: str):
     return None
 
 
-CONTRACT = re.compile(r"^([A-Za-z]+)_\d+(\.\d+)?$")
+CONTRACT = re.compile(r"^([A-Za-z]+)_\d+[pg]?(?:\.\d+)?$")
 
 
 def contract_role(ob):
@@ -776,8 +796,8 @@ def run(args):
     words = debrand_words(args.marca, info)
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.data.polygons]
     global CONTRACT_MODE
-    names = {o.name for o in meshes}
-    CONTRACT_MODE = all(f"{k}_1" in names for k in REQUIRED)
+    detected_roles = {contract_role(o) for o in meshes}
+    CONTRACT_MODE = set(REQUIRED).issubset(detected_roles)
     if CONTRACT_MODE:
         log("GLB con el contrato de WorkshopBody: se conservan sus roles")
     removed = []
@@ -793,9 +813,15 @@ def run(args):
             for n in m.node_tree.nodes
             if n.type == "TEX_IMAGE" and n.image
         )
-        text = (o.name + " " + mats + " " + imgs).lower()
-        hit = next((w for w in words if w in text), None)
-        if hit and role not in ("FL", "FR", "RL", "RR"):
+        text = (o.name + " " + mats).lower()
+        if RECIPE.get("nose"):
+            # Muchos mapas del tablero llevan el nombre del coche. No son insignias.
+            hit = next((w for w in BRAND_WORDS if w in text or w in imgs.lower()), None)
+            hit = hit or next((w for w in words if w in o.name.lower()), None)
+        else:
+            hit = next((w for w in words if w in text or w in imgs.lower()), None)
+        wheel_logo = RECIPE.get("nose") and re.search(r"logo|emblem|badge", o.name, re.I)
+        if hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
             role = "Off"
         o["role"] = role
@@ -811,6 +837,15 @@ def run(args):
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
     pieces = flatten(live, frame)
+    if RECIPE.get("design") == "lacity-forma-v1":
+        import forma
+        forma.apply_shape(pieces, wheelbase, RECIPE.get("forma"))
+        if RECIPE.get("nose"):
+            forma.replace_front(pieces, wheelbase, {"spec": RECIPE["nose"], "v": RECIPE["forma"]}, RECIPE.get("paint"))
+        forma.add_details(pieces, wheelbase, RECIPE.get("details", []))
+    if RECIPE.get("design") == "lacity-pur-v1":
+        import vertice
+        pieces = vertice.build(pieces, wheelbase)
     pieces = merge_groups(pieces)
 
     # parabrisas obligatorio: si el nombre no lo dice, el cristal más adelantado y alto

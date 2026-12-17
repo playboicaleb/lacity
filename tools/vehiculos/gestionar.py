@@ -143,6 +143,23 @@ def clean_text(value, field, limit=32):
     return value
 
 
+def source_key(recipe):
+    names = sorted(recipe["parts"], key=lambda s: s.encode("utf-16-be"))
+    return sha(json.dumps([recipe.get("source"), names], ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def previous_source(ref, cat):
+    if not isinstance(ref, dict) or not isinstance(ref.get("id"), str) or ref["id"] not in cat:
+        raise Error("Coche de origen desconocido.")
+    version = next((e for e in history(ref["id"])["versions"] if e["v"] == ref.get("version")), None)
+    if not version or not version.get("receta") or not version.get("source_sha"):
+        raise Error("Falta el archivo original. Usa el enlace del ZIP.")
+    original = read(os.path.join(ROOT, version["receta"]))
+    if not original:
+        raise Error("No se encontró la receta original.")
+    return version, original
+
+
 def validate(p: dict) -> dict:
     action = p.get("action")
     if action not in ACTIONS:
@@ -185,7 +202,14 @@ def validate(p: dict) -> dict:
             raise Error("Falta la receta del adaptador (piezas).")
         recipe["profile"] = prof
         out["receta"] = recipe
-        out["source"] = source_url(p.get("source"))
+        if p.get("sourceRef"):
+            origin, previous = previous_source(p["sourceRef"], cat)
+            if source_key(previous) != source_key(recipe):
+                raise Error("La fuente guardada no corresponde a las piezas de este coche.")
+            out["source"] = source_url(origin["source"])
+            out["expected_sha"] = origin["source_sha"]
+        else:
+            out["source"] = source_url(p.get("source"))
         out["license"] = p.get("license") if p.get("license") in ("propia", "libre", "privado") else "privado"
         out["marca"] = clean_brand(p.get("marca"))
     if action in ("publicar", "actualizar", "apariencia") and isinstance(p.get("appearance"), dict):
@@ -286,18 +310,29 @@ def fetch(p: dict, folder: str):
             total = 0
             while chunk := r.read(1 << 20):
                 total += len(chunk)
-                if total > 200 << 20:
-                    raise Error("La fuente pasa de 200 MB.")
+                if total > 1024 << 20:
+                    raise Error("La fuente pasa de 1 GB.")
                 f.write(chunk)
     else:
         with open(os.path.join(ROOT, src), "rb") as a, open(dest, "wb") as b:
             b.write(a.read())
-    data = open(dest, "rb").read()
-    if data[:2] not in (b"PK",) and not src.lower().endswith((".kn5", ".glb")):
-        raise Error("Lo descargado no es un ZIP (¿el enlace de Drive está compartido?).")
-    if src.lower().endswith((".kn5", ".glb")):
-        os.rename(dest, os.path.join(folder, "fuente" + os.path.splitext(src)[1].lower()))
-    digest = sha(data)
+    with open(dest, "rb") as source:
+        data = source.read(12)
+        source.seek(0)
+        hasher = hashlib.sha256()
+        while chunk := source.read(1 << 20):
+            hasher.update(chunk)
+    if data.startswith(b"glTF"):
+        os.rename(dest, os.path.join(folder, "fuente.glb"))
+    elif data.startswith(b"sc6969"):
+        os.rename(dest, os.path.join(folder, "fuente.kn5"))
+    elif not data.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        if data.lstrip().startswith(b"<"):
+            raise Error("Drive devolvió una página. Verifica que el enlace permita descargar sin iniciar sesión.")
+        raise Error("El archivo descargado debe ser ZIP, GLB o KN5.")
+    digest = hasher.hexdigest()[:16]
+    if p.get("expected_sha") and digest != p["expected_sha"]:
+        raise Error("El archivo original cambió. Revisa la fuente antes de publicar.")
     recipe = sha(json.dumps(p["receta"], sort_keys=True).encode())
     last = (history(p["id"])["versions"] or [{}])[-1]
     dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe
@@ -332,6 +367,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 },
             }
         v["license"] = p["license"]
+        v["madeForLaCity"] = p["receta"].get("design") == "lacity-pur-v1" or p["receta"].get("madeForLaCity") is True
         if module(v, "chassis").get("profile") != p["profile"]:
             bump(v, "chassis", profile=p["profile"])
         for key in ("name", "brand", "category", "tags"):
@@ -347,6 +383,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             "source_sha": digest,
             "receta_sha": sha(json.dumps(p["receta"], sort_keys=True).encode()),
             "receta": rec,
+            "madeForLaCity": v["madeForLaCity"],
             "issue": issue,
         }
         if informe and os.path.isfile(informe) and p["license"] != "privado":
@@ -384,6 +421,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
         note = "visible otra vez"
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
+        v["madeForLaCity"] = old.get("madeForLaCity", False)
         bump(v, "geometry", asset=old["asset"], version=old["v"])
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":
@@ -414,6 +452,12 @@ def web(folder: str, online=False):
         g = module(v, "geometry")
         v.update(asset=g.get("asset"), version=g.get("version", g.get("v")), profile=module(v, "chassis").get("profile"))
         v["appearance"] = module(v, "materials")
+        if h["versions"]:
+            try:
+                _, original = previous_source({"id": vid, "version": v["version"]}, cat["vehicles"])
+                v["sourceKey"] = source_key(original)
+            except (Error, KeyError, FileNotFoundError):
+                pass
         v["versions"] = [{k: x.get(k) for k in ("v", "asset", "date", "thumb", "tris", "issue")} for x in h["versions"]]
         v["events"] = h["events"][-8:]
         if online and v.get("asset"):

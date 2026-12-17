@@ -48,7 +48,10 @@ function WheelView.start()
 				) * math.sign(speed)
 			end
 			local offset = 0
-			if distance < 65 then
+			local travel = joint:GetAttribute("LabTravel")
+			if travel then
+				offset = travel
+			elseif distance < 65 then
 				params.FilterDescendantsInstances = { chassis.Parent }
 				local center = pose:PointToWorldSpace(joint.C0.Position)
 				local hit =

@@ -1,8 +1,8 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5} from './kn5.js'
-import {unzipSync} from './lib/fflate.module.js'
+import {readKN5,paintMaterial} from './kn5.js?v=frontal2'
+import {checkSize} from './large.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
 export const roles={FL:'Delantera izquierda',FR:'Delantera derecha',RL:'Trasera izquierda',RR:'Trasera derecha',Steering:'Volante',Interior:'Interior',Roof:'Parabrisas',Body:'Carrocería',DoorFL:'Puerta delantera izq.',DoorFR:'Puerta delantera der.',DoorRL:'Puerta trasera izq.',DoorRR:'Puerta trasera der.',BumperFront:'Parachoques delantero',BumperRear:'Parachoques trasero',MirrorL:'Espejo izquierdo',MirrorR:'Espejo derecho',LampFL:'Faro izquierdo',LampFR:'Faro derecho',LampRL:'Piloto izquierdo',LampRR:'Piloto derecho',Hood:'Capó',Deck:'Tapa trasera',Wing:'Alerón',SillL:'Faldón izquierdo',SillR:'Faldón derecho',Engine:'Motor',Exhaust:'Escape',Grille:'Rejillas',Brake:'Frenos',Glass:'Cristales',Off:'Excluir'}
@@ -15,7 +15,7 @@ function guess(name,path){
  let w=t.match(/(?:WHEEL|RIM|TYRE|TIRE)[_. -]*(LF|RF|LR|RL|FL|FR|RR)/)
  if(w&&!/CALIPER|BRAKE_PAD/.test(t))return corner[w[1]]
  if(/STEER(ING)?(_WHEEL|_HR|_LR|ING)?($|[ _/])/.test(t))return 'Steering'
- if(/WINDSCREEN|WINDSHIELD|GLASS_FRONT/.test(t))return 'Roof'
+ if(/WIND[ _.-]?(SCREEN|SHIELD)|PARABRISAS|GLASS[ _.-]?FRONT|FRONT[ _.-]?(GLASS|WINDOW)|WINDOW[ _.-]?FRONT/.test(t)&&!/WIPER|SEAL|GASKET|RUBBER|SIDE|DOOR|LEFT|RIGHT/.test(t))return 'Roof'
  if(/GLASS|WINDOW/.test(t))return 'Glass'
  if(/COCKPIT|DASH|INTERIOR|SEAT/.test(t))return 'Interior'
  if(/CALIPER|BRAKE|DISC|DISK|SUSP/.test(t))return 'Brake'
@@ -33,46 +33,8 @@ function guess(name,path){
  if(/REAR_LIGHT|TAIL_?LIGHT|BRAKE_?LIGHT|LIGHT_?REAR|TS_|LIGHT|LAMP/.test(t))return 'LampR'
  return 'Body'
 }
-export function archive(buffer,choose=''){
- let list=[],total=0
- const skins=new Set(),extraFiles=[]
- const files=unzipSync(new Uint8Array(buffer),{filter:f=>{
- const sk=('/'+f.name).match(/\/skins\/([^/]+)\/[^/]+\.dds$/i)
- if(sk){skins.add(sk[1]);if(choose){extraFiles.push(f.name);return true}return false}
- if(/(^|\/)ui\/ui_car\.json$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
- if(/extension\/ext_config\.ini$/i.test(f.name)){if(choose){extraFiles.push(f.name);return true}return false}
- if(!/\.(glb|obj|kn5)$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false
- list.push({name:f.name,size:f.originalSize})
- if(f.name!==choose)return false
- total+=f.originalSize
- if(total>120*1024*1024)throw Error('Elige un archivo inferior a 120 MB.')
- return true
- }})
- if(!list.length)throw Error('El ZIP debe contener GLB, OBJ o KN5. Extrae antes los RAR o 7z.')
- if(!choose)return list.sort((a,b)=>b.size-a.size)
- const file=files[choose]
- if(!file)throw Error('No se encontró el modelo.')
- const out=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
- // pinturas y colores del primer skin (o el elegido) y materiales de pintura del mod
- const first=[...skins].sort()[0],chosen=archive.skin&&skins.has(archive.skin)?archive.skin:first
- const skin=new Map(),paint=new Set();let ui=null
- for(const n of extraFiles){
- const f=files[n];if(!f)continue
- if(/ui_car\.json$/i.test(n)){try{ui=JSON.parse(new TextDecoder().decode(f).replace(/[\u0000-\u001f]+/g,' '))}catch{}continue}
- if(/\.ini$/i.test(n)){for(const m of new TextDecoder().decode(f).matchAll(/^\s*CarPaintMaterial\s*=\s*([^;\r\n]+)/gm))m[1].split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>paint.add(x))}
- else if(chosen&&n.includes('/skins/'+chosen+'/'))skin.set(n.split('/').pop().toLowerCase(),f)
- }
- out.extra={skin,paint,ui,skinName:chosen||'',skins:[...skins].sort()}
- return out
-}
-// nombres de skins/ del ZIP, sin descomprimir nada
-archive.skinsOf=buffer=>{
- const set=new Set()
- unzipSync(new Uint8Array(buffer),{filter:f=>{const m=('/'+f.name).match(/\/skins\/([^/]+)\//);if(m)set.add(m[1]);return false}})
- return [...set].sort()
-}
 export async function loadCar(name,buffer){
- if(buffer.byteLength>120*1024*1024)throw Error('Elige un modelo inferior a 120 MB.')
+ checkSize(buffer.byteLength)
  if(/\.kn5$/i.test(name)){const root=await readKN5(buffer,buffer.extra);root.userData.ui=buffer.extra?.ui;return root}
  if(/\.obj$/i.test(name)){
  const root=new OBJLoader().parse(new TextDecoder().decode(buffer))
@@ -94,6 +56,9 @@ export function inspect(root){
  root.traverse(o=>{
  if(!o.isMesh||!o.geometry.attributes.position)return
  if(o.isInstancedMesh||o.isSkinnedMesh)throw Error('Aplica instancias y armaduras en Blender antes de exportar el GLB.')
+ for(const m of [o.material].flat()){
+ if(m&&m.userData.paint==null&&!m.transmission&&!/glass|window|windscreen|windshield/i.test(m.name))m.userData.paint=paintMaterial(m.name)
+ }
  let path=[],omit=false
  for(let p=o;p;p=p.parent){path.unshift(p.name);omit ||= !!p.userData.omit||!p.visible}
  const name=o.name||'Pieza '+(rows.length+1)
@@ -116,12 +81,43 @@ export function inspect(root){
  r.role=r.role==='Mirror'?(left?'MirrorL':'MirrorR'):r.role==='Door'?(left?'DoorFL':'DoorFR'):r.role+(left?'L':'R')
  r.home=r.role
  }
+ if(!rows.some(r=>r.role==='Roof')){
+  const r=findWind(rows)
+  if(r){r.role=r.home='Roof';r.inferred=true}
+ }
  return rows
 }
+// Deduce solo lunas anchas, centradas y por encima del eje delantero.
+// Si el usuario la excluyó, respeta su decisión y ofrece restaurarla.
+export function findWind(rows){
+ const old=rows.find(r=>r.role==='Off'&&(r.prev||r.home)==='Roof')
+ if(old)return old
+ const pts=['FL','FR','RL','RR'].map(k=>rows.find(r=>r.role===k)?.box.getCenter(new T.Vector3()))
+ if(!pts.every(Boolean))return
+ const [fl,fr,rl,rr]=pts,front=fl.clone().lerp(fr,.5)
+ const x=fr.clone().sub(fl),z=rl.clone().lerp(rr,.5).sub(front)
+ const w=x.length(),l=z.length()
+ if(!w||!l)return
+ z.normalize();x.normalize()
+ const y=z.clone().cross(x).normalize()
+ const frame=new T.Matrix4().makeBasis(x,y,z).setPosition(front).invert()
+ const candidates=[]
+ for(const r of rows){
+  if(!['Glass','Body','Interior'].includes(r.role))continue
+  const desc=[r.name,...[r.o.material].flat().map(m=>m?.name)].join(' ')
+  if(!/glass|window|windscreen|windshield|cristal|vidrio|parabrisas|vetr[oi]/i.test(desc)||/wiper|gasket|mirror|headlight|rear|rubber|seal|lamp/i.test(desc))continue
+  const b=r.o.geometry.boundingBox.clone().applyMatrix4(frame.clone().multiply(r.o.matrixWorld))
+  const c=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3())
+  if(Math.abs(c.x)>.17*w||d.x<.48*w||d.x>1.35*w||d.y<.065*l||c.y<.1*l||c.z<-.12*l||c.z>.6*l)continue
+  candidates.push({r,score:Math.abs(c.z/l-.2)+Math.abs(c.x/w)})
+ }
+ return candidates.sort((a,b)=>a.score-b.score)[0]?.r
+}
+
 export function audit(rows,index){
  let errors=[],warnings=[],live=rows.filter(r=>r.role!=='Off'),groups={}
  for(let r of live)(groups[r.role]??=[]).push(r)
- for(let k of Object.keys(roles).slice(0,7))if(!groups[k])errors.push('Falta '+roles[k])
+ for(let k of Object.keys(roles).slice(0,7))if(!groups[k])errors.push(k==='Roof'?'No identificamos el cristal delantero. Toca «Identificar parabrisas».':'Falta '+roles[k])
  let box=new T.Box3(),tris=0
  for(let r of live){box.union(r.box);tris+=r.tri}
  let size=box.getSize(new T.Vector3()),scale=1,transform=new T.Matrix4()
@@ -184,6 +180,7 @@ export function output(check,index){
  const center=geo.boundingBox.getCenter(new T.Vector3())
  geo.translate(-center.x,-center.y,-center.z)
  const part=new T.Mesh(geo,materials[range.materialIndex]||materials[0])
+ part.userData.badge=/logo|badge|emblem|licenseplate|geo_plate/i.test(row.name+' '+part.material.name)
  part.position.copy(center)
  counts[role]=(counts[role]||0)+1
  part.name=role+'_'+counts[role]

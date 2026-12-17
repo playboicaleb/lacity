@@ -2,15 +2,16 @@
 local Rig = {}
 
 -- Cambiar la unión de este asiento, nunca las escalas globales del avatar.
-local HAIR = 0.3 -- hueco fijo para pelo o gorra sobre la cabeza R15 estándar
+local MAX_DROP = 1.65
 function Rig.fit(seat: Seat | VehicleSeat, roof: number)
-	local function fit()
+	local function fit(expected: Humanoid)
 		local h = seat.Occupant
 		local weld = seat:FindFirstChild("SeatWeld")
 		local char = h and h.Parent
 		if
 			not char
 			or not h
+			or h ~= expected
 			or not weld
 			or not weld:IsA("Weld")
 			or weld.Part0 ~= seat
@@ -19,7 +20,7 @@ function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 			return
 		end
 		local head = char:FindFirstChild("Head")
-		if not head or not head:IsA("BasePart") or weld:GetAttribute("Fitted") then
+		if not head or not head:IsA("BasePart") then
 			return
 		end
 		local function top(part: BasePart): number
@@ -30,17 +31,29 @@ function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 						rel.LookVector.Y
 					) * part.Size.Z)
 		end
-		-- Avatar único R15 estándar (AGENTS.md, regla 11): la cabeza mide lo mismo en todos; el
-		-- pelo y los sombreros de cada uno no cuentan, se reserva un hueco fijo para ellos.
-		local crown = top(head) + HAIR
-		local correction = math.clamp(crown + 0.16 - roof, 0, 1.35)
-		weld:SetAttribute("Fitted", true)
-		weld.C0 = CFrame.new(0, -correction, 0) * weld.C0
+		local crown = top(head)
+		for _, item in char:GetChildren() do
+			if item:IsA("Accessory") then
+				local handle = item:FindFirstChild("Handle")
+				if handle and handle:IsA("BasePart") then
+					if handle:FindFirstChild("HairAttachment") or handle:FindFirstChild("HatAttachment") then
+						crown = math.max(crown, top(handle))
+					end
+				end
+			end
+		end
+		local previous = weld:GetAttribute("CabinDrop") or 0
+		local correction = math.clamp(previous + crown + 0.24 - roof, previous, MAX_DROP)
+		weld:SetAttribute("CabinDrop", correction)
+		weld.C0 = CFrame.new(0, previous - correction, 0) * weld.C0
 		seat:SetAttribute("SeatDrop", correction)
 	end
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		if seat.Occupant then
-			task.delay(0.32, fit)
+		local occupant = seat.Occupant
+		seat:SetAttribute("SeatDrop", 0)
+		if occupant then
+			task.delay(0.32, fit, occupant)
+			task.delay(1.2, fit, occupant)
 		end
 	end)
 end

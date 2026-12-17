@@ -5,7 +5,7 @@ name: Garaje web
 on:
   push:
     branches: [main]
-    paths: ["tools/taller/serie/**", "tools/vehiculos/**", "src/shared/Config/*.json", "vehiculos/**"]
+    paths: ["tools/taller/serie/**", "tools/vehiculos/**", "src/shared/Config/*.json", "vehiculos/**", "tools/radio/**", ".github/workflows/garaje.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,8 @@ jobs:
           mkdir -p _site && cp -r tools/taller/serie/* _site/
           cp _site/adaptar.html _site/garaje.html
           python3 tools/vehiculos/gestionar.py web _site --miniaturas
+          mkdir -p _site/radio
+          cp tools/radio/{index.html,app.js,catalog.json} _site/radio/
       - uses: actions/upload-pages-artifact@v3
         with: {path: _site}
       - id: d

@@ -1,14 +1,15 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
+import {install,direct} from './publicar.js?v=direct3'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {roles} from './adapt.js'
+import {roles} from './adapt.js?v=frontal2'
 const $=id=>document.getElementById(id),REPO='playboicaleb/lacity'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
-let A,data={vehicles:{},modkits:null,accessories:[]},current=null // vehículo del catálogo abierto en el taller
+let A,data={vehicles:{},modkits:null,accessories:[]},current=null, selected=null, linkedModel=null // selección del catálogo y modelo cargado para editar
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}}
 
 // ---------- pedidos: issue de GitHub con PEDIDO-VEHICULO (deflate + base64) ----------
@@ -17,6 +18,7 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
+ if(box===$('pubOut')){direct(title,body,p);return}
  let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
  if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
  const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
@@ -29,7 +31,7 @@ function order(p,box){
 // ---------- clasificación por reglas (ficha ui_car.json de AC, medidas y piezas) ----------
 const JDM=/toyota|nissan|honda|mazda|subaru|mitsubishi|lexus|acura|infiniti|datsun|suzuki/i
 export function classify(ui,rows){
- const why=[],tags=new Set(),t=((ui?.tags||[]).join(' ')+' '+(ui?.class||'')+' '+(ui?.name||'')).toLowerCase()
+ const why=[],tags=new Set(),t=([ui?.tags||[]].flat().join(' ')+' '+(ui?.class||'')+' '+(ui?.name||'')).toLowerCase()
  const bhp=parseFloat(ui?.specs?.bhp)||0,year=+ui?.year||0
  const at=k=>rows.find(r=>r.role===k)?.box.getCenter(new T.Vector3())
  const wheels=['FL','FR','RL','RR'].filter(at).length,box=new T.Box3()
@@ -39,16 +41,14 @@ export function classify(ui,rows){
  const L=Math.max(s.x,s.z)*k,H=s.y*k,doors4=rows.some(r=>/Door(RL|RR)/.test(r.role))
  if(bhp)why.push(bhp+' CV');if(year)why.push('año '+year);why.push(`${L.toFixed(1)} × ${H.toFixed(2)} m`)
  let c
- if(wheels&&wheels<3)c=/bicycle|bike|bmx/.test(t)&&!bhp?'Cycles':'Motorcycles'
+ if(wheels===2&&/bicycle|bike|bmx|motorcycle|scooter/.test(t))c=/bicycle|bike|bmx/.test(t)&&!bhp?'Cycles':'Motorcycles'
  else if(/formula|open.?wheel|\bf1\b|single.?seater/.test(t))c='Open Wheel'
- // potentes antes que los de trabajo: las fichas de AC dicen «semi-slick», «track»… (un C8 salía Industrial)
- else if(bhp>=400&&H<1.45)c=bhp>=550||/hypercar|supercar/.test(t)?'Super':'Sports'
- else if(/\b(van|minivan|minibus)\b/.test(t))c='Vans'
- else if(/\b(truck|lorry|semi-?truck|tractor)\b/.test(t)&&!/\bpick-?up\b/.test(t))c='Industrial'
- else if(/police|ambulance|fire|sheriff/.test(t))c='Emergency'
+ else if(/\bvan\b|minibus/.test(t))c='Vans'
+ else if(/\b(police|ambulance|fire truck|sheriff)\b/.test(t))c='Emergency'
+ else if(/\bpick[ _-]?up\b/.test(t)){c='Off-Road';tags.add('Pickup')}
+ else if(/\b(truck|lorry|semi[ -]?truck|tractor trailer)\b/.test(t)||/^semi$/i.test(ui?.class||''))c='Industrial'
  else if(/offroad|off-road|4x4|rally.?raid|crawler/.test(t))c='Off-Road'
  else if(/\bsuv\b/.test(t)||H>1.62&&L>4.2)c='SUVs'
- else if(/pickup|pick-up/.test(t)){c='Off-Road';tags.add('Pickup')}
  else if(/muscle/.test(t))c='Muscle'
  else if(year&&year<1980)c=/v8|american/.test(t)?'Muscle':'Sports Classics'
  else if(bhp>=550||/hypercar|supercar/.test(t))c='Super'
@@ -118,8 +118,9 @@ function anchorOf(slot,kit){
 
 // ---------- vista previa (PreviewConfig): nunca toca la base ni la receta ----------
 let snap=null,extras=new T.Group(),cfg={},kit={}
+function readyToEdit(){return !!A.model&&(!current||linkedModel===A.model)}
 function snapshot(){
- if(snap||!A.model)return
+ if(snap||!readyToEdit())return
  snap=A.rows.map(r=>({r,m:r.o.material,mx:r.o.matrix.clone(),v:r.o.visible}))
  for(const s of snap)s.r.o.material=[s.m].flat().length>1?s.m.map(m=>m.clone()):s.m.clone()
  A.scene.add(extras)
@@ -184,7 +185,7 @@ function apply(){
 // ---------- interfaz del taller ----------
 function vehicleMeta(){return current?data.vehicles[current]:{category:$('pubCat').value,tags:pubTags()}}
 function buildTaller(){
- const box=$('tallerSlots');$('tallerEmpty').hidden=!!A.model;if(!A.model||!data.modkits){box.replaceChildren();$('tallerAdv').replaceChildren();$('tallerInfo').textContent=current?'Coche elegido: '+data.vehicles[current].brand+' '+data.vehicles[current].name+'.':'';return}
+ const box=$('tallerSlots');$('tallerEmpty').hidden=readyToEdit();if(!readyToEdit()||!data.modkits){box.replaceChildren();$('tallerAdv').replaceChildren();$('tallerInfo').textContent=current?'Coche elegido: '+data.vehicles[current].brand+' '+data.vehicles[current].name+'.':'';return}
  const meta=vehicleMeta(),S=data.modkits.slots,slots=visible(kitSlots(meta.category,meta.tags,kit))
  $('tallerInfo').textContent=`${current?data.vehicles[current].brand+' '+data.vehicles[current].name:'Coche sin publicar'} · ${catLabel(meta.category)} · ${slots.length} cosas que puedes cambiar.`
  const groups={}
@@ -247,11 +248,28 @@ function garage(){
   if(thumb){const i=el('img',{alt:'',src:thumb,loading:'lazy'});i.onerror=()=>i.remove();img.append(i)}
   const card=el('article',{className:'card'+(v.status==='oculto'?' hidden':'')},img,
    el('div',{},el('strong',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${id} · ${v.category} · v${v.version} · ${v.profile}`}),
-    el('div',{className:'pills'},el('span',{className:'pill '+v.status,textContent:STATUS[v.status]||v.status}),v.license==='privado'?el('span',{className:'pill warn',textContent:'Solo pruebas privadas'}):null,...(v.tags||[]).map(t=>el('span',{className:'pill',textContent:t})))))
+    el('div',{className:'pills'},el('span',{className:'pill '+v.status,textContent:STATUS[v.status]||v.status}),v.madeForLaCity?el('span',{className:'pill',textContent:'Hecho para LaCity'}):null,v.license==='privado'?el('span',{className:'pill warn',textContent:'Solo pruebas privadas'}):null,...(v.tags||[]).map(t=>el('span',{className:'pill',textContent:t})))))
   card.onclick=()=>detail(id);return card
  }))
 }
+function cataloguePreview(id){
+ const box=$('garagePreview'),v=data.vehicles[id]
+ box.hidden=!v
+ box.replaceChildren()
+ if(!v)return
+ const title=v.brand+' '+v.name
+ const fallback=el('p',{textContent:'Vista previa no disponible. Abre el archivo del carro para verlo en 3D.'})
+ const thumb=v.thumb||v.versions?.find(x=>x.v===v.version)?.thumb||v.versions?.at(-1)?.thumb
+ if(thumb){
+  const image=el('img',{alt:title,src:thumb})
+  image.onerror=()=>image.replaceWith(fallback)
+  box.append(image)
+ }else box.append(fallback)
+ box.append(el('figcaption',{textContent:title}))
+}
 function detail(id){
+ selected=id
+ cataloguePreview(id)
  const v=data.vehicles[id],box=$('gDetail'),out=el('div',{hidden:true,className:'out'}),C=data.modkits
  const name=el('input',{value:v.name,ariaLabel:'Nombre'}),brand=el('input',{value:v.brand,ariaLabel:'Marca'})
  const cat=el('select');C.categories.forEach(c=>cat.add(new Option(catLabel(c),c)));cat.value=v.category
@@ -262,9 +280,19 @@ function detail(id){
  const ver=el('select');(v.versions||[]).forEach(x=>ver.add(new Option(`v${x.v} · ${x.date||''} · Model ${x.asset}`,x.v)));ver.value=v.version
  const act=(label,fn,cls='')=>{const b=el('button',{textContent:label,className:cls});b.onclick=()=>{const p={id,...fn()},bad=p.name&&realName(p.name+' '+p.brand);bad?order0(out,`«${bad}» es una marca o modelo real. Usa uno inventado.`):order(p,out)};return b}
  const sec=(title,open,...kids)=>el('details',{open},el('summary',{textContent:title}),...kids)
+ const create=el('button',{textContent:'Crear versión LaCity con IA',className:'action full big'})
+ create.onclick=()=>{
+  if(linkedModel===A.model&&A.model&&current===id){A.pane(5);return}
+  current=null;linkedModel=null
+  A.pane(0);A.message('Selecciona el ZIP o modelo original de '+v.brand+' '+v.name+'. La miniatura del catálogo no contiene las piezas 3D.')
+  const input=$('in')
+  A.designAfterOpen=true
+  input.oncancel=()=>{A.designAfterOpen=false;current=null}
+  input.click()
+ }
  const tryIt=el('button',{textContent:'Probarle piezas y colores',className:'action full big'})
- tryIt.onclick=()=>{current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
- box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}`}),tryIt,
+ tryIt.onclick=()=>{if(current!==id)linkedModel=null;current=id;kit=structuredClone(C.vehicles[id]||{});$('pubId').value=id;fillPublish();A.pane(3)}
+ box.replaceChildren(el('h2',{textContent:`${v.brand} ${v.name}`}),el('small',{textContent:`${STATUS[v.status]} · ${catLabel(v.category)} · versión ${v.version}${v.madeForLaCity?' · Hecho para LaCity':''}`}),create,tryIt,
   sec('Cambiar nombre',false,el('div',{className:'line'},name,brand),act('Guardar nombre',()=>({action:'renombrar',name:name.value,brand:brand.value}))),
   sec('Cambiar tipo de coche y etiquetas',false,cat,chips,act('Guardar tipo',()=>({action:'clasificar',category:cat.value,tags:[...tags]}))),
   sec('Cambiar color del coche en el juego',false,el('div',{className:'line'},paint,fin),act('Guardar color',()=>({action:'apariencia',appearance:{paint:paint.value,finish:fin.value}}))),
@@ -278,13 +306,14 @@ function detail(id){
 
 // ---------- publicar (solo la base aprobada: receta + clasificación; nunca la prueba) ----------
 function pubTags(){return [...document.querySelectorAll('#pubTags .on')].map(b=>b.textContent)}
-let suggestion=null
+let suggestion=null,draft=null
 function fillPublish(){
  if(!data.modkits)return
  const id=$('pubId').value.trim(),v=data.vehicles[id]
+ if(!v&&!$('pubName').value.trim())$('pubName').value='Costa '+id.slice(1)
  $('pubMode').textContent=v?`Vas a subir la versión ${(v.version||0)+1} de «${v.brand} ${v.name}» (la ${v.version} se guarda).`:'Coche nuevo.'
  if(v){$('pubName').value=v.name;$('pubBrand').value=v.brand;$('pubCat').value=v.category;setTags(v.tags||[]);$('pubProfile').textContent=v.profile}
- $('pubGo').textContent=v?'Subir versión nueva de «'+v.name+'»':'Publicar en el juego';if($('pubIdShow'))$('pubIdShow').textContent=id
+ $('pubGo').textContent=v?'Preparar actualización de «'+v.name+'»':'Enviar coche a revisión';if($('pubIdShow'))$('pubIdShow').textContent=id
 }
 function setTags(list){$('pubTags').replaceChildren(...data.modkits.tags.map(t=>{const b=el('button',{textContent:t,className:list.includes(t)?'on':''});b.onclick=()=>{b.classList.toggle('on')};return b}))}
 function suggest(){
@@ -298,24 +327,58 @@ function suggest(){
 const REAL='lamborghini ferrari porsche bmw mercedes audi toyota nissan honda ford chevrolet chevy dodge bugatti mclaren koenigsegg pagani aston bentley rolls jaguar mazda subaru mitsubishi lexus tesla jeep hyundai kia volkswagen maserati alfa lotus cadillac lincoln chrysler pontiac buick gmc ducati yamaha kawasaki suzuki harley gallardo aventador huracan chiron skyline supra mustang camaro corvette'.split(' ')
 const realName=t=>REAL.find(b=>new RegExp('\\b'+b+'\\b','i').test(t))
 function nextId(){let n=1;while(data.vehicles['V'+String(n).padStart(3,'0')])n++;return 'V'+String(n).padStart(3,'0')}
+const supplied=new URLSearchParams(location.hash.slice(1))
+let sourceRef=null
+function manualSource(){
+ sourceRef=null
+ $('sourceLabel').hidden=false;$('changeSource').hidden=true
+ $('sourceHelp').textContent='Comparte en Drive el ZIP original que contiene '+(A.source||'el modelo')+'. La nube reconstruye tu diseño con ese archivo. No tienes que subir el resultado de la IA.'
+}
+async function reuseSource(){
+ manualSource()
+ if(!A.model||!globalThis.crypto?.subtle)return
+ const model=A.model,r=A.recipe(),input=JSON.stringify([r.source,Object.keys(r.parts).sort()])
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
+ const key=[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)
+ if(model!==A.model||$('pubSource').value.trim())return
+ const match=Object.entries(data.vehicles).find(([,v])=>v.sourceKey===key)
+ if(!match){
+  const drive=supplied.get('drive')
+  if(supplied.get('modelo')===key&&/^[a-zA-Z0-9_-]{15,100}$/.test(drive||'')){
+   $('pubSource').value='https://drive.google.com/file/d/'+drive+'/view'
+   $('sourceHelp').textContent='ZIP original precargado desde tu enlace. Al publicar, el pedido de GitHub incluirá ese enlace. Verifica la fuente.'
+  }
+  return
+ }
+ const [id,v]=match
+ sourceRef={id,version:v.version}
+ $('sourceHelp').textContent='Se usará el archivo original de '+v.brand+' '+v.name+' ('+id+'). La nube aplicará el diseño que elegiste.'
+ $('sourceLabel').hidden=true;$('changeSource').hidden=false
+}
 function publish(){
  const out=$('pubOut'),id=$('pubId').value.trim(),v=data.vehicles[id],check=A.check
  if(!A.model)return order0(out,'Abre primero el modelo y revisa sus piezas.')
  if(check?.errors?.length)return order0(out,'Corrige el montaje antes de publicar: '+check.errors[0])
  if(!$('pubName').value.trim())return order0(out,'Ponle un nombre al coche.')
  const bad=realName($('pubName').value+' '+$('pubBrand').value);if(bad)return order0(out,`«${bad}» es una marca o modelo real. Usa un nombre y una marca inventados.`)
- if(!$('pubSource').value.trim())return order0(out,'Pega el enlace de Drive (compartido) del ZIP o del KN5.')
+ if(!sourceRef&&!$('pubSource').value.trim()){
+  $('pubSource').focus()
+  return order0(out,'Falta el enlace de Drive del ZIP original que contiene '+A.source+'. La versión LaCity se construye al publicar.')
+ }
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
+ if(draft&&v)return order0(out,'Elige un código libre para conservar el original.')
  const receta=A.recipe()
+ Object.assign(receta,A.draftRecipe())
+ if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
  order({action:v?'actualizar':'publicar',id,name:$('pubName').value.trim(),brand:$('pubBrand').value.trim()||'Taller',category:$('pubCat').value,tags:pubTags(),profile:v?.profile||A.code(),
-  source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
+  sourceRef,source:$('pubSource').value.trim(),license:$('pubLic').value,marca:$('pubMarca').value.trim()||null,receta,appearance:{paint:receta.paint}},out)
 }
 function order0(box,text){box.replaceChildren(el('p',{className:'warn',textContent:text}));box.hidden=false}
 
 // ---------- arranque ----------
 export async function init(api){
- A=api
+ A=api;install()
  try{const r=await fetch('catalogo.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch{}
  if(!data.modkits){$('gCount').textContent='No se pudo leer el catálogo (catalogo.json).';return}
  const C=data.modkits
@@ -324,7 +387,7 @@ export async function init(api){
  setTags([]);$('pubId').value=nextId();for(const id of ['pubName','pubBrand','pubCat','pubSource','pubLic','pubMarca','pubId'])$(id).addEventListener('input',()=>{$('pubOut').hidden=true;$('pubOut').replaceChildren()});$('pubTags').addEventListener('click',()=>{$('pubOut').hidden=true});$('gAdd').onclick=()=>{current=null;$('pubId').value=nextId();A.pane(0);$('in').click()};$('pubId').oninput=fillPublish;$('pubGo').onclick=publish
  $('pubCat').onchange=()=>{if(A.pane&&snap)buildTaller()}
  $('tBase').onclick=()=>{cfg={};save();apply();buildTaller()}
- $('tSave').onclick=()=>{const n=$('tName').value.trim()||'prueba';if(!current)return order0($('tOut'),'Para guardarla en GitHub, abre antes el vehículo desde el Garaje («Usar en el taller»).');order({action:'prueba',id:current,preset:n.replace(/[^\w-]/g,'-'),preview:{...cfg,kit:undefined}},$('tOut'))}
+ $('tSave').onclick=()=>{const n=$('tName').value.trim()||'prueba';if(!current||!readyToEdit())return order0($('tOut'),'Para guardarla en GitHub, abre antes el vehículo desde el Garaje («Usar en el taller»).');order({action:'prueba',id:current,preset:n.replace(/[^\w-]/g,'-'),preview:{...cfg,kit:undefined}},$('tOut'))}
  $('kitSlot').onchange=showSlot
  $('kitAllow').onclick=()=>{const k=kit._slot,meta=vehicleMeta(),on=kitSlots(meta.category,meta.tags,kit).has(k);kit.allow=(kit.allow||[]).filter(x=>x!==k);kit.deny=(kit.deny||[]).filter(x=>x!==k);(on?kit.deny:kit.allow).push(k);kitEditor();buildTaller()}
  for(const b of document.querySelectorAll('[data-n]'))b.onclick=()=>nudge(b.dataset.n,+b.dataset.d)
@@ -335,7 +398,33 @@ export async function init(api){
   catch(err){A.message('No se pudo leer el GLB: '+err.message)}
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
- api.onload=()=>{unsnap();cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(current?3:1);A.message(current?'Coche abierto: ya puedes probarle cosas.':'Coche abierto. Paso 2: revisa las piezas.')}
- api.onpane=i=>{if(i===3){snapshot();buildTaller();if(A.model){kitEditor();apply()}}else unsnap();if(i===2){suggest();fillPublish()}}
- garage();if(window.NOSAMPLE||document.body.dataset.nosample)A.pane(4)
+ $('changeSource').onclick=()=>{manualSource();$('pubOut').hidden=true;$('pubSource').focus()}
+ api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,nose:draft.nose,details:draft.details,madeForLaCity:true}:{}
+ api.newDesign=p=>{
+  draft=p
+  $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
+  $('pubAI').checked=true;$('pubAI').disabled=true
+  $('chosenDesign').hidden=false;$('designTitle').textContent='Hecho para LaCity · '+p.name+' · '+p.provider
+  $('pubOut').hidden=true;A.pane(2);A.message('Nueva versión. El original se conserva.')
+ }
+ $('cancelDesign').onclick=()=>{
+  A.previewDesign(null);A.message('');draft=null;$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
+  $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;fillPublish()
+ }
+ api.onload=()=>{unsnap();draft=null;$('chosenDesign').hidden=true;$('pubAI').disabled=false;
+ $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value='';reuseSource()
+ $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('')}
+ api.onpane=i=>{
+  cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
+  if(i===3){
+   snapshot();buildTaller()
+   if(readyToEdit()){kitEditor();apply()}
+   $('tSave').disabled=!readyToEdit()
+  }else unsnap()
+  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft)}
+ }
+ garage()
+ const focus=new URLSearchParams(location.search).get('coche')
+ if(focus&&Object.hasOwn(data.vehicles,focus)){A.pane(4);detail(focus);return}
+ if(window.NOSAMPLE||document.body.dataset.nosample)A.pane(4)
 }

@@ -4,6 +4,11 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Físicas · sobre #144, Open-Tire al entrar, ajuste de saltos, giros y vuelcos, inundación del coche y mayor impulso R15 al atropellar. [Estado](physics/STATUS.md) y [pruebas](physics/NEXT.md).
+- Radio · Ajuste de LATE NIGHT FM, RAGE y EL UNDER del 16 de diciembre. Old Nav vuelve a emisión como excepción individual de Young Caleb.
+- Taller (`codex/taller-r15-restaurar`), selección y grupos, pintura, categoría y cabina R15. Pendiente validación en Roblox y móvil.
+- Radio: control general Young Caleb (`codex/radio-artist-visibility`); 4 pistas ocultas en el catálogo propuesto y restaurables en bloque sin perder ajustes. Pendiente revisión/merge y publicación. Ver `tools/radio/README.md`.
+- Radio Studio (codex/radio-studio): panel web independiente, catálogo editable, subida privada y pedidos con PR sin IA. Caleb autoriza a colaboradores con escritura a publicar cambios de radio fusionando sus PR. Pages activado y desplegado; pendiente configurar entrada privada y probar subida/transición en Roblox. Mejora de interfaz: tarjetas de emisoras y borradores, selección persistente y publicar emisora + primera canción en un único pedido con pruebas de interfaz. Ver `tools/radio/README.md`.
 - Administrador de vehículos (Claude, PR 101, rama claude/taller-dev): garaje, publicación por issue + workflow Vehículos, taller de pruebas y mod kits. Ver coches, "Administrador de vehículos". Falta: activar Pages y probar un pedido real tras fusionar.
 - Taller AC (Claude, rama claude/project-thread-ikaab0, sobre Taller 02): adaptar KN5/GLB a Roblox en la nube con Blender. Ver coches, "Taller AC". Siguiente: primer Gallardo de prueba en Studio de Caleb.
 - Taller 02 en codex/taller-modular. Importador KN5, GLB, OBJ y ZIP, ajuste de ocupantes y piezas desprendibles. Falta importar las mallas propias y probar en cliente. Ver coches.
@@ -36,7 +41,7 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Economía en servidor, guardado seguro (DataService) y trabajo de taxi (código base).
 
 ## Apagado a propósito (no lo enciendas sin que Caleb lo pida)
-- Ragdoll (`RagdollService`/`RagdollController` fuera de los init).
+- Ragdoll anterior (`RagdollService`/`RagdollController` fuera de los init).
 - Edificios normales (`BUILDINGS = false`) y especiales (`BUILD_SPECIALS = false`) en `MapService`.
 - Hierba (`GRASS = false` en `Config/Vegetation`).
 
@@ -62,3 +67,13 @@ Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
   pedirle capturas concretas antes de tocar nada). ~2.9 % de puntos de cruce sin asfalto medido.
 - Ruedas de los coches de la tienda no giran (van soldadas al coche arcade).
 - Toda MaterialVariant nueva para el TERRENO sale blanca si no pasa por Studio (ver terreno-vegetacion).
+
+- 2026-12-16 · Ventura Vértice (V002) en Mis coches, separado de V001. Modelo 99542307508813 comprobado en servidor, solo pruebas privadas.
+
+- Taller · lectura selectiva del ZIP y descarga de Drive por bloques. Límites en coches.md.
+
+- Taller · Crear versión LaCity, con tres propuestas locales o parámetros de ChatGPT/Claude por portapapeles. Comprobación en servidor V900, ejecución 49789835357.
+
+- Taller · Lámina visual del coche abierto, inventario opcional y detalles LC2 ajustados sobre las superficies. Se conservan las respuestas LC1.
+ 
+- Taller · frente paramétrico experimental, fuente reutilizable y publicación desde la pestaña. Ver coches.md.

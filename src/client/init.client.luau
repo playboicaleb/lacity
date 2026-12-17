@@ -11,8 +11,10 @@ for _, name in
 		"RadioController",
 		"DrivingView",
 		"SprintController",
+		"R15Controller",
 		"SpeedController",
 		"SkyController",
+		"PhysicsLabController",
 		"StreetLightController",
 		"TallerController", -- taller del juego (solo desarrolladores)
 	}

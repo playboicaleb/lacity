@@ -173,7 +173,9 @@ local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
 	local box, size = model:GetBoundingBox()
 	local origin = if chassis and chassis:IsA("BasePart") then chassis.Position else box.Position
 	center = driver.CFrame:PointToObjectSpace(origin)
-	groundOffset = origin.Y - box.Position.Y + size.Y / 2
+	groundOffset = if chassis and chassis:IsA("BasePart")
+		then chassis.Size.Y / 2
+		else origin.Y - box.Position.Y + size.Y / 2
 	h.CameraOffset = Vector3.zero
 	target.Parent = workspace
 	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.DPadRight)
@@ -216,15 +218,13 @@ local front = Vector3.zero
 local function sample(driver: VehicleSeat, dt: number)
 	local pose = driver.CFrame
 	local pos = pose * center
-	local hit = workspace:Raycast(pos + Vector3.yAxis * 2, -Vector3.yAxis * 14, params)
-	if hit then
-		groundOffset += (pos.Y - hit.Position.Y - groundOffset) * (if reset then 1 else 1 - math.exp(-14 * dt))
-	end
+	-- Referencia fija al chasis incluso al perder el suelo en una rampa.
 	local y = pos.Y - groundOffset
 	-- Filtrar solo los baches verticales, sin retrasar el avance del coche.
 	local previous = followY
-	if previous and not reset and pov ~= 4 and math.abs(previous - y) < 4 then
-		y = previous + (y - previous) * (1 - math.exp(-12 * dt))
+	if previous and not reset and pov ~= 4 and math.abs(previous - y) < 40 then
+		local response = 12 + math.min(18, math.abs(driver.AssemblyLinearVelocity.Y) * 0.25)
+		y = previous + (y - previous) * (1 - math.exp(-response * dt))
 	end
 	followY = y
 	carBase = Vector3.new(pos.X, y, pos.Z)

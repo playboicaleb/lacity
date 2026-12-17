@@ -6,6 +6,7 @@ local Services = script.Services
 local order = {
 	"AvatarService", -- todos los avatares al tamaño R15 estándar (caben en los coches)
 	"SprintService",
+	"CityRagdoll",
 	"RadioService",
 	"MapService",
 	"DataService",
@@ -14,6 +15,7 @@ local order = {
 	"VehicleService",
 	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
 	"SkyService", -- hora, clima y panel de pruebas del cielo
+	"PhysicsLab",
 	"TallerService", -- taller del juego: alerones de la tienda, grupos y pintura (solo desarrolladores)
 	"VegetationService", -- plantillas de vegetación (la vegetación se genera en cada cliente)
 }

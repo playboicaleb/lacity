@@ -1,10 +1,12 @@
+import {checkSize,openZip} from './large.js'
+import {studio,variant} from './design.js?v=frontal2'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {loadCar,inspect,roles,profiles,audit,output,archive} from './adapt.js'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=frontal2'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js'
+import {init as garage} from './garaje.js?v=direct3'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -36,11 +38,17 @@ function fit(){
 }
 new ResizeObserver(()=>{let w=C.clientWidth,h=C.clientHeight;if(w*h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fit()}}).observe(C.parentElement)
 $('home').onclick=fit
+const openDesign = new URLSearchParams(location.search).get('vista') === 'diseno'
 function pane(i){
- tab=i;tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);$('pane'+k).hidden=k!==i})
+ tab=i
+ tabs.forEach((button,index)=>button.classList.toggle('on',index===i))
+ for(let index=0;index<=5;index++)$('pane'+index).hidden=index!==i
+ $('designOpen').classList.toggle('on',i===5)
+ $('designOpen').setAttribute('aria-pressed',String(i===5))
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
- api.onpane?.(i)
+ design.leave();api.onpane?.(i)
+ if(i===5)design.enter()
  box.visible=!!picked&&i===1;render()
 }
 tabs.forEach((t,i)=>t.onclick=()=>pane(i))
@@ -53,10 +61,12 @@ function visibility(){
 }
 function select(r){
  picked=r;box.visible=!!r&&tab===1
+ $('markWind').hidden=!r||!!check?.groups?.Roof
  $('picked').textContent=r?r.path+' · '+r.tri.toLocaleString('es')+' triángulos':'Sin coincidencias'
  for(let id of ['role','pivot','isolate','undo'])$(id).disabled=!r
+ $('parts').selectedIndex=-1
  if(r){
- $('parts').value=rows.indexOf(r);$('role').value=r.role
+ $('parts').value=String(r.id);$('role').value=r.role
  box.box.copy(r.box)
  $('pivot').disabled=!['FL','FR','RL','RR','Steering'].includes(r.role)
  }else solo=false
@@ -67,14 +77,19 @@ function list(prefer){
  $('restoreList').hidden=!$('query').value.trim()
  let q=$('query').value.trim().toLowerCase(),first=null,found=false,frag=document.createDocumentFragment()
  rows.forEach((r,i)=>{
- if(!(r.path+' '+roles[r.role]).toLowerCase().includes(q))return
+ if(!(r.path+' '+roles[r.role]+' '+roles[r.prev||r.home]).toLowerCase().includes(q))return
  first??=r;found ||= r===prefer
- frag.append(new Option((r.role==='Off'?'× ':'')+r.name+' · '+roles[r.role],i))
+ frag.append(new Option((r.role==='Off'?'× ':'')+r.name+' · '+roles[r.prev||r.role]+' #'+r.id,r.id))
  })
- $('parts').replaceChildren(frag);select(found?prefer:first)
+ $('parts').replaceChildren(frag);select(found?prefer:$('parts').options.length===1?first:null)
 }
 function review(){
  check=audit(rows,index())
+ const wind=check.groups.Roof
+ $('wind').hidden=!source||!!wind&&!wind.some(r=>r.inferred)
+ $('windMsg').textContent=wind?'Parabrisas detectado por su posición. Puedes revisar la pieza.':'No reconocimos el cristal delantero por su nombre. Tócalo en el carro y confirma la pieza.'
+ $('windFix').textContent=wind?'Ver parabrisas':'Identificar parabrisas'
+ $('markWind').hidden=!!wind||!picked
  let {errors,warnings,size,scale,tris,live}=check
  $('stats').textContent=source?source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.':'Sin coche abierto · pulsa «Abrir archivo» para ver uno aquí'
  $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
@@ -83,11 +98,14 @@ function review(){
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
- fixes()
 }
 $('profile').onchange=review
-$('query').oninput=()=>list(picked)
-$('parts').onchange=()=>select(rows[+$('parts').value])
+$('query').oninput=()=>list()
+function current(){
+ const opt=$('parts').selectedOptions[0]
+ return opt&&rows.find(r=>String(r.id)===opt.value)
+}
+$('parts').onchange=()=>select(current())
 $('isolate').onclick=()=>{solo=!solo;visibility();fit()}
 function update(){ $('query').value='';list(picked);review();groups();remember() }
 // grupos: quitar o poner todas las piezas de una función de una vez
@@ -96,9 +114,9 @@ function groups(){
  for(const r of rows){const g=r.role==='Off'?r.prev:r.role;if(!g)continue;count[g]=(count[g]||0)+1;if(r.role==='Off')off[g]=(off[g]||0)+1}
  $('groups').replaceChildren(...Object.keys(roles).filter(g=>count[g]&&g!=='Off').map(g=>{
  const b=document.createElement('button'),all=off[g]===count[g]
- b.textContent=roles[g]+' · '+count[g];b.className=all?'off':''
+ b.textContent=(off[g]?'Restaurar '+off[g]+' · ':'')+roles[g]+' · '+count[g];b.className=all?'off':''
  b.onclick=()=>{
- for(const r of rows){if(all){if(r.role==='Off'&&r.prev===g){r.role=g;delete r.prev}}else if(r.role===g){r.prev=g;r.role='Off'}}
+ for(const r of rows){if(off[g]){if(r.role==='Off'&&r.prev===g){r.role=g;delete r.prev}}else if(r.role===g){r.prev=g;r.role='Off'}}
  update()
  }
  return b
@@ -123,53 +141,51 @@ function restore(){
  if(saved.paint){$('paint').value=saved.paint;paint(saved.paint)}
 }
 $('send').onclick=async()=>{
- const json=JSON.stringify(recipe()),z=deflateSync(strToU8(json),{level:9})
+ const json=JSON.stringify({...recipe(),...api.draftRecipe?.()}),z=deflateSync(strToU8(json),{level:9})
  let bin='';for(const b of z)bin+=String.fromCharCode(b)
  const text='RECETA-TALLER:'+btoa(bin)
  $('receta').hidden=false;$('receta').value=text
  try{await navigator.clipboard.writeText(text);message('Receta copiada ('+rows.filter(r=>r.role!==r.home).length+' cambios tuyos).')}
  catch{$('receta').select();message('Mantén pulsado el texto para copiarlo y pégalo en el chat del proyecto.')}
 }
-$('role').onchange=()=>{picked.role=$('role').value;update()}
-$('undo').onclick=()=>{picked.role=picked.home;update()}
+$('role').onchange=()=>{
+ const r=current()
+ if(!r||r!==picked)return
+ if($('role').value==='Off'&&r.role!=='Off')r.prev=r.role
+ else if($('role').value!=='Off')delete r.prev
+ r.role=$('role').value;update()
+}
+$('undo').onclick=()=>{
+ const r=current()
+ if(!r||r!==picked)return
+ r.role=r.prev||r.home
+ delete r.prev
+ update()
+}
 $('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
 let start
 C.addEventListener('pointerdown',e=>start=e)
 C.addEventListener('pointerup',e=>{
- if(!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
+ if(tab===5||(tab===2&&!$('chosenDesign').hidden)||!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
  let b=C.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
- let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false).filter((h,i,a)=>a.findIndex(x=>x.object===h.object)===i)
- if(!hits.length)return
- // primer toque: la pieza opaca (no el cristal de delante); tocar otra vez en el mismo sitio pasa a
- // la siguiente pieza de esa línea, cristales incluidos (antes el parabrisas no se podía elegir)
- const same=lastTap&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<14&&lastTap.n===hits.length
- const i=same?(lastTap.i+1)%hits.length:Math.max(0,hits.findIndex(h=>![h.object.material].flat().some(m=>m?.transparent)))
- lastTap={x:e.clientX,y:e.clientY,i,n:hits.length}
- $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hits[i].object))
- $('hint').textContent=hits.length>1?`Pieza ${i+1} de ${hits.length} en ese punto · toca otra vez ahí para la de detrás`:'Toca una pieza para editarla'
+ let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
+ if(!hits.length){select(null);return}
+let hit=hits[0]
+ $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hit.object));if(!check.groups.Roof)$('markWind').scrollIntoView({block:'nearest'})
 })
-let lastTap
-// arreglos de un toque: cada «Falta …» trae su botón con la pieza que le corresponde
-const WIND=/wind(screen|shield)|parabris|front.?glass|glass.?f(ront)?\b|windows?_?f\b/i
-function candidate(k){
- const take=f=>rows.filter(f).sort((a,b)=>b.tri-a.tri)
- let r=take(r=>r.role==='Off'&&(r.prev===k||r.home===k)) // las que eran de esa función: se restauran todas
- if(!r.length&&k==='Roof')r=take(r=>(r.role==='Glass'||r.role==='Off')&&WIND.test(r.path)).slice(0,1)
- if(!r.length&&k==='Roof')r=take(r=>r.role==='Glass').slice(0,1)
- return r
+$('windFix').onclick=()=>{
+ pane(1);$('query').value='';$('advParts').open=true
+ const r=check.groups.Roof?.[0]||findWind(rows)
+ list(r)
+ if(r){solo=true;visibility();fit()}
+ $('advParts').scrollIntoView({block:'nearest'})
 }
-function fixes(){
- const box=document.createDocumentFragment()
- for(const [k,label] of Object.entries(roles).slice(0,7)){
-  if(rows.some(r=>r.role===k))continue
-  const r=candidate(k),b=document.createElement('button');b.className='full action'
-  const names=r.map(x=>x.name).join(', ')
-  if(r.length){b.textContent=`Falta ${label}: usar «${r[0].name}»`+(r.length>1?` y ${r.length-1} más`:'');b.onclick=()=>{for(const x of r){x.role=k;delete x.prev}update();select(r[0]);message(`${label} = ${names}. Si no es esa pieza, tócala en el coche y cambia su función.`)}}
-  else{b.textContent=`Falta ${label}: elegir la pieza`;b.onclick=()=>{pane(1);$('advParts').open=true;message(`Toca la pieza en el coche (otra vez en el mismo sitio si está detrás de otra) y en «Función de la pieza» elige ${label}.`)}}
-  box.append(b)
- }
- for(const id of ['fixes1','fixes2'])$(id)?.replaceChildren(...[...box.childNodes].map(n=>{const c=n.cloneNode(true);c.onclick=n.onclick;return c}))
+$('markWind').onclick=()=>{
+ const r=current()
+ if(!r||r!==picked||check.groups.Roof)return
+ solo=false;r.role='Roof';delete r.prev;delete r.inferred;update();fit()
+ message('Parabrisas asignado a '+r.name+'. Ya puedes abrir Crear LaCity.')
 }
 function dispose(root){
  let items=new Set()
@@ -189,20 +205,16 @@ async function load(name,read,profile){
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
  skinName=root.userData.skinName||''
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
- {
-  // sin pintura declarada, o si la declarada es una pieza pequeña (mods sin CarPaintMaterial, GLB):
-  // se añade el material opaco de carrocería con más superficie
-  const area=new Map()
-  for(const r of rows)if(/^(Body|Hood|Deck|Door|Bumper)/.test(r.role))for(const m of [r.o.material].flat()){if(!m||m.transparent)continue;const z=r.box.getSize(new T.Vector3());area.set(m,(area.get(m)||0)+z.x*z.y+z.y*z.z+z.x*z.z)}
-  const sorted=[...area].sort((a,b)=>b[1]-a[1]),dull=/black|plastic|carbon|chrome|rubber|grill|matte|under|interior/i
-  const top=sorted.find(([m])=>!dull.test(m.name))||sorted[0],painted=sorted.reduce((t,[m,a])=>t+(m.userData.paint?a:0),0)
-  const best=top&&painted<.25*top[1]?top[0]:null
-  if(best){root.traverse(o=>{for(const m of [o.material].flat())if(m===best||best.name&&m?.name===best.name)m.userData.paint=true});first.push(best)}
- }
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
- restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ restore()
+ if(!rows.some(r=>r.role==='Roof')){
+  const r=findWind(rows)
+  if(r&&r.role!=='Off'&&(r.role==='Glass'||r.inferred)){r.role='Roof';r.inferred=true}
+ }
+ list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
  api.onload?.()
+ if(openDesign||api.designAfterOpen){api.designAfterOpen=false;pane(5)}
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
 function sample(i){
@@ -217,7 +229,7 @@ $('in').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value=''
  pane(0);zip=null;$('archive').hidden=true
  let token=++revision,compressed=/\.zip$/i.test(file.name)
- if(file.size>(compressed?180:120)*1024*1024){message('El archivo es demasiado grande para esta versión móvil.');return}
+ try{checkSize(file.size,compressed)}catch(err){message(err.message);return}
  if(/\.json$/i.test(file.name)){
  try{
  if(file.size>8*1024*1024)throw Error('La ficha supera 8 MB.')
@@ -239,14 +251,14 @@ $('in').onchange=async e=>{
  }
  if(!compressed)return load(file.name,()=>file.arrayBuffer())
  try{
- const data=await file.arrayBuffer();if(token!==revision)return
- let files=archive(data)
+ const data=await openZip(file);if(token!==revision)return
+ let files=data.models
  zip=data;$('files').replaceChildren(...files.map(f=>new Option(f.name+' · '+(f.size/1048576).toFixed(1)+' MB',f.name)))
- $('skin').replaceChildren(...(archive.skinsOf?.(data)||[]).map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
+ $('skin').replaceChildren(...data.skins.map(n=>new Option(n,n)));$('skin').parentElement.hidden=!$('skin').options.length
  $('archive').hidden=false;message('Cargando el coche…');$('read').click()
  }catch(err){message(err.message)}
 }
-$('read').onclick=()=>{let n=$('files').value;archive.skin=$('skin').value;load(n,()=>archive(zip,n))}
+$('read').onclick=()=>{let n=$('files').value;const skin=$('skin').value;load(n,()=>zip.read(n,skin))}
 function download(data,name,type){
  if(saveURL)URL.revokeObjectURL(saveURL)
  saveURL=URL.createObjectURL(new Blob([data],{type}))
@@ -257,15 +269,18 @@ $('save').onclick=async()=>{
  try{
  $('save').disabled=true;message('Preparando mallas…')
  let name=code()
- car=output(check,index())
+ const v=api.draftRecipe?.()
+ car=v?.forma?variant(check,index(),{...v,paint:recipe().paint}):output(check,index())
  let result=await new GLTFExporter().parseAsync(car,{binary:true,maxTextureSize:1024,onlyVisible:true})
  download(result,name+'.glb','model/gltf-binary');message('GLB preparado · '+car.children.length+' mallas. En iPhone elige Guardar en Archivos.')
  }catch(e){message('Error de exportación. '+e.message)}
- finally{car?.children.forEach(o=>o.geometry.dispose());$('save').disabled=!!check.errors.length}
+ finally{car?.children.forEach(o=>{o.geometry.dispose();if(o.userData.detail)o.material.dispose()});$('save').disabled=!!check.errors.length}
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={scene,camera,orbit,render,fit,message,pane,recipe,code,
+const api={renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
+const design=studio(api,download,dispose)
 garage(api)
-review();if(!document.body.dataset.nosample)sample(0)
+review();if(!document.body.dataset.nosample&&!new URLSearchParams(location.search).has('coche'))sample(0)
+if(openDesign)pane(5)

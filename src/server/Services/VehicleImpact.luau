@@ -1,7 +1,9 @@
 --!strict
+local players = game:GetService("Players")
 local run = game:GetService("RunService")
 local damage = require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
 local workshop = require(script.Parent.WorkshopBody)
+local CityRagdoll = require(script.Parent.CityRagdoll)
 local Impact = {}
 
 function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: number)
@@ -21,6 +23,24 @@ function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: 
 	params.RespectCanCollide = true
 	local connection: RBXScriptConnection? = nil
 	local cooldown = 0
+	local previous = Vector3.zero
+	chassis.Touched:Connect(function(part)
+		if
+			seat.Occupant
+			and not model:GetAttribute("LabVehicle")
+			and part.Parent
+			and part.Parent:IsA("Model")
+			and part.Parent:FindFirstChildOfClass("Humanoid")
+		then
+			CityRagdoll.hit(
+				players:GetPlayerFromCharacter(part.Parent),
+				chassis,
+				seat.Occupant,
+				previous,
+				top
+			)
+		end
+	end)
 	local function stop()
 		if connection then
 			connection:Disconnect()
@@ -35,7 +55,7 @@ function Impact.attach(model: Model, chassis: BasePart, seat: VehicleSeat, top: 
 			return
 		end
 		params.FilterDescendantsInstances = { model, driver.Parent }
-		local previous = Vector3.zero
+		previous = Vector3.zero
 		local lastPose = chassis.CFrame
 		local lastTime = os.clock()
 		connection = run.Heartbeat:Connect(function()

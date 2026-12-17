@@ -62,6 +62,390 @@ do
 		end
 	end
 end
+-- Prueba de servidor sin clientes ni publicación. Misma geometría y mismo solver que el laboratorio.
+do
+	local services = game:GetService("ServerScriptService").Server.Services
+	local shared = game:GetService("ReplicatedStorage").Shared
+	local lab = require(services.PhysicsLab)
+	local track = lab.build(Enum.Material.Asphalt)
+	local ok, err = pcall(function()
+		local cars = require(shared.Config.Cars)
+		local service = require(services.VehicleService)
+		assert(#cars.MENU > 0)
+		for _, id in cars.MENU do
+			local cf = CFrame.new(0, 2201.5, 730)
+			for _, engine in { "raycer", "open-tire" } do
+				local car = service.makeCar(id, cf, nil, engine)
+				car.Parent = track
+				local p = car.PrimaryPart
+				assert(car:GetAttribute("PhysicsEngine") == engine)
+				assert(not p:FindFirstChild("Move") and not p:FindFirstChild("Upright"))
+				local step, cleanup = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
+				local count = step(1 / 60, 1, 0, 1, 1)
+				print("[PhysicsLab] contactos", engine, id, count, p.AssemblyMass)
+				assert(count == 4, "faltan contactos")
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(p["Suspension" .. name].VectorForce.Force.Y > 0)
+				end
+				-- Ambos sentidos: el centro de rueda aún está fuera de la acera.
+				local curb = require(shared.Physics.Curb)
+				local clear = p:GetAttribute("RideClearance")
+				assert(clear > curb.height)
+				local function place(cf)
+					car:PivotTo(cf * p.CFrame:ToObjectSpace(car:GetPivot()))
+				end
+				local height = 2200 + p.Size.Y / 2 + clear
+				place(CFrame.new(-32, height, 730))
+				step(1 / 60, 0, 0, 1, 1)
+				local engines = require(services.VehicleEngines)
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					local hub = p["Wheel" .. name]
+					local errorY = p.Size.Y / 2 + clear + hub.C0.Y - hub:GetAttribute("Radius")
+					print("[Rueda]", id, engine, name, errorY)
+					assert(math.abs(errorY) < 0.15, "desfase de rueda " .. id)
+					assert(p["Parking" .. name].CanCollide)
+				end
+				engines.setParked(p, false)
+				for i = 1, 20 do
+					step(1 / 60, 0, 0, 1, 1)
+				end
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(not p["Parking" .. name].CanCollide)
+					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
+				end
+				local rest = p.SuspensionFL.VectorForce.Force.Y
+				-- Misma perturbación vertical durante un paso largo: la variación de velocidad
+				-- no debe invertir el movimiento por usar la fuerza de un paso corto.
+				p.AssemblyLinearVelocity = Vector3.new(0, -4, 0)
+				for _, hz in { 60, 30, 20, 15, 10 } do
+					step(1 / hz, 0, 0, 1, 1)
+					local dv = (p.SuspensionFL.VectorForce.Force.Y - rest) * 4 / p.AssemblyMass / hz
+					assert(dv > 0 and dv < 2.1, "amortiguación inestable " .. id .. " " .. hz .. " " .. dv)
+				end
+				p.AssemblyLinearVelocity = Vector3.zero
+				print("[Suspensión]", id, engine, "60 a 10 Hz OK")
+				for _, direction in { 1, -1 } do
+					local name = if direction == 1 then "FL" else "RL"
+					local mount = p["Wheel" .. name]
+					local z = 670 + direction * 4.45 - mount.C0.Position.Z
+					place(CFrame.new(-32, height, z))
+					assert(
+						p.Position.Y - p.Size.Y / 2 > track.Sidewalk.Position.Y + track.Sidewalk.Size.Y / 2
+					)
+					assert(step(1 / 60, direction, 0, 1, 1) == 4)
+					local load = p["Suspension" .. name].VectorForce.Force.Y
+					assert(load > rest * 1.1, "sin apoyo anticipado " .. id .. " " .. name)
+				end
+				print("[Bordillo] dos sentidos", engine, id)
+				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
+				assert(step(1 / 30, 1, 0, 1, 1) == 0)
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
+				end
+				assert(p.AirAssist.VectorForce.Force.Y > 0)
+				for _ = 1, 36 do
+					step(1 / 30, 1, 0, 1, 1)
+				end
+				assert(p.AirAssist.VectorForce.Force == Vector3.zero, "asistencia permanente")
+				p.AssemblyAngularVelocity = Vector3.yAxis * 15
+				step(1 / 30, 1, 0, 1, 1)
+				assert(p.AssemblyAngularVelocity.Magnitude < 15)
+				p.AssemblyAngularVelocity = Vector3.yAxis
+				step(1 / 30, 1, 0, 1, 1)
+				assert(p.AssemblyAngularVelocity == Vector3.yAxis, "frenó un giro normal")
+				place(CFrame.new(0, 2200 + p.Size.Y / 2 + 0.18, 730) * CFrame.Angles(0, 0, math.pi))
+				p.AssemblyLinearVelocity = Vector3.zAxis * 50
+				for _ = 1, 60 do
+					assert(step(1 / 60, 1, 0.5, 1, 1) == 0)
+				end
+				assert(p.AssemblyLinearVelocity.Magnitude < 5, "el techo sigue deslizándose")
+				cleanup()
+				assert(not p:FindFirstChild("SuspensionFL"))
+				car:Destroy()
+			end
+		end
+		local engines = require(services.VehicleEngines)
+		local owner = { UserId = 100 }
+		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
+		assert(street:GetAttribute("PhysicsEngine") == "open-tire")
+		street.Parent = track
+		local chassis = street.PrimaryPart
+		assert(not engines.cycle(street, { UserId = 101 }))
+		for _, expected in { "raycer", "open-tire", "raycer", "open-tire" } do
+			assert(engines.cycle(street, owner) == expected)
+			assert(chassis.CustomPhysicalProperties.Friction > 0)
+			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
+			local n = 0
+			for _, item in chassis:GetChildren() do
+				if item.Name == "Drive" or item.Name == "Move" or item.Name == "Upright" then
+					n += 1
+				end
+			end
+			assert(n == 0)
+		end
+		street:Destroy()
+		print("[PhysicsLab] motor urbano, vuelo y limpieza OK")
+		local rig = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(
+			Instance.new("HumanoidDescription"),
+			Enum.HumanoidRigType.R15
+		)
+		rig:PivotTo(CFrame.new(15, 2205, 730))
+		rig.Parent = track
+		local recovery = require(services.VehicleRecovery)
+		local own = {
+			UserId = 100,
+			Character = rig,
+			GetAttribute = function()
+				return nil
+			end,
+		}
+		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
+		testCar.Parent = track
+		local state = { car = testCar, stuck = false }
+		own.SetAttribute = function(self, k, v)
+			self[k] = v
+		end
+		assert(not own:GetAttribute("SkyDev"))
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "raycer")
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "open-tire")
+		own.UserId = 101
+		service.cycleStreet(own, testCar)
+		assert(own.StreetEngine == "open-tire")
+		own.UserId = 100
+		print("[Ciudad] selector público y propietario OK")
+		assert(not recovery.eligible(own, state), "aparcado")
+		state.stuck = true
+		assert(not recovery.eligible(own, state), "falso atasco")
+		local wall = Instance.new("Part")
+		wall.Anchored = true
+		wall.Size = Vector3.new(16, 5, 1)
+		wall.CFrame = testCar.PrimaryPart.CFrame * CFrame.new(0, 0, -testCar.PrimaryPart.Size.Z / 2 - 0.65)
+		wall.Parent = track
+		assert(recovery.eligible(own, state), "atasco con pared")
+		state.stuck = false
+		assert(not recovery.eligible(own, state), "aparcado junto a pared")
+		wall:Destroy()
+		testCar:PivotTo(testCar:GetPivot() * CFrame.Angles(0, 0, math.pi))
+		assert(recovery.eligible(own, state), "volcado")
+		own.UserId = 101
+		assert(not recovery.eligible(own, state), "otro propietario")
+		own.UserId = 100
+		local cf = recovery.destination(testCar, rig)
+		assert(cf and cf.UpVector.Y > 0.99, "sin destino libre")
+		testCar:PivotTo(cf)
+		assert(not recovery.eligible(own, state), "ya enderezado")
+		testCar:Destroy()
+		print("[Recuperación] aparcado, pared, propietario, vuelco y destino OK")
+		local original = #rig:GetDescendants()
+		local body = require(services.R15Body).new(rig, true)
+		local before = #rig:GetDescendants()
+		local box = Instance.new("Part")
+		box.Name = "LabBox"
+		box.Size = Vector3.new(3, 3, 3)
+		box.Parent = track
+		local root = rig.HumanoidRootPart
+		box.Position = root.Position - Vector3.new(0.2, 4, 0)
+		assert(not body.impact(box, Vector3.new(20, 90, 0)))
+		box.Position = root.Position - Vector3.new(2, 0, 0)
+		assert(not body.impact(box, Vector3.new(0, 90, 0)))
+		assert(not body.impact(box, Vector3.new(10, 0, 0)))
+		assert(not rig:GetAttribute("R15Fallen"))
+		assert(body.impact(box, Vector3.new(90, 0, 0)))
+		assert(not body.fall(1))
+		assert(before == #rig:GetDescendants())
+		box:Destroy()
+		local disabled = 0
+		for _, joint in rig:GetDescendants() do
+			if (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and not joint.Enabled then
+				disabled += 1
+			end
+		end
+		print("[PhysicsLab] articulaciones", disabled)
+		assert(disabled >= 12 and rig.Humanoid.PlatformStand)
+		body.recover()
+		assert(
+			not rig.Humanoid.PlatformStand
+				and not rig:GetAttribute("R15Fallen")
+				and before == #rig:GetDescendants()
+		)
+		body.destroy()
+		assert(#rig:GetDescendants() == original)
+		print("[PhysicsLab] caja, impacto lateral y limpieza R15 OK")
+		local city = require(services.CityRagdoll)
+		local function sample(y, down)
+			rig:PivotTo(CFrame.new(15, 2200 + y, 730))
+			root.AssemblyLinearVelocity = Vector3.new(0, -down, 0)
+			city.step(own)
+		end
+		sample(9, 0)
+		sample(3, 50)
+		assert(not rig:GetAttribute("R15Fallen"))
+		sample(32, 0)
+		sample(3, 96)
+		print("[Ciudad] aterrizaje R15", root.AssemblyLinearVelocity.Y, rig:GetAttribute("R15Fallen"))
+		assert(rig:GetAttribute("R15Fallen"))
+		city.release(rig)
+		assert(not rig:GetAttribute("R15Fallen") and #rig:GetDescendants() == original)
+		root.AssemblyLinearVelocity = Vector3.zero
+		local collision = service.makeCar(cars.MENU[1], CFrame.new(15, 2203, 780))
+		collision.Parent = track
+		local bumper = collision.PrimaryPart
+		local driver = { Parent = collision }
+		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(not rig:GetAttribute("R15Fallen"))
+		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
+		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
+		city.release(rig)
+		collision:Destroy()
+		print("[Ciudad] impacto validado y recuperación OK")
+		local run = game:GetService("RunService")
+		local water = require(services.VehicleWater)
+		local pool = CFrame.new(128, -20, 732)
+		local poolSize = Vector3.new(32, 40, 32)
+		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Water)
+		task.wait()
+		local wet = service.makeCar(cars.MENU[1], pool + Vector3.yAxis * 25)
+		wet.Parent = track
+		local hull = wet.PrimaryPart
+		assert(not water.submerged(hull), "se inundó encima del agua")
+		wet:PivotTo(CFrame.new(128, -1, 732) * hull.CFrame:ToObjectSpace(wet:GetPivot()))
+		assert(water.submerged(hull), "el sensor no detectó Terrain.Water")
+		local wetStep, cleanWet = require(shared.Physics.Raycer).new(hull, cars.MODELS[cars.MENU[1]], nil)
+		assert(wetStep(1 / 60, 1, 0, 1, 1) == 0, "las ruedas se apoyaron en agua")
+		cleanWet()
+		if run:IsRunning() then
+			hull.AssemblyLinearVelocity = Vector3.zAxis * 25
+			task.wait(0.6)
+			assert(wet:GetAttribute("Flooded"), "no se apagó el coche inundado")
+			assert(hull.Position.Y < -4 and math.abs(hull.AssemblyLinearVelocity.Z) < 10)
+		else
+			local probe = Instance.new("Model")
+			probe.Parent = track
+			local testHull = Instance.new("Part")
+			testHull.CFrame = hull.CFrame
+			testHull.Parent = probe
+			local notified = 0
+			local updateWater = water.watch(probe, testHull, function()
+				notified += 1
+			end)
+			testHull.AssemblyLinearVelocity = Vector3.zAxis * 25
+			updateWater(0.1)
+			updateWater(0.1)
+			assert(notified == 1 and probe:GetAttribute("Flooded"))
+			local force = testHull.WaterDrag.VectorForce.Force
+			assert(force.Y < 0 and force.Z < 0, "faltó fuerza de hundimiento o arrastre")
+			probe:Destroy()
+		end
+		wet:Destroy()
+		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Air)
+		print("[PhysicsLab] detección de agua y ruedas sin apoyo OK")
+		if run:IsRunning() then
+			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.
+			local id = cars.MENU[1]
+			for _, engine in { "raycer", "open-tire" } do
+				local car = service.makeCar(id, CFrame.new(0, 2201.5, 730), nil, engine)
+				car.Parent = track
+				local p = car.PrimaryPart
+				local seat = car.DriveSeat
+				local h = rig.Humanoid
+				seat:Sit(h)
+				task.wait(0.15)
+				local step, cleanup = require(shared.Physics.Raycer).new(p, cars.MODELS[id], rig)
+				local frames, elapsed, peak = 0, 0, 0
+				local start = p.Position
+				local connection = run.PreSimulation:Connect(function(dt)
+					frames += 1
+					elapsed += dt
+					local v = -p.AssemblyLinearVelocity.Z
+					peak = math.max(peak, v)
+					step(dt, if elapsed < 1.2 then 1 elseif v > 3 then -1 else 0, 0, 1, 1)
+				end)
+				task.wait(2.2)
+				connection:Disconnect()
+				cleanup()
+				print(
+					"[PhysicsLab] piloto",
+					engine,
+					seat.Occupant == h,
+					frames,
+					elapsed,
+					start.Z - p.Position.Z,
+					peak,
+					-p.AssemblyLinearVelocity.Z,
+					p.CFrame.UpVector.Y
+				)
+				h.Sit = false
+				task.wait(0.1)
+				car:Destroy()
+				rig:PivotTo(CFrame.new(15, 2205, 730))
+				rig.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+			end
+		else
+			print("[PhysicsLab] sin simulación continua")
+		end
+		-- Peticiones reales con dobles de Player y RemoteEvent. Sin cliente ni red.
+		track.Parent = nil
+		rig.Parent = workspace
+		rig:PivotTo(CFrame.new(0, 45, 0))
+		local last = {}
+		local replies = {}
+		local dispatch = lab.makeHandler({
+			FireClient = function(_, who, text)
+				replies[who] = text
+			end,
+		}, last)
+		local function fake(id)
+			return {
+				UserId = id,
+				Character = rig,
+				GetAttribute = function(self, k)
+					return self[k]
+				end,
+				SetAttribute = function(self, k, v)
+					self[k] = v
+				end,
+			}
+		end
+		local a, b = fake(1), fake(2)
+		dispatch(a, "Entrar")
+		assert(not a.InPhysicsLab and not workspace:FindFirstChild("PhysicsLab"))
+		a.SkyDev = true
+		b.SkyDev = true
+		local function action(key)
+			last[a] = nil
+			dispatch(a, key)
+		end
+		action("Falso")
+		assert(not a.InPhysicsLab)
+		action("Entrar")
+		assert(a.InPhysicsLab and a.LabEngine == "open-tire")
+		dispatch(b, "Entrar")
+		assert(not b.InPhysicsLab and replies[b] == "Pista ocupada")
+		last[a] = os.clock()
+		dispatch(a, "Motor")
+		assert(a.LabEngine == "open-tire")
+		action("Motor")
+		assert(a.LabEngine == "raycer")
+		action("Motor")
+		assert(a.LabEngine == "open-tire")
+		action("Personaje")
+		assert(a.LabMotion)
+		action("Caída")
+		action("Impacto")
+		action("Reiniciar")
+		action("Ciudad")
+		assert(not a.InPhysicsLab and not a.LabMotion and not workspace:FindFirstChild("PhysicsLab"))
+		assert(math.abs(rig:GetPivot().Position.Y - 45) < 0.1)
+		rig:Destroy()
+		print("[PhysicsLab] acceso, cambios y limpieza OK")
+	end)
+	track:Destroy()
+	print("[PhysicsLab] servidor", ok, err)
+	assert(ok, err)
+end
 -- Taller del juego: qué alerones de la tienda puede cargar el juego y montaje sobre el Gallardo.
 do
 	local services = game:GetService("ServerScriptService").Server.Services
@@ -144,8 +528,9 @@ do
 	local a, b = Instance.new("Model"), Instance.new("Model")
 	local first = dial.enter(a)
 	assert(Dial.stations[first] and dial.enter(a) == first)
-	assert(dial.tune(1) == 1 and dial.step(-1) == 5)
-	assert(dial.enter(a) == 5 and dial.step(-1) == 4 and dial.step(1) == 5)
+	local last = #Dial.stations
+	assert(dial.tune(1) == 1 and dial.step(-1) == last)
+	assert(dial.step(-1) == last - 1 and dial.step(1) == last)
 	assert(dial.step(1) == 1)
 	local songs = Dial.stations[2].songs
 	local function verify(list, distance)
@@ -216,26 +601,25 @@ do
 	local module = game:GetService("ReplicatedStorage").Shared.RadioDial
 	-- Simular permiso concedido y retirado, sin reproducir audio.
 	local raspa, late = Dial.stations[1], Dial.stations[5]
-	assert(raspa.name == "RASPA FM" and #raspa.songs == 2)
-	local astro, poles = table.unpack(raspa.songs)
-	assert(astro.track == "AstroBoy" and astro.audio == "rbxassetid://92041593562967")
-	assert(poles.track == "Poles 1469" and poles.audio == "rbxassetid://92042216365018")
-	assert(late.name == "LATE NIGHT FM" and #late.songs == 4)
-	local milan, nav, nueva, again = table.unpack(late.songs)
-	assert(again.track == "Again" and again.artist == "####itsam" and again.audio == "rbxassetid://75336577080091")
-	assert(milan.track == "Milán" and milan.audio == "rbxassetid://94370401634465")
-	assert(nav.track == "Old Nav" and nav.audio == "rbxassetid://102252479049299")
-	assert(nueva.track == "Que Pasó?" and nueva.audio == "rbxassetid://133188723638349")
-	for i, station in ipairs(Dial.stations) do
+	local function has(station, id)
 		for _, track in ipairs(station.songs) do
-			assert(track.artist ~= "Young Caleb" or i == 5)
+			if track.audio == "rbxassetid://" .. id then
+				return true
+			end
 		end
+		return false
 	end
+	assert(raspa.name == "RASPA FM" and #raspa.songs == 1)
+	local astro = raspa.songs[1]
+	assert(astro.audio == "rbxassetid://92041593562967")
+	assert(late.name == "LATE NIGHT FM" and #late.songs == 3)
+	assert(has(late, "92042216365018") and has(late, "102252479049299") and has(late, "75293005977932"))
+	assert(not has(late, "75336577080091"))
+	local house = Dial.stations[6]
+	assert(house.name == "HOUSE FM" and has(house, "112573922001443"))
 	noRepeats(late.songs, "Late Night FM")
 	local measured, blocked = Dial.durationKey(astro.audio), Dial.statusKey(astro.audio)
-	local other = Dial.statusKey(poles.audio)
-	local previous, unavailable, oldOther = module:GetAttribute(measured), module:GetAttribute(blocked), module:GetAttribute(other)
-	module:SetAttribute(other, true)
+	local previous, unavailable = module:GetAttribute(measured), module:GetAttribute(blocked)
 	module:SetAttribute(blocked, nil)
 	module:SetAttribute(measured, 100)
 	Dial.rebuild()
@@ -245,7 +629,6 @@ do
 	assert(Dial.nowPlaying(1, 0) == nil)
 	module:SetAttribute(measured, previous)
 	module:SetAttribute(blocked, unavailable)
-	module:SetAttribute(other, oldOther)
 	Dial.rebuild()
 	print("Raspa OK")
  local key = Dial.statusKey(songs[1].audio)
@@ -262,23 +645,17 @@ do
 	end
 	assert(restored)
 	print("Playlist OK", #songs)
-	local red = Dial.stations[3]
-	assert(red.songs[3].track == "FANTA" and red.songs[3].audio == "rbxassetid://93079809666405")
-	local song = red.songs[1]
-	local under = Dial.stations[4]
-	assert(under.songs[3].track == "Polo Sport" and under.songs[3].audio == "rbxassetid://127231848593474")
-	assert(under.name == "EL UNDER" and under.songs[1].track == "Freezer" and #red.songs == 3 and under.songs[2].audio == "rbxassetid://103649716056872")
-	assert(red.songs[2].track == "Going Outta Style" and red.songs[2].audio == "rbxassetid://81620533051484")
-	assert(red.name == "RED" and song.track == "Talkative" and song.artist == "Playboi Carti")
+	local rage, under = Dial.stations[3], Dial.stations[4]
+	assert(rage.name == "RAGE" and #rage.songs == 2 and has(rage, "98336475569397"))
+	assert(has(rage, "138173920368950"))
+	noRepeats(rage.songs, "RAGE")
+	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
+	local song = rage.songs[1]
+	local otherKey = Dial.statusKey(rage.songs[2].audio)
+	local otherStatus = module:GetAttribute(otherKey)
+	module:SetAttribute(otherKey, true)
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
-	-- Aislar Talkative: la otra pista de RED queda fuera mientras se mide el reloj.
-	local keyStyle = Dial.statusKey(red.songs[2].audio)
-	local oldStyle = module:GetAttribute(keyStyle)
-	module:SetAttribute(keyStyle, true)
-	local keyFanta = Dial.statusKey(red.songs[3].audio)
-	local oldFanta = module:GetAttribute(keyFanta)
-	module:SetAttribute(keyFanta, true)
 	module:SetAttribute(keyRed, true)
 	Dial.rebuild()
 	assert(Dial.nowPlaying(3, 1) == nil)
@@ -298,8 +675,7 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
-	module:SetAttribute(keyStyle, oldStyle)
-	module:SetAttribute(keyFanta, oldFanta)
+	module:SetAttribute(otherKey, otherStatus)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()

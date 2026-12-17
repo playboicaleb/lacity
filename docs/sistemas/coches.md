@@ -31,6 +31,10 @@ Comprobar que el coche mantiene la distancia en pantalla en una recta sin
 obstáculos, incluso cuando cambia la tasa de fotogramas.
 
 ## Radio
+El catálogo admite `hiddenArtists`: excluye del Luau las pistas de un artista sin modificar su configuración individual. Radio Studio incluye un control para ocultar/restaurar Young Caleb en una sola actualización. Las emisoras permanecen disponibles aunque queden vacías.
+
+Administrador independiente: `tools/radio/` (ver su README). El catálogo JSON genera el bloque de RadioDial; editar por pedidos de Radio Studio, no a mano. Inicio y final opcional afectan el reloj de emisión; las pistas ocultas conservan sus IDs en el catálogo, pero no se emiten. Los colaboradores con escritura pueden fusionar PR de radio y publicar según las protecciones de main.
+
 Raspa FM conserva AstroBoy de Devis V (92041593562967) y Poles 1469 de Pierre Bourne (92042216365018).
 
 Late Night FM es la quinta emisora y reúne Milán (94370401634465), Old Nav (102252479049299) y Que Pasó? (133188723638349, 91,58 s) de Young Caleb. Con duration = 0 la pista se omite hasta que RadioService confirme acceso y replique su duración. Si falla, se vuelve a probar cada cinco minutos.
@@ -83,7 +87,7 @@ El objetivo es diseñar siluetas y cabinas de LaCity. Las carrocerías antiguas 
 
 - Ejecutar `bash tools/taller/prepare.sh` para obtener Three.js 0.160.0. Servir tools/taller por HTTP. El visor local ofrece ocho arquetipos originales y exporta GLB con cada conjunto separado por material. Kit y vista interactiva usan las mismas geometrías. Presets LC01 y LC02 para dos cuñas, LC03 gran turismo, LC04 berlinetta, LC05 sedán, LC06 familiar, LC07 todoterreno, LC08 pickup.
 - En una copia de Studio importar GLB sin fusionar mallas, mantener nombres, geometría de doble cara y jerarquía. Colocar el Model LC05 en ServerStorage/Workshop antes de Play. El servidor comprueba identificadores, orienta según ejes y normaliza por batalla. Solo modelos válidos aparecen en Generar coche. No hay identificadores publicados para estos prototipos. La importación manual en Studio no persiste en la compilación Rojo hasta empaquetar los assets con el proyecto.
-- Probar en Conductor con arrastre a la derecha de la pantalla, botón derecho o stick derecho. Libre conserva el ángulo. Seguir centra al soltar. Atrás mira entre asientos. SeatWeld baja hasta 1,35 studs según altura estimada. Cabello voluminoso y posturas no estándar requieren ajuste. IK de manos para R15. El volante de las carrocerías antiguas es estático y el agarre es aproximado.
+- Probar en Conductor con arrastre a la derecha de la pantalla, botón derecho o stick derecho. Libre conserva el ángulo. Seguir centra al soltar. Atrás mira entre asientos. SeatWeld baja hasta 1,65 studs según cabeza, pelo y sombrero a los 0,32 y 1,2 segundos. La cámara del taller se adelanta según el volante. Cabello voluminoso y posturas no estándar requieren ajuste. IK de manos para R15. El volante de las carrocerías antiguas es estático y el agarre es aproximado.
 - Solo los GLB del taller tienen plazas extra, volante articulado y piezas desprendibles. Probar con un segundo cliente entrando por la puerta. Los fragmentos duran dos segundos sin colisión. Comprobar propiedad de red, animación remota y coste en iPhone antes de producción.
 - Referencias: [Seat](https://create.roblox.com/docs/reference/engine/classes/Seat), [IKControl](https://create.roblox.com/docs/reference/engine/classes/IKControl), [postura](https://devforum.roblox.com/t/4854119), [limitaciones R6](https://devforum.roblox.com/t/2270766).
 
@@ -130,8 +134,52 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 - Vista previa real en la web: pintura 1/2, acabado, interior, suspensión/elevación, camber, xenón,
   pilotos, neón, polarizado, quitar piezas de serie y accesorios GLB importados. Neumáticos, hidráulicos,
   rendimiento, bocina y humo solo se guardan (sin vista 3D). Las piezas de la tienda se ven en el juego.
-- Arreglos (2026-12-17): `geometry.wheelbase` en studs = batalla real × 4,8 (sin él el coche se escalaba a
-  la batalla del perfil y quedaba pequeño para el R15: pelo por el techo). Sin `CarPaintMaterial`, taller.py y
-  la web toman como pintura el material opaco de carrocería con más superficie. «Falta X» trae botón que
-  restaura esas piezas; tocar dos veces el mismo punto elige la pieza de detrás (cristales). La clasificación
-  mira la potencia antes que «van/truck» con palabras completas («semi-slick» daba Industrial).
+
+### Regresión del taller móvil
+- Filtrar por Parabrisas tras excluirlo, restaurarlo y comprobar que las demás funciones no cambiaron. Una búsqueda con varias coincidencias requiere elegir una. Un grupo parcialmente excluido recupera primero las piezas ausentes.
+- Probar un C8 de 495 CV con etiqueta semi-automatic (Sports), pickup truck (Off-Road) y semi truck (Industrial).
+- Probar CarPaintMaterial con distinta capitalización, Body.001 y Car Paint en vista y exportación. En modelos antiguos sin sufijo de pintura hay que volver a generar la geometría para incorporar la marca.
+
+### Diseños de LaCity
+
+`madeForLaCity` identifica las versiones diseñadas con IA para el juego. Se conserva en el historial al restaurar versiones. V002 usa el diseño `lacity-pur-v1` y mantiene la restricción de pruebas privadas. Enlace directo del taller `adaptar.html?coche=V002`.
+
+### Archivos pesados
+
+ZIP estándar hasta 1 GiB, modelo hasta 384 MiB, pintura y metadatos hasta 128 MiB. El navegador lee el directorio del ZIP y extrae solo el modelo y la pintura seleccionados. Requiere DecompressionStream con deflate-raw. El modelo abierto sigue necesitando memoria para geometría y texturas. En móvil, revisar de uno en uno. No cambia el presupuesto de exportación a Roblox.
+
+### Crear versión LaCity
+
+Abre el modelo y pulsa Crear versión LaCity con IA. Desde Mis coches, el taller pide la fuente si solo tiene una miniatura. En ChatGPT o Claude copia la solicitud, elige el modelo en el chat y pega la respuesta en el taller. El taller no tiene acceso a las cuentas y no llama a una API de pago. La alternativa local usa fórmulas geométricas. El original se conserva. El botón Usar esta versión como coche nuevo reserva un código libre en el formulario, antes del pedido habitual. Mantén el ZIP original en Drive.
+
+Cada línea LC1 describe una propuesta ligada al montaje. Se validan el identificador, el número de propuestas y 16 enteros acotados. Los ocho primeros modifican el frente y los otros ocho la trasera. La receta lacity-forma-v1 contiene las intensidades finales. El navegador y Blender usan la batalla como unidad. La cabina, motor, dirección, frenos y ruedas mantienen sus mallas. Revisar en 3D antes de publicar. Esta función no reconstruye piezas ausentes.
+
+Si el cristal delantero tiene un nombre genérico, se busca una luna alta, centrada y ancha delante de la cabina. La selección se puede revisar o corregir. No se restaura automáticamente una pieza excluida.
+
+Ejecuta `node tools/taller/serie/forma.test.mjs` para probar la detección, los parámetros y la conservación de las piezas fijas.
+
+### Diseñar con vistas del modelo
+
+En Crear versión LaCity con IA elige ChatGPT o Claude y prepara las fotos. El navegador genera una lámina JPEG a partir del original y las piezas activas. Incluye vistas exteriores, cabina, motor si está identificado, muestras de color base, secciones y la solicitud. Copia la imagen al chat, compártela o guárdala para adjuntarla. Si hace falta, añade el inventario TXT con materiales, mapas disponibles, dimensiones, posiciones y triángulos de muestra de cada malla de exportación. El inventario no reproduce todas las texturas ni contiene el archivo original. Revisa los nombres de materiales antes de compartirlo. El taller no envía la información automáticamente a ningún proveedor.
+
+Pega la respuesta en la misma ficha. LC2 conserva los 16 parámetros de LC1 y añade ocho valores para acentos de faros, pilotos, rejilla, defensas delantera y trasera, interior y dos líneas de motor. Cero omite un acento. El visor proyecta las curvas sobre superficies disponibles, corta discontinuidades y entrega centros y radios en diezmilésimas de batalla a Blender en la receta details. Si falta geometría, se omite ese detalle. Es necesario revisar el ajuste y las posibles intersecciones. Los acentos no reemplazan los conjuntos mecánicos ni crean cabinas ausentes. Las respuestas LC1 siguen siendo válidas.
+
+Prueba con node tools/taller/serie/forma.test.mjs. En móvil comprueba la lámina, el pegado, la comparación con el original y la preparación del pedido sin enviarlo.
+
+### Frente y publicación desde el taller
+
+El visor y Blender comparten el generador de frente. Requiere Node moderno junto a Blender. Revisar el corte delante de las ruedas antes de publicar. Conservar frente desactiva la reconstrucción. Los modelos derivados mantienen las restricciones de la fuente. La clave de fuente compara nombre y rutas, y el servidor verifica el digest guardado. Los archivos nuevos necesitan Drive.
+
+El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.
+- Escala (2026-12-17): `geometry.wheelbase` en studs = batalla real × 4,8. Sin él el coche se escalaba a la
+  batalla del perfil LC0x (~3,5 studs/m) y quedaba pequeño para el R15 (pelo por el techo). taller.py añade
+  como pintura el material de carrocería con más superficie si la declarada falta o cubre poco.
+
+## Física intercambiable
+Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
+
+Ambos modos usan Physics/Curb y comparten altura de bordillo con MapService. VehicleRecovery supervisa la salida del propietario y comprueba los requisitos del botón **Voltear coche**. Ver [pruebas](../physics/NEXT.md).
+
+Desde #144 cualquier propietario accede a StreetEngine. Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension. Se recortan los giros extremos y el chasis pierde velocidad al raspar suelo de costado o de techo. Al despegar de una rampa se reduce brevemente la gravedad efectiva. Open-Tire sincroniza el giro del neumático con su velocidad de rodadura al retomar contacto.
+
+Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll y añaden un impulso acotado hacia arriba y lejos del coche.
