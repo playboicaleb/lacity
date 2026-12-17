@@ -8,7 +8,7 @@ local player = Players.LocalPlayer
 
 local SpeedController = {}
 
-local STUDS_PER_METER = 2.9
+local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
 local HIDE = { "gauge", "speedo", "tach", "boost", "rpm", "gear", "psi" }
 
 local function shouldHide(gui: GuiObject): boolean
@@ -74,7 +74,7 @@ function SpeedController.start()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local seat = humanoid and humanoid.SeatPart
 		if seat and seat:IsA("VehicleSeat") then
-			local kmh = seat.AssemblyLinearVelocity.Magnitude / STUDS_PER_METER * 3.6
+			local kmh = Core.kmh(seat.AssemblyLinearVelocity.Magnitude)
 			label.Text = ("%d km/h"):format(math.floor(kmh + 0.5))
 			label.Visible = true
 		else

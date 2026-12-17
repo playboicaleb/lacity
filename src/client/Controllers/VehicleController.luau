@@ -26,7 +26,9 @@ local function drive(seat: VehicleSeat)
 	local chassis = (model:FindFirstChild("Chassis") or seat) :: BasePart
 	local move = chassis:FindFirstChild("Move") :: LinearVelocity
 	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
-	if not (move and align) then
+	local engine = model:GetAttribute("PhysicsEngine")
+	local ray = engine == "raycer" or engine == "open-tire"
+	if not ray and not (move and align) then
 		return
 	end
 	local spec = Cars.MODELS[model:GetAttribute("CarModel") :: string] or Cars.MODELS[Cars.STARTER]
@@ -57,9 +59,18 @@ local function drive(seat: VehicleSeat)
 	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
 	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
 	local turn = 0
+	local step = if ray then require(Shared.Physics.Raycer).new(chassis, spec, player.Character) else nil
 	local connection
-	connection = RunService.Heartbeat:Connect(function(dt)
-		if seat.Occupant == nil or not model.Parent then
+	local signal = if ray then RunService.PreSimulation else RunService.Heartbeat
+	connection = signal:Connect(function(dt)
+		if not model.Parent or not seat.Occupant or seat.Occupant.Parent ~= player.Character then
+			if ray and model.Parent then
+				for _, item in chassis:GetChildren() do
+					if item:IsA("Motor6D") then
+						item:SetAttribute("LabTravel", nil)
+					end
+				end
+			end
 			connection:Disconnect()
 			return
 		end
@@ -85,6 +96,13 @@ local function drive(seat: VehicleSeat)
 		end
 
 		local power, limit = Damage.performance(model:GetAttribute("Integrity") or 100)
+		if model:GetAttribute("LabReducedPower") then
+			power *= 0.8
+		end
+		if step then
+			step(dt, throttle, steer, power, limit)
+			return
+		end
 		local top = spec.top * limit
 		if speed > top then
 			speed = math.max(top, speed - BRAKE * dt)

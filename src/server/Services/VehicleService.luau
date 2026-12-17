@@ -8,6 +8,7 @@ local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
+local Engines = require(script.Parent.VehicleEngines)
 local Cars = require(Shared.Config.Cars)
 local Net = require(Shared.Net)
 local CarSkins = require(script.Parent.CarSkins)
@@ -84,7 +85,7 @@ local function visual(
 end
 
 -- Construye el coche con el frente hacia -Z (LookVector), centrado en `cf`.
-function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Model
+function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, engineId: string?): Model
 	local spec = Cars.MODELS[modelId] or Cars.MODELS[Cars.STARTER]
 	local skin = CarSkins.get(modelId)
 	local size = spec.size
@@ -94,7 +95,6 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 	local model = Instance.new("Model")
 	model.Name = if spec.brand then spec.brand .. " " .. spec.name else spec.name
 	model:SetAttribute("CarModel", modelId)
-	model:SetAttribute("ArcadeCar", true)
 	if owner then
 		model:SetAttribute("OwnerUserId", owner.UserId)
 	end
@@ -222,7 +222,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?): Mo
 		seat:SetAttribute("GripCenter", center)
 		Rig.hands(seat, center)
 	end
-	VehicleService.finish(model, chassis, seat, cf)
+	VehicleService.finish(model, chassis, seat, cf, engineId)
 	Impact.attach(model, chassis, seat, spec.top)
 	model.Parent = folder
 	return model
@@ -286,7 +286,7 @@ function VehicleService.boxBody(
 end
 
 -- Manejar (prompt), restricciones de movimiento y dueño de la física
-function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, cf: CFrame)
+function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, cf: CFrame, engineId: string?)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Manejar"
 	prompt.ObjectText = model.Name
@@ -309,44 +309,31 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 		end
 	end)
 
-	-- restricciones de movimiento
-	local attach = Instance.new("Attachment")
-	attach.Name = "Drive"
-	attach.Parent = chassis
-
-	local move = Instance.new("LinearVelocity")
-	move.Name = "Move"
-	move.Attachment0 = attach
-	move.RelativeTo = Enum.ActuatorRelativeTo.World
-	move.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	move.PrimaryTangentAxis = Vector3.xAxis
-	move.SecondaryTangentAxis = Vector3.zAxis
-	move.PlaneVelocity = Vector2.zero
-	move.MaxForce = 4e5
-	move.Parent = chassis
-
-	local align = Instance.new("AlignOrientation")
-	align.Name = "Upright"
-	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	align.Attachment0 = attach
-	align.CFrame = cf.Rotation
-	align.Responsiveness = 25
-	align.MaxTorque = 4e6
-	align.Parent = chassis
-
+	local stop = Engines.attach(engineId or "arcade-v1", model, chassis, cf)
 	-- quien se sienta toma el control físico del coche
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
 		-- con alguien al volante, el aviso "Manejar" se esconde
 		prompt.Enabled = occupant == nil
 		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+		if
+			occupant
+			and model:GetAttribute("LabVehicle")
+			and (
+				not player
+				or player.UserId ~= model:GetAttribute("OwnerUserId")
+				or not player:GetAttribute("InPhysicsLab")
+				or player:GetAttribute("SkyDev") ~= true
+			)
+		then
+			occupant.Sit = false
+			return
+		end
 		if chassis:CanSetNetworkOwnership() then
 			chassis:SetNetworkOwner(player)
 		end
 		if not player then
-			move.PlaneVelocity = Vector2.zero
-			local look = chassis.CFrame.LookVector
-			align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+			stop()
 		end
 	end)
 end
@@ -422,7 +409,7 @@ local function spawnFor(player: Player, character: Model, key: string?)
 		task.wait(0.1)
 	end
 	task.wait(1)
-	if player.Character ~= character then
+	if player.Character ~= character or player:GetAttribute("InPhysicsLab") then
 		return
 	end
 	for _, old in owned[player] or {} do
@@ -441,6 +428,9 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	local spec = Cars.MODELS[id]
 	if spec.asset then
 		CarSkins.wait(id, 8)
+	end
+	if player.Character ~= character or player:GetAttribute("InPhysicsLab") then
+		return
 	end
 	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
@@ -513,6 +503,9 @@ function VehicleService.start()
 	end
 	local lastRequest: { [Player]: number } = {}
 	Net.get("CarSpawn").OnServerEvent:Connect(function(player, key)
+		if player:GetAttribute("InPhysicsLab") then
+			return
+		end
 		if typeof(key) ~= "string" or not table.find(Cars.MENU, key) then
 			key = chosen[player] or Cars.FIRST
 		end
