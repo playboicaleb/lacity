@@ -171,3 +171,8 @@ Prueba con node tools/taller/serie/forma.test.mjs. En móvil comprueba la lámin
 El visor y Blender comparten el generador de frente. Requiere Node moderno junto a Blender. Revisar el corte delante de las ruedas antes de publicar. Conservar frente desactiva la reconstrucción. Los modelos derivados mantienen las restricciones de la fuente. La clave de fuente compara nombre y rutas, y el servidor verifica el digest guardado. Los archivos nuevos necesitan Drive.
 
 El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.
+
+## Física intercambiable
+VehicleService.makeCar recibe un engineId opcional del servidor. VehicleEngines.attach instala un solo
+juego de actuadores y devuelve la función de parada. El cliente reconoce ArcadeCar. Para pruebas
+privadas y límites de la implementación ver [Physics Lab](../physics/STATUS.md).
