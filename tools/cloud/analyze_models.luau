@@ -639,9 +639,14 @@ do
 	assert(restored)
 	print("Playlist OK", #songs)
 	local rage, under = Dial.stations[3], Dial.stations[4]
-	assert(rage.name == "RAGE" and #rage.songs == 1 and has(rage, "98336475569397"))
+	assert(rage.name == "RAGE" and #rage.songs == 2 and has(rage, "98336475569397"))
+	assert(has(rage, "138173920368950"))
+	noRepeats(rage.songs, "RAGE")
 	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
 	local song = rage.songs[1]
+	local otherKey = Dial.statusKey(rage.songs[2].audio)
+	local otherStatus = module:GetAttribute(otherKey)
+	module:SetAttribute(otherKey, true)
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
 	module:SetAttribute(keyRed, true)
@@ -663,6 +668,7 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
+	module:SetAttribute(otherKey, otherStatus)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()
