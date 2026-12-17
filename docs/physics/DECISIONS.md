@@ -20,3 +20,9 @@ Las restricciones se preparan desactivadas al entrar y se eliminan al salir. Mie
 ### Aceras y recuperación
 El bordillo de 0,8 studs superaba los 0,663 libres bajo el chasis bajo. El apoyo objetivo pasa a 1,12 studs (1,35 en altos). Hasta 65 studs/s, con movimiento o acelerador, cada rueda apoyada consulta por delante el arco del neumático. El muelle existente absorbe el desnivel. No hay fuerza adicional de escalada. Desniveles mayores que 0,95 quedan sin asistencia.
 El cliente avisa de aceleración sostenida sin avance. El servidor decide si ofrecer la recuperación y vuelve a validar al pulsar. Busca apoyo en cinco puntos y espacio libre en destino. No acepta posiciones ni identificadores de coches del cliente.
+
+## #144 · ciudad
+- StreetEngine independiente del remoto de pista. El servidor selecciona el coche del solicitante y revalida propietario, distancia y ocupación. No recibe ID de coche ni motor.
+- El montaje de carrocería, asientos y ruedas descuenta una sola vez la altura libre del chasis. Recorrido visual limitado a ±0,24 studs. Cuatro apoyos sin masa solo colisionan aparcados. Mantener la altura física para aceras.
+- CityRagdoll comparte R15Body y la detección de caída con la pista. Muestreo central hasta 30 Hz. Preparar articulaciones urbanas bajo demanda y liberarlas al entrar a pista o cambiar de personaje. El servidor comprueba contacto, proximidad y velocidad. Sin orden de derribo desde cliente.
+- La fuerza de suspensión permanece aplicada hasta el siguiente paso físico. Suspension.gains limita la rigidez por dt² y la amortiguación por dt sin alterar el soporte de gravedad. Se conserva la respuesta nominal a 60 Hz y se suaviza al alargarse el paso.

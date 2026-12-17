@@ -17,3 +17,8 @@ Cinco casos matemáticos de aterrizaje pasaron en Luau. En Roblox, con R15 real 
 
 ### [Aceras y recuperación en Roblox](https://github.com/playboicaleb/lacity/actions/runs/50046467303)
 V001, V002, V003 y LC04 con Raycer y Open-Tire, avance y reversa. En 16 posiciones de prueba el chasis libró la altura nominal del bordillo y aumentó la carga de la rueda próxima al borde antes de cruzarlo. Con jugador simulado, se rechazaron aparcamiento, falso atasco, pared sin intento y dueño incorrecto. Se reconocieron atasco contra pared y vuelco, con destino libre y posterior desactivación. Sin simulación continua. Falta conducir sobre aceras y probar la interfaz en iPhone.
+
+## #144 · [servidor Roblox, versión guardada 222](https://github.com/playboicaleb/lacity/actions/runs/50055987002)
+- Cuatro coches, dos motores, 32 comprobaciones de altura del eje en plano. Desfase absoluto máximo 0,00328 studs (V002 <0,002). Colisión de apoyos solo aparcado. Carga de acera, vuelo y limpieza correctos. Respuesta a velocidad vertical de −4 studs/s comprobada en 40 pasos aislados de 60, 30, 20, 15 y 10 Hz.
+- Con dobles de jugador y rig R15 pasaron autorización sin SkyDev, rechazo de otro dueño, caída corta y alta, impacto próximo y rechazo a 50 studs, restauración y acceso restringido a la pista.
+- Luau CLI, `luau docs/physics/suspension.luau`. Modelo reducido de dos lados con gravedad, ocho combinaciones de frecuencia y balanceo por cadencia. Máxima oscilación residual entre 1 y 3 s a 30 Hz de 0,366 a 0,00018 studs. Tras el ajuste, menos de 0,017 studs en todas las cadencias, incluida la variable. El modelo omite colisión del chasis, red y render. La prueba de servidor no ejecuta conducción continua. Pendiente confirmar causa y mejora en el móvil afectado.
