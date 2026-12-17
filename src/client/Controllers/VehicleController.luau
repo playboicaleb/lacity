@@ -155,6 +155,32 @@ function VehicleController.start()
 	player:GetAttributeChangedSignal("CanRecoverCar"):Connect(refresh)
 	refresh()
 	guiRecovery.Parent = playerGui
+	local selector = Instance.new("ScreenGui")
+	selector.Name = "StreetEngine"
+	selector.ResetOnSpawn = false
+	selector.DisplayOrder = 11
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(142, 44)
+	button.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
+	button.BackgroundTransparency = 0.12
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextSize = 14
+	button.Parent = selector
+	local function updateEngine()
+		selector.Enabled = not player:GetAttribute("InPhysicsLab")
+		button.Position = UDim2.fromOffset(if player:GetAttribute("SkyDev") then 106 else 6, 4)
+		button.Text = if player:GetAttribute("StreetEngine") == "open-tire"
+			then "Motor · Open-Tire"
+			else "Motor · Raycer"
+	end
+	for _, key in { "InPhysicsLab", "StreetEngine", "SkyDev" } do
+		player:GetAttributeChangedSignal(key):Connect(updateEngine)
+	end
+	updateEngine()
+	button.Activated:Connect(function()
+		require(Shared.Net).get("StreetEngine"):FireServer()
+	end)
+	selector.Parent = playerGui
 	local function strip(gui: Instance)
 		if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
 			gui:Destroy()

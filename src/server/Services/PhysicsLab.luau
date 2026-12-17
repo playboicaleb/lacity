@@ -1,11 +1,11 @@
 -- Acceso por SkyDev resuelto por SkyService en el servidor.
 local ENABLED = true
 local Engines = require(script.Parent.VehicleEngines)
-local LabCharacter = require(script.Parent.LabCharacter)
+local R15Body = require(script.Parent.R15Body)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
 local Players = game:GetService("Players")
 local storage = game:GetService("ReplicatedStorage")
-local Landing = require(storage.Shared.Physics.Landing)
+local CityRagdoll = require(script.Parent.CityRagdoll)
 local origin = CFrame.new(0, 2200, 0)
 local session
 local function build(material)
@@ -112,7 +112,7 @@ local function addDummy(current)
 	rig:PivotTo(origin * CFrame.new(0, 4, 640))
 	rig.Parent = current.track
 	current.dummy = rig
-	current.target = LabCharacter.new(rig, true)
+	current.target = R15Body.new(rig, true)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { rig }
@@ -123,10 +123,7 @@ end
 local function watch(current)
 	local root = current.character.HumanoidRootPart
 	local h = current.character:FindFirstChildOfClass("Humanoid")
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { current.character }
-	params.RespectCanCollide = true
-	local peak, previousDown = root.Position.Y, 0
+	local landed = R15Body.landingMonitor(current.character, h, root)
 	current.monitor = game:GetService("RunService").PreSimulation:Connect(function(dt)
 		if current ~= session or not root.Parent then
 			return
@@ -146,7 +143,7 @@ local function watch(current)
 			-- Barrer solo el próximo paso contra el R15. Touched cubre contactos ya iniciados.
 			local sweep = current.hitVelocity * math.min(dt, 1 / 30)
 			if
-				not current.dummy:GetAttribute("LabFallen")
+				not current.dummy:GetAttribute("R15Fallen")
 				and current.hitVelocity.Magnitude > 16
 				and sweep.Magnitude > 0
 				and sweep.Magnitude < 100
@@ -156,31 +153,9 @@ local function watch(current)
 				current.target.impact(chassis, current.hitVelocity)
 			end
 		end
-		local y = root.Position.Y
-		local down = -root.AssemblyLinearVelocity.Y
-		if
-			not current.motion
-			or h.SeatPart
-			or current.character:GetAttribute("LabFallen")
-			or down <= 0 and previousDown < 75
-		then
-			peak = y
-			previousDown = 0
-			return
+		if landed(current.motion) then
+			current.body.fall(1.35)
 		end
-		peak = math.max(peak, y)
-		local height = h.HipHeight + root.Size.Y / 2
-		local ground = workspace:Raycast(root.Position, -Vector3.yAxis * (height + 1.5), params)
-		if ground and ground.Normal.Y > 0.45 then
-			local gap = ground.Distance - height
-			if Landing.hard(peak - y + gap, math.max(down, previousDown), gap) then
-				current.body.fall(1.35)
-			end
-			if gap <= 0.35 then
-				peak = y
-			end
-		end
-		previousDown = down
 	end)
 end
 
@@ -291,18 +266,12 @@ local function makeHandler(remote, last)
 			remote:FireClient(player, "Baja del coche")
 			return
 		end
-		if action == "MotorCiudad" and not player:GetAttribute("InPhysicsLab") then
-			local message = service.cycleStreet(player)
-			if message then
-				remote:FireClient(player, message)
-			end
-			return
-		end
 		if action == "Entrar" then
 			if session then
 				remote:FireClient(player, "Pista ocupada")
 				return
 			end
+			CityRagdoll.release(character)
 			session = {
 				player = player,
 				character = character,
@@ -311,7 +280,7 @@ local function makeHandler(remote, last)
 				index = 1,
 				motion = false,
 				engine = Cars.ENGINES.physics,
-				body = LabCharacter.new(character),
+				body = R15Body.new(character),
 				reduced = false,
 			}
 			watch(session)

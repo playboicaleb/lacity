@@ -26,7 +26,7 @@ local function new(chassis, spec, character)
 	local model = chassis.Parent
 	local tall = spec.profile == "LC07" or spec.profile == "LC08" or chassis.Size.Y > 2.6
 	local travel = if tall then 1.35 else 1.15
-	local clearance = Curb.clearance(tall)
+	local clearance = chassis:GetAttribute("RideClearance") or Curb.clearance(tall)
 	local config = {
 		MAX_SPEED = spec.top,
 		ACCELERATION = spec.acc,
@@ -170,7 +170,7 @@ local function new(chassis, spec, character)
 			end
 			w.force.Force = force
 			if w.joint then
-				w.visual += (offset - clearance - w.visual) * (1 - math.exp(-26 * dt))
+				w.visual += (math.clamp(offset, -0.24, 0.24) - w.visual) * (1 - math.exp(-26 * dt))
 				w.joint:SetAttribute("LabTravel", w.visual)
 			end
 		end

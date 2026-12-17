@@ -20,10 +20,6 @@ local function mount(remote)
 		return b
 	end
 	local main = button("Physics Lab", 0, 0, 192)
-	local street = button("Motor", 100, 0, 134)
-	street.Activated:Connect(function()
-		remote:FireServer("MotorCiudad")
-	end)
 	local buttons = {}
 	local open = false
 	local previous, peak = nil, 0
@@ -37,8 +33,6 @@ local function mount(remote)
 		local engine = player:GetAttribute("LabEngine")
 		buttons.Motor.Text = if engine == "open-tire" then "Open-Tire" else "Motor · Raycer"
 		buttons.Personaje.Text = if player:GetAttribute("LabMotion") then "R15 · nuevo" else "R15 · actual"
-		street.Visible = not inside and not message
-		street.Text = "Motor · " .. (player:GetAttribute("StreetEngine") or "…")
 		main.Size = UDim2.fromOffset(if inside or message then 234 else 96, 44)
 		if not inside then
 			main.Text = message or "Physics Lab"
@@ -94,7 +88,7 @@ local function mount(remote)
 			)
 		task.delay(0.2, sample)
 	end
-	for _, key in { "SkyDev", "LabMotion", "LabEngine", "StreetEngine" } do
+	for _, key in { "SkyDev", "LabMotion", "LabEngine" } do
 		player:GetAttributeChangedSignal(key):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal("InPhysicsLab"):Connect(function()

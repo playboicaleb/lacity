@@ -82,13 +82,30 @@ do
 				end
 				-- Ambos sentidos: el centro de rueda aún está fuera de la acera.
 				local curb = require(shared.Physics.Curb)
-				local clear = curb.clearance(false)
+				local clear = p:GetAttribute("RideClearance")
+				assert(clear > curb.height)
 				local function place(cf)
 					car:PivotTo(cf * p.CFrame:ToObjectSpace(car:GetPivot()))
 				end
 				local height = 2200 + p.Size.Y / 2 + clear
 				place(CFrame.new(-32, height, 730))
 				step(1 / 60, 0, 0, 1, 1)
+				local engines = require(services.VehicleEngines)
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					local hub = p["Wheel" .. name]
+					local errorY = p.Size.Y / 2 + clear + hub.C0.Y - hub:GetAttribute("Radius")
+					print("[Rueda]", id, engine, name, errorY)
+					assert(math.abs(errorY) < 0.15, "desfase de rueda " .. id)
+					assert(p["Parking" .. name].CanCollide)
+				end
+				engines.setParked(p, false)
+				for i = 1, 20 do
+					step(1 / 60, 0, 0, 1, 1)
+				end
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(not p["Parking" .. name].CanCollide)
+					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
+				end
 				local rest = p.SuspensionFL.VectorForce.Force.Y
 				for _, direction in { 1, -1 } do
 					local name = if direction == 1 then "FL" else "RL"
@@ -175,7 +192,7 @@ do
 		testCar:Destroy()
 		print("[Recuperación] aparcado, pared, propietario, vuelco y destino OK")
 		local original = #rig:GetDescendants()
-		local body = require(services.LabCharacter).new(rig, true)
+		local body = require(services.R15Body).new(rig, true)
 		local before = #rig:GetDescendants()
 		local box = Instance.new("Part")
 		box.Name = "LabBox"
@@ -187,7 +204,7 @@ do
 		box.Position = root.Position - Vector3.new(2, 0, 0)
 		assert(not body.impact(box, Vector3.new(0, 90, 0)))
 		assert(not body.impact(box, Vector3.new(10, 0, 0)))
-		assert(not rig:GetAttribute("LabFallen"))
+		assert(not rig:GetAttribute("R15Fallen"))
 		assert(body.impact(box, Vector3.new(90, 0, 0)))
 		assert(not body.fall(1))
 		assert(before == #rig:GetDescendants())
@@ -203,12 +220,28 @@ do
 		body.recover()
 		assert(
 			not rig.Humanoid.PlatformStand
-				and not rig:GetAttribute("LabFallen")
+				and not rig:GetAttribute("R15Fallen")
 				and before == #rig:GetDescendants()
 		)
 		body.destroy()
 		assert(#rig:GetDescendants() == original)
 		print("[PhysicsLab] caja, impacto lateral y limpieza R15 OK")
+		local city = require(services.CityRagdoll)
+		local function sample(y, down)
+			rig:PivotTo(CFrame.new(15, 2200 + y, 730))
+			root.AssemblyLinearVelocity = Vector3.new(0, -down, 0)
+			city.step(own)
+		end
+		sample(9, 0)
+		sample(3, 50)
+		assert(not rig:GetAttribute("R15Fallen"))
+		sample(32, 0)
+		sample(3, 96)
+		print("[Ciudad] aterrizaje R15", root.AssemblyLinearVelocity.Y, rig:GetAttribute("R15Fallen"))
+		assert(rig:GetAttribute("R15Fallen"))
+		city.release(rig)
+		assert(not rig:GetAttribute("R15Fallen") and #rig:GetDescendants() == original)
+		root.AssemblyLinearVelocity = Vector3.zero
 		local run = game:GetService("RunService")
 		if run:IsRunning() then
 			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.

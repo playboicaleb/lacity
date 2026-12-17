@@ -6,6 +6,7 @@ local Services = script.Services
 local order = {
 	"AvatarService", -- todos los avatares al tamaño R15 estándar (caben en los coches)
 	"SprintService",
+	"CityRagdoll",
 	"RadioService",
 	"MapService",
 	"DataService",
