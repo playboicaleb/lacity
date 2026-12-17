@@ -109,7 +109,9 @@ local function destination(car, character)
 		if high - low > 2 or high > p.Position.Y + 0.8 then
 			return nil
 		end
-		local cf = center + Vector3.yAxis * (high + half.Y + 0.65 - center.Position.Y)
+		local cf = center
+			+ Vector3.yAxis
+				* (high + half.Y + (p:GetAttribute("RideClearance") or 0) + 0.3 - center.Position.Y)
 		local volume = cf + Vector3.yAxis * 2
 		local size = p.Size + Vector3.new(1, 4, 1)
 		for _, part in workspace:GetPartBoundsInBox(volume, size, overlap) do

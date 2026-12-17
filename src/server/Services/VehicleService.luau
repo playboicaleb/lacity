@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Engines = require(script.Parent.VehicleEngines)
 local Recovery = require(script.Parent.VehicleRecovery)
+local Curb = require(Shared.Physics.Curb)
 local Cars = require(Shared.Config.Cars)
 local Net = require(Shared.Net)
 local CarSkins = require(script.Parent.CarSkins)
@@ -65,7 +66,9 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 
 	-- chasis: la única pieza que choca. Sin fricción para que deslice sobre el terreno.
 	local bodyHeight = if skin then SKIN_CHASSIS_H else size.Y * 0.45
+	local clearance = Curb.clearance(spec.profile == "LC07" or spec.profile == "LC08" or bodyHeight > 2.6)
 	local chassis = Instance.new("Part")
+	chassis:SetAttribute("RideClearance", clearance)
 	chassis.Name = "Chassis"
 	chassis.Size = Vector3.new(size.X, bodyHeight, size.Z)
 	chassis.CFrame = cf
@@ -81,7 +84,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 		chassis.Transparency = 1
 		local body = skin.model:Clone()
 		body.Name = "Body"
-		body:PivotTo(cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom, 0))
+		body:PivotTo(cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom - clearance, 0))
 		local wheels = body:FindFirstChild("Wheels")
 		local mounts: { [Instance]: BasePart } = {}
 		if wheels then
@@ -95,6 +98,19 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 					motor.C0 = CFrame.new(cf:PointToObjectSpace(wheel.Position))
 					motor.C1 = wheel.CFrame:ToObjectSpace(cf * motor.C0)
 					motor:SetAttribute("Radius", skin.wheelRadius)
+					-- En reposo la suspensión del conductor no existe. Apoyar el conjunto
+					-- en las cuatro huellas de los neumáticos sin añadir masa ni tocar la malla.
+					local pad = Instance.new("Part")
+					pad.Name = "Parking" .. name
+					pad.Shape = Enum.PartType.Ball
+					pad.Size = Vector3.new(0.5, 0.5, 0.5)
+					pad.Transparency = 1
+					pad.Massless = true
+					pad.CanTouch = false
+					pad.CastShadow = false
+					pad.CFrame = cf * CFrame.new(motor.C0.X, -bodyHeight / 2 - clearance + 0.25, motor.C0.Z)
+					pad.Parent = chassis
+					weld(chassis, pad)
 					motor.Parent = chassis
 					motor:AddTag("LaCityWheel")
 					mounts[wheel] = wheel
@@ -136,7 +152,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 	seat.Name = "DriveSeat"
 	seat.Size = Vector3.new(2, 0.4, 2)
 	if skin then
-		seat.CFrame = cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom, 0) * skin.seat
+		seat.CFrame = cf * CFrame.new(0, -bodyHeight / 2 + skin.bottom - clearance, 0) * skin.seat
 	else
 		seat.CFrame = cf * CFrame.new(-size.X * 0.2, bodyHeight / 2 + 0.2, size.Z * 0.08)
 	end
@@ -267,7 +283,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid and humanoid.Health > 0 then
+		if humanoid and humanoid.Health > 0 and character and not character:GetAttribute("R15Fallen") then
 			seat:Sit(humanoid)
 		end
 	end)
@@ -344,9 +360,7 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	end
 	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
-	local engine = if player:GetAttribute("SkyDev") == true
-		then player:GetAttribute("StreetEngine") or Cars.ENGINES.physics
-		else Cars.ENGINES.physics
+	local engine = player:GetAttribute("StreetEngine") or Cars.ENGINES.physics
 	local streetCar = VehicleService.makeCar(id, cf, player, engine)
 	player:SetAttribute("StreetEngine", streetCar:GetAttribute("PhysicsEngine"))
 	table.insert(owned[player], streetCar)
@@ -382,14 +396,13 @@ local function streamRoad(player: Player)
 	end
 end
 
-function VehicleService.cycleStreet(player: Player): string?
-	if player:GetAttribute("SkyDev") ~= true or player:GetAttribute("InPhysicsLab") then
+function VehicleService.cycleStreet(player: Player, car: Model?): string?
+	if player:GetAttribute("InPhysicsLab") then
 		return nil
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local human = character and character:FindFirstChildOfClass("Humanoid")
-	local car = owned[player] and owned[player][1]
 	if
 		not human
 		or human.Health <= 0
@@ -398,7 +411,7 @@ function VehicleService.cycleStreet(player: Player): string?
 		or not root
 		or not root:IsA("BasePart")
 		or not car
-		or car.Parent ~= folder
+		or not car:IsDescendantOf(workspace)
 		or not car.PrimaryPart
 		or (car.PrimaryPart.Position - root.Position).Magnitude > 25
 	then
@@ -435,6 +448,18 @@ function VehicleService.start()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
+	local lastChange: { [Player]: number } = {}
+	Net.get("StreetEngine").OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if now - (lastChange[player] or -math.huge) < 0.75 then
+			return
+		end
+		lastChange[player] = now
+		local message = VehicleService.cycleStreet(player, owned[player] and owned[player][1])
+		if message then
+			Net.get("Notify"):FireClient(player, message)
+		end
+	end)
 	local lastRequest: { [Player]: number } = {}
 	Net.get("CarSpawn").OnServerEvent:Connect(function(player, key)
 		if player:GetAttribute("InPhysicsLab") then
@@ -461,6 +486,8 @@ function VehicleService.start()
 		end
 		owned[player] = nil
 		chosen[player] = nil
+		lastChange[player] = nil
+		lastRequest[player] = nil
 	end)
 end
 

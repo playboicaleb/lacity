@@ -11,6 +11,7 @@ for _, name in
 		"RadioController",
 		"DrivingView",
 		"SprintController",
+		"R15Controller",
 		"SpeedController",
 		"SkyController",
 		"PhysicsLabController",

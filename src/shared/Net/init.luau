@@ -12,6 +12,7 @@ local EVENT_NAMES = {
 	"JobUpdate", -- servidor -> cliente: (state: { active: boolean, target: Vector3?, reward: number? })
 	"Notify", -- servidor -> cliente: (message: string)
 	"CarSpawn", -- cliente -> servidor: () pide su coche al lado
+	"StreetEngine", -- alternar sobre el coche propio en ciudad
 	"CarRecover", -- aviso de atasco o solicitud de recuperación, sin posición ni id
 	"Ragdoll", -- servidor -> cliente: (on: boolean, impulse: Vector3?)
 	"RagdollRequest", -- cliente -> servidor: (reason: string, impulse: Vector3?) atropello o caída propia

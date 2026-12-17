@@ -1,4 +1,4 @@
--- Solo R15 en pista. Los rigs AJU ya traen sockets. En los clásicos
+-- R15 en ciudad y pista. Los rigs AJU ya traen sockets. En los clásicos
 -- adaptamos límites y exclusiones de RagdollService (ver LabLimits).
 local limits = require(script.Parent.LabLimits)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
@@ -88,7 +88,7 @@ local function new(character, dummy)
 		h.RequiresNeck = state.neck
 		h.AutoRotate = state.rotate
 		h.PlatformStand = state.platform
-		character:SetAttribute("LabFallen", nil)
+		character:SetAttribute("R15Fallen", nil)
 		if h.Health > 0 and character.Parent then
 			h:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
@@ -132,7 +132,7 @@ local function new(character, dummy)
 				joint.Enabled = false
 			end
 		end
-		character:SetAttribute("LabFallen", true)
+		character:SetAttribute("R15Fallen", true)
 		untilTime = os.clock() + duration + 0.8
 		local function settle()
 			if active ~= state or not root.Parent then
@@ -185,4 +185,45 @@ local function new(character, dummy)
 	end
 	return { fall = fall, recover = recover, impact = impact, destroy = destroy }
 end
-return { new = new }
+local Landing = require(game:GetService("ReplicatedStorage").Shared.Physics.Landing)
+local function landingMonitor(character, h, root)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	local peak, previousDown = root.Position.Y, 0
+	return function(enabled)
+		local y = root.Position.Y
+		local down = -root.AssemblyLinearVelocity.Y
+		if
+			not enabled
+			or h.SeatPart
+			or h.Sit
+			or h.Health <= 0
+			or h:GetState() == Enum.HumanoidStateType.Swimming
+			or h:GetState() == Enum.HumanoidStateType.Climbing
+			or character:GetAttribute("R15Fallen")
+			or down <= 0 and previousDown < 75
+		then
+			peak = y
+			previousDown = 0
+			return
+		end
+		peak = math.max(peak, y)
+		local height = h.HipHeight + root.Size.Y / 2
+		local ground = workspace:Raycast(root.Position, -Vector3.yAxis * (height + 1.5), params)
+		if ground and ground.Normal.Y > 0.45 then
+			local gap = ground.Distance - height
+			if Landing.hard(peak - y + gap, math.max(down, previousDown), gap) then
+				peak = y
+				previousDown = 0
+				return true
+			end
+			if gap <= 0.35 then
+				peak = y
+			end
+		end
+		previousDown = down
+		return false
+	end
+end
+return { new = new, landingMonitor = landingMonitor }

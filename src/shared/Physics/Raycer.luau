@@ -3,6 +3,7 @@
 local Materials = require(script.Parent.Materials)
 local Curb = require(script.Parent.Curb)
 local Core = require(script.Parent.Core)
+local Suspension = require(script.Parent.Suspension)
 local function getDriveAcceleration(config, throttle: number, speed: number, dt: number): number
 	if throttle > 0 then
 		if speed < -1 then
@@ -26,7 +27,7 @@ local function new(chassis, spec, character)
 	local model = chassis.Parent
 	local tall = spec.profile == "LC07" or spec.profile == "LC08" or chassis.Size.Y > 2.6
 	local travel = if tall then 1.35 else 1.15
-	local clearance = Curb.clearance(tall)
+	local clearance = chassis:GetAttribute("RideClearance") or Curb.clearance(tall)
 	local config = {
 		MAX_SPEED = spec.top,
 		ACCELERATION = spec.acc,
@@ -75,7 +76,10 @@ local function new(chassis, spec, character)
 	local steer = 0
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
 	local function step(dt, throttle, input, power, limit)
-		dt = math.clamp(dt, 0.001, 0.05)
+		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
+		-- amortiguador anterior mantenía durante 100 ms la fuerza de un paso corto.
+		local stiffness, damping = Suspension.gains(omega, dt)
+		dt = math.clamp(dt, 0.001, 0.2)
 		local frame = chassis.CFrame
 		local up = frame.UpVector
 		local speed = frame.LookVector:Dot(chassis.AssemblyLinearVelocity)
@@ -132,7 +136,7 @@ local function new(chassis, spec, character)
 				end
 				local load = wheelMass
 					* math.clamp(
-						workspace.Gravity + omega ^ 2 * offset - 1.36 * omega * normal:Dot(velocity),
+						workspace.Gravity + stiffness * offset - damping * normal:Dot(velocity),
 						0,
 						workspace.Gravity * 3.5
 					)
@@ -170,7 +174,7 @@ local function new(chassis, spec, character)
 			end
 			w.force.Force = force
 			if w.joint then
-				w.visual += (offset - clearance - w.visual) * (1 - math.exp(-26 * dt))
+				w.visual += (math.clamp(offset, -0.24, 0.24) - w.visual) * (1 - math.exp(-26 * dt))
 				w.joint:SetAttribute("LabTravel", w.visual)
 			end
 		end
