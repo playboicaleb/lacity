@@ -326,7 +326,7 @@ function fillPublish(){
 function setTags(list){$('pubTags').replaceChildren(...data.modkits.tags.map(t=>{const b=el('button',{textContent:t,className:list.includes(t)?'on':''});b.onclick=()=>{b.classList.toggle('on')};return b}))}
 function suggest(){
  if(!A.model||!data.modkits)return
- suggestion=classify(A.model.userData.ui,A.rows)
+ suggestion=classify(A.model.userData.ui||{name:A.source.replace(/[_-]/g,' ')},A.rows)
  $('pubSuggest').textContent=`Te sugiero: ${catLabel(suggestion.category)}${suggestion.tags.length?' · '+suggestion.tags.join(', '):''} (${suggestion.why}). Puedes cambiarlo.`
  if(!data.vehicles[$('pubId').value.trim()]){$('pubCat').value=suggestion.category;setTags(suggestion.tags)}
  const ui=A.model.userData.ui;if(ui&&!$('pubName').value)$('pubName').placeholder='Nombre inventado (no '+(ui.name||'el real')+')'
@@ -376,6 +376,8 @@ function publish(){
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
  if(draft&&v)return order0(out,'Elige un código libre para conservar el original.')
+ if(v&&v.profile!==A.code())return order0(out,'El perfil del catálogo es '+v.profile+'. Selecciónalo en Abrir y vuelve a comprobar la cabina.')
+ if(!$('reviewFactory').checked)return order0(out,'Confirma la revisión de marcas, cabina y permisos antes de enviar.')
  const receta=A.recipe()
  Object.assign(receta,A.draftRecipe())
  if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
@@ -430,8 +432,9 @@ export async function init(api){
    if(readyToEdit()){kitEditor();apply()}
    $('tSave').disabled=!readyToEdit()
   }else unsnap()
-  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft)}
+  if(i===2){$('reviewFactory').checked=false;suggest();fillPublish();if(draft)A.previewDesign(draft)}
  }
+ if(api.model&&api.restored)api.onload()
  garage()
  const focus=new URLSearchParams(location.search).get('coche')
  if(focus&&Object.hasOwn(data.vehicles,focus)){A.pane(4);detail(focus);return}

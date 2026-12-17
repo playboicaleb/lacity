@@ -130,6 +130,7 @@ $('lab').onclick=()=>editor('rig')
 
 function pane(i){
  if(before)compare(false)
+ if(i===2&&model){$('factoryChecks').textContent='Revisión de fábrica · '+rows.filter(r=>r.role!=='Off'&&candidates(r)).length+' posibles marcas activas. '+(check?.errors.length?'Corrige el montaje.':(pose(),$('clearance').textContent))}
  if(i!==1&&cutaway){cutaway=false;visibility()}
  tab=i
  tabs.forEach((button,index)=>button.classList.toggle('on',index===i))
@@ -216,13 +217,13 @@ function groups(){
 // pintura: tiñe los materiales de pintura del coche (en el juego, SurfaceAppearance.Color)
 const swatches=['#b01218','#f2b705','#e8e8e6','#121417','#1d4e89','#2f7d4f','#ff6a00','#7b7f86']
 for(const c of swatches){const b=document.createElement('button');b.style.background=c;b.ariaLabel=c;b.onclick=()=>{$('paint').value=c;paint(c)};$('swatches').append(b)}
-function paint(c){model?.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)m.color.set(c)});render();remember()}
+function paint(c,save=true){model?.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)m.color.set(c)});render();if(save)remember()}
 $('paint').oninput=e=>paint(e.target.value)
 // receta: lo que el taller en la nube necesita para repetir este montaje (comprimida para pegarla)
 function recipe(){
- const parts={}
+ const parts=Object.create(null)
  for(const r of rows)parts[r.path]=r.role
- return {v:1,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color})=>[path,{path,finish,color}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color})=>[path,{path,finish,color}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
 function remember(){try{if(storageKey){
  localStorage.setItem(storageKey,JSON.stringify({...recipe(),historyOps,draft:api.getDraft?.()}))
@@ -237,7 +238,7 @@ function restore(){
  try{for(const op of saved.historyOps||[])applyOps([op],op.author)}
  catch{$('saved').textContent='Revisa los acabados recuperados'}
  api.restored=saved.draft
- if(saved.paint){$('paint').value=saved.paint;paint(saved.paint)}
+ if(saved.paint){$('paint').value=saved.paint;paint(saved.paint,false)}
 }
 $('send').onclick=async()=>{
  const json=JSON.stringify({...recipe(),...api.draftRecipe?.()}),z=deflateSync(strToU8(json),{level:9})
@@ -299,6 +300,7 @@ async function load(name,read,profile){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
  let root=await loadCar(name,bytes)
  if(token!==revision){dispose(root);return}
+ root.userData.modelSHA256=hash
  let next=inspect(root)
  if(model){for(const r of rows)if(r.base!==r.o.material){r.o.material.dispose();r.o.material=r.base}
  scene.remove(model);dispose(model)}
@@ -320,7 +322,7 @@ async function load(name,read,profile){
  }
  list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
- api.onload?.()
+ api.onload?.();if(api.restored&&api.newDesign){const d=api.restored;api.restored=null;api.newDesign(d)}
  if(openDesign||api.designAfterOpen){api.designAfterOpen=false;pane(5)}
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }

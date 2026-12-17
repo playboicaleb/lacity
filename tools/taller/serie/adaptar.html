@@ -14,7 +14,7 @@
 <div id="wind" hidden><p id="windMsg"></p><button class="full" id="windFix">Identificar parabrisas</button></div><div id="notice" role="status" class="warn"></div>
 <div id="pane0"><small>Paso 1 de 3</small><h1>Abre el coche</h1>
 <p class="how">Pulsa el botón verde, ve a <b>Archivos → Google Drive</b> y elige el ZIP del coche. Luego pulsa «Cargar coche».</p><button class="action full big" data-open>Abrir archivo del coche</button>
-<p>Vale un ZIP de Assetto Corsa, un KN5, un GLB o un OBJ. Todo se procesa en tu teléfono. Para seguir otro día, abre el mismo coche y después su ficha JSON.</p>
+<p>Vale un ZIP de Assetto Corsa, un KN5, un GLB o un OBJ. Todo se procesa en tu teléfono. Vuelve a abrir el mismo archivo y skin para recuperar el borrador en este navegador. Conserva el original y su licencia.</p>
 <div id="archive" hidden><label>Qué archivo del ZIP usar (el primero suele ser el bueno)<select id="files"></select></label><label>Colores de fábrica<select id="skin"></select></label><button id="read" class="action full">Cargar coche</button></div>
 <label>Perfil de LaCity<select id="profile"></select></label><p id="dims"></p>
 <div class="line"><button id="sample1">Probar V10</button><button id="sample2">Probar V12</button></div>
@@ -57,6 +57,8 @@
 <p>Se borra al recargar. Para desconectar, deja el campo vacío y pulsa el botón.</p></details>
 <details><summary>Consultar un pedido anterior</summary><label>Número del pedido<input id="recoverNumber" type="number" min="1" inputmode="numeric"></label><button id="recoverJob" class="full">Abrir pedido en el taller</button></details>
 <p>El pedido, incluidos los enlaces que pegues, se registra en el repositorio público.</p>
+<p id="factoryChecks"></p>
+<label><input type="checkbox" style="width:auto" id="reviewFactory"> Revisé las marcas, la cabina y los permisos de uso de esta versión de fábrica.</label>
 <button class="action full" id="pubGo">Publicar en LaCity</button><div id="job" hidden><p role="status" id="jobStatus"></p><button id="makePR" hidden class="full">Preparar confirmación</button><button id="confirmJob" hidden class="full action">Confirmar publicación en Roblox</button><button class="full" id="refreshJob">Consultar estado</button><button class="full" id="clearJob">Quitar del panel sin cancelar</button></div><div id="pubOut" class="out" hidden></div>
 <label><input type="checkbox" id="pubAI"> Mostrar «Hecho para LaCity» en la ficha</label><details class="adv"><summary>Ajustes avanzados de publicación</summary><p class="how">Normalmente no hace falta tocar nada de esto.</p><label>Etiquetas (opcional)</label><div id="pubTags" class="chips"></div><div class="line"><label>Licencia<select id="pubLic"><option value="privado">Sin licencia · solo pruebas privadas</option><option value="libre">Libre (CC0 / CC-BY)</option><option value="propia">Propia</option></select></label><label>Marca real que tiene (para borrarla)<input id="pubMarca" placeholder="Lamborghini" autocomplete="off"></label></div><p>Código interno: <b id="pubIdShow"></b></p><label>Código del vehículo (no cambia nunca; para actualizar uno, pon su código)<input id="pubId" autocomplete="off"></label></details>
 <details class="adv"><summary>Ajustes avanzados de exportar (GLB, ficha, receta)</summary><button class="full" id="send">Copiar receta</button><textarea id="receta" readonly hidden aria-label="Receta para el taller"></textarea><p id="sendInfo"></p>

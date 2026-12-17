@@ -13,6 +13,7 @@ pivote de una malla y un material, Interior_1 y Roof_1 obligatorias).
 """
 
 import argparse
+import hashlib
 import base64
 import json
 import math
@@ -113,6 +114,10 @@ def pick_from_zip(path: str, work: str, skin: str | None = None) -> tuple[str, d
             raise SystemExit("El ZIP no trae KN5 ni GLB (si es RAR o 7z, hay que pasarlo a ZIP)")
         main = [n for n in models if not re.search(r"lod_?[b-d]|collider|driver", n, re.I)] or models
         main.sort(key=lambda n: z.getinfo(n).file_size, reverse=True)
+        if RECIPE.get("modelSHA256"):
+            main = [n for n in models if os.path.basename(n) == RECIPE["source"]]
+            if len(main) != 1 or (skin and skin not in skins):
+                raise SystemExit("Variante o skin ausente o ambigua. Revisa el ZIP aprobado.")
         if z.getinfo(main[0]).file_size > 384 << 20:
             raise SystemExit("Modelo de más de 384 MB")
         out = os.path.join(work, os.path.basename(main[0]))
@@ -280,6 +285,12 @@ def load_glb(path: str):
             parts.insert(0, p.name)
             p = p.parent
         ob["ac_path"] = "/" + "/".join(parts)
+        # Three incluye el nodo raíz de la escena. Blender puede omitirlo.
+        if RECIPE.get("reviewedParts") and ob.type == "MESH":
+            key = path_key(ob["ac_path"])
+            matches = [k for k in RECIPE["parts"] if k == key or k.partition(" / ")[2] == key]
+            if len(matches) == 1:
+                ob["ac_path"] = matches[0]
     for m in bpy.data.materials:
         if m.use_nodes and "Principled BSDF" in m.node_tree.nodes:
             b = m.node_tree.nodes["Principled BSDF"]
@@ -327,9 +338,11 @@ def contract_role(ob):
 
 
 def guess_role(ob, mat_name: str) -> str:
+    chosen = RECIPE.get("parts", {}).get(path_key(ob.get("ac_path", "")))
+    if chosen and RECIPE.get("reviewedParts"):
+        return chosen
     if CONTRACT_MODE and contract_role(ob):
         return contract_role(ob)
-    chosen = RECIPE.get("parts", {}).get(path_key(ob.get("ac_path", "")))
     if chosen:
         return chosen
     t = ob["ac_path"].upper().replace(" ", "_")
@@ -765,6 +778,13 @@ def run(args):
     src = args.entrada
     if src.lower().endswith(".zip"):
         src, info = pick_from_zip(src, work, args.skin or RECIPE.get("skin") or None)
+    if RECIPE.get("modelSHA256"):
+        with open(src, "rb") as model:
+            digest = hashlib.sha256()
+            while chunk := model.read(1 << 20):
+                digest.update(chunk)
+        if digest.hexdigest() != RECIPE["modelSHA256"]:
+            raise SystemExit("El modelo no coincide con el aprobado en el visor.")
     if info:
         log(f"Ficha del mod: {info.get('name')} · autor {info.get('author', '¿?')} · marca {info.get('brand', '¿?')}")
     if src.lower().endswith(".kn5"):
