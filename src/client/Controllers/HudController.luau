@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
+local Core = require(Shared.Physics.Core)
 
 local Net = require(Shared.Net)
 local CarMenu = require(script.Parent.CarMenuController)
@@ -296,7 +297,7 @@ function HudController.start()
 				local r = route :: Part
 				r.Size = Vector3.new(14, 0.3, len)
 				r.CFrame = CFrame.lookAt((p + t) / 2 + Vector3.new(0, 0.5, 0), t + Vector3.new(0, 0.5, 0))
-				dist.Text = ("%d m"):format(math.floor((t - p).Magnitude / 2.9))
+				dist.Text = ("%d m"):format(math.floor(Core.meters((t - p).Magnitude)))
 			elseif route then
 				route:Destroy()
 				route = nil
@@ -307,7 +308,7 @@ function HudController.start()
 		end
 		local offset = root.Position - target
 		local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
-		status.Text = ("Destino a %d m  ·  %s"):format(math.floor(distance / 2.9), money(reward))
+		status.Text = ("Destino a %d m  ·  %s"):format(math.floor(Core.meters(distance)), money(reward))
 		if distance < 20 and os.clock() - lastArrive > 1 then
 			lastArrive = os.clock()
 			Net.get("JobArrive"):FireServer()

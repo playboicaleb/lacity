@@ -85,6 +85,9 @@ local function drive(seat: VehicleSeat)
 		end
 
 		local power, limit = Damage.performance(model:GetAttribute("Integrity") or 100)
+		if model:GetAttribute("LabReducedPower") then
+			power *= 0.8
+		end
 		local top = spec.top * limit
 		if speed > top then
 			speed = math.max(top, speed - BRAKE * dt)
