@@ -137,16 +137,12 @@ Cars.FIRST = "LC04"
 
 Cars.STARTER = "brisa"
 
--- Coche de prueba de la tienda de Roblox (A-Chassis 1.7.2). Debe estar en el inventario del
--- dueño del juego para que InsertService pueda cargarlo. 0 = desactivado.
-Cars.LIBRARY_CAR_ID = 0 -- era 13999609938; apagado desde que hay menú de coches (2026-12-11)
-
 -- Coches del taller ya subidos a Roblox: id del vehículo = id del Model. Salen del catálogo
 -- Vehiculos.json (lo mantiene el administrador web por el workflow "Vehículos"); los ocultos no
 -- se cargan pero se conservan. El Gallardo (LC04) es de AC SIN licencia: solo pruebas privadas.
 Cars.CATALOG = require(script.Parent.Vehiculos) :: any
 -- Motores globales (gráfico, físicas, sonido): cambiarlos aquí afecta a todos los vehículos sin
--- tocar sus módulos. Hoy solo existen los actuales (pbr-v1, arcade-v1, basic-v1).
+-- tocar sus módulos. Hoy solo existen los actuales (pbr-v1, raycer, basic-v1).
 Cars.ENGINES = Cars.CATALOG.engines
 Cars.WORKSHOP_ASSETS = {} :: { [string]: number }
 for id, v in Cars.CATALOG.vehicles do

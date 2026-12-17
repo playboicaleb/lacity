@@ -35,10 +35,7 @@ local function mount(remote)
 			b.Visible = inside == true and open
 		end
 		local engine = player:GetAttribute("LabEngine")
-		buttons.Motor.Text = if engine == "open-tire"
-			then "Open · rueda"
-			elseif engine == "raycer" then "Motor · Raycer"
-			else "Motor · Arcade"
+		buttons.Motor.Text = if engine == "open-tire" then "Open-Tire" else "Motor · Raycer"
 		buttons.Personaje.Text = if player:GetAttribute("LabMotion") then "R15 · nuevo" else "R15 · actual"
 		street.Visible = not inside and not message
 		street.Text = "Motor · " .. (player:GetAttribute("StreetEngine") or "…")

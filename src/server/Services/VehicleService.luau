@@ -1,10 +1,5 @@
 --!strict
--- Coches: cada jugador aparece con su coche al lado. El coche es una caja física sin fricción
--- que se mueve con restricciones (LinearVelocity + AlignOrientation); el cliente del conductor
--- las controla (ver client/Controllers/VehicleController). Sin ruedas físicas: más estable
--- en el relieve y fácil de ajustar.
-
-local InsertService = game:GetService("InsertService")
+-- Chasis único. El conductor simula los contactos de rueda mientras ocupa el asiento.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
@@ -22,38 +17,6 @@ local Impact = require(script.Parent.VehicleImpact)
 local folder: Folder
 local owned: { [Player]: { Model } } = {}
 local chosen: { [Player]: string } = {} -- último coche elegido en el menú
-local libraryTemplate: Model? = nil
-
--- Carga el coche de la tienda una vez. Lista sus scripts en la consola (/console) para revisarlos.
-local function loadLibraryCar()
-	if Cars.LIBRARY_CAR_ID == 0 then
-		return
-	end
-	local ok, result = pcall(InsertService.LoadAsset, InsertService, Cars.LIBRARY_CAR_ID)
-	if not ok then
-		warn("[VehicleService] No se pudo cargar el coche de la tienda: " .. tostring(result))
-		return
-	end
-	local container = result :: Model
-	local car = container:FindFirstChildWhichIsA("Model")
-	if not car then
-		warn("[VehicleService] El paquete de la tienda no trae un Model de coche")
-		return
-	end
-	local scripts = {}
-	for _, d in car:GetDescendants() do
-		if d:IsA("LuaSourceContainer") then
-			table.insert(scripts, d.ClassName .. " " .. d:GetFullName())
-		end
-	end
-	print(("[VehicleService] Coche de la tienda '%s' con %d scripts:"):format(car.Name, #scripts))
-	for _, line in scripts do
-		print("  " .. line)
-	end
-	car.Parent = nil
-	libraryTemplate = car
-end
-
 local function weld(a: BasePart, b: BasePart)
 	local w = Instance.new("WeldConstraint")
 	w.Part0 = a
@@ -221,13 +184,13 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 		seat:SetAttribute("GripCenter", center)
 		Rig.hands(seat, center)
 	end
-	VehicleService.finish(model, chassis, seat, cf, engineId)
+	VehicleService.finish(model, chassis, seat, engineId)
 	Impact.attach(model, chassis, seat, spec.top)
 	model.Parent = folder
 	return model
 end
 
--- carrocería de cajas del coche arcade original (sin modelo de la tienda)
+-- carrocería de cajas (sin modelo de la tienda)
 function VehicleService.boxBody(
 	model: Model,
 	chassis: Part,
@@ -285,7 +248,7 @@ function VehicleService.boxBody(
 end
 
 -- Manejar (prompt), restricciones de movimiento y dueño de la física
-function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, cf: CFrame, engineId: string?)
+function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, engineId: string?)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Manejar"
 	prompt.ObjectText = model.Name
@@ -308,7 +271,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 		end
 	end)
 
-	Engines.attach(engineId or "arcade-v1", model, chassis, cf)
+	Engines.attach(engineId or Cars.ENGINES.physics, model, chassis)
 	-- quien se sienta toma el control físico del coche
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
@@ -328,14 +291,9 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 			occupant.Sit = false
 			return
 		end
-		if model:GetAttribute("PhysicsEngine") ~= "arcade-v1" then
-			Engines.setParked(chassis, player == nil)
-		end
+		Engines.setParked(chassis, player == nil)
 		if chassis:CanSetNetworkOwnership() then
 			chassis:SetNetworkOwner(player)
-		end
-		if not player then
-			Engines.stop(chassis)
 		end
 	end)
 end
@@ -347,58 +305,6 @@ local function groundBelow(position: Vector3, ignore: { Instance }): Vector3?
 	params.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -400, 0), params)
 	return hit and hit.Position
-end
-
--- "Traductor" para el coche A-Chassis: su carrocería y suspensión se quedan, pero se maneja con
--- el mismo joystick clásico que el coche arcade (VehicleController empuja el asiento). La interfaz
--- del A-Chassis (relojes, radar y botones) la quita el cliente.
-local function adaptLibraryCar(car: Model, flat: Vector3)
-	local seat = car:FindFirstChild("DriveSeat", true)
-	if not (seat and seat:IsA("VehicleSeat")) then
-		warn("[VehicleService] El coche de la tienda no tiene DriveSeat")
-		return
-	end
-	car:SetAttribute("ArcadeCar", true)
-	car:SetAttribute("CarModel", "marea")
-	car:SetAttribute("SeatDriven", true)
-	seat.HeadsUpDisplay = false
-
-	local attach = Instance.new("Attachment")
-	attach.Name = "Drive"
-	attach.Parent = seat
-
-	local move = Instance.new("LinearVelocity")
-	move.Name = "Move"
-	move.Attachment0 = attach
-	move.RelativeTo = Enum.ActuatorRelativeTo.World
-	move.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	move.PrimaryTangentAxis = Vector3.xAxis
-	move.SecondaryTangentAxis = Vector3.zAxis
-	move.PlaneVelocity = Vector2.zero
-	move.MaxForce = 4e5
-	move.Parent = seat
-
-	local align = Instance.new("AlignOrientation")
-	align.Name = "Upright"
-	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	align.Attachment0 = attach
-	align.CFrame = CFrame.lookAt(Vector3.zero, flat)
-	align.Responsiveness = 25
-	align.MaxTorque = 4e6
-	align.Parent = seat
-
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		local occupant = seat.Occupant
-		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
-		if seat:CanSetNetworkOwnership() then
-			seat:SetNetworkOwner(player)
-		end
-		if not player then
-			move.PlaneVelocity = Vector2.zero
-			local look = seat.CFrame.LookVector
-			align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
-		end
-	end)
 end
 
 local function spawnFor(player: Player, character: Model, key: string?)
@@ -437,23 +343,11 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
 	local engine = if player:GetAttribute("SkyDev") == true
-		then player:GetAttribute("StreetEngine") or "raycer"
+		then player:GetAttribute("StreetEngine") or Cars.ENGINES.physics
 		else Cars.ENGINES.physics
 	local streetCar = VehicleService.makeCar(id, cf, player, engine)
 	player:SetAttribute("StreetEngine", streetCar:GetAttribute("PhysicsEngine"))
 	table.insert(owned[player], streetCar)
-
-	-- el coche de la tienda, al otro lado, para comparar
-	if libraryTemplate then
-		local car = libraryTemplate:Clone()
-		local _, size = car:GetBoundingBox()
-		local leftSpot = root.Position - right * 16
-		local leftGround = groundBelow(leftSpot, { character, folder }) or (leftSpot - Vector3.new(0, 3, 0))
-		car:PivotTo(CFrame.lookAt(leftGround, leftGround + flat) + Vector3.new(0, size.Y / 2 + 1, 0))
-		adaptLibraryCar(car, flat)
-		car.Parent = folder
-		table.insert(owned[player], car)
-	end
 end
 
 -- Una solicitud como máximo por jugador, sin ceder el hilo de la física.
@@ -520,7 +414,7 @@ function VehicleService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Vehicles"
 	folder.Parent = workspace
-	task.spawn(loadLibraryCar)
+
 	CarSkins.load()
 
 	local function track(player: Player)

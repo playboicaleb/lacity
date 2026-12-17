@@ -1,8 +1,5 @@
 --!strict
--- Manejo arcade del coche cuando vas en su asiento (DriveSeat). El VehicleSeat ya traduce el
--- joystick del móvil, el teclado y el mando a ThrottleFloat/SteerFloat; aquí se convierten en
--- velocidad (LinearVelocity) y orientación pegada al suelo (AlignOrientation).
-
+-- El asiento traduce joystick, teclado y mando. Las fuerzas solo existen mientras conducimos.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -16,65 +13,26 @@ local player = Players.LocalPlayer
 
 local VehicleController = {}
 
-local BRAKE = 160 -- frenada (studs/s²)
-local ROLL = 14 -- pérdida de velocidad sin acelerar
-local REVERSE_TOP = 35
-
 local function drive(seat: VehicleSeat)
 	local model = seat.Parent :: Model
-	-- coche arcade propio: empuja la pieza Chassis; coche A-Chassis: empuja el asiento
-	local chassis = (model:FindFirstChild("Chassis") or seat) :: BasePart
-	local move = chassis:FindFirstChild("Move") :: LinearVelocity
-	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
-	local engine = model:GetAttribute("PhysicsEngine")
-	local ray = engine == "raycer" or engine == "open-tire"
-	if not ray and not (move and align) then
+	local chassis = model:FindFirstChild("Chassis")
+	if not chassis or not chassis:IsA("BasePart") then
 		return
 	end
 	local spec = Cars.MODELS[model:GetAttribute("CarModel") :: string] or Cars.MODELS[Cars.STARTER]
-
-	-- traductor del A-Chassis: fuera su interfaz (relojes, radar, botones y su script de manejo),
-	-- ruedas libres que ruedan solas y fuerza según el peso real del coche
-	local hinges: { HingeConstraint } = {}
-	if model:GetAttribute("SeatDriven") then
-		for _, d in model:GetDescendants() do
-			if d:IsA("HingeConstraint") and d.ActuatorType ~= Enum.ActuatorType.Servo then
-				table.insert(hinges, d)
-			end
-		end
-		local mass = chassis.AssemblyMass
-		move.MaxForce = math.max(4e5, mass * 220)
-		align.MaxTorque = math.max(4e6, mass * 4000)
-	end
-
-	local look = chassis.CFrame.LookVector
-	local yaw = math.atan2(-look.X, -look.Z)
-	local speed = 0
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { model, player.Character :: Instance }
 
 	local center = seat:GetAttribute("GripCenter")
 	local left = seat:FindFirstChild("LeftGrip") :: Attachment?
 	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
 	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
 	local turn = 0
-	local step, cleanup
-	if ray then
-		step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
-	end
+	local step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
 	local connection
-	local signal = if ray then RunService.PreSimulation else RunService.Heartbeat
-	connection = signal:Connect(function(dt)
+	connection = RunService.PreSimulation:Connect(function(dt)
 		if not model.Parent or not seat.Occupant or seat.Occupant.Parent ~= player.Character then
-			if cleanup then
-				cleanup()
-			end
+			cleanup()
 			connection:Disconnect()
 			return
-		end
-		for _, hinge in hinges do
-			hinge.ActuatorType = Enum.ActuatorType.None
 		end
 		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
 		if center and left and rightGrip then
@@ -87,56 +45,11 @@ local function drive(seat: VehicleSeat)
 			rightGrip.Position = center + rot:VectorToWorldSpace(Vector3.new(0.72, 0.16, 0))
 		end
 
-		-- velocidad real hacia delante: si chocamos con algo, se pierde
-		local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-		local actual = chassis.AssemblyLinearVelocity:Dot(forward)
-		if math.abs(actual) < math.abs(speed) - 25 then
-			speed = actual
-		end
-
 		local power, limit = Damage.performance(model:GetAttribute("Integrity") or 100)
 		if model:GetAttribute("LabReducedPower") then
 			power *= 0.8
 		end
-		if step then
-			step(dt, throttle, steer, power, limit)
-			return
-		end
-		local top = spec.top * limit
-		if speed > top then
-			speed = math.max(top, speed - BRAKE * dt)
-		elseif throttle > 0 then
-			if speed < 0 then
-				speed = math.min(0, speed + BRAKE * dt)
-			else
-				speed = math.min(top, speed + spec.acc * power * throttle * dt * (1 - speed / (top * 1.15)))
-			end
-		elseif throttle < 0 then
-			if speed > 0 then
-				speed = math.max(0, speed - BRAKE * dt)
-			else
-				speed = math.max(-REVERSE_TOP, speed - spec.acc * power * 0.6 * dt)
-			end
-		else
-			speed -= math.sign(speed) * math.min(math.abs(speed), ROLL * dt)
-		end
-
-		-- giro: más suave a alta velocidad, invertido marcha atrás
-		local grip = math.clamp(math.abs(speed) / 25, 0, 1)
-			* (1 - (spec.fade or 0.35) * math.clamp(math.abs(speed) / spec.top, 0, 1))
-		yaw -= steer * spec.turn * grip * math.sign(speed) * dt
-		forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-		move.PlaneVelocity = Vector2.new(forward.X * speed, forward.Z * speed)
-
-		-- orientación: sigue la pendiente del suelo
-		local up = Vector3.yAxis
-		local hit = workspace:Raycast(chassis.Position, Vector3.new(0, -20, 0), params)
-		if hit then
-			up = hit.Normal
-		end
-		local f = (forward - up * forward:Dot(up)).Unit
-		local right = f:Cross(up)
-		align.CFrame = CFrame.fromMatrix(Vector3.zero, right, up)
+		step(dt, throttle, steer, power, limit)
 	end)
 end
 

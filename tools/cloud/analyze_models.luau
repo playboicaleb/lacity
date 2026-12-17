@@ -67,41 +67,39 @@ do
 		assert(#cars.MENU > 0)
 		for _, id in cars.MENU do
 			local cf = CFrame.new(0, 2201.5, 730)
-			for _, engine in { "arcade-v1", "raycer", "open-tire" } do
+			for _, engine in { "raycer", "open-tire" } do
 				local car = service.makeCar(id, cf, nil, engine)
 				car.Parent = track
 				local p = car.PrimaryPart
 				assert(car:GetAttribute("PhysicsEngine") == engine)
-				assert((p:FindFirstChild("Move") ~= nil) == (engine == "arcade-v1"))
-				assert((p:FindFirstChild("Upright") ~= nil) == (engine == "arcade-v1"))
-				if engine ~= "arcade-v1" then
-					local step, cleanup = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
-					local count = step(1 / 60, 1, 0, 1, 1)
-					print("[PhysicsLab] contactos", engine, id, count, p.AssemblyMass)
-					assert(count == 4, "faltan contactos")
-					for _, name in { "FL", "FR", "RL", "RR" } do
-						assert(p["Suspension" .. name].VectorForce.Force.Y > 0)
-					end
-					car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
-					assert(step(1 / 30, 1, 0, 1, 1) == 0)
-					for _, name in { "FL", "FR", "RL", "RR" } do
-						assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
-					end
-					cleanup()
-					assert(not p:FindFirstChild("SuspensionFL"))
+				assert(not p:FindFirstChild("Move") and not p:FindFirstChild("Upright"))
+				local step, cleanup = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
+				local count = step(1 / 60, 1, 0, 1, 1)
+				print("[PhysicsLab] contactos", engine, id, count, p.AssemblyMass)
+				assert(count == 4, "faltan contactos")
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(p["Suspension" .. name].VectorForce.Force.Y > 0)
 				end
+				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
+				assert(step(1 / 30, 1, 0, 1, 1) == 0)
+				for _, name in { "FL", "FR", "RL", "RR" } do
+					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
+				end
+				cleanup()
+				assert(not p:FindFirstChild("SuspensionFL"))
 				car:Destroy()
 			end
 		end
 		local engines = require(services.VehicleEngines)
 		local owner = { UserId = 100 }
-		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner, "raycer")
+		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
+		assert(street:GetAttribute("PhysicsEngine") == "raycer")
 		street.Parent = track
 		local chassis = street.PrimaryPart
 		assert(not engines.cycle(street, { UserId = 101 }))
-		for _, expected in { "open-tire", "arcade-v1", "raycer", "open-tire", "arcade-v1", "raycer" } do
+		for _, expected in { "open-tire", "raycer", "open-tire", "raycer" } do
 			assert(engines.cycle(street, owner) == expected)
-			assert((chassis.CustomPhysicalProperties.Friction > 0) == (expected ~= "arcade-v1"))
+			assert(chassis.CustomPhysicalProperties.Friction > 0)
 			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
 			local n = 0
 			for _, item in chassis:GetChildren() do
@@ -109,8 +107,7 @@ do
 					n += 1
 				end
 			end
-			assert(n == (if expected == "arcade-v1" then 3 else 0))
-			engines.stop(chassis)
+			assert(n == 0)
 		end
 		street:Destroy()
 		print("[PhysicsLab] motor urbano, vuelo y limpieza OK")
@@ -217,16 +214,16 @@ do
 		action("Falso")
 		assert(not a.InPhysicsLab)
 		action("Entrar")
-		assert(a.InPhysicsLab and a.LabEngine == "arcade-v1")
+		assert(a.InPhysicsLab and a.LabEngine == "raycer")
 		dispatch(b, "Entrar")
 		assert(not b.InPhysicsLab and replies[b] == "Pista ocupada")
 		last[a] = os.clock()
 		dispatch(a, "Motor")
-		assert(a.LabEngine == "arcade-v1")
-		action("Motor")
 		assert(a.LabEngine == "raycer")
 		action("Motor")
 		assert(a.LabEngine == "open-tire")
+		action("Motor")
+		assert(a.LabEngine == "raycer")
 		action("Personaje")
 		assert(a.LabMotion)
 		action("Caída")

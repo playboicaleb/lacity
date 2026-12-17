@@ -245,7 +245,7 @@ local function makeHandler(remote, last)
 				track = build(Enum.Material[Materials.profiles.Asphalt.native]),
 				index = 1,
 				motion = false,
-				engine = "arcade-v1",
+				engine = Cars.ENGINES.physics,
 				body = LabCharacter.new(character),
 				reduced = false,
 			}
