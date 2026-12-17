@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
 local Engines = require(script.Parent.VehicleEngines)
+local Recovery = require(script.Parent.VehicleRecovery)
 local Cars = require(Shared.Config.Cars)
 local Net = require(Shared.Net)
 local CarSkins = require(script.Parent.CarSkins)
@@ -272,6 +273,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 	end)
 
 	Engines.attach(engineId or Cars.ENGINES.physics, model, chassis)
+	Recovery.watch(model, seat)
 	-- quien se sienta toma el control físico del coche
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
@@ -411,6 +413,7 @@ function VehicleService.cycleStreet(player: Player): string?
 end
 
 function VehicleService.start()
+	Recovery.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Vehicles"
 	folder.Parent = workspace

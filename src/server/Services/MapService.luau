@@ -27,7 +27,7 @@ local CELL_SIZE = 128
 local SKIN = 12 -- grosor de tierra bajo la superficie (studs)
 -- La calzada son piezas lisas que siguen la rasante de RoadGraph (no el terreno punto a punto).
 local ROAD_TOP = 0.6 -- la superficie del asfalto queda a rasante + ROAD_TOP
-local CURB = 0.8 -- altura del bordillo sobre el asfalto
+local CURB = require(game:GetService("ReplicatedStorage").Shared.Physics.Curb).height -- altura del bordillo sobre el asfalto
 local SIDEWALK = 8
 local LANE, MEDIAN, PARKING = 21, 10, 9
 local DIVIDER = MEDIAN / 2 + LANE

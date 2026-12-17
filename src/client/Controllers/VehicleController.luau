@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
+local recover = require(Shared.Net).get("CarRecover")
 local Damage = require(Shared.VehicleDamage)
 local Cars = require(Shared.Config.Cars)
 
@@ -26,6 +27,7 @@ local function drive(seat: VehicleSeat)
 	local rightGrip = seat:FindFirstChild("RightGrip") :: Attachment?
 	local wheel = chassis:FindFirstChild("Steering") :: Motor6D?
 	local turn = 0
+	local stalled = 0
 	local step, cleanup = require(Shared.Physics.Raycer).new(chassis, spec, player.Character)
 	local connection
 	connection = RunService.PreSimulation:Connect(function(dt)
@@ -35,6 +37,15 @@ local function drive(seat: VehicleSeat)
 			return
 		end
 		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		if math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
+			stalled += math.min(dt, 0.1)
+			if stalled >= 1.5 then
+				stalled = 0
+				recover:FireServer("stall")
+			end
+		else
+			stalled = 0
+		end
 		if center and left and rightGrip then
 			turn += (-steer * 1.05 - turn) * (1 - math.exp(-12 * dt))
 			local rot = CFrame.Angles(0, 0, turn)
@@ -122,6 +133,28 @@ function VehicleController.start()
 	task.spawn(keepControls)
 	-- la interfaz del A-Chassis (relojes, radar, botones y su script de manejo) se borra al llegar
 	local playerGui = player:WaitForChild("PlayerGui")
+	local guiRecovery = Instance.new("ScreenGui")
+	guiRecovery.Name = "CarRecovery"
+	guiRecovery.ResetOnSpawn = false
+	guiRecovery.DisplayOrder = 15
+	local flip = Instance.new("TextButton")
+	flip.AnchorPoint = Vector2.new(0.5, 1)
+	flip.Position = UDim2.fromScale(0.5, 0.9)
+	flip.Size = UDim2.fromOffset(174, 48)
+	flip.BackgroundColor3 = Color3.fromRGB(25, 32, 40)
+	flip.TextColor3 = Color3.new(1, 1, 1)
+	flip.TextSize = 17
+	flip.Text = "Voltear coche"
+	flip.Parent = guiRecovery
+	flip.Activated:Connect(function()
+		recover:FireServer("recover")
+	end)
+	local function refresh()
+		guiRecovery.Enabled = player:GetAttribute("CanRecoverCar") == true
+	end
+	player:GetAttributeChangedSignal("CanRecoverCar"):Connect(refresh)
+	refresh()
+	guiRecovery.Parent = playerGui
 	local function strip(gui: Instance)
 		if gui:IsA("ScreenGui") and gui.Name:find("A%-Chassis") then
 			gui:Destroy()

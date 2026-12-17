@@ -35,6 +35,11 @@ local function build(material)
 	ramp.CFrame *= CFrame.Angles(math.rad(10), 0, 0)
 	block(Vector3.new(26, 0.3, 110), -32, 0, 540).Material = Enum.Material.Sand
 	block(Vector3.new(26, 0.3, 110), -32, 0, 425).Material = Enum.Material.Grass
+	-- Bordillo transversal idéntico al de la ciudad, fuera de la recta central.
+	local curb = require(storage.Shared.Physics.Curb).height
+	local sidewalk = block(Vector3.new(24, curb, 8), -32, curb / 2, 670)
+	sidewalk.Material = Enum.Material.Concrete
+	sidewalk.Name = "Sidewalk"
 	track.Parent = workspace
 	return track
 end
