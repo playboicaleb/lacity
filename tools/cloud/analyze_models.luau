@@ -1,3 +1,17 @@
+-- Diagnóstico aislado de moderación. No modifica la rotación ni reproduce el audio.
+do
+	local audio = Instance.new("Sound")
+	audio.SoundId = "rbxassetid://82657217102757"
+	audio.Volume = 0
+	audio.Parent = game:GetService("SoundService")
+	local ok, err = pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ audio }, function(_, status)
+			print("[Talkative] preload", status.Name)
+		end)
+	end)
+	print("[Talkative] loaded, seconds, error", audio.IsLoaded, audio.TimeLength, err)
+	audio:Destroy()
+end
 -- Avatar R15 estándar (AvatarService): medidas para calibrar las cabinas de los coches.
 do
 	local desc = Instance.new("HumanoidDescription")
