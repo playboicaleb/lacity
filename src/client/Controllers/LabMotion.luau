@@ -3,7 +3,12 @@ local run = game:GetService("RunService")
 local materials = require(game:GetService("ReplicatedStorage").Shared.Physics.Materials)
 local function bind(player)
 	local key = "LabMotion"
+	local restore
 	local function refresh()
+		if restore and restore.Parent and restore:GetState() == Enum.HumanoidStateType.Physics then
+			restore:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+		restore = nil
 		run:UnbindFromRenderStep(key)
 		if not player:GetAttribute("InPhysicsLab") or not player:GetAttribute("LabMotion") then
 			return
@@ -24,10 +29,12 @@ local function bind(player)
 				if not fallen then
 					h:ChangeState(Enum.HumanoidStateType.Physics)
 				end
+				restore = h
 				fallen = true
 				velocity = Vector3.zero
 				return
 			elseif fallen then
+				restore = nil
 				fallen = false
 				h:ChangeState(Enum.HumanoidStateType.GettingUp)
 			end

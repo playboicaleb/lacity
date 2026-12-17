@@ -122,7 +122,7 @@ local function new(character)
 		return true
 	end
 
-	local function impact(other)
+	local function impact(other, previous)
 		if active or h.SeatPart or not other:IsDescendantOf(workspace) or other.Anchored then
 			return
 		end
@@ -131,6 +131,9 @@ local function new(character)
 			return
 		end
 		local closing = (other.AssemblyLinearVelocity - root.AssemblyLinearVelocity):Dot(delta.Unit)
+		if previous then
+			closing = math.max(closing, previous:Dot(delta.Unit))
+		end
 		local change = Core.contactDelta(root.AssemblyMass, other.AssemblyMass, closing)
 		-- El solver resuelve el impulso de contacto. Solo estimamos su gravedad.
 		if change > 11 then

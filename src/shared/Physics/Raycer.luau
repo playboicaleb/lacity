@@ -34,6 +34,7 @@ local function new(chassis, spec, character)
 		COAST_DECELERATION = 10,
 	}
 	local wheels = {}
+	local hybrid = model:GetAttribute("PhysicsEngine") == "open-tire"
 	for _, name in { "FL", "FR", "RL", "RR" } do
 		local joint = chassis:FindFirstChild("Wheel" .. name)
 		local front = string.sub(name, 1, 1) == "F"
@@ -51,6 +52,7 @@ local function new(chassis, spec, character)
 			radius = radius,
 			front = front,
 			joint = joint,
+			solve = if hybrid then require(script.Parent.OpenTire).new(radius) else nil,
 		})
 	end
 	local params = RaycastParams.new()
@@ -85,7 +87,7 @@ local function new(chassis, spec, character)
 			local hit = workspace:Raycast(frame * w.point, -up * (2 * travel + w.radius), params)
 			w.impulse = nil
 			local offset = -travel
-			if hit and hit.Normal:Dot(up) > 0.35 and up.Y > 0 then
+			if hit and hit.Instance.Anchored and hit.Normal:Dot(up) > 0.35 and up.Y > 0 then
 				local normal = hit.Normal
 				local velocity = chassis:GetVelocityAtPosition(hit.Position)
 					- hit.Instance:GetVelocityAtPosition(hit.Position)
@@ -102,13 +104,27 @@ local function new(chassis, spec, character)
 				local right = forward:Cross(normal)
 				local surface = Materials.resolve(hit.Material.Name) or Materials.profiles.Concrete
 				local slip = right:Dot(velocity)
-				local lateral = -slip * wheelMass * math.min(if w.front then 13 else 11, 0.48 / dt)
-				local tire = right * lateral + forward * (drive - speed * wheelMass * 0.024 * surface.rolling)
-				local grip = load
-					* surface.grip
-					* (if w.front then 0.96 else 0.94 - 0.17 * math.min(math.abs(slip) / 32, 1))
-				if tire.Magnitude > grip then
-					tire = tire.Unit * grip
+				local tire
+				if w.solve then
+					local longitudinal, lateral = w.solve(
+						dt,
+						wheelMass,
+						forward:Dot(velocity),
+						slip,
+						drive,
+						load * surface.grip,
+						surface.rolling
+					)
+					tire = forward * longitudinal + right * lateral
+				else
+					local lateral = -slip * wheelMass * math.min(if w.front then 13 else 11, 0.48 / dt)
+					tire = right * lateral + forward * (drive - speed * wheelMass * 0.024 * surface.rolling)
+					local grip = load
+						* surface.grip
+						* (if w.front then 0.96 else 0.94 - 0.17 * math.min(math.abs(slip) / 32, 1))
+					if tire.Magnitude > grip then
+						tire = tire.Unit * grip
+					end
 				end
 				w.impulse = (normal * load + tire) * dt
 				w.contact = hit.Position

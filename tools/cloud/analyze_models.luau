@@ -64,22 +64,24 @@ do
 	local ok, err = pcall(function()
 		local cars = require(shared.Config.Cars)
 		local service = require(services.VehicleService)
-		local id = cars.MENU[1] or cars.FIRST
-		local cf = CFrame.new(0, 2201.5, 730)
-		for _, engine in { "arcade-v1", "raycer" } do
-			local car = service.makeCar(id, cf, nil, engine)
-			car.Parent = track
-			local p = car.PrimaryPart
-			assert(car:GetAttribute("PhysicsEngine") == engine)
-			assert((p:FindFirstChild("Move") ~= nil) == (engine == "arcade-v1"))
-			assert((p:FindFirstChild("Upright") ~= nil) == (engine == "arcade-v1"))
-			if engine == "raycer" then
-				local step = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
-				local count = step(1 / 60, 1, 0, 1, 1)
-				print("[PhysicsLab] contactos", id, count, p.AssemblyMass)
-				assert(count == 4, "faltan contactos")
+		assert(#cars.MENU > 0)
+		for _, id in cars.MENU do
+			local cf = CFrame.new(0, 2201.5, 730)
+			for _, engine in { "arcade-v1", "raycer", "open-tire" } do
+				local car = service.makeCar(id, cf, nil, engine)
+				car.Parent = track
+				local p = car.PrimaryPart
+				assert(car:GetAttribute("PhysicsEngine") == engine)
+				assert((p:FindFirstChild("Move") ~= nil) == (engine == "arcade-v1"))
+				assert((p:FindFirstChild("Upright") ~= nil) == (engine == "arcade-v1"))
+				if engine ~= "arcade-v1" then
+					local step = require(shared.Physics.Raycer).new(p, cars.MODELS[id], nil)
+					local count = step(1 / 60, 1, 0, 1, 1)
+					print("[PhysicsLab] contactos", engine, id, count, p.AssemblyMass)
+					assert(count == 4, "faltan contactos")
+				end
+				car:Destroy()
 			end
-			car:Destroy()
 		end
 		local rig = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(
 			Instance.new("HumanoidDescription"),
@@ -104,6 +106,61 @@ do
 				and not rig:GetAttribute("LabFallen")
 				and before == #rig:GetDescendants()
 		)
+		-- Peticiones reales con dobles de Player y RemoteEvent. Sin cliente ni red.
+		track.Parent = nil
+		rig.Parent = workspace
+		rig:PivotTo(CFrame.new(0, 45, 0))
+		local last = {}
+		local replies = {}
+		local dispatch = lab.makeHandler({
+			FireClient = function(_, who, text)
+				replies[who] = text
+			end,
+		}, last)
+		local function fake(id)
+			return {
+				UserId = id,
+				Character = rig,
+				GetAttribute = function(self, k)
+					return self[k]
+				end,
+				SetAttribute = function(self, k, v)
+					self[k] = v
+				end,
+			}
+		end
+		local a, b = fake(1), fake(2)
+		dispatch(a, "Entrar")
+		assert(not a.InPhysicsLab and not workspace:FindFirstChild("PhysicsLab"))
+		a.SkyDev = true
+		b.SkyDev = true
+		local function action(key)
+			last[a] = nil
+			dispatch(a, key)
+		end
+		action("Falso")
+		assert(not a.InPhysicsLab)
+		action("Entrar")
+		assert(a.InPhysicsLab and a.LabEngine == "arcade-v1")
+		dispatch(b, "Entrar")
+		assert(not b.InPhysicsLab and replies[b] == "Pista ocupada")
+		last[a] = os.clock()
+		dispatch(a, "Motor")
+		assert(a.LabEngine == "arcade-v1")
+		action("Motor")
+		assert(a.LabEngine == "raycer")
+		action("Motor")
+		assert(a.LabEngine == "open-tire")
+		action("Personaje")
+		assert(a.LabMotion)
+		action("Caída")
+		action("Impacto")
+		action("Reiniciar")
+		action("Ciudad")
+		assert(not a.InPhysicsLab and not a.LabMotion and not workspace:FindFirstChild("PhysicsLab"))
+		assert(math.abs(rig:GetPivot().Position.Y - 45) < 0.1)
+		rig:Destroy()
+		print("[PhysicsLab] acceso, cambios y limpieza OK")
 	end)
 	track:Destroy()
 	print("[PhysicsLab] servidor", ok, err)

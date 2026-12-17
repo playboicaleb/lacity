@@ -39,7 +39,7 @@ local function raycer(model: Model, _chassis: Part, _cf: CFrame)
 	model:SetAttribute("ArcadeCar", true)
 	return function() end
 end
-local engines = { ["raycer"] = raycer, ["arcade-v1"] = arcade }
+local engines = { ["open-tire"] = raycer, ["raycer"] = raycer, ["arcade-v1"] = arcade }
 local function attach(id: string, model: Model, chassis: Part, cf: CFrame)
 	local install = engines[id] or arcade
 	model:SetAttribute("PhysicsEngine", if engines[id] then id else "arcade-v1")

@@ -30,8 +30,11 @@ local function mount(remote)
 		for _, b in buttons do
 			b.Visible = inside == true and open
 		end
-		buttons.Motor.Text = "Motor · "
-			.. (if player:GetAttribute("LabEngine") == "raycer" then "Raycer" else "Arcade")
+		local engine = player:GetAttribute("LabEngine")
+		buttons.Motor.Text = if engine == "open-tire"
+			then "Open · rueda"
+			elseif engine == "raycer" then "Motor · Raycer"
+			else "Motor · Arcade"
 		buttons.Personaje.Text = if player:GetAttribute("LabMotion") then "R15 · nuevo" else "R15 · actual"
 		if not inside then
 			main.Text = message or "Physics Lab"

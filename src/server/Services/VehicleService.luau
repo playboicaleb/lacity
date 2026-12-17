@@ -316,6 +316,19 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, c
 		-- con alguien al volante, el aviso "Manejar" se esconde
 		prompt.Enabled = occupant == nil
 		local player = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+		if
+			occupant
+			and model:GetAttribute("LabVehicle")
+			and (
+				not player
+				or player.UserId ~= model:GetAttribute("OwnerUserId")
+				or not player:GetAttribute("InPhysicsLab")
+				or player:GetAttribute("SkyDev") ~= true
+			)
+		then
+			occupant.Sit = false
+			return
+		end
 		if chassis:CanSetNetworkOwnership() then
 			chassis:SetNetworkOwner(player)
 		end

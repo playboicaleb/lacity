@@ -62,9 +62,10 @@ local function resetTargets(current)
 	box.Parent = current.track
 	box:SetNetworkOwner(nil)
 	current.box = box
+	current.boxVelocity = Vector3.zero
 	box.Touched:Connect(function(part)
 		if current.motion and part:IsDescendantOf(current.character) then
-			current.body.impact(box)
+			current.body.impact(box, current.boxVelocity)
 		end
 	end)
 end
@@ -98,9 +99,16 @@ local function watch(current)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { current.character }
 	params.RespectCanCollide = true
-	current.monitor = game:GetService("RunService").Heartbeat:Connect(function()
+	current.monitor = game:GetService("RunService").PreSimulation:Connect(function()
 		if current ~= session or not root.Parent then
 			return
+		end
+		if current.box then
+			current.boxVelocity = current.box.AssemblyLinearVelocity - root.AssemblyLinearVelocity
+		end
+		if current.car and current.car.PrimaryPart and current.dummy then
+			current.hitVelocity = current.car.PrimaryPart.AssemblyLinearVelocity
+				- current.dummy.HumanoidRootPart.AssemblyLinearVelocity
 		end
 		if current.motion and not h.SeatPart then
 			local down = -root.AssemblyLinearVelocity.Y
@@ -167,7 +175,11 @@ local function guard(current)
 		local character = other.Character
 		if other ~= current.player and character and not outside(character:GetPivot().Position) then
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
-			if humanoid and not humanoid.SeatPart then
+			if humanoid then
+				if humanoid.SeatPart then
+					humanoid.Sit = false
+					continue
+				end
 				local spawnPoint = other.RespawnLocation
 					or workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 				if spawnPoint then
@@ -179,34 +191,12 @@ local function guard(current)
 	task.delay(0.25, guard, current)
 end
 
-local function start()
-	if not ENABLED then
-		return
-	end
+local function makeHandler(remote, last)
 	local Cars = require(storage.Shared.Config.Cars)
 	local Materials = require(storage.Shared.Physics.Materials)
 	local service = require(script.Parent.VehicleService)
-	local remote = Instance.new("RemoteEvent")
-	remote.Name = "PhysicsLab"
-	local last = {}
-	local function trackPlayer(player)
-		player.CharacterRemoving:Connect(function(character)
-			if session and session.character == character then
-				close(player, false)
-			end
-		end)
-	end
-	Players.PlayerAdded:Connect(trackPlayer)
-	for _, player in Players:GetPlayers() do
-		trackPlayer(player)
-	end
-	Players.PlayerRemoving:Connect(function(player)
-		close(player, false)
-		last[player] = nil
-	end)
-
-	remote.OnServerEvent:Connect(function(player, action)
-		if player:GetAttribute("SkyDev") ~= true then
+	return function(player, action)
+		if not ENABLED or player:GetAttribute("SkyDev") ~= true then
 			return
 		end
 		local now = os.clock()
@@ -277,10 +267,13 @@ local function start()
 			box.CFrame = origin * CFrame.new(23, 1.55, 714)
 			box.AssemblyLinearVelocity = Vector3.zero
 			box.AssemblyAngularVelocity = Vector3.zero
-			box:ApplyImpulse(Vector3.zAxis * Core.impulse(box.AssemblyMass, 47))
+			box:ApplyImpulse(Vector3.zAxis * Core.impulse(box.AssemblyMass, 64))
 			return
 		elseif action == "Motor" then
-			session.engine = if session.engine == "raycer" then "arcade-v1" else "raycer"
+			session.engine = if session.engine == "arcade-v1"
+				then "raycer"
+				elseif session.engine == "raycer" then "open-tire"
+				else "arcade-v1"
 		elseif action == "Otro" then
 			session.index += 1
 		elseif action == "Potencia" then
@@ -307,6 +300,18 @@ local function start()
 		end
 		local car = service.makeCar(id, origin * CFrame.new(0, 4, 730), player, session.engine)
 		session.car = car
+		session.hitVelocity = nil
+		car:SetAttribute("LabVehicle", true)
+		for _, seat in car:GetDescendants() do
+			if seat:IsA("Seat") or seat:IsA("VehicleSeat") then
+				seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+					local passenger = seat.Occupant
+					if passenger and passenger.Parent ~= character then
+						passenger.Sit = false
+					end
+				end)
+			end
+		end
 		local current = session
 		local chassis = car.PrimaryPart
 		chassis.Touched:Connect(function(part)
@@ -314,14 +319,40 @@ local function start()
 				return
 			end
 			if current.dummy and part:IsDescendantOf(current.dummy) then
-				current.target.impact(chassis)
+				current.target.impact(chassis, current.hitVelocity)
 			elseif current.motion and part:IsDescendantOf(character) then
 				current.body.impact(chassis)
 			end
 		end)
 		car:SetAttribute("LabReducedPower", session.reduced)
 		player:SetAttribute("LabCar", id .. (if session.reduced then " · 80%" else " · 100%"))
+	end
+end
+
+local function start()
+	if not ENABLED then
+		return
+	end
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "PhysicsLab"
+	local last = {}
+	local function trackPlayer(player)
+		player.CharacterRemoving:Connect(function(character)
+			if session and session.character == character then
+				close(player, false)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(trackPlayer)
+	for _, player in Players:GetPlayers() do
+		trackPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		close(player, false)
+		last[player] = nil
 	end)
+
+	remote.OnServerEvent:Connect(makeHandler(remote, last))
 	remote.Parent = storage
 end
-return { start = start, build = build }
+return { start = start, build = build, makeHandler = makeHandler }

@@ -26,7 +26,8 @@ local function drive(seat: VehicleSeat)
 	local chassis = (model:FindFirstChild("Chassis") or seat) :: BasePart
 	local move = chassis:FindFirstChild("Move") :: LinearVelocity
 	local align = chassis:FindFirstChild("Upright") :: AlignOrientation
-	local ray = model:GetAttribute("PhysicsEngine") == "raycer"
+	local engine = model:GetAttribute("PhysicsEngine")
+	local ray = engine == "raycer" or engine == "open-tire"
 	if not ray and not (move and align) then
 		return
 	end
