@@ -5,7 +5,12 @@ import {DDSLoader} from './lib/DDSLoader.js'
 
 function decode(bytes,max,budget){
  if(bytes.length<128||new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)!==0x20534444)return
- const d=new DDSLoader().parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
+ const input=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)
+ const hdr=new DataView(input)
+ const code=hdr.getUint32(84,true)
+ if(code===0x32545844)hdr.setUint32(84,0x33545844,true) // DXT2 usa bloques DXT3 premultiplicados
+ if(!code&&(hdr.getUint32(88,true)!==32||hdr.getUint32(92,true)!==0xff0000))return
+ const d=new DDSLoader().parse(input,true)
  const level=d.mipmaps.find(m=>Math.max(m.width,m.height)<=max&&m.width>=4&&m.height>=4)||d.mipmaps.find(m=>Math.max(m.width,m.height)<=max)||d.mipmaps[d.mipmaps.length-1]
  if(!level||![T.RGB_S3TC_DXT1_Format,T.RGBA_S3TC_DXT3_Format,T.RGBA_S3TC_DXT5_Format,T.RGBAFormat].includes(d.format))return
  const {width:w,height:h,data:b}=level
@@ -31,6 +36,10 @@ function decode(bytes,max,budget){
    }
    k+=d1?8:16
   }
+ }
+ if(code===0x32545844)for(let i=0;i<pixels.length;i+=4){
+  const alpha=pixels[i+3]
+  if(alpha)for(let j=i;j<i+3;j++)pixels[j]*=255/alpha
  }
  return {pixels,w,h}
 }
@@ -80,7 +89,23 @@ export function paintMaterial(name,shader='',configured=new Set()){
   /car[ _.-]*paint|body[ _.-]*paint|^(?:paint|extbody|body|bodywork|carrozzeria|car[ _.-]*body)(?:[ _.-]*\d+)?$/i.test(key)||/carpaint/i.test(shader)
 }
 // extra.paint: materiales de pintura (CarPaintMaterial de extension/ext_config.ini)
-export function readKN5(buffer,extra={}){
+async function bitmap(bytes,budget,opaque){
+ if(bytes.length<26||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)return
+ const header=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+ const w=header.getUint32(16),h=header.getUint32(20)
+ if(!w||!h||w*h>16777216)return
+ const k=Math.min(1,1024/Math.max(w,h),Math.sqrt(budget.left/(4*w*h)))
+ const width=Math.floor(w*k),height=Math.floor(h*k)
+ if(Math.min(width,height)<4)return
+ const img=await createImageBitmap(new Blob([bytes],{type:'image/png'}),{resizeWidth:width,resizeHeight:height,premultiplyAlpha:'none'})
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height
+ canvas.getContext('2d').drawImage(img,0,0,width,height);img.close()
+ budget.left-=width*height*4
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.flipY=false
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ return tex
+}
+export async function readKN5(buffer,extra={}){
  const skin=extra.skin||new Map(),paintSet=extra.paint||new Set()
  const tex=file=>skin.get(file.toLowerCase())||textures.get(file)
  const data=new DataView(buffer),decoder=new TextDecoder(),textures=new Map(),materials=[],maps=new Map(),budget={left:48*1024*1024}
@@ -107,8 +132,8 @@ export function readKN5(buffer,extra={}){
   m.userData.slots=Object.values(slots);m.userData.paint=paint;m.userData.glass=glass
   if(key&&!glass){
    const opaque=!blend&&!cut,id=key+(opaque?'':'#alfa')
-   if(!maps.has(id)){let t;try{if(tex(key))t=diffuse(tex(key),budget,opaque)}catch{}maps.set(id,t);if(!t)missing++}
-   if(maps.get(id)){m.map=maps.get(id);m.color.set(0xffffff)}
+   if(!maps.has(id)){let t;try{if(tex(key))t=await bitmap(tex(key),budget,opaque)||diffuse(tex(key),budget,opaque)}catch{}maps.set(id,t);if(!t)missing++}
+   if(maps.get(id)){m.map=maps.get(id);m.map.name=key;m.color.set(0xffffff)}
   }
   // ksPerPixelMultiMap: txDiffuse es la oclusión en gris y txDetail el color
   const det=slots.txDetail

@@ -21,3 +21,10 @@ export function cameraAt(api,pose){
  api.orbit.target.copy(at).add(new T.Vector3(0,-.12,-2)).applyMatrix4(inv)
  api.orbit.update();api.render()
 }
+
+export function fitSeat(check,index){
+ const pose=anchors(check,index,[0,0,0,0])
+ // Preserve at least .24 studs above the estimated footwell.
+ const drop=Math.max(0,Math.min(.6,-pose.floor-.24,3.38-pose.roof))
+ return [0,-Math.floor(drop*100+.0001)/100,0,0]
+}

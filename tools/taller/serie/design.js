@@ -2,7 +2,7 @@ import {anchors} from './cabin.js'
 import {section,build,applyNose} from './frente.js'
 import {warp,valid,localPlans,parsePlans} from './forma.js?v=vision1'
 import {sheet} from './vision.js'
-import {trace,addDetails} from './detalles.js'
+import {trace,addDetails,replaceAccent} from './detalles.js'
 import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
@@ -238,6 +238,29 @@ export function studio(api,download,dispose){
   draw()
   $('Status').textContent=p?'Vista 3D · '+p.name+' · '+p.provider:'Original'
  }
+ function selectAccent(){
+  const i=$('Family').selectedIndex
+  $('Stroke').value=chosen?.style?.[i]||0
+  $('StrokeInfo').textContent=''
+ }
+ $('Family').onchange=selectAccent
+ function accent(undo){
+  if(!preview||!chosen)return
+  const i=$('Family').selectedIndex
+  const original=chosen.initialStyle||chosen.style||Array(8).fill(0)
+  const value=undo?original[i]:Number($('Stroke').value)
+  try{
+   if($('View').selectedIndex!==0)throw Error('Selecciona la vista completa para editar.')
+   const count=replaceAccent(preview,profiles[api.index][0],i,value)
+   chosen.initialStyle=[...original];chosen.style=[...(chosen.style||original)]
+   chosen.style[i]=value;$('Stroke').value=value
+   $('StrokeInfo').textContent=$('Family').value+' · '+count+' trazos · '+(undo?'propuesta restaurada':'ajuste local')
+   api.render()
+   try{localStorage.setItem(key+':plans',JSON.stringify(proposals))}catch{}
+  }catch(e){$('StrokeInfo').textContent=e.message}
+ }
+ $('ApplyStroke').onclick=()=>accent(false)
+ $('UndoStroke').onclick=()=>accent(true)
  function choices(){
   $('Choices').replaceChildren(...[null,...proposals].map(p=>{
    const b=document.createElement('button')
@@ -277,6 +300,8 @@ export function studio(api,download,dispose){
   if(!api.model||api.check.errors.length)return
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
   const final=Array.isArray(published?.v)
+  $('Accent').hidden=final||!chosen
+  selectAccent()
   preview=variant(api.check,api.index,final?{forma:published.v,details:published.details,nose:published.nose,paint:api.recipe().paint}:settings())
   if(!final&&chosen?.style){
    const roles=[...new Set(preview.userData.lines.map(x=>x[0]))]

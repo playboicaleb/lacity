@@ -838,7 +838,7 @@ def run(args):
 
     if RECIPE.get("finishes"):
         import components
-        components.apply(live, RECIPE["finishes"], path_key)
+        components.apply(live, RECIPE["finishes"], path_key, _img_array, new_image)
     frame, mirrored, wheelbase, track, _ = car_frame(live)
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)

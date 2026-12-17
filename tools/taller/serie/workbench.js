@@ -1,4 +1,4 @@
-import {anchors,cameraAt} from './cabin.js'
+import {anchors,cameraAt,fitSeat} from './cabin.js'
 import {coat,operations,candidates,finishes} from './components.js'
 import {checkSize,openZip} from './large.js'
 import {studio,variant} from './design.js?v=studio4'
@@ -49,7 +49,40 @@ function catalogue(){
  $('component').replaceChildren(new Option('Selecciona · '+options.length,''),...options)
  showPart(picked)
 }
+let startUV,rect
+const atlas=$('atlas')
+function drawAtlas(){
+ const image=picked?.base?.map?.image
+ if(!image||!$('mapEditor').open)return
+ const scale=Math.min(1,768/Math.max(image.width,image.height))
+ atlas.width=image.width*scale;atlas.height=image.height*scale
+ const ctx=atlas.getContext('2d')
+ ctx.drawImage(image,0,0,atlas.width,atlas.height)
+ if(rect){
+  const [l,t,r,b]=rect
+  ctx.strokeStyle='#bbff55';ctx.lineWidth=3
+  ctx.strokeRect(l*atlas.width,t*atlas.height,(r-l)*atlas.width,(b-t)*atlas.height)
+ }
+}
+$('mapEditor').ontoggle=drawAtlas
+const uv=e=>{const b=atlas.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height].map(x=>Math.max(0,Math.min(1,x)))}
+atlas.onpointerdown=e=>{atlas.setPointerCapture(e.pointerId);startUV=uv(e);rect=null;drawAtlas()}
+atlas.onpointermove=e=>{
+ if(!startUV)return
+ const [x,y]=uv(e),[u,v]=startUV
+ rect=[Math.min(x,u),Math.min(y,v),Math.max(x,u),Math.max(y,v)]
+ drawAtlas()
+}
+atlas.onlostpointercapture=()=>startUV=null
+for(const [id,finish] of [['cover','cubrir'],['seal','sello']])$(id).onclick=()=>runOps(()=>[{path:picked.path,color:$('tone').value,finish,rect}],'Mapa')
+function releaseCoat(r){
+ if(r.o.material===r.base)return
+ if(r.o.material.map!==r.base.map)r.o.material.map?.dispose()
+ r.o.material.dispose()
+}
 function showPart(r){
+ rect=null;startUV=null;$('mapEditor').hidden=!r?.base?.map?.image||before
+ if(!$('mapEditor').hidden)drawAtlas()
  $('component').value=r?.id??''
  $('surface').textContent=r?r.name+' · '+[r.base].flat().map(m=>[m.name,...(m.userData.slots||[]),m.map?.name].filter(Boolean).join(' / ')).join(', '):'Sin selección'
  $('coat').disabled=!r||r.role==='Off'
@@ -58,7 +91,7 @@ function applyOps(input,author){
  const changes=operations(rows,input)
  for(const op of changes){
   const r=rows.find(r=>r.path===op.path)
-  if(r.o.material!==r.base)r.o.material.dispose()
+  releaseCoat(r)
   r.o.material=coat(r.base,op)
   historyOps.push({...op,author})
  }
@@ -71,7 +104,7 @@ function showHistory(){
   b.onclick=()=>{
    historyOps.splice(i,1)
    const r=rows.find(r=>r.path===op.path),prev=historyOps.findLast(x=>x.path===op.path)
-   r.o.material.dispose();r.o.material=prev?coat(r.base,prev):r.base
+   releaseCoat(r);r.o.material=prev?coat(r.base,prev):r.base
    showHistory();remember();render()
   }
   return b
@@ -99,11 +132,21 @@ function compare(on){
   if(on){r.modified=r.o.material;r.o.material=r.base}
   else if(r.modified){r.o.material=r.modified;delete r.modified}
  }
+ showPart(picked)
  $('compare').textContent=on?'Volver a LaCity':'Ver acabados originales'
  for(const id of ['coat','applyOps','changes'])$(id).hidden=on
  render()
 }
 $('compare').onclick=()=>compare(!before)
+function fitCabin(){
+ if(!check||check.errors.length)return
+ cabin=fitSeat(check,index())
+ syncSliders();pose()
+}
+function syncSliders(){
+ $('offsets').querySelectorAll('input').forEach((s,i)=>{s.value=cabin[i];s.previousSibling.textContent=cabin[i]})
+}
+$('autoSeat').onclick=()=>{fitCabin();remember()}
 function pose(){
  if(!check||check.errors.length){message('Revisa el montaje antes de entrar en cabina.');return}
  const a=anchors(check,index(),cabin,$('place').selectedIndex)
@@ -191,7 +234,7 @@ function review(){
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
 }
-$('profile').onchange=()=>{review();remember()}
+$('profile').onchange=()=>{review();fitCabin();remember()}
 $('query').oninput=()=>list()
 function current(){
  const opt=$('parts').selectedOptions[0]
@@ -223,7 +266,7 @@ $('paint').oninput=e=>paint(e.target.value)
 function recipe(){
  const parts=Object.create(null)
  for(const r of rows)parts[r.path]=r.role
- return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color})=>[path,{path,finish,color}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color,rect})=>[path,{path,finish,color,rect}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
 function remember(){try{if(storageKey){
  localStorage.setItem(storageKey,JSON.stringify({...recipe(),historyOps,draft:api.getDraft?.()}))
@@ -231,7 +274,7 @@ function remember(){try{if(storageKey){
  }}catch{$('saved').textContent='Sin guardar · comprueba el espacio disponible'}}
 function restore(){
  let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}
- if(!saved)return
+ if(!saved)return false
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
  if(saved.profile)$('profile').value=Number(saved.profile.slice(-1))-1
  if(saved.cabin)cabin=saved.cabin
@@ -239,6 +282,7 @@ function restore(){
  catch{$('saved').textContent='Revisa los acabados recuperados'}
  api.restored=saved.draft
  if(saved.paint){$('paint').value=saved.paint;paint(saved.paint,false)}
+ return true
 }
 $('send').onclick=async()=>{
  const json=JSON.stringify({...recipe(),...api.draftRecipe?.()}),z=deflateSync(strToU8(json),{level:9})
@@ -302,7 +346,7 @@ async function load(name,read,profile){
  if(token!==revision){dispose(root);return}
  root.userData.modelSHA256=hash
  let next=inspect(root)
- if(model){for(const r of rows)if(r.base!==r.o.material){r.o.material.dispose();r.o.material=r.base}
+ if(model){for(const r of rows)if(r.base!==r.o.material){releaseCoat(r);r.o.material=r.base}
  scene.remove(model);dispose(model)}
  for(const r of next)r.base=r.o.material
  historyOps=[];cabin=[0,0,0,0];api.restored=null;showHistory();$('saved').textContent=''
@@ -313,16 +357,16 @@ async function load(name,read,profile){
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
  storageKey='studio4:'+hash+':'+skinName
- restore()
- $('offsets').querySelectorAll('input').forEach((s,i)=>{s.value=cabin[i];s.previousSibling.textContent=cabin[i]})
+ const recovered=restore()
+ syncSliders()
  catalogue()
  if(!rows.some(r=>r.role==='Roof')){
   const r=findWind(rows)
   if(r&&r.role!=='Off'&&(r.role==='Glass'||r.inferred)){r.role='Roof';r.inferred=true}
  }
- list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ list();review();if(!recovered)fitCabin();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
- api.onload?.();if(api.restored&&api.newDesign){const d=api.restored;api.restored=null;api.newDesign(d)}
+ api.onload?.();
  if(openDesign||api.designAfterOpen){api.designAfterOpen=false;pane(5)}
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
@@ -391,5 +435,5 @@ const api={remember,get cabin(){return cabin},renderer,scene,camera,orbit,render
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)
-review();if(!document.body.dataset.nosample&&!new URLSearchParams(location.search).has('coche'))sample(0)
+review()
 if(openDesign)pane(5)
