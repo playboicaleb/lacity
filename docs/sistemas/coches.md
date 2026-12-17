@@ -174,3 +174,5 @@ El modo directo usa un token de acceso preciso de corta duración limitado al re
 
 ## Física intercambiable
 Vehiculos.json fija Raycer. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
+
+Ambos modos usan Physics/Curb y comparten altura de bordillo con MapService. VehicleRecovery supervisa la salida del propietario y comprueba los requisitos del botón **Voltear coche**. Ver [pruebas](../physics/NEXT.md).
