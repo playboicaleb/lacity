@@ -296,7 +296,7 @@ do
 		print("[Ciudad] impacto validado y recuperación OK")
 		local run = game:GetService("RunService")
 		local water = require(services.VehicleWater)
-		local pool = CFrame.new(128, 2180, 732)
+		local pool = CFrame.new(128, -20, 732)
 		local poolSize = Vector3.new(32, 40, 32)
 		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Water)
 		task.wait()
@@ -304,7 +304,7 @@ do
 		wet.Parent = track
 		local hull = wet.PrimaryPart
 		assert(not water.submerged(hull), "se inundó encima del agua")
-		wet:PivotTo(CFrame.new(128, 2199, 732) * hull.CFrame:ToObjectSpace(wet:GetPivot()))
+		wet:PivotTo(CFrame.new(128, -1, 732) * hull.CFrame:ToObjectSpace(wet:GetPivot()))
 		assert(water.submerged(hull), "el sensor no detectó Terrain.Water")
 		local wetStep, cleanWet = require(shared.Physics.Raycer).new(hull, cars.MODELS[cars.MENU[1]], nil)
 		assert(wetStep(1 / 60, 1, 0, 1, 1) == 0, "las ruedas se apoyaron en agua")
@@ -313,7 +313,24 @@ do
 			hull.AssemblyLinearVelocity = Vector3.zAxis * 25
 			task.wait(0.6)
 			assert(wet:GetAttribute("Flooded"), "no se apagó el coche inundado")
-			assert(hull.Position.Y < 2196 and math.abs(hull.AssemblyLinearVelocity.Z) < 10)
+			assert(hull.Position.Y < -4 and math.abs(hull.AssemblyLinearVelocity.Z) < 10)
+		else
+			local probe = Instance.new("Model")
+			probe.Parent = track
+			local testHull = Instance.new("Part")
+			testHull.CFrame = hull.CFrame
+			testHull.Parent = probe
+			local notified = 0
+			local updateWater = water.watch(probe, testHull, function()
+				notified += 1
+			end)
+			testHull.AssemblyLinearVelocity = Vector3.zAxis * 25
+			updateWater(0.1)
+			updateWater(0.1)
+			assert(notified == 1 and probe:GetAttribute("Flooded"))
+			local force = testHull.WaterDrag.VectorForce.Force
+			assert(force.Y < 0 and force.Z < 0, "faltó fuerza de hundimiento o arrastre")
+			probe:Destroy()
 		end
 		wet:Destroy()
 		workspace.Terrain:FillBlock(pool, poolSize, Enum.Material.Air)

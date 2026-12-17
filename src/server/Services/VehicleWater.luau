@@ -1,24 +1,27 @@
 --!strict
 local RunService = game:GetService("RunService")
 
-local terrain = RaycastParams.new()
-terrain.FilterType = Enum.RaycastFilterType.Include
-terrain.FilterDescendantsInstances = { workspace.Terrain }
-terrain.IgnoreWater = false
+local terrain = workspace.Terrain
+local voxelSize = 4
+local cellSize = Vector3.one * voxelSize
+local channels = { "LiquidOccupancy" }
 
 local function submerged(chassis: Part): boolean
-	-- Los neumáticos pueden tocar la orilla. El agua debe alcanzar la caja del chasis.
-	local position = chassis.Position
-	local surfaceProbe = Vector3.new(position.X, math.max(position.Y + 12, 4), position.Z)
-	local target = position - Vector3.yAxis * (chassis.Size.Y * 0.24)
-	local hit = workspace:Raycast(surfaceProbe, target - surfaceProbe, terrain)
-	return hit ~= nil and hit.Material == Enum.Material.Water
+	-- Consultar el agua a la altura del chasis, incluso si ya está bajo la superficie.
+	local point = chassis.Position - Vector3.yAxis * (chassis.Size.Y * 0.24)
+	local cell = Vector3.new(
+		math.floor(point.X / voxelSize),
+		math.floor(point.Y / voxelSize),
+		math.floor(point.Z / voxelSize)
+	) * voxelSize
+	local contents = terrain:ReadVoxelChannels(Region3.new(cell, cell + cellSize), voxelSize, channels)
+	return point.Y - cell.Y < contents.LiquidOccupancy[1][1][1] * voxelSize
 end
 
 local function watch(model: Model, chassis: Part, onFlood: () -> ())
 	local elapsed = 0
 	local drag: VectorForce? = nil
-	local connection = RunService.PreSimulation:Connect(function(dt)
+	local function update(dt: number)
 		if not chassis:IsDescendantOf(workspace) or chassis.Anchored then
 			return
 		end
@@ -58,10 +61,12 @@ local function watch(model: Model, chassis: Part, onFlood: () -> ())
 				-horizontal * waterDrag
 				- Vector3.yAxis * (workspace.Gravity * 0.7 + velocity.Y * verticalDrag)
 			)
-	end)
+	end
+	local connection = RunService.PreSimulation:Connect(update)
 	chassis.Destroying:Connect(function()
 		connection:Disconnect()
 	end)
+	return update
 end
 
 return table.freeze({ watch = watch, submerged = submerged })
