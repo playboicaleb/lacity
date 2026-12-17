@@ -130,3 +130,8 @@ Late Night FM también tiene Again de ####itsam (75336577080091; el nombre del a
 - Vista previa real en la web: pintura 1/2, acabado, interior, suspensión/elevación, camber, xenón,
   pilotos, neón, polarizado, quitar piezas de serie y accesorios GLB importados. Neumáticos, hidráulicos,
   rendimiento, bocina y humo solo se guardan (sin vista 3D). Las piezas de la tienda se ven en el juego.
+- Arreglos (2026-12-17): `geometry.wheelbase` en studs = batalla real × 4,8 (sin él el coche se escalaba a
+  la batalla del perfil y quedaba pequeño para el R15: pelo por el techo). Sin `CarPaintMaterial`, taller.py y
+  la web toman como pintura el material opaco de carrocería con más superficie. «Falta X» trae botón que
+  restaura esas piezas; tocar dos veces el mismo punto elige la pieza de detrás (cristales). La clasificación
+  mira la potencia antes que «van/truck» con palabras completas («semi-slick» daba Industrial).

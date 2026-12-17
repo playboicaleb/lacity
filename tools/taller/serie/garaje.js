@@ -41,8 +41,10 @@ export function classify(ui,rows){
  let c
  if(wheels&&wheels<3)c=/bicycle|bike|bmx/.test(t)&&!bhp?'Cycles':'Motorcycles'
  else if(/formula|open.?wheel|\bf1\b|single.?seater/.test(t))c='Open Wheel'
- else if(/\bvan\b|minibus/.test(t))c='Vans'
- else if(/truck|lorry|semi/.test(t))c='Industrial'
+ // potentes antes que los de trabajo: las fichas de AC dicen «semi-slick», «track»… (un C8 salía Industrial)
+ else if(bhp>=400&&H<1.45)c=bhp>=550||/hypercar|supercar/.test(t)?'Super':'Sports'
+ else if(/\b(van|minivan|minibus)\b/.test(t))c='Vans'
+ else if(/\b(truck|lorry|semi-?truck|tractor)\b/.test(t)&&!/\bpick-?up\b/.test(t))c='Industrial'
  else if(/police|ambulance|fire|sheriff/.test(t))c='Emergency'
  else if(/offroad|off-road|4x4|rally.?raid|crawler/.test(t))c='Off-Road'
  else if(/\bsuv\b/.test(t)||H>1.62&&L>4.2)c='SUVs'

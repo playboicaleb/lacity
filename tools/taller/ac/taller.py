@@ -647,11 +647,31 @@ def split_limits(objs):
     return out
 
 
+def guess_paint(objs):
+    """Sin CarPaintMaterial ni material llamado carpaint, nada se podría teñir: se toma como pintura
+    el material de carrocería opaco con más superficie (y los de nombre paint/body/carroceria)."""
+    mats = [bpy.data.materials.get(o.get("mat", "")) for o in objs]
+    if any(m and m.get("paint") for m in mats):
+        return
+    area: dict = {}
+    for o, m in zip(objs, mats):
+        if m and o["role"] == "Body" and not m.get("glass"):
+            area[m.name] = area.get(m.name, 0.0) + sum(f.area for f in o.data.polygons) * max(o.scale) ** 2
+    if not area:
+        return
+    best = max(area, key=area.get)
+    for n in area:
+        if n == best or re.search(r"paint|body|carroc", n, re.I) and not re.search(r"black|plastic|carbon|chrome|rubber|grill|matte", n, re.I):
+            bpy.data.materials[n]["paint"] = True
+    log(f"Sin material de pintura declarado: se usa {best} (el de más superficie)")
+
+
 def name_parts(objs):
     """Rol_N con el pivote primero: la pieza más grande (rueda: neumático; volante: aro)."""
     by = {}
     for o in objs:
         by.setdefault(o["role"], []).append(o)
+    guess_paint(objs)
     for role, obs in by.items():
         obs.sort(key=lambda o: (max(o.dimensions), tris(o)), reverse=True)
         for i, o in enumerate(obs, 1):

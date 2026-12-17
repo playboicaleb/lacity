@@ -83,6 +83,7 @@ function review(){
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
+ fixes()
 }
 $('profile').onchange=review
 $('query').oninput=()=>list(picked)
@@ -138,11 +139,38 @@ C.addEventListener('pointerup',e=>{
  if(!start||!model||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
  let b=C.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera)
- let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false)
+ let hits=ray.intersectObjects(rows.filter(r=>r.o.visible).map(r=>r.o),false).filter((h,i,a)=>a.findIndex(x=>x.object===h.object)===i)
  if(!hits.length)return
- let hit=hits.find(h=>!h.object.material?.transparent)||hits[0]
- $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hit.object))
+ // primer toque: la pieza opaca (no el cristal de delante); tocar otra vez en el mismo sitio pasa a
+ // la siguiente pieza de esa línea, cristales incluidos (antes el parabrisas no se podía elegir)
+ const same=lastTap&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<14&&lastTap.n===hits.length
+ const i=same?(lastTap.i+1)%hits.length:Math.max(0,hits.findIndex(h=>![h.object.material].flat().some(m=>m?.transparent)))
+ lastTap={x:e.clientX,y:e.clientY,i,n:hits.length}
+ $('query').value='';pane(1);$('advParts').open=true;list(rows.find(r=>r.o===hits[i].object))
+ $('hint').textContent=hits.length>1?`Pieza ${i+1} de ${hits.length} en ese punto · toca otra vez ahí para la de detrás`:'Toca una pieza para editarla'
 })
+let lastTap
+// arreglos de un toque: cada «Falta …» trae su botón con la pieza que le corresponde
+const WIND=/wind(screen|shield)|parabris|front.?glass|glass.?f(ront)?\b|windows?_?f\b/i
+function candidate(k){
+ const take=f=>rows.filter(f).sort((a,b)=>b.tri-a.tri)
+ let r=take(r=>r.role==='Off'&&(r.prev===k||r.home===k)) // las que eran de esa función: se restauran todas
+ if(!r.length&&k==='Roof')r=take(r=>(r.role==='Glass'||r.role==='Off')&&WIND.test(r.path)).slice(0,1)
+ if(!r.length&&k==='Roof')r=take(r=>r.role==='Glass').slice(0,1)
+ return r
+}
+function fixes(){
+ const box=document.createDocumentFragment()
+ for(const [k,label] of Object.entries(roles).slice(0,7)){
+  if(rows.some(r=>r.role===k))continue
+  const r=candidate(k),b=document.createElement('button');b.className='full action'
+  const names=r.map(x=>x.name).join(', ')
+  if(r.length){b.textContent=`Falta ${label}: usar «${r[0].name}»`+(r.length>1?` y ${r.length-1} más`:'');b.onclick=()=>{for(const x of r){x.role=k;delete x.prev}update();select(r[0]);message(`${label} = ${names}. Si no es esa pieza, tócala en el coche y cambia su función.`)}}
+  else{b.textContent=`Falta ${label}: elegir la pieza`;b.onclick=()=>{pane(1);$('advParts').open=true;message(`Toca la pieza en el coche (otra vez en el mismo sitio si está detrás de otra) y en «Función de la pieza» elige ${label}.`)}}
+  box.append(b)
+ }
+ for(const id of ['fixes1','fixes2'])$(id)?.replaceChildren(...[...box.childNodes].map(n=>{const c=n.cloneNode(true);c.onclick=n.onclick;return c}))
+}
 function dispose(root){
  let items=new Set()
  root?.traverse(o=>{if(o.geometry)items.add(o.geometry);for(let m of [o.material].flat())if(m){items.add(m);for(let v of Object.values(m))if(v?.isTexture)items.add(v)}})
@@ -161,6 +189,13 @@ async function load(name,read,profile){
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
  skinName=root.userData.skinName||''
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
+ if(!first.length){
+  // sin material de pintura declarado (mods sin CarPaintMaterial, GLB): el opaco de carrocería con más superficie
+  const area=new Map()
+  for(const r of rows)if(/^(Body|Hood|Deck|Door|Bumper)/.test(r.role))for(const m of [r.o.material].flat()){if(!m||m.transparent)continue;const z=r.box.getSize(new T.Vector3());area.set(m,(area.get(m)||0)+z.x*z.y+z.y*z.z+z.x*z.z)}
+  const best=[...area].sort((a,b)=>b[1]-a[1])[0]?.[0]
+  if(best){root.traverse(o=>{for(const m of [o.material].flat())if(m===best||best.name&&m?.name===best.name)m.userData.paint=true});first.push(best)}
+ }
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
  restore();list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
