@@ -137,6 +137,12 @@ Dial.stations = {
 				audio = "rbxassetid://112573922001443",
 				duration = 0,
 			},
+			{
+				track = "House Nation",
+				artist = "Woodcamp",
+				audio = "rbxassetid://73371616928369",
+				duration = 0,
+			},
 		},
 	},
 }
