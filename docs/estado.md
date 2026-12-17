@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- Físicas · #141 publicado v214. #142 (codex/raycer-ciudad) retira Arcade y permite alternar Raycer/Open-Tire en ciudad. [Relevo](physics/STATUS.md) y [pendientes R15](physics/NEXT.md).
+- Físicas · #142 publicado v217 con Raycer y Open-Tire. #143 (codex/r15-impactos) incluye aceras, recuperación y ajustes R15, sin publicar. [Relevo](physics/STATUS.md) y [pendientes R15](physics/NEXT.md).
 - Radio · Ajuste de LATE NIGHT FM, RAGE y EL UNDER del 16 de diciembre. Old Nav vuelve a emisión como excepción individual de Young Caleb.
 - Taller (`codex/taller-r15-restaurar`), selección y grupos, pintura, categoría y cabina R15. Pendiente validación en Roblox y móvil.
 - Radio: control general Young Caleb (`codex/radio-artist-visibility`); 4 pistas ocultas en el catálogo propuesto y restaurables en bloque sin perder ajustes. Pendiente revisión/merge y publicación. Ver `tools/radio/README.md`.

@@ -80,6 +80,29 @@ do
 				for _, name in { "FL", "FR", "RL", "RR" } do
 					assert(p["Suspension" .. name].VectorForce.Force.Y > 0)
 				end
+				-- Ambos sentidos: el centro de rueda aún está fuera de la acera.
+				local curb = require(shared.Physics.Curb)
+				local clear = curb.clearance(false)
+				local function place(cf)
+					car:PivotTo(cf * p.CFrame:ToObjectSpace(car:GetPivot()))
+				end
+				local height = 2200 + p.Size.Y / 2 + clear
+				place(CFrame.new(-32, height, 730))
+				step(1 / 60, 0, 0, 1, 1)
+				local rest = p.SuspensionFL.VectorForce.Force.Y
+				for _, direction in { 1, -1 } do
+					local name = if direction == 1 then "FL" else "RL"
+					local mount = p["Wheel" .. name]
+					local z = 670 + direction * 4.45 - mount.C0.Position.Z
+					place(CFrame.new(-32, height, z))
+					assert(
+						p.Position.Y - p.Size.Y / 2 > track.Sidewalk.Position.Y + track.Sidewalk.Size.Y / 2
+					)
+					assert(step(1 / 60, direction, 0, 1, 1) == 4)
+					local load = p["Suspension" .. name].VectorForce.Force.Y
+					assert(load > rest * 1.1, "sin apoyo anticipado " .. id .. " " .. name)
+				end
+				print("[Bordillo] dos sentidos", engine, id)
 				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
 				assert(step(1 / 30, 1, 0, 1, 1) == 0)
 				for _, name in { "FL", "FR", "RL", "RR" } do
@@ -117,9 +140,58 @@ do
 		)
 		rig:PivotTo(CFrame.new(15, 2205, 730))
 		rig.Parent = track
-		local body = require(services.LabCharacter).new(rig)
+		local recovery = require(services.VehicleRecovery)
+		local own = {
+			UserId = 100,
+			Character = rig,
+			GetAttribute = function()
+				return nil
+			end,
+		}
+		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
+		testCar.Parent = track
+		local state = { car = testCar, stuck = false }
+		assert(not recovery.eligible(own, state), "aparcado")
+		state.stuck = true
+		assert(not recovery.eligible(own, state), "falso atasco")
+		local wall = Instance.new("Part")
+		wall.Anchored = true
+		wall.Size = Vector3.new(16, 5, 1)
+		wall.CFrame = testCar.PrimaryPart.CFrame * CFrame.new(0, 0, -testCar.PrimaryPart.Size.Z / 2 - 0.65)
+		wall.Parent = track
+		assert(recovery.eligible(own, state), "atasco con pared")
+		state.stuck = false
+		assert(not recovery.eligible(own, state), "aparcado junto a pared")
+		wall:Destroy()
+		testCar:PivotTo(testCar:GetPivot() * CFrame.Angles(0, 0, math.pi))
+		assert(recovery.eligible(own, state), "volcado")
+		own.UserId = 101
+		assert(not recovery.eligible(own, state), "otro propietario")
+		own.UserId = 100
+		local cf = recovery.destination(testCar, rig)
+		assert(cf and cf.UpVector.Y > 0.99, "sin destino libre")
+		testCar:PivotTo(cf)
+		assert(not recovery.eligible(own, state), "ya enderezado")
+		testCar:Destroy()
+		print("[Recuperación] aparcado, pared, propietario, vuelco y destino OK")
+		local original = #rig:GetDescendants()
+		local body = require(services.LabCharacter).new(rig, true)
 		local before = #rig:GetDescendants()
-		assert(body.fall(1))
+		local box = Instance.new("Part")
+		box.Name = "LabBox"
+		box.Size = Vector3.new(3, 3, 3)
+		box.Parent = track
+		local root = rig.HumanoidRootPart
+		box.Position = root.Position - Vector3.new(0.2, 4, 0)
+		assert(not body.impact(box, Vector3.new(20, 90, 0)))
+		box.Position = root.Position - Vector3.new(2, 0, 0)
+		assert(not body.impact(box, Vector3.new(0, 90, 0)))
+		assert(not body.impact(box, Vector3.new(10, 0, 0)))
+		assert(not rig:GetAttribute("LabFallen"))
+		assert(body.impact(box, Vector3.new(90, 0, 0)))
+		assert(not body.fall(1))
+		assert(before == #rig:GetDescendants())
+		box:Destroy()
 		local disabled = 0
 		for _, joint in rig:GetDescendants() do
 			if (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and not joint.Enabled then
@@ -134,6 +206,9 @@ do
 				and not rig:GetAttribute("LabFallen")
 				and before == #rig:GetDescendants()
 		)
+		body.destroy()
+		assert(#rig:GetDescendants() == original)
+		print("[PhysicsLab] caja, impacto lateral y limpieza R15 OK")
 		local run = game:GetService("RunService")
 		if run:IsRunning() then
 			-- Piloto R15 sin cliente. Acotar la espera incluso si no hay pasos físicos.

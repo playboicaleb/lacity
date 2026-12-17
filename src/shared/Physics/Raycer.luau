@@ -1,6 +1,7 @@
 -- Raycer, Copyright (c) 2026 Ransomwave, MIT (docs/physics/licenses/Raycer.txt)
 -- Adaptado de getDriveAcceleration y stepVehicle para soportes LaCity.
 local Materials = require(script.Parent.Materials)
+local Curb = require(script.Parent.Curb)
 local Core = require(script.Parent.Core)
 local function getDriveAcceleration(config, throttle: number, speed: number, dt: number): number
 	if throttle > 0 then
@@ -24,8 +25,8 @@ end
 local function new(chassis, spec, character)
 	local model = chassis.Parent
 	local tall = spec.profile == "LC07" or spec.profile == "LC08" or chassis.Size.Y > 2.6
-	local travel = if tall then 1.12 else 0.85
-	local clearance = travel * 0.78
+	local travel = if tall then 1.35 else 1.15
+	local clearance = Curb.clearance(tall)
 	local config = {
 		MAX_SPEED = spec.top,
 		ACCELERATION = spec.acc,
@@ -108,6 +109,27 @@ local function new(chassis, spec, character)
 				local velocity = chassis:GetVelocityAtPosition(hit.Position)
 					- hit.Instance:GetVelocityAtPosition(hit.Position)
 				offset = travel + w.radius - hit.Distance
+				-- Leer el borde en la dirección de rodadura sin aplicar otra fuerza.
+				-- Un apoyo más alto comprime el mismo muelle, también al retroceder.
+				if
+					math.abs(speed) < 65
+					and (math.abs(speed) > 0.4 or math.abs(throttle) > 0.05)
+					and normal.Y > 0.8
+				then
+					local forward = CFrame.fromAxisAngle(up, if w.front then angle else 0)
+						:VectorToWorldSpace(frame.LookVector)
+					local direction = if math.abs(speed) > 0.4 then math.sign(speed) else math.sign(throttle)
+					local advance = math.min(0.65 * w.radius, 1.1)
+					local edge = workspace:Raycast(
+						frame * w.point + forward * (direction * advance),
+						-up * hit.Distance,
+						params
+					)
+					if edge and edge.Instance.Anchored and edge.Normal.Y > 0.8 then
+						local rise = (edge.Position - hit.Position):Dot(normal)
+						offset = math.min(travel, offset + Curb.lift(w.radius, advance, rise))
+					end
+				end
 				local load = wheelMass
 					* math.clamp(
 						workspace.Gravity + omega ^ 2 * offset - 1.36 * omega * normal:Dot(velocity),
