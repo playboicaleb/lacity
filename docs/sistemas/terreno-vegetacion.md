@@ -76,6 +76,21 @@ en los bordes. Los valles teóricos quedan bajo el agua nativa. La espuma se
 sugiere con color en las crestas altas. Faltan rompientes, estelas y fuerzas
 sobre el casco. El oleaje visual carece de colisión y no afecta a Open-Tire.
 
+### Ondas finas (capa 2)
+`Physics/Ripples` calcula un normal map de 128×128 que se repite cada 36 studs:
+diez ondas con vectores enteros y dispersión de aguas profundas redondeada a ciclos
+enteros, 64 fotogramas en un bucle exacto de 4 s. El fotograma sale del reloj del
+servidor, igual en todos los clientes. `OceanController.ripples` lo genera repartido
+entre fotogramas, crea las imágenes con `CreateEditableImage` y una SurfaceAppearance
+con `CreateSurfaceAppearanceAsync` (rugosidad 22/255, sin metal). Con SurfaceAppearance
+Roblox ignora los colores por vértice, salvo con AlphaMode Overlay y ColorMap
+transparente: así se conservan el color y la espuma de la malla. Las UV van en
+coordenadas del mundo. Sin mipmaps: si brilla de lejos, subir TILE o bajar SLOPE.
+Medido en servidor real: 23 ms tablas + 1.er fotograma, 10 ms cada fotograma más.
+Prueba local `luau tools/ocean/ripples.luau`. Si falla, queda el plástico y un aviso.
+Referencias: Sea of Thieves (SIGGRAPH 2018), Uncharted (GDC 2012). Falta: espuma
+con textura, rompientes, estela del barco y una ola artística para la llegada.
+
 Para probar, revisar **Security → Allow Mesh / Image APIs** en la experiencia
 privada. Si Roblox no permite crear la malla o agota su memoria, queda el mar
 nativo y un aviso de El Guest en Output. No se necesitan assets de la tienda.
