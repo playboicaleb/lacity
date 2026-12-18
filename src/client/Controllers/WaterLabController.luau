@@ -37,7 +37,7 @@ local function coast()
 	end
 end
 local points = {}
-local axis = require(storage.Shared.Physics.WaterGrid)
+local gridAxis = require(storage.Shared.Physics.WaterGrid)
 local rows, columns = {}, {}
 local ripple, uvX, uvZ
 local tile = require(storage.Shared.Physics.Ripples).TILE
@@ -94,7 +94,7 @@ local function rebuild()
 			end
 			for i = -n, n do
 				for j = -n, n do
-					local x, z = axis(i, n, 0), axis(j, n, 0)
+					local x, z = gridAxis(i, n, 0), gridAxis(j, n, 0)
 					local vertex = m:AddVertex(Vector3.new(x, if (i + j) % 2 == 0 then 9 else -9, z))
 					table.insert(vertices, {
 						id = vertex,
@@ -158,8 +158,8 @@ local function draw(root, time, shade)
 	local n = sizes[quality]
 	for k = -n, n do
 		local col, row = columns[k] or {}, rows[k] or {}
-		col.pos, col.fade, col.detail = axis(k, n, root.Position.X - x)
-		row.pos, row.fade, row.detail = axis(k, n, root.Position.Z - z)
+		col.pos, col.fade, col.detail = gridAxis(k, n, root.Position.X - x)
+		row.pos, row.fade, row.detail = gridAxis(k, n, root.Position.Z - z)
 		columns[k], rows[k] = col, row
 	end
 	local column, front
