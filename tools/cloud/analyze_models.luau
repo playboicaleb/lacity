@@ -1,3 +1,17 @@
+-- El Guest: probar en el servidor guardado sin depender de un cliente ni de la cámara.
+do
+	local ocean = require(game:GetService("ReplicatedStorage").Shared.Physics.Ocean)
+	local t = workspace:GetServerTimeNow()
+	local dx, y, dz = ocean.displace(-3200, 800, t, 1)
+	assert(math.abs(ocean.height(-3200 + dx, 800 + dz, t, 1) - y) < 0.001)
+	local ok, reason = pcall(function()
+		local mesh = assert(game:GetService("AssetService"):CreateEditableMesh(), "Sin memoria")
+		mesh:AddVertex(Vector3.zero)
+		mesh:Destroy()
+	end)
+	print("[El Guest] Altura OK, EditableMesh en servidor", ok, reason)
+end
+
 -- Avatar R15 estándar (AvatarService): medidas para calibrar las cabinas de los coches.
 do
 	local desc = Instance.new("HumanoidDescription")
