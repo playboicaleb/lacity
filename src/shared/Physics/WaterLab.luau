@@ -40,7 +40,7 @@ for i, angle in { -0.65, -0.18, -1.19 } do
 	bands[i] =
 		{ p = math.cos(angle), q = math.sin(angle), k = k, omega = math.sqrt(28.45 * k), amp = 1 / (i * i) }
 end
-function M.sample(s, x, z, t, columnFront)
+function M.sample(s, x, z, t, columnFront, detail)
 	if s.Engine == 4 then
 		return M.infinite().waves.Displace(x, z, t * s.Speed / 3, t)
 	end
@@ -58,10 +58,14 @@ function M.sample(s, x, z, t, columnFront)
 	if s.Engine == 3 then
 		dx, y, dz = Ocean.displace(u, v, time, strength)
 	else
-		for _, band in bands do
+		for i, band in bands do
 			local p, q = band.p, band.q
 			local phase = band.k * (p * u + q * v) - band.omega * time
 			local amp = strength * band.amp
+			-- Filtrar ondas menores que la celda exterior. La física usa el espectro completo.
+			if detail and detail < 1 and i > 1 then
+				amp *= if i == 3 then detail else math.sqrt(detail)
+			end
 			local side = 0.65 * amp * math.cos(phase)
 			dx += p * side
 			dz += q * side
@@ -72,7 +76,7 @@ function M.sample(s, x, z, t, columnFront)
 		local chop = 0.10
 			* math.sin(0.54 * x + 0.31 * z - 4.2 * time)
 			* math.cos(0.19 * x - 0.28 * z + 2.7 * time)
-		y = Breakers.surface(x, z, time, s.Height, y + chop * strength, columnFront)
+		y = Breakers.surface(x, z, time, s.Height, y + chop * strength * (detail or 1), columnFront)
 	end
 	return c * dx - b * dz, y, b * dx + c * dz
 end

@@ -40,3 +40,6 @@ Prueba pendiente en dispositivo: entrar en Playa, mirar hacia el sol, acercarse 
 Se conserva el turquesa RGB 23, 101, 99 en Gerstner. Dentro del laboratorio, el cliente aplana las ondas nativas de Terrain y aplica un mínimo suave de 0,21 studs a los valles de mar abierto. Al salir se restauran los parámetros. Confirmar visualmente las manchas desde la lancha a diferentes distancias, con espuma y sin ella.
 
 La espuma de costa y estela usa una imagen local de 192 px, deformación en coordenadas del mundo y variación por tramo. Los frentes combinan dos direcciones, grupos y variaciones de alcance. Las normales pasan de 16 a 32 muestras por segundo desde Media tras la precarga progresiva (4 MiB adicionales por cliente mientras se usan). Objetivos de malla 24/30/40/60 Hz, sin medición en dispositivos todavía. Comparar FPS y ms/malla desde Playa, Puerto y Rocas, y buscar saltos al navegar rápido. Pruebas en docs/physics/water.luau.
+
+## Tras v239 · codex/water-motion
+WaterGrid conserva la posición mundial al recentrar la malla. El render de Gerstner atenúa las ondas cortas en celdas grandes y reduce el reflejo de Terrain. La física mantiene todas las frecuencias. Comparar en iPhone a 3 y 45 km/h con la cámara baja y al girar, buscando bandas hacia el horizonte. Revisar ms/malla durante la marcha porque se actualizan más UV exteriores.
