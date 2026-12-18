@@ -16,6 +16,7 @@ for _, name in
 		"SkyController",
 		"PhysicsLabController",
 		"StreetLightController",
+		"OceanController",
 		"TallerController", -- taller del juego (solo desarrolladores)
 	}
 do
