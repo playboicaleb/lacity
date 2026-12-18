@@ -14,7 +14,7 @@ for _, name in
 		"R15Controller",
 		"SpeedController",
 		"SkyController",
-		"PhysicsLabController",
+		"WaterLabController",
 		"StreetLightController",
 		"OceanController",
 		"TallerController", -- taller del juego (solo desarrolladores)

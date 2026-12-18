@@ -20,6 +20,7 @@ end
 
 local function watch(model: Model, chassis: Part, onFlood: () -> ())
 	local elapsed = 0
+	local floodTime = 0
 	local drag: VectorForce? = nil
 	local function update(dt: number)
 		if not chassis:IsDescendantOf(workspace) or chassis.Anchored then
@@ -56,10 +57,15 @@ local function watch(model: Model, chassis: Part, onFlood: () -> ())
 		local step = math.max(dt, 1 / 240)
 		local waterDrag = (1 - math.exp(-4 * step)) / step
 		local verticalDrag = (1 - math.exp(-12 * step)) / step
+		local sink = 0.7
+		if model:GetAttribute("LabVehicle") then
+			floodTime += dt
+			sink = -0.48 + 1.18 * math.min(floodTime / 4, 1)
+		end
 		drag.Force = chassis.AssemblyMass
 			* (
 				-horizontal * waterDrag
-				- Vector3.yAxis * (workspace.Gravity * 0.7 + velocity.Y * verticalDrag)
+				- Vector3.yAxis * (workspace.Gravity * sink + velocity.Y * verticalDrag)
 			)
 	end
 	local connection = RunService.PreSimulation:Connect(update)

@@ -1,4 +1,5 @@
 # Conducción y R15 en ciudad
+> En codex/water-lab, la pista queda archivada. Ver [Water Lab](WATER.md).
 Base #144. Rama codex/open-tire-ciudad. Main publica automáticamente y exige permiso de Caleb para este PR. Mantener experiencia privada por licencias del catálogo.
 
 ## Ciudad tras publicar

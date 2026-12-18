@@ -1,0 +1,18 @@
+# LaCity Water Physics Lab
+
+Arranque de esta rama en Studio con Play, cuenta SkyDev y un probador. Water Lab arriba a la izquierda. Para recuperar la pista cambiar WaterLab por PhysicsLab y WaterLabController por PhysicsLabController en ambos init. Los módulos originales siguen intactos. Sin descargas de tienda.
+
+## Aceptación pendiente en Studio
+1. Entrar a pie, caminar por la playa hasta nadar y sumergirse con los controles nativos R15. Probar reaparición y regreso a Ciudad. Verificar que desaparecen piezas y agua a Y 2200.
+2. Pilotar lancha, acelerar, virar y cambiar de motor y preset. Salir del asiento antes de regenerar. Generar caja en el puerto. Río aplica corriente y Lago reduce oleaje, ambos en la misma cuenca.
+3. Generar Open-Tire y usar Manejar. Acelerar recto hacia la rampa. Comprobar spray, Flooded, corte de tracción incluso manteniendo gas, pérdida de velocidad y hundimiento. Salir del asiento, nadar, reiniciar.
+4. Repetir en iPhone, Mac y PC desde Navegar con igual cámara y preset. Registrar FPS, memoria total del cliente y coste medio por actualización de malla tras estabilizar. Objetos cuenta entidades de prueba. Los tiempos de Luau CLI no estiman FPS ni miden GPU.
+
+## Diseño y límites
+Terrain aporta agua y natación en los tres modos. Gerstner usa tres trenes y LaCity el JONSWAP discreto de ocho bandas de Physics/Ocean sin FFT. La malla local presenta las crestas y la flotación de lancha y caja usa la misma función en el servidor. Los valles quedan recortados. Nadador y coche dependen del volumen nativo. Sin memoria o permiso de EditableMesh queda Terrain visible y la física sigue activa. Calidad cambia radio y cadencia, sin modificar física. El tono, transparencia y espuma actúan en las crestas. Viento modifica deriva. Tormenta modifica el oleaje, sin lluvia. Cuenca temporal de 1536 studs por lado, sin horizonte infinito. Medir generación de Terrain y replicación antes de ampliar. El retorno de seguridad a 740 studs protege al jugador.
+
+## Referencias consultadas
+- [Infinite Ocean](https://devforum.roblox.com/t/4906646) anuncia MIT, Actors y menor frecuencia distante. [Simulated Ocean](https://devforum.roblox.com/t/3562339) combina Gerstner y malla. Evaluar ambos después de medir el coste de la malla local.
+- [Phillips](https://github.com/Icy-Monster/Phillips-Ocean) MIT usa FFT y normales dinámicas. [JONSWAP](https://github.com/howhow2315/JONSWAP-Ocean) MIT explora huesos, EditableMesh e imágenes, con desarrollo detenido según su autor. Reutilizamos el espectro existente de LaCity para evitar una segunda infraestructura.
+- [Optimized](https://devforum.roblox.com/t/3236817) advierte que la entrada original está desactualizada. [Devoted](https://devforum.roblox.com/t/5029577) describe un sistema integrado sin que se haya comprobado permiso de redistribución. [SurfWaves](https://devforum.roblox.com/t/4578273) muestra variantes con huesos. No importamos recursos externos ni extrapolamos sus FPS.
+- Sin verificación de técnicas internas de Rockstar. Pendientes horizonte, rompiente, efectos submarinos, clima y hora, río y lago separados, evaluación de Actors y batching, y validación multijugador previa a cualquier integración urbana.
