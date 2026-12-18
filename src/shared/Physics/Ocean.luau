@@ -6,7 +6,7 @@ local Ocean = {}
 local tau = 2 * math.pi
 local gravity = 9.81 * 2.9
 local peak = 1 / 5.6
-local significantHeight = 2.6
+local significantHeight = 3.6
 local chop = 0.72
 
 -- Frecuencias irregulares para evitar un periodo corto. El oleaje principal

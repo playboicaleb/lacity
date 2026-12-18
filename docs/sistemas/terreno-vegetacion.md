@@ -56,7 +56,7 @@ La densidad nueva se aplica al cargar zonas sin vaciar las plantas visibles.
 La superficie nativa de Westside sigue en Y=0. Conserva la natación, reflejos,
 fondo y detección de inundación. `Physics/Ocean` combina ocho ondas Gerstner
 con energía JONSWAP y dispersión de aguas profundas. El periodo de pico de 5,6 s
-y la altura significativa de 2,6 studs son ajustes iniciales para probar a bordo.
+y la altura significativa de 3,6 studs son ajustes iniciales para probar a bordo.
 Los ángulos se miden desde +X hacia +Z en radianes. Prueba local con
 `luau tools/ocean/test.luau`.
 
@@ -67,7 +67,10 @@ La consulta corrige el desplazamiento lateral. La exposición a las olas se
 estima con las celdas de agua vecinas, también en la marina. La consulta simple
 lee Terrain en cada punto. Reutilizar una región al implementar la flotación.
 
-`OceanController` muestra las crestas sobre el agua nativa cerca de la cámara.
+`OceanController` muestra las crestas sobre el agua nativa. Busca agua cargada hasta
+480 studs frente a la cámara y adelanta el centro de la malla 48 studs desde el
+primer contacto. SkyDev recibe «Malla de oleaje activa» al dibujar por primera vez
+o un aviso si la malla falla. El aviso confirma la ejecución, no la calidad visual.
 La malla sigue las celdas del mundo, reduce su extensión en táctil y se funde
 en los bordes. Los valles teóricos quedan bajo el agua nativa. La espuma se
 sugiere con color en las crestas altas. Faltan rompientes, estelas y fuerzas
