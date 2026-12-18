@@ -67,3 +67,33 @@ assert(high - low > 5)
 assert(beach.crown(0, 2) == 0 and beach.crown(1.5, 5) == 0)
 assert(beach.crown(0.3, 4) > beach.crown(0.3, 1))
 print("OK: avance y retroceso, orilla, columna de impacto", low, high)
+
+local foam = require("../../src/shared/Physics/SeaFoam")
+local pixels = foam.bake()
+assert(buffer.len(pixels) == foam.size * foam.size * 4)
+for i = 0, 64 do
+	local f = i / 64
+	assert(math.abs(foam.density(f, 0) - foam.density(f, 1)) < 1e-6)
+	assert(math.abs(foam.density(0, f) - foam.density(1, f)) < 1e-6)
+end
+local gap, difference, step = math.huge, 0, 0
+local samples = 0
+for x = -600, 600, 12 do
+	for i = 0, 119 do
+		local t = 1780000000 + i / 30
+		local edge = beach.front(x, t, 3)
+		local nextEdge = beach.front(x, t + 1 / 30, 3)
+		step = math.max(step, math.abs(nextEdge - edge))
+		difference += math.abs(edge - beach.front(x, t + 2 * math.pi / 1.26, 3))
+		gap = math.min(gap, water.height(gerstner, x, i - 80, t))
+		samples += 1
+	end
+end
+assert(gap >= 0.2 and step < 1 and difference / samples > 0.5)
+print(
+	"OK: muestras, separación mínima, variación media por ciclo anterior, paso máximo",
+	samples,
+	gap,
+	difference / samples,
+	step
+)

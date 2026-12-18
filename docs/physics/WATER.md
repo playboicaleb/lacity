@@ -35,3 +35,8 @@ Sustituye las bolas, las imágenes en pantalla y las ráfagas grandes de v237. W
 Breakers comparte el frente de agua y la pendiente con la consulta de altura. El color depende de la cámara, el sol y la distancia a la playa como aproximación a la profundidad. El ajuste local de Terrain dura sólo mientras Gerstner está activo. No hay refracción de pantalla ni simulación volumétrica. La piel de agua y las bandas de espuma pueden separarse a distancia. El suelo y las rocas son exclusivos del laboratorio.
 
 Prueba pendiente en dispositivo: entrar en Playa, mirar hacia el sol, acercarse a la arena, nadar en curva, Ir · Rocas, girar en lancha, lanzar el coche, cambiar a Terrain y regresar a ciudad. Comprobar memoria y FPS con y sin espuma. Pruebas matemáticas en docs/physics/water.luau y tools/ocean.
+
+## Tras v238 · codex/water-flow
+Se conserva el turquesa RGB 23, 101, 99 en Gerstner. Dentro del laboratorio, el cliente aplana las ondas nativas de Terrain y aplica un mínimo suave de 0,21 studs a los valles de mar abierto. Al salir se restauran los parámetros. Confirmar visualmente las manchas desde la lancha a diferentes distancias, con espuma y sin ella.
+
+La espuma de costa y estela usa una imagen local de 192 px, deformación en coordenadas del mundo y variación por tramo. Los frentes combinan dos direcciones, grupos y variaciones de alcance. Las normales pasan de 16 a 32 muestras por segundo desde Media tras la precarga progresiva (4 MiB adicionales por cliente mientras se usan). Objetivos de malla 24/30/40/60 Hz, sin medición en dispositivos todavía. Comparar FPS y ms/malla desde Playa, Puerto y Rocas, y buscar saltos al navegar rápido. Pruebas en docs/physics/water.luau.

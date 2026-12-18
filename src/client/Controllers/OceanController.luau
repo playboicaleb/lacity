@@ -107,10 +107,11 @@ end
 -- SurfaceAppearance salvo en AlphaMode Overlay con ColorMap transparente, así
 -- que el color sigue saliendo de la malla. Si Roblox no deja crear imágenes,
 -- queda el plástico de antes.
-function Controller.ripples(part: MeshPart, active: (() -> boolean)?): (number) -> ()
+function Controller.ripples(part: MeshPart, active: (() -> boolean)?, smooth: boolean?): (number) -> ()
 	local frames: { buffer } = {}
 	local image: EditableImage? = nil
 	local shown = -1
+	local halves: { buffer } = {}
 	local size = Vector2.new(Ripples.SIZE, Ripples.SIZE)
 	local function solid(r: number, g: number, b: number, a: number): EditableImage?
 		local img = Assets:CreateEditableImage({ Size = size })
@@ -158,6 +159,17 @@ function Controller.ripples(part: MeshPart, active: (() -> boolean)?): (number) 
 			appearance.AlphaMode = Enum.AlphaMode.Overlay
 			appearance.Parent = part
 			image = normal
+			-- El laboratorio puede completar los medios pasos sin retrasar el primer bucle.
+			if smooth and active then
+				for i = 0, Ripples.FRAMES - 1 do
+					if not active() then
+						return
+					end
+					halves[i + 1] = Ripples.frame(tables, i + 0.5, function()
+						Run.Heartbeat:Wait()
+					end)
+				end
+			end
 		end)
 		if not ok then
 			warn("[El Guest] Sin ondas finas, queda el plástico: " .. tostring(err))
@@ -169,9 +181,12 @@ function Controller.ripples(part: MeshPart, active: (() -> boolean)?): (number) 
 			return
 		end
 		local index = Ripples.index(now)
-		if index ~= shown then
-			shown = index
-			img:WritePixelsBuffer(Vector2.zero, size, frames[index + 1])
+		local half = halves[index + 1]
+			and ((now % Ripples.PERIOD) * Ripples.FRAMES / Ripples.PERIOD) % 1 >= 0.5
+		local key = if half then index + 0.5 else index
+		if key ~= shown then
+			shown = key
+			img:WritePixelsBuffer(Vector2.zero, size, if half then halves[index + 1] else frames[index + 1])
 		end
 	end
 end
