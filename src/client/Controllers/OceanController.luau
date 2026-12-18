@@ -7,6 +7,7 @@ local touch = game:GetService("UserInputService").TouchEnabled
 local Physics = game:GetService("ReplicatedStorage").Shared.Physics
 local Ocean = require(Physics.Ocean)
 local Surface = require(Physics.SeaSurface)
+local Ripples = require(Physics.Ripples)
 local Controller = {}
 local radius = if touch then 24 else 32
 local count = 2 * radius + 1
@@ -17,6 +18,7 @@ function Controller.build(mesh: EditableMesh)
 	local points = {}
 	local ids = {}
 	local colors = {}
+	local uvs = {}
 	local deep = Color3.fromRGB(13, 74, 101)
 	local crest = Color3.fromRGB(47, 164, 171)
 	local foam = Color3.fromRGB(236, 252, 248)
@@ -26,18 +28,21 @@ function Controller.build(mesh: EditableMesh)
 			-- Volumen inicial simétrico para centrar el MeshPart y su caja de visibilidad.
 			local id = mesh:AddVertex(Vector3.new(u * step, if (i + j) % 2 == 0 then 4 else -4, v * step))
 			local color = mesh:AddColor(deep, 0)
+			local uv = mesh:AddUV(Vector2.zero)
 			local fade = math.clamp((radius - math.sqrt(u * u + v * v)) / 6, 0, 1)
 			table.insert(
 				points,
-				{ id = id, color = color, i = i, j = j, x = u * step, z = v * step, fade = fade }
+				{ id = id, color = color, uv = uv, i = i, j = j, x = u * step, z = v * step, fade = fade }
 			)
 			table.insert(ids, id)
 			table.insert(colors, color)
+			table.insert(uvs, uv)
 		end
 	end
 	local function face(a: number, b: number, c: number)
 		local f = mesh:AddTriangle(ids[a], ids[b], ids[c])
 		mesh:SetFaceColors(f, { colors[a], colors[b], colors[c] })
+		mesh:SetFaceUVs(f, { uvs[a], uvs[b], uvs[c] })
 	end
 	for i = 1, count - 1 do
 		for j = 1, count - 1 do
@@ -59,7 +64,19 @@ function Controller.build(mesh: EditableMesh)
 	part.Color = Color3.new(1, 1, 1)
 	part.Reflectance = 0.08
 	part.Transparency = 0.11
+	local ripple = Controller.ripples(part)
+	local uvX, uvZ = math.huge, math.huge
 	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
+		-- UV en coordenadas del mundo: las ondas finas no se deslizan al mover la malla.
+		if cx ~= uvX or cz ~= uvZ then
+			uvX, uvZ = cx, cz
+			local tile = Ripples.TILE
+			local ox, oz = cx - math.floor(cx / tile) * tile, cz - math.floor(cz / tile) * tile
+			for _, p in points do
+				mesh:SetUV(p.uv, Vector2.new((ox + p.x) / tile, (oz + p.z) / tile))
+			end
+		end
+		ripple(now)
 		for _, p in points do
 			local strength = mask[p.i][p.j]
 			if strength <= 0 or p.fade == 0 then
@@ -83,6 +100,77 @@ function Controller.build(mesh: EditableMesh)
 		end
 	end
 	return part, draw
+end
+
+-- Ondas finas: normal map animado y superficie brillante (capa 2 de la receta
+-- de Sea of Thieves y Uncharted). Los colores por vértice se ignoran con
+-- SurfaceAppearance salvo en AlphaMode Overlay con ColorMap transparente, así
+-- que el color sigue saliendo de la malla. Si Roblox no deja crear imágenes,
+-- queda el plástico de antes.
+function Controller.ripples(part: MeshPart): (number) -> ()
+	local frames: { buffer } = {}
+	local image: EditableImage? = nil
+	local shown = -1
+	local size = Vector2.new(Ripples.SIZE, Ripples.SIZE)
+	local function solid(r: number, g: number, b: number, a: number): EditableImage?
+		local img = Assets:CreateEditableImage({ Size = size })
+		if img then
+			img:DrawRectangle(
+				Vector2.zero,
+				size,
+				Color3.fromRGB(r, g, b),
+				1 - a / 255,
+				Enum.ImageCombineType.Overwrite
+			)
+		end
+		return img
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local tables = Ripples.tables()
+			for i = 0, Ripples.FRAMES - 1 do
+				-- Unos 8 ms por fotograma en PC: repartir para no dar tirones.
+				frames[i + 1] = Ripples.frame(tables, i, function()
+					Run.Heartbeat:Wait()
+				end)
+				Run.Heartbeat:Wait()
+			end
+			local normal = Assets:CreateEditableImage({ Size = size })
+			local color = solid(255, 255, 255, 0)
+			-- Rugosidad baja: brillo del sol y reflejo del cielo. Sin metal.
+			local rough = solid(22, 22, 22, 255)
+			local metal = solid(0, 0, 0, 255)
+			if not (normal and color and rough and metal) then
+				error("Sin memoria para las imágenes")
+			end
+			normal:WritePixelsBuffer(Vector2.zero, size, frames[1])
+			-- Content.fromObject es parte de Roblox, aún ausente en Selene 0.27.1.
+			-- selene: allow(undefined_variable)
+			local appearance = Assets:CreateSurfaceAppearanceAsync({
+				ColorMap = Content.fromObject(color),
+				NormalMap = Content.fromObject(normal),
+				RoughnessMap = Content.fromObject(rough),
+				MetalnessMap = Content.fromObject(metal),
+			})
+			appearance.AlphaMode = Enum.AlphaMode.Overlay
+			appearance.Parent = part
+			image = normal
+		end)
+		if not ok then
+			warn("[El Guest] Sin ondas finas, queda el plástico: " .. tostring(err))
+		end
+	end)
+	return function(now: number)
+		local img = image
+		if not img then
+			return
+		end
+		local index = Ripples.index(now)
+		if index ~= shown then
+			shown = index
+			img:WritePixelsBuffer(Vector2.zero, size, frames[index + 1])
+		end
+	end
 end
 
 -- Buscar la primera franja de agua que mira el jugador. Mantener el muestreo
