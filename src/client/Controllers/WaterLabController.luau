@@ -1,5 +1,6 @@
 local storage = game:GetService("ReplicatedStorage")
 local W = require(storage.Shared.Physics.WaterLab)
+local beach = require(storage.Shared.Physics.Breakers)
 local player = game:GetService("Players").LocalPlayer
 local run = game:GetService("RunService")
 local assets = game:GetService("AssetService")
@@ -25,7 +26,7 @@ local function coast()
 	end
 	for key, value in
 		{
-			WaterWaveSize = 0.08,
+			WaterWaveSize = 0,
 			WaterReflectance = 0.48,
 			WaterTransparency = 0.62,
 			WaterColor = if tint == 1 then Color3.fromRGB(23, 101, 99) else colors[tint],
@@ -68,7 +69,7 @@ local function rebuild()
 	if not config then
 		return
 	end
-	sheets.start(config.Engine, quality)
+	sheets.start(quality)
 	if config.Engine == 1 then
 		return
 	end
@@ -130,7 +131,7 @@ local function rebuild()
 			part, mesh, points = surface, m, vertices
 			ripple = require(script.Parent.OceanController).ripples(surface, function()
 				return generation == id
-			end)
+			end, quality >= 2)
 		end)
 		if not ok then
 			if m then
@@ -144,9 +145,8 @@ local function rebuild()
 	end)
 end
 
-local function draw(root)
+local function draw(root, time, shade)
 	local x, z = math.round(root.Position.X / 3) * 3, math.round(root.Position.Z / 3) * 3
-	local time = workspace:GetServerTimeNow()
 	local base = tone()
 	local crest = base:Lerp(Color3.fromRGB(145, 191, 194), 0.28)
 	local gerstner = config.Engine == 2
@@ -157,15 +157,24 @@ local function draw(root)
 	local gold = Color3.fromRGB(255, 240, 209)
 	local shift = x ~= uvX or z ~= uvZ
 	uvX, uvZ = x, z
-	if ripple then
-		ripple(time)
-	end
+
+	local column, front
 	for _, p in points do
 		if shift then
-			mesh:SetUV(p.uv, Vector2.new((x % tile + p.x) / tile, (z % tile + p.z) / tile))
+			-- Distorsión continua en coordenadas de reposo, sin costura al recentrar.
+			local wx, wz = x + p.x, z + p.z
+			local warp = math.noise(wx / 31, wz / 31, 7.4) * 0.21
+			mesh:SetUV(p.uv, Vector2.new(wx / tile + wz * 0.006 + warp, wz / tile - wx * 0.004 - warp * 0.68))
 		end
-		local dx, h, dz = W.sample(config, x + p.x, z + p.z, time)
+		if gerstner and z + p.z >= 155 and column ~= p.x then
+			column = p.x
+			front = beach.front(x + column, time * config.Speed / 3, config.Height)
+		end
+		local dx, h, dz = W.sample(config, x + p.x, z + p.z, time, front)
 		mesh:SetPosition(p.id, Vector3.new(p.x + dx, h, p.z + dz))
+		if gerstner and not shift and not shade and z + p.z < 155 then
+			continue
+		end
 		local white = 0
 		if foam and h > config.Height * 0.24 then
 			local patch = math.noise((x + p.x) / 8, (z + p.z) / 8, time % 1024 * 0.24)
@@ -408,6 +417,8 @@ local function mount(remote)
 		end
 	end)
 	local elapsed, frames, cost, updates, delayDraw, drive = 0, 0, 0, 0, 0, 0
+	local rates = { 24, 30, 40, 60 }
+	local shade = true
 	run.Heartbeat:Connect(function(dt)
 		if not config or not player.Character then
 			return
@@ -427,17 +438,23 @@ local function mount(remote)
 		end
 		frames += 1
 		elapsed += dt
+		local time = workspace:GetServerTimeNow()
+		local start = os.clock()
+		if ripple then
+			ripple(time)
+		end
+		local interval = 1 / rates[quality]
 		delayDraw += dt
-		if delayDraw >= 1 / ({ 12, 20, 30, 40 })[quality] then
-			delayDraw = 0
-			local start = os.clock()
+		if delayDraw + 1e-5 >= interval then
+			delayDraw = math.max(0, delayDraw - interval) % interval
 			if part then
-				draw(root)
+				draw(root, time, shade)
 			end
-			sheets.draw(root, config, workspace:GetServerTimeNow(), spray.trail, spray.events, foam)
-			cost += os.clock() - start
+			shade = not shade
+			sheets.draw(root, config, time, spray.trail, spray.events, foam)
 			updates += 1
 		end
+		cost += os.clock() - start
 		if elapsed >= 1 then
 			local metrics = if infinite then infinite.stats() else nil
 			stats.Text = string.format(

@@ -30,10 +30,25 @@ local function build(folder)
 	block(folder, V(1536, 4, 1536), 0, -82, 0, m.Sand, "81765d")
 	block(folder, V(1536, 14, 320), 0, -7, 200, m.Sand, "d8bf97", -0.1)
 	-- Franja húmeda sobre la pendiente de arena.
-	local wet = block(folder, V(1536, 0.08, 19), 0, 0.61, 206, m.Sand, "927e62", -0.1)
-	wet.CanCollide = false
-	wet.CanQuery = false
-	wet.Reflectance = 0.07
+	-- Desvanecer la humedad hacia tierra sin el borde recto de la placa anterior.
+	for i = 0, 13 do
+		local z = 197 + i * 1.5
+		local wet = block(
+			folder,
+			V(1536, 0.04, 1.5 / math.cos(0.1)),
+			0,
+			(z - 200) * math.tan(0.1) + 0.032,
+			z,
+			m.Sand,
+			"927e62",
+			-0.1
+		)
+		wet.CanCollide = false
+		wet.CanQuery = false
+		wet.CanTouch = false
+		wet.Transparency = 0.23 + 0.77 * math.clamp((i - 2) / 11, 0, 1)
+		wet.Reflectance = 0.05
+	end
 	block(folder, V(1536, 90, 416), 0, -30, 560, m.Sand, "c4aa80")
 	block(folder, V(1536, 1, 48), 0, 15, 420, m.Asphalt, "44464a")
 	block(folder, V(30, 1, 190), 80, 15, 320, m.Asphalt, "494d51")

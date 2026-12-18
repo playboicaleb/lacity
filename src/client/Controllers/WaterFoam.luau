@@ -3,11 +3,13 @@ local storage = game:GetService("ReplicatedStorage")
 local assets = game:GetService("AssetService")
 local water = require(storage.Shared.Physics.WaterLab)
 local beach = require(storage.Shared.Physics.Breakers)
-local texture = require(storage.Shared.Vendor.InfiniteOcean.SurfaceTexture)
+local texture = require(storage.Shared.Physics.SeaFoam)
+local pixels = nil
+local baking = false
 local V = Vector3.new
 local function new()
 	local mesh, part, shore, wakes, rings, reef
-	local token, count, usedTexture = 0, 0, false
+	local token, count, image = 0, 0, nil
 	local function clear()
 		token += 1
 		if part then
@@ -18,13 +20,13 @@ local function new()
 			mesh:Destroy()
 			mesh = nil
 		end
-		if usedTexture then
-			texture.Stop()
-			usedTexture = false
+		if image then
+			image:Destroy()
+			image = nil
 		end
 		count = 0
 	end
-	local function start(engine, quality)
+	local function start(quality)
 		clear()
 		local id = token
 		task.spawn(function()
@@ -65,7 +67,7 @@ local function new()
 					end
 					return strip
 				end
-				local coast = band(quality * 16 + 44, 4, 21)
+				local coast = band(quality * 16 + 64, 4, 17)
 				local rock = band(70, 4, 25)
 				local paths = { band(32, 3, 12), band(32, 3, 12) }
 				local circles = { band(32, 4, 7), band(32, 4, 7), band(32, 4, 7) }
@@ -88,17 +90,30 @@ local function new()
 				surface.Color = Color3.new(1, 1, 1)
 				surface.Transparency = 0.08
 				surface.TextureID = "rbxassetid://16808075391"
-				if engine ~= 4 then
-					usedTexture = true
-					texture.SetSmooth(false)
+				task.spawn(function()
+					if not pixels and not baking then
+						baking = true
+						pixels = texture.bake(function()
+							game:GetService("RunService").Heartbeat:Wait()
+						end)
+						baking = false
+					end
+					while baking and token == id do
+						game:GetService("RunService").Heartbeat:Wait()
+					end
+					if token ~= id then
+						return
+					end
+					local size = Vector2.one * texture.size
 					pcall(function()
-						local content = texture.Get()
-						-- selene: allow(undefined_variable)
-						if content ~= Content.none then
-							surface.TextureContent = content
+						image = assets:CreateEditableImage({ Size = size })
+						if image then
+							image:WritePixelsBuffer(Vector2.zero, size, pixels)
+							-- selene: allow(undefined_variable)
+							surface.TextureContent = Content.fromObject(image)
 						end
 					end)
-				end
+				end)
 				shore, wakes, rings, reef = coast, paths, circles, rock
 				part, mesh, count = surface, m, vertices
 			end)
@@ -141,17 +156,18 @@ local function new()
 		if s.Engine == 2 and math.abs(center.Z - 200) < 156 then
 			shore.visible = true
 			local clock = t * s.Speed / 3
-			local cx = math.round(center.X / 4) * 4
+			local cx = math.round(center.X / 3) * 3
 			for i = 0, shore.n do
-				local x = cx + 4 * (i - shore.n / 2)
+				local x = cx + 3 * (i - shore.n / 2)
 				local edge = beach.front(x, clock, s.Height)
-				local spread = 5 + math.noise(x / 16, clock % 1024 * 0.27) * 4
-				local strength = math.min(1, i / 8, (shore.n - i) / 8)
-					* (0.74 + 0.32 * math.sin(x * 0.12 + clock))
+				local spread, strength = beach.froth(x, clock)
+				strength *= math.min(1, i / 8, (shore.n - i) / 8)
 				for j = 0, 4 do
 					local z = edge - spread * (1 - j / 4) - 0.02
-					local y = water.level + beach.surface(x, z, clock, s.Height, 0) + 0.075
-					put(shore[i][j], x, y, z, strength * ({ 0, 0.28, 0.78, 1, 0.14 })[j + 1])
+					local y = water.level + beach.runup(z, edge) + 0.045
+					local point = shore[i][j]
+					mesh:SetUV(point.uv, Vector2.new(texture.uv(x, z, clock)))
+					put(point, x, y, z, strength * ({ 0, 0.25, 0.65, 1, 0.08 })[j + 1])
 				end
 			end
 		else
@@ -162,11 +178,12 @@ local function new()
 			local cx = math.clamp(math.round(center.X / 4) * 4, -600, -480)
 			for i = 0, reef.n do
 				local x = cx + (i - 35) * 4
-				local edge = 96 + 5 * math.sin((x + 740) * 0.08)
-				local pulse = 0.5 + 0.5 * math.sin(t * 1.65 + 0.12 * x)
+				local edge = 96 + 5 * math.noise(x / 19, 5.7)
+				local pulse = math.clamp((beach.front(x, t, 4) - 200.5) / 8, 0, 1)
 				local strength = math.min(1, i / 6, (reef.n - i) / 6) * (0.65 + pulse * 0.34)
 				for j = 0, 4 do
 					local z = edge - (1 - j / 4) * (9 + 7 * pulse)
+					mesh:SetUV(reef[i][j].uv, Vector2.new(texture.uv(x, z, t)))
 					put(reef[i][j], x, height(x, z) + pulse ^ 4 * (j / 4) ^ 6 * 2.1, z, strength * j * 0.25)
 				end
 			end
@@ -195,7 +212,10 @@ local function new()
 							or i >= #trail - 1
 						then 0
 						else decay ^ 0.8 * (if boat then 1 else 0.64)
-					put(strip[i][j], a.X, y, a.Z, weight)
+					local point = strip[i][j]
+					local u, v = texture.uv(a.X, a.Z, t)
+					mesh:SetUV(point.uv, Vector2.new(u, v))
+					put(point, a.X, y, a.Z, weight)
 				end
 			end
 		end
