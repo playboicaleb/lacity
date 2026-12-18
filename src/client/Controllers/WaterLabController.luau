@@ -142,7 +142,8 @@ local function mount(remote)
 		b.TextSize = 15
 		b.Font = Enum.Font.GothamMedium
 		b.LayoutOrder = #parent:GetChildren()
-		Instance.new("UICorner", b)
+		local corner = Instance.new("UICorner")
+		corner.Parent = b
 		b.Parent = parent
 		if callback then
 			b.Activated:Connect(callback)
