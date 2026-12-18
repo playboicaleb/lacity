@@ -8,18 +8,18 @@ local Physics = game:GetService("ReplicatedStorage").Shared.Physics
 local Ocean = require(Physics.Ocean)
 local Surface = require(Physics.SeaSurface)
 local Controller = {}
-local radius = if touch then 20 else 30
+local radius = if touch then 24 else 32
 local count = 2 * radius + 1
 local interval = if touch then 1 / 24 else 1 / 40
 local step = 4
 
-local function build(mesh: EditableMesh)
+function Controller.build(mesh: EditableMesh)
 	local points = {}
 	local ids = {}
 	local colors = {}
-	local deep = Color3.fromRGB(23, 93, 117)
-	local crest = Color3.fromRGB(75, 161, 166)
-	local foam = Color3.fromRGB(208, 235, 232)
+	local deep = Color3.fromRGB(13, 74, 101)
+	local crest = Color3.fromRGB(47, 164, 171)
+	local foam = Color3.fromRGB(236, 252, 248)
 	for i = 1, count do
 		for j = 1, count do
 			local u, v = i - radius - 1, j - radius - 1
@@ -58,7 +58,7 @@ local function build(mesh: EditableMesh)
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1)
 	part.Reflectance = 0.08
-	part.Transparency = 0.22
+	part.Transparency = 0.11
 	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
 		for _, p in points do
 			local strength = mask[p.i][p.j]
@@ -70,9 +70,12 @@ local function build(mesh: EditableMesh)
 			local dx, y, dz = Ocean.displace(cx + p.x, cz + p.z, now, strength)
 			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
 			local light = math.clamp(y * 0.85, 0, 1)
-			local white = math.clamp((y - 1.12) * 1.9, 0, 1)
+			-- La espuma aparece antes en la zona de rompiente. Fragmentar
+			-- el borde en coordenadas del mundo, sin ruido entre fotogramas.
+			local fringe = math.noise((cx + p.x) / 13, (cz + p.z) / 13, (now % 4096) / 4)
+			local white = math.clamp((y / strength - 0.58 - 0.4 * strength + fringe * 0.55) * 2.3, 0, 1)
 			mesh:SetColor(p.color, deep:Lerp(crest, light):Lerp(foam, white))
-			mesh:SetColorAlpha(p.color, p.fade * math.clamp(y * 2, 0, 1))
+			mesh:SetColorAlpha(p.color, p.fade * math.clamp(y * 3, 0, 1))
 		end
 		part.CFrame = CFrame.new(cx, 0, cz)
 		if part.Parent ~= workspace then
@@ -80,6 +83,42 @@ local function build(mesh: EditableMesh)
 		end
 	end
 	return part, draw
+end
+
+-- Buscar la primera franja de agua que mira el jugador. Mantener el muestreo
+-- en coordenadas del mundo evita que el oleaje gire con la cámara.
+local waterParams = RaycastParams.new()
+waterParams.FilterType = Enum.RaycastFilterType.Include
+waterParams.FilterDescendantsInstances = { workspace.Terrain }
+waterParams.IgnoreWater = false
+
+function Controller.focus(pos: Vector3, look: Vector3): Vector3
+	local forward = Vector3.new(look.X, 0, look.Z)
+	local origin = Vector3.new(pos.X, 8, pos.Z)
+	for d = 0, 480, 32 do
+		local point = origin + forward * d
+		local hit = workspace:Raycast(point, Vector3.new(0, -16, 0), waterParams)
+		if hit and hit.Material == Enum.Material.Water then
+			return point + forward * 48
+		end
+		if forward.Magnitude < 0.15 then
+			break
+		end
+	end
+	return pos
+end
+
+local function report(message: string)
+	local player = game:GetService("Players").LocalPlayer
+	if player and player:GetAttribute("SkyDev") then
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = "El Guest · Mar",
+				Text = message,
+				Duration = 5,
+			})
+		end)
+	end
 end
 
 local function run()
@@ -90,6 +129,9 @@ local function run()
 	local nextRead = 0
 	local mask: { { number } }? = nil
 	local visible = false
+	local announced = false
+	local nextFocus = 0
+	local focus = Vector3.zero
 	local function update()
 		local camera = workspace.CurrentCamera
 		if not camera or not workspace:GetAttribute("MapBuilt") then
@@ -109,8 +151,12 @@ local function run()
 			return
 		end
 		-- Mover por celdas enteras conserva la fase y los vértices que se solapan.
-		local x, z = math.floor(pos.X / step) * step + 2, math.floor(pos.Z / step) * step + 2
 		local now = workspace:GetServerTimeNow()
+		if now >= nextFocus then
+			focus = Controller.focus(pos, camera.CFrame.LookVector)
+			nextFocus = now + 0.15
+		end
+		local x, z = math.floor(focus.X / step) * step + 2, math.floor(focus.Z / step) * step + 2
 		if math.abs(x - cx) >= 16 or math.abs(z - cz) >= 16 or now >= nextRead then
 			cx, cz = x, z
 			nextRead = now + 1
@@ -136,11 +182,15 @@ local function run()
 				error("Sin memoria para la malla del mar")
 			end
 			mesh = editable
-			part, draw = build(editable)
+			part, draw = Controller.build(editable)
 			return
 		end
 		if mask then
 			draw(cx, cz, mask, now)
+			if not announced then
+				announced = true
+				report("Malla de oleaje activa")
+			end
 		end
 	end
 	-- Un solo hilo, incluso mientras CreateMeshPartAsync cede el control.
@@ -160,6 +210,7 @@ local function run()
 		if mesh then
 			mesh:Destroy()
 		end
+		report("Solo agua nativa. Falló la malla.")
 		warn("[El Guest] Se conserva el agua nativa: " .. tostring(err))
 	end
 end

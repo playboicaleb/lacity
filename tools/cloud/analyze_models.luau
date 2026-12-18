@@ -745,6 +745,45 @@ end
 local t0 = os.clock()
 require(SSS.MapService).build()
 print(("BUILD %.1f s"):format(os.clock() - t0))
+-- Recorrer la ruta de dibujo completa en una muestra real de costa de Westside.
+do
+	local ocean = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.OceanController)
+	local surface = require(game.ReplicatedStorage.Shared.Physics.SeaSurface)
+	local mesh = assert(game:GetService("AssetService"):CreateEditableMesh(), "EditableMesh no disponible")
+	local part, draw = ocean.build(mesh)
+	local size = math.round(math.sqrt(#mesh:GetVertices()))
+	local radius = (size - 1) * 2
+	local found = false
+	for cross = 0, 1500, 48 do
+		local cx = math.floor((-3800 + 2200*0.63 - cross*0.7766)/4)*4+2
+		local cz = math.floor((-2800 + 2200*0.7766 + cross*0.63)/4)*4+2
+		local field = surface.read(cx-radius, cz-radius, size)
+		if field[(size+1)/2][(size+1)/2] == 1 then
+			local look = Vector3.new(-0.7766, 0, 0.63).Unit
+			local view = Vector3.new(cx, 6, cz) - look * 100
+			local focus = ocean.focus(view, look)
+			print("[Olas] avance desde la arena", (focus-view).Magnitude)
+			assert((focus-view).Magnitude > 32, "La cámara no encuentra el mar")
+			local high, opaque = 0, 0
+			for i = 1, 5 do
+				draw(cx, cz, field, 1797616000 + i)
+				for _, id in mesh:GetVertices() do
+					high = math.max(high, mesh:GetPosition(id).Y)
+				end
+				for _, id in mesh:GetColors() do
+					if mesh:GetColorAlpha(id) > 0.5 then opaque += 1 end
+				end
+			end
+			print("[Olas] muestra", cx, cz, size, high, opaque, part.Size, part.Parent)
+			assert(part.Parent == workspace and high > 0.5 and opaque > 0)
+			found = true
+			break
+		end
+	end
+	part:Destroy()
+	mesh:Destroy()
+	assert(found, "Sin mar en el perfil de costa")
+end
 task.wait()
 -- Streaming y continuidad física del perfil de costa, sin confundir el agua con el suelo.
 do
