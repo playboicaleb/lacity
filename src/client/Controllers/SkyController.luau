@@ -4,6 +4,7 @@
 -- Se ejecuta en el cliente porque son efectos visuales: el sol se mueve cada fotograma sin
 -- gastar red, y cada jugador puede elegir su calidad gráfica.
 
+local Content = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -72,6 +73,51 @@ local function write(inst: Instance, group: string, props: { [string]: any })
 			broken[key] = true
 			warn("[Sky] propiedad no disponible: " .. key)
 		end
+	end
+end
+
+local function loadSkybox()
+	local assets = Config.Assets
+	local textures = { assets.SkyboxSide, assets.SkyboxUp, assets.SkyboxDown }
+	if table.find(textures, "") then
+		return
+	end
+	-- Precarga las imágenes sin instalarlas sobre el cielo visible.
+	local probes: { Decal } = {}
+	local seen: { [string]: boolean } = {}
+	for _, texture in textures do
+		if not seen[texture] then
+			seen[texture] = true
+			local decal = Instance.new("Decal")
+			decal.Texture = texture
+			table.insert(probes, decal)
+		end
+	end
+	local loaded = 0
+	local ok = pcall(function()
+		Content:PreloadAsync(probes, function(_, status)
+			if status == Enum.AssetFetchStatus.Success then
+				loaded += 1
+			end
+		end)
+	end)
+	for _, decal in probes do
+		decal:Destroy()
+	end
+	if not ok or loaded ~= #probes then
+		warn("[Sky] No se pudo cargar el skybox. Se mantiene el cielo inicial.")
+		return
+	end
+	local sky = target("Sky")
+	if sky then
+		write(sky, "Sky", {
+			SkyboxBk = assets.SkyboxSide,
+			SkyboxFt = assets.SkyboxSide,
+			SkyboxLf = assets.SkyboxSide,
+			SkyboxRt = assets.SkyboxSide,
+			SkyboxUp = assets.SkyboxUp,
+			SkyboxDn = assets.SkyboxDown,
+		})
 	end
 end
 
@@ -165,6 +211,8 @@ end
 function SkyController.start()
 	state = ReplicatedStorage:WaitForChild("SkyState")
 	qualityName = autoQuality()
+	Lighting.ClockTime = SkyClock.clock(state, workspace:GetServerTimeNow())
+	task.spawn(loadSkybox)
 	-- desenfoques de pantalla que pueda traer algún modelo (borrosos en el móvil)
 	for _, d in Lighting:GetChildren() do
 		if d:IsA("BlurEffect") or d:IsA("DepthOfFieldEffect") then
