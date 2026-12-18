@@ -43,3 +43,6 @@ La espuma de costa y estela usa una imagen local de 192 px, deformación en coor
 
 ## Tras v239 · codex/water-motion
 WaterGrid conserva la posición mundial al recentrar la malla. El render de Gerstner atenúa las ondas cortas en celdas grandes y reduce el reflejo de Terrain. La física mantiene todas las frecuencias. Comparar en iPhone a 3 y 45 km/h con la cámara baja y al girar, buscando bandas hacia el horizonte. Revisar ms/malla durante la marcha porque se actualizan más UV exteriores.
+
+## Tras v240 · codex/water-sync
+Alta predeterminada al iniciar y restaurar. Alta y Ultra recuperan la reflectancia 0,48 y el detalle de v239 sobre la cuadrícula continua de v240. Gerstner actualiza 169 vértices centrales entre dibujos completos. Comparar Estela Local y Servidor en la misma curva con la lancha, manteniendo Alta. El cambio de estela solo afecta al dibujo. Pendiente medir FPS y ms/malla en iPhone con los 2401 vértices de Alta.
