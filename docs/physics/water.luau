@@ -38,3 +38,16 @@ for _, fps in { 15, 30, 60, 120 } do
 	assert(swim.vertical(-8, 0, 0, dt, 1) > 0)
 end
 print("OK: contacto, salto, cresta, inmersion y ascenso")
+
+local spray = require("../../src/shared/Physics/Splash")
+assert(spray.crossed(2, -5) and spray.crossed(0.2, 0))
+assert(not spray.crossed(-1, -2) and not spray.crossed(-2, 1))
+assert(spray.intensity(20, -14, 8) > spray.intensity(5, -14, 8))
+assert(spray.intensity(20, -30, 8) > spray.intensity(20, -14, 8))
+assert(spray.intensity(5, 0, 70) > spray.intensity(5, 0, 10))
+assert(spray.intensity(0, 0, 0) == 0 and spray.intensity(1e5, 500, 500) == 5)
+for q, limit in { 24, 40, 64, 88 } do
+	assert(spray.limit(q) == limit)
+end
+assert(water.preset(2).Engine == 2)
+print("OK: impacto, masa, velocidad, limites y Gerstner en playa")

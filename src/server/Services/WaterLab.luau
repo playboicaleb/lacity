@@ -63,6 +63,7 @@ local function clear(s)
 		p:Destroy()
 	end
 	table.clear(s.items)
+	table.clear(s.contacts)
 end
 local function close(s, restore)
 	if s ~= session then
@@ -88,7 +89,7 @@ local function float(s, boat)
 		s.folder,
 		if boat then V(8, 2, 17) else V(4, 4, 4),
 		if boat then -200 else -185,
-		2,
+		if boat then 2 else 14,
 		72,
 		Enum.Material.WoodPlanks,
 		"975f38"
@@ -120,24 +121,45 @@ local function float(s, boat)
 		seat:Sit(s.char.Humanoid)
 	end
 end
-local function splash(chassis)
-	local speed = math.clamp(chassis.AssemblyLinearVelocity.Magnitude, 8, 100)
-	local spray = Instance.new("ParticleEmitter")
-	spray.Rate = 0
-	spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	spray.Color = ColorSequence.new(Color3.fromRGB(191, 221, 226))
-	spray.Speed = NumberRange.new(speed * 0.25, speed * 0.85)
-	spray.Lifetime = NumberRange.new(0.35, 0.85)
-	spray.Acceleration = V(0, -90, 0)
-	spray.SpreadAngle = Vector2.new(65, 65)
-	spray.Transparency = NumberSequence.new(0.38, 1)
-	spray.Parent = chassis
-	spray:Emit(math.floor(speed * 1.5))
-	game:GetService("Debris"):AddItem(spray, 1)
+local Splash = require(storage.Shared.Physics.Splash)
+local function contact(s, name, p, t)
+	if not p or not p.Parent or p.Anchored then
+		return
+	end
+	local pos = p.Position
+	local h = Y + W.height(s.config, pos.X, pos.Z, t)
+	local gap = pos.Y - h - p.Size.Y * 0.5
+	local state = s.contacts[name]
+	local v = p.AssemblyLinearVelocity
+	if not state or state.part ~= p then
+		state = { part = p, gap = if gap <= 0 then 0.1 else gap, velocity = v, last = 0 }
+		s.contacts[name] = state
+	end
+	if Splash.crossed(state.gap, gap) and t - state.last > 0.75 then
+		local impact = if state.velocity.Magnitude > v.Magnitude then state.velocity else v
+		if impact.Magnitude > 3 or name == "Box" then
+			s.remote:FireClient(s.player, "Splash", V(pos.X, h, pos.Z), p.AssemblyMass, impact, name)
+			state.last = t
+		end
+	elseif name == "Boat" and math.abs(gap) < 3 and v.Magnitude > 8 and t - state.last > 0.13 then
+		local stern = pos - p.CFrame.LookVector * 7
+		s.remote:FireClient(
+			s.player,
+			"Splash",
+			V(stern.X, Y + W.height(s.config, stern.X, stern.Z, t), stern.Z),
+			p.AssemblyMass,
+			v,
+			"wake"
+		)
+		state.last = t
+	end
+	state.velocity = v
+	state.gap = gap
 end
 local function step(s, dt)
 	local t = workspace:GetServerTimeNow()
 	for name, p in s.items do
+		contact(s, name, if name == "Car" then p.PrimaryPart else p, t)
 		if name == "Car" then
 			continue
 		end
@@ -224,6 +246,8 @@ local function start()
 				home = char:GetPivot(),
 				folder = folder,
 				items = {},
+				contacts = {},
+				remote = remote,
 				config = W.preset(2),
 			}
 			session = s
@@ -273,11 +297,6 @@ local function start()
 				local car = vehicles.makeCar(Cars.MENU[1], CFrame.new(80, Y + 20, 390), player, "open-tire")
 				car:SetAttribute("LabVehicle", true)
 				s.items.Car = car
-				car:GetAttributeChangedSignal("Flooded"):Once(function()
-					if car.PrimaryPart then
-						splash(car.PrimaryPart)
-					end
-				end)
 			else
 				if key == "Box" then
 					move(s, -190, 8, 100)
