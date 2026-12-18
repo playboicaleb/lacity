@@ -399,6 +399,10 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
         if informe and os.path.isfile(informe):
             rep = read(informe)
             geo["wheelbase_m"], geo["track_m"] = rep.get("batalla_m"), rep.get("via_m")
+            if rep.get("batalla_m"):
+                # batalla en studs a la escala realista del avatar R15 (4,8 studs/m): sin ella el coche
+                # se escala a la batalla del perfil LC0x y queda pequeño (cabeza y pelo atraviesan el techo)
+                geo["wheelbase"] = round(rep["batalla_m"] * geo["scale"], 2)
             bump(v, "materials", set=entry.get("materiales"))
         bump(v, "geometry", **geo)
         hist["versions"].append(entry)

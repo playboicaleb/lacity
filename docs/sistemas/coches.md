@@ -173,6 +173,9 @@ Prueba con node tools/taller/serie/forma.test.mjs. En móvil comprueba la lámin
 El visor y Blender comparten el generador de frente. Requiere Node moderno junto a Blender. Revisar el corte delante de las ruedas antes de publicar. Conservar frente desactiva la reconstrucción. Los modelos derivados mantienen las restricciones de la fuente. La clave de fuente compara nombre y rutas, y el servidor verifica el digest guardado. Los archivos nuevos necesitan Drive.
 
 El modo directo usa un token de acceso preciso de corta duración limitado al repo, solo en memoria. Requiere escritura en Issues, Pull requests y Contents y lectura en Actions. El pedido es público. Confirmar publicación fusiona el PR del pedido tras verificar su rama, archivos y SHA. No se guarda el token. Se conserva el modo manual. Ejecutar node tools/taller/serie/testjob.mjs y node tools/taller/serie/forma.test.mjs.
+- Escala (2026-12-17): `geometry.wheelbase` en studs = batalla real × 4,8. Sin él el coche se escalaba a la
+  batalla del perfil LC0x (~3,5 studs/m) y quedaba pequeño para el R15 (pelo por el techo). taller.py añade
+  como pintura el material de carrocería con más superficie si la declarada falta o cubre poco.
 
 ## Física intercambiable
 Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).

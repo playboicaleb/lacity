@@ -37,6 +37,13 @@ do
 				print("  ojos sobre el asiento", eye.Position)
 			end
 			if ok and car then
+				local painted = 0
+				for _, d in car:GetDescendants() do
+					if d:GetAttribute("Finish") == "p" then
+						painted += 1
+					end
+				end
+				print("  piezas de pintura (teñibles)", painted)
 				local body = car:FindFirstChild("Body", true)
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
@@ -910,4 +917,4 @@ for _, mobile in { false, true } do
 	end
 end
 print("FIN")
--- 1797343618
+-- arreglos taller 2026-12-17
