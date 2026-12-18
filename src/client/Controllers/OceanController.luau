@@ -46,6 +46,8 @@ local function build(mesh: EditableMesh)
 			face(a + count, a + 1, a + count + 1)
 		end
 	end
+	-- Content.fromObject es parte de Roblox, aún ausente en Selene 0.27.1.
+	-- selene: allow(undefined_variable)
 	local part = Assets:CreateMeshPartAsync(Content.fromObject(mesh))
 	part.Name = "ElGuestOcean"
 	part.Anchored = true
