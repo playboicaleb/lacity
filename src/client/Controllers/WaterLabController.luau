@@ -9,6 +9,11 @@ local colors = { Color3.fromRGB(15, 75, 92), Color3.fromRGB(21, 109, 112), Color
 local quality, foam, tint, alpha = 2, true, 1, 2
 local config, part, mesh
 local points = {}
+local ripple, uvX, uvZ
+local tile = require(storage.Shared.Physics.Ripples).TILE
+local function tone()
+	return if tint == 1 then workspace.Terrain.WaterColor else colors[tint]
+end
 local infinite
 local generation = 0
 local fallback = false
@@ -27,6 +32,7 @@ local function release()
 		mesh = nil
 	end
 	points = {}
+	ripple, uvX, uvZ = nil, nil, nil
 	fallback = false
 end
 local function rebuild()
@@ -48,14 +54,16 @@ local function rebuild()
 			local vertices = {}
 			local function triangle(a, b, c)
 				local face = m:AddTriangle(vertices[a].id, vertices[b].id, vertices[c].id)
+				m:SetFaceUVs(face, { vertices[a].uv, vertices[b].uv, vertices[c].uv })
 				m:SetFaceColors(face, { vertices[a].color, vertices[b].color, vertices[c].color })
 			end
 			for i = -n, n do
 				for j = -n, n do
-					local x, z = i * 4, j * 4
+					local x, z = i * 3, j * 3
 					local vertex = m:AddVertex(Vector3.new(x, if (i + j) % 2 == 0 then 9 else -9, z))
 					table.insert(vertices, {
 						id = vertex,
+						uv = m:AddUV(Vector2.new(x / tile, z / tile)),
 						x = x,
 						z = z,
 						color = m:AddColor(colors[1], 0),
@@ -84,6 +92,9 @@ local function rebuild()
 			surface.Reflectance = 0.06
 			surface.Name = "LaCityWater"
 			part, mesh, points = surface, m, vertices
+			ripple = require(script.Parent.OceanController).ripples(surface, function()
+				return generation == id
+			end)
 		end)
 		if not ok then
 			if m then
@@ -96,38 +107,58 @@ local function rebuild()
 		end
 	end)
 end
-local function draw(root)
-	local x, z = math.round(root.Position.X / 4) * 4, math.round(root.Position.Z / 4) * 4
+local lastCrest = 0
+local function draw(root, spray)
+	local x, z = math.round(root.Position.X / 3) * 3, math.round(root.Position.Z / 3) * 3
 	local time = workspace:GetServerTimeNow()
+	local base = tone()
+	local crest = base:Lerp(Color3.fromRGB(145, 191, 194), 0.28)
+	local best, peak = 0.20, nil
+	local shift = x ~= uvX or z ~= uvZ
+	uvX, uvZ = x, z
+	if ripple then
+		ripple(time)
+	end
 	for _, p in points do
+		if shift then
+			mesh:SetUV(p.uv, Vector2.new((x % tile + p.x) / tile, (z % tile + p.z) / tile))
+		end
 		local dx, h, dz = W.sample(config, x + p.x, z + p.z, time)
 		mesh:SetPosition(p.id, Vector3.new(p.x + dx, h, p.z + dz))
-		local white = if foam
-			then math.clamp(
-				(h - config.Height * 0.36 + math.noise((x + p.x) / 9, (z + p.z) / 9, time % 1024 * 0.3) * 1.1)
-					* 2,
-				0,
-				1
-			)
-			else 0
+		local white = 0
+		if foam and h > config.Height * 0.24 then
+			local patch = math.noise((x + p.x) / 8, (z + p.z) / 8, time % 1024 * 0.24)
+			white = math.clamp((h / config.Height - 0.24) * 2.4, 0, 0.58)
+				* math.clamp(0.36 + patch * 1.6, 0, 1)
+		end
+		if white * p.fade > best then
+			best = white * p.fade
+			peak = Vector3.new(x + p.x + dx, W.level + h + 0.08, z + p.z + dz)
+		end
 		mesh:SetColor(
 			p.color,
-			colors[tint]
-				:Lerp(Color3.fromRGB(44, 117, 123), math.clamp(h * 0.42, 0, 1))
-				:Lerp(Color3.fromRGB(227, 244, 241), white)
+			base:Lerp(crest, math.clamp(h * 0.5, 0, 1)):Lerp(Color3.fromRGB(216, 236, 235), white)
 		)
-		mesh:SetColorAlpha(p.color, p.fade * math.clamp(h * 3, 0, 1))
+		mesh:SetColorAlpha(p.color, p.fade * math.clamp(h * 1.25, 0, 0.76))
+	end
+	if peak and time - lastCrest > 0.085 then
+		spray.crest(peak)
+		lastCrest = time
 	end
 	part.Transparency = alpha * 0.1
 	part.CFrame = CFrame.new(x, W.level, z)
 	part.Parent = workspace
 end
 local function mount(remote)
-	local contact = require(script.Parent.WaterContact).new()
 	local gui = Instance.new("ScreenGui")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
 	gui.Name = "LaCityWaterLab"
+	local spray = require(script.Parent.WaterSpray).new(gui)
+	local function emit(origin, mass, velocity, kind)
+		spray.emit(origin, mass, velocity, kind, quality, foam)
+	end
+	local contact = require(script.Parent.WaterContact).new(emit)
 	local panel = Instance.new("ScrollingFrame")
 	panel.Size = UDim2.new(0, 226, 0.68, 0)
 	panel.Position = UDim2.fromOffset(6, 52)
@@ -176,7 +207,7 @@ local function mount(remote)
 			return
 		end
 		if infinite then
-			infinite.look(quality, foam, colors[tint], alpha)
+			infinite.look(quality, foam, tone(), alpha)
 		end
 		labels.Engine.Text = "Motor · " .. W.engines[config.Engine]
 		labels.Preset.Text = "Preset · " .. W.presets[config.Preset]
@@ -286,6 +317,7 @@ local function mount(remote)
 	end)
 	local function leave()
 		contact.clear()
+		spray.clear()
 		show(false)
 		config = nil
 		release()
@@ -293,7 +325,13 @@ local function mount(remote)
 		panel.Visible = false
 	end
 	player.CharacterRemoving:Connect(leave)
-	remote.OnClientEvent:Connect(function(data, message)
+	remote.OnClientEvent:Connect(function(data, message, mass, velocity, kind)
+		if data == "Splash" then
+			if config and (workspace.CurrentCamera.CFrame.Position - message).Magnitude < 200 then
+				emit(message, mass, velocity, kind)
+			end
+			return
+		end
 		local old = config
 		config = data
 		if not data then
@@ -323,6 +361,7 @@ local function mount(remote)
 		if not root then
 			return
 		end
+		spray.step(dt)
 		drive += dt
 		if drive > 0.08 then
 			drive = 0
@@ -337,7 +376,7 @@ local function mount(remote)
 		if part and delayDraw >= 1 / ({ 12, 20, 30, 40 })[quality] then
 			delayDraw = 0
 			local start = os.clock()
-			draw(root)
+			draw(root, spray)
 			cost += os.clock() - start
 			updates += 1
 		end

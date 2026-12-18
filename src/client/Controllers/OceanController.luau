@@ -107,7 +107,7 @@ end
 -- SurfaceAppearance salvo en AlphaMode Overlay con ColorMap transparente, así
 -- que el color sigue saliendo de la malla. Si Roblox no deja crear imágenes,
 -- queda el plástico de antes.
-function Controller.ripples(part: MeshPart): (number) -> ()
+function Controller.ripples(part: MeshPart, active: (() -> boolean)?): (number) -> ()
 	local frames: { buffer } = {}
 	local image: EditableImage? = nil
 	local shown = -1
@@ -130,6 +130,9 @@ function Controller.ripples(part: MeshPart): (number) -> ()
 			local tables = Ripples.tables()
 			for i = 0, Ripples.FRAMES - 1 do
 				-- Unos 8 ms por fotograma en PC: repartir para no dar tirones.
+				if active and not active() then
+					return
+				end
 				frames[i + 1] = Ripples.frame(tables, i, function()
 					Run.Heartbeat:Wait()
 				end)

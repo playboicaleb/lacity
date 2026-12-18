@@ -5,7 +5,7 @@ local M = {
 	presets = { "Mar tranquilo", "Playa", "Océano abierto", "Mar agitado", "Tormenta", "Río", "Lago" },
 }
 M.settings = {
-	Engine = { 2, 3, 3, 3, 3, 2, 2 },
+	Engine = { 2, 2, 3, 3, 3, 2, 2 },
 	Height = { 1, 3, 4, 5, 6, 2, 1 },
 	Speed = { 2, 3, 3, 4, 5, 3, 1 },
 	Direction = { 1, 1, 2, 3, 1, 4, 1 },
