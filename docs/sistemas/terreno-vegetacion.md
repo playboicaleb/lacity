@@ -50,3 +50,33 @@ por la trayectoria del coche con una petición a la vez. El cliente precarga map
 Sand 1 y asfalto. El nivel de detalle final depende del dispositivo y de Roblox.
 La vegetación revisa tanto la posición actual como la prevista (hasta 85 % del radio).
 La densidad nueva se aplica al cargar zonas sin vaciar las plantas visibles.
+
+## Oleaje de El Guest
+
+La superficie nativa de Westside sigue en Y=0. Conserva la natación, reflejos,
+fondo y detección de inundación. `Physics/Ocean` combina ocho ondas Gerstner
+con energía JONSWAP y dispersión de aguas profundas. El periodo de pico de 5,6 s
+y la altura significativa de 2,6 studs son ajustes iniciales para probar a bordo.
+Los ángulos se miden desde +X hacia +Z en radianes. Prueba local con
+`luau tools/ocean/test.luau`.
+
+`Physics/SeaSurface.height(x, z, t)` devuelve la altura teórica en studs o nil
+en seco o sin Terrain cargado. Para el futuro casco, tomar una sola muestra de
+`workspace:GetServerTimeNow()` por paso y usarla en proa, popa y ambos costados.
+La consulta corrige el desplazamiento lateral. La exposición a las olas se
+estima con las celdas de agua vecinas, también en la marina. La consulta simple
+lee Terrain en cada punto. Reutilizar una región al implementar la flotación.
+
+`OceanController` muestra las crestas sobre el agua nativa cerca de la cámara.
+La malla sigue las celdas del mundo, reduce su extensión en táctil y se funde
+en los bordes. Los valles teóricos quedan bajo el agua nativa. La espuma se
+sugiere con color en las crestas altas. Faltan rompientes, estelas y fuerzas
+sobre el casco. El oleaje visual carece de colisión y no afecta a Open-Tire.
+
+Para probar, revisar **Security → Allow Mesh / Image APIs** en la experiencia
+privada. Si Roblox no permite crear la malla o agota su memoria, queda el mar
+nativo y un aviso de El Guest en Output. No se necesitan assets de la tienda.
+En Studio y iPhone, acercarse a la playa, mirar hacia el horizonte, caminar
+por la orilla, nadar, sumergirse y salir. Comprobar el paso a la marina,
+los bordes al girar la cámara y que las crestas coincidan entre clientes.
+Verificar que un coche sigue inundándose al entrar el chasis en el agua.
