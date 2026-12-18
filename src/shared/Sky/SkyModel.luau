@@ -147,13 +147,6 @@ function SkyModel.compute(input: Inputs)
 	if Config.MoonTexture ~= "" then
 		sky.MoonTextureId = Config.MoonTexture
 	end
-	local a = Config.Assets
-	if a.SkyboxSide ~= "" then
-		sky.SkyboxBk, sky.SkyboxFt, sky.SkyboxLf, sky.SkyboxRt =
-			a.SkyboxSide, a.SkyboxSide, a.SkyboxSide, a.SkyboxSide
-		sky.SkyboxUp, sky.SkyboxDn = a.SkyboxUp, a.SkyboxDown
-	end
-
 	return {
 		Lighting = {
 			-- con el sol bajo el horizonte la luz directa es la luna: nunca más fuerte que 0.5

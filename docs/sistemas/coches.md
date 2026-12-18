@@ -69,6 +69,8 @@ marca Unavailable_ID en ReplicatedStorage.Shared.RadioDial. Los clientes recalcu
 Reintenta cada cinco minutos y restaura la pista al cargar. Buscar [Radio] en Salida de Studio
 durante una prueba o en los registros del servidor. El estado es local a cada servidor y puede
 variar temporalmente entre servidores. Si no queda ninguna pista la emisora indica Sin señal.
+El cliente solicita la precarga de la pista en emisión. Si el audio sigue sin estar listo
+después de diez segundos, muestra «Sin señal» hasta que pueda reproducir la emisión.
 
 ### Perspectiva
 Paseo usa altura 9, distancia 25 y campo de visión 59° antes del ajuste móvil. El foco

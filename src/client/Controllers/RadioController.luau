@@ -1,6 +1,7 @@
 --!strict
 local Players = game:GetService("Players")
 local Actions = game:GetService("ContextActionService")
+local Content = game:GetService("ContentProvider")
 local Input = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 local player = Players.LocalPlayer
@@ -10,6 +11,7 @@ local Radio = {}
 
 function Radio.start()
 	local sounds: { [string]: Sound } = {}
+	local preloadAfter: { [Sound]: number } = {}
 	local current: Sound? = nil
 
 	local function stop()
@@ -107,7 +109,7 @@ function Radio.start()
 	local muted = false
 	local carSignal: RBXScriptConnection? = nil
 	local held: Enum.KeyCode? = nil
-	local timeoutAt = 0
+	local timeoutAt: number? = nil
 
 	local nextChange = math.huge
 	local captionSong, captionWidth, shortCaption = "", 0, false
@@ -137,15 +139,34 @@ function Radio.start()
 		end
 		nextChange = now + Dial.endTime(song) - target
 		local sound = sounds[song.audio]
+		if not sound then
+			stop()
+			track.Text = "Sin señal"
+			return
+		end
 		if current ~= sound then
 			stop()
 			current = sound
-			timeoutAt = os.clock() + 10
 		end
 		if not sound.IsLoaded or sound.TimeLength <= 0 then
-			track.Text = if os.clock() < timeoutAt then "Sintonizando…" else "Sin señal"
+			local clock = os.clock()
+			local deadline = timeoutAt or (clock + 10)
+			timeoutAt = deadline
+			track.Text = if clock < deadline then "Sintonizando…" else "Sin señal"
+			if clock >= (preloadAfter[sound] or 0) then
+				preloadAfter[sound] = math.huge
+				task.spawn(function()
+					pcall(function()
+						Content:PreloadAsync({ sound })
+					end)
+					if sounds[song.audio] == sound then
+						preloadAfter[sound] = os.clock() + 30
+					end
+				end)
+			end
 			return
 		end
+		timeoutAt = nil
 		local caption = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
 		if song.shortArtist then
 			local width = track.AbsoluteSize.X
@@ -183,7 +204,7 @@ function Radio.start()
 		end
 		Net.get("CarRadio"):FireServer(index)
 		selected = index
-		timeoutAt = os.clock() + 10
+		timeoutAt = nil
 		refresh()
 	end
 
@@ -198,6 +219,7 @@ function Radio.start()
 
 	local function toggleMute()
 		muted = not muted
+		timeoutAt = nil
 		radioButton.Text = if muted then "×" else "♫"
 		refresh()
 	end
@@ -288,6 +310,7 @@ function Radio.start()
 						if current == existing then
 							stop()
 						end
+						preloadAfter[existing] = nil
 						existing:Destroy()
 						sounds[song.audio] = nil
 					end
@@ -315,6 +338,7 @@ function Radio.start()
 		seat = part
 		driving = part ~= nil and part:IsA("VehicleSeat")
 		muted = false
+		timeoutAt = nil
 		radioButton.Text = "♫"
 		gui.Enabled = part ~= nil
 		Actions:UnbindAction("RadioMenu")
@@ -331,7 +355,7 @@ function Radio.start()
 					and value ~= selected
 				then
 					selected = value :: number
-					timeoutAt = os.clock() + 10
+					timeoutAt = nil
 					refresh()
 				end
 			end
@@ -391,8 +415,11 @@ function Radio.start()
 		local checkAt = 0
 		while gui.Parent do
 			task.wait(0.1)
-			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or os.clock() >= checkAt) then
-				checkAt = os.clock() + 4
+			local clock = os.clock()
+			local deadline = timeoutAt
+			local tuningExpired = deadline ~= nil and clock >= deadline and track.Text == "Sintonizando…"
+			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt or tuningExpired) then
+				checkAt = clock + 4
 				refresh()
 			end
 		end

@@ -140,11 +140,11 @@ function SkyService.start()
 	state:SetAttribute("WeatherStart", 0)
 	state:SetAttribute("WeatherDuration", 1)
 	state:SetAttribute("AutoWeather", Config.AutoWeather)
-	state.Parent = ReplicatedStorage
 
 	-- iluminación más avanzada que permite Roblox (se puede cambiar por script)
 	Lighting.GeographicLatitude = Config.Latitude
 	Lighting.GlobalShadows = true
+	Lighting.ClockTime = SkyClock.clock(state, now())
 	pcall(function()
 		Lighting.LightingStyle = Enum.LightingStyle.Realistic
 		Lighting.PrioritizeLightingQuality = true
@@ -157,6 +157,7 @@ function SkyService.start()
 	if not Lighting:FindFirstChildOfClass("Sky") then
 		Instance.new("Sky").Parent = Lighting
 	end
+	state.Parent = ReplicatedStorage
 
 	Players.PlayerAdded:Connect(function(p)
 		p:SetAttribute("SkyDev", isDeveloper(p))

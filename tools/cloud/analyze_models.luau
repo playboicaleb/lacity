@@ -676,22 +676,40 @@ end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
+	local playable = 0
 	for _, song in ipairs(station.songs) do
 		local id = song.audio
 		local radio = Instance.new("Sound")
 		radio.SoundId = id
 		radio.Parent = game:GetService("SoundService")
+		local statusName = "Sin respuesta"
 		local ok, err = pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
-				print(id, status.Name)
+				statusName = status.Name
 			end)
 		end)
-		if ok and radio.TimeLength > 0 then
-			print(song.track, id, "duración y diferencia", radio.TimeLength, radio.TimeLength - song.duration)
+		if ok and statusName == "Success" and radio.IsLoaded and radio.TimeLength > 0 then
+			playable += 1
+			print("[Radio]", station.name, song.track, id, statusName, radio.TimeLength)
 		else
-			warn(id, "sin duración disponible", err)
+			warn("[Radio]", station.name, song.track, id, statusName, err or "sin duración disponible")
 		end
 		radio:Destroy()
+	end
+	print(("[Radio] %s: %d/%d pistas disponibles"):format(station.name, playable, #station.songs))
+end
+
+-- Comprobar que las imágenes que usa el cliente para montar el cielo sean accesibles.
+do
+	local content = game:GetService("ContentProvider")
+	local assets = require(game:GetService("ReplicatedStorage").Shared.Sky.SkyConfig).Assets
+	for _, id in { assets.SkyboxSide, assets.SkyboxUp, assets.SkyboxDown } do
+		local decal = Instance.new("Decal")
+		decal.Texture = id
+		content:PreloadAsync({ decal }, function(_, status)
+			print("[Skybox]", id, status.Name)
+		end)
+		decal:Destroy()
 	end
 end
 
