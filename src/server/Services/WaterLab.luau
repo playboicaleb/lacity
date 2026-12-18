@@ -135,6 +135,7 @@ local function float(s, boat)
 		seat.Size = V(3, 1, 3)
 		seat.CFrame = p.CFrame * CFrame.new(0, 1.5, 2)
 		seat.HeadsUpDisplay = false
+		seat:SetAttribute("WaterLabBoat", true)
 		seat.Parent = p
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = p

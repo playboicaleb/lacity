@@ -57,6 +57,22 @@ local function new()
 		mist.Size = NumberSequence.new(0.45 + power * 0.32, 0.85 + power * 0.6)
 		mist:Emit(math.min(Splash.limit(quality), math.ceil(4 + power * 5)))
 	end
+	-- La cabeza sigue la popa en cada dibujo. El resto conserva su posición mundial.
+	local function follow(origin, side, time)
+		local last = trail[1]
+		if last and (not last.live or (origin - last.pos).Magnitude > 18 or time - last.t > 0.65) then
+			table.clear(trail)
+		end
+		local head = trail[1]
+		if not head or time - head.start >= 0.13 then
+			head = { live = true, boat = true, start = time }
+			table.insert(trail, 1, head)
+			if #trail > 33 then
+				table.remove(trail)
+			end
+		end
+		head.t, head.pos, head.side = time, origin, side
+	end
 	local function step()
 		local t = workspace:GetServerTimeNow()
 		for i = #events, 1, -1 do
@@ -80,6 +96,6 @@ local function new()
 		table.clear(events)
 		table.clear(trail)
 	end
-	return { emit = emit, step = step, clear = clear, trail = trail, events = events }
+	return { follow = follow, emit = emit, step = step, clear = clear, trail = trail, events = events }
 end
 return { new = new }

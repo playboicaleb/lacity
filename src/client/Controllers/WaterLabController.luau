@@ -7,7 +7,7 @@ local assets = game:GetService("AssetService")
 local levels = { "Baja", "Media", "Alta", "Ultra" }
 local sizes = { 12, 18, 24, 32 }
 local colors = { Color3.fromRGB(15, 75, 92), Color3.fromRGB(21, 109, 112), Color3.fromRGB(28, 56, 81) }
-local quality, foam, tint, alpha = 2, true, 1, 2
+local quality, foam, tint, alpha = 3, true, 1, 2
 local config, part, mesh
 local lighting = game:GetService("Lighting")
 local sheets = require(script.Parent.WaterFoam).new()
@@ -27,7 +27,7 @@ local function coast()
 	for key, value in
 		{
 			WaterWaveSize = 0,
-			WaterReflectance = 0.26,
+			WaterReflectance = if quality >= 3 then 0.48 else 0.26,
 			WaterTransparency = 0.62,
 			WaterColor = if tint == 1 then Color3.fromRGB(23, 101, 99) else colors[tint],
 		}
@@ -166,11 +166,11 @@ local function draw(root, time, shade)
 	for _, p in points do
 		local col, row = columns[p.i], rows[p.j]
 		local wx, wz = x + col.pos, z + row.pos
-		local detail = math.min(col.detail, row.detail)
+		local detail = if quality >= 3 then 1 else math.min(col.detail, row.detail)
 		if wx ~= p.wx or wz ~= p.wz then
 			p.wx, p.wz = wx, wz
 			local warp = math.noise(wx / 31, wz / 31, 7.4) * 0.21
-			local cross = math.noise(wx / 54, wz / 54, 1.3) * 0.18
+			local cross = if quality >= 3 then -warp * 0.68 else math.noise(wx / 54, wz / 54, 1.3) * 0.18
 			mesh:SetUV(p.uv, Vector2.new(wx / tile + wz * 0.006 + warp, wz / tile - wx * 0.004 + cross))
 		end
 		if gerstner and wz >= 155 and column ~= col.pos then
@@ -218,11 +218,32 @@ local function draw(root, time, shade)
 	part.CFrame = CFrame.new(x, W.level, z)
 	part.Parent = workspace
 end
+-- En fotogramas intermedios solo se mueve la superficie cercana al casco.
+local function nearHull(time)
+	local n = sizes[quality]
+	local stride = 2 * n + 1
+	for i = -6, 6 do
+		for j = -6, 6 do
+			local p = points[(n + i) * stride + n + j + 1]
+			local dx, h, dz = W.sample(config, p.wx, p.wz, time)
+			mesh:SetPosition(p.id, Vector3.new(i * 3 + dx, h, j * 3 + dz))
+		end
+	end
+end
 local function mount(remote)
 	local gui = Instance.new("ScreenGui")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
 	gui.Name = "LaCityWaterLab"
+	local sync = true
+	local function hull()
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		if sync and seat and seat:GetAttribute("WaterLabBoat") then
+			return seat.Parent
+		end
+		return nil
+	end
 	local spray = require(script.Parent.WaterSpray).new()
 	local function emit(origin, mass, velocity, kind)
 		spray.emit(origin, mass, velocity, kind, quality)
@@ -282,6 +303,7 @@ local function mount(remote)
 		labels.Engine.Text = "Motor · " .. W.engines[config.Engine]
 		labels.Preset.Text = "Preset · " .. W.presets[config.Preset]
 		labels.Quality.Text = "Calidad · " .. levels[quality]
+		labels.Sync.Text = if sync then "Estela · Local" else "Estela · Servidor"
 		labels.Foam.Text = if foam then "Espuma · Sí" else "Espuma · No"
 		labels.Color.Text = "Tono · " .. tint
 		labels.Alpha.Text = "Transparencia · " .. alpha * 10 .. "%"
@@ -296,6 +318,7 @@ local function mount(remote)
 			{ "Engine" },
 			{ "Preset" },
 			{ "Quality" },
+			{ "Sync" },
 			{ "Car", "Coche · Open-Tire" },
 			{ "Boat", "Pilotar lancha" },
 			{ "Box", "Caja flotante" },
@@ -317,6 +340,9 @@ local function mount(remote)
 			if k == "Quality" then
 				quality = quality % 4 + 1
 				rebuild()
+			elseif k == "Sync" then
+				sync = not sync
+				table.clear(spray.trail)
 			elseif k == "Foam" then
 				foam = not foam
 			elseif k == "Alpha" then
@@ -327,7 +353,9 @@ local function mount(remote)
 				player.Character.Humanoid.Sit = false
 			else
 				if k == "Default" then
-					quality, foam, tint, alpha = 2, true, 1, 2
+					quality, foam, tint, alpha = 3, true, 1, 2
+					sync = true
+					table.clear(spray.trail)
 					rebuild()
 				end
 				remote:FireServer(k)
@@ -398,6 +426,9 @@ local function mount(remote)
 	player.CharacterRemoving:Connect(leave)
 	remote.OnClientEvent:Connect(function(data, message, mass, velocity, kind)
 		if data == "Splash" then
+			if kind == "wake" and hull() then
+				return
+			end
 			if config and (workspace.CurrentCamera.CFrame.Position - message).Magnitude < 200 then
 				emit(message, mass, velocity, kind)
 			end
@@ -450,6 +481,7 @@ local function mount(remote)
 		if ripple then
 			ripple(time)
 		end
+		local boat = hull()
 		local interval = 1 / rates[quality]
 		delayDraw += dt
 		if delayDraw + 1e-5 >= interval then
@@ -458,8 +490,18 @@ local function mount(remote)
 				draw(root, time, shade)
 			end
 			shade = not shade
+			if boat and foam then
+				local pos = boat.Position
+				local gap = pos.Y - W.level - W.height(config, pos.X, pos.Z, time) - boat.Size.Y * 0.5
+				local velocity = boat.AssemblyLinearVelocity
+				if math.abs(gap) < 3 and velocity.Magnitude > 8 then
+					spray.follow(pos - boat.CFrame.LookVector * 7, boat.CFrame.RightVector, time)
+				end
+			end
 			sheets.draw(root, config, time, spray.trail, spray.events, foam)
 			updates += 1
+		elseif part and uvX and config.Engine == 2 and quality >= 3 then
+			nearHull(time)
 		end
 		cost += os.clock() - start
 		if elapsed >= 1 then
