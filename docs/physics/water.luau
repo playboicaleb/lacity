@@ -8,6 +8,9 @@ end
 local s = water.preset(3)
 local previous = 0
 for engine, name in water.engines do
+	if engine == 4 then
+		continue
+	end -- Infinite Ocean necesita servicios de Studio
 	s.Engine = engine
 	local start = os.clock()
 	local sum = 0
@@ -21,3 +24,17 @@ for engine, name in water.engines do
 	previous = sum
 	print(name, math.round((os.clock() - start) * 1000), "ms / 50000", sum)
 end
+
+local swim = require("../../src/shared/Physics/Swimmer")
+assert(swim.contact(-1, true, false, false))
+assert(swim.contact(2, false, false, true))
+assert(not swim.contact(2, false, true, true))
+assert(not swim.contact(4, false, false, true))
+for _, fps in { 15, 30, 60, 120 } do
+	local dt = 1 / fps
+	assert(swim.vertical(0, 50, 2, dt, 0) <= 7)
+	assert(swim.vertical(0, 0, 2, dt, 0) > 0)
+	assert(swim.vertical(0, 0, 2, dt, -1) < 0)
+	assert(swim.vertical(-8, 0, 0, dt, 1) > 0)
+end
+print("OK: contacto, salto, cresta, inmersion y ascenso")

@@ -9,9 +9,14 @@ local colors = { Color3.fromRGB(15, 75, 92), Color3.fromRGB(21, 109, 112), Color
 local quality, foam, tint, alpha = 2, true, 1, 2
 local config, part, mesh
 local points = {}
+local infinite
 local generation = 0
 local fallback = false
 local function release()
+	if infinite then
+		infinite.stop()
+		infinite = nil
+	end
 	generation += 1
 	if part then
 		part:Destroy()
@@ -27,6 +32,11 @@ end
 local function rebuild()
 	release()
 	if not config or config.Engine == 1 then
+		return
+	end
+	if config.Engine == 4 then
+		infinite = W.infinite()
+		infinite.configure(config, W.level)
 		return
 	end
 	local id = generation
@@ -94,11 +104,8 @@ local function draw(root)
 		mesh:SetPosition(p.id, Vector3.new(p.x + dx, h, p.z + dz))
 		local white = if foam
 			then math.clamp(
-				(
-					h
-					- config.Height * 0.26
-					+ math.noise((x + p.x) / 9, (z + p.z) / 9, time % 1024 * 0.3) * 0.38
-				) * 2,
+				(h - config.Height * 0.36 + math.noise((x + p.x) / 9, (z + p.z) / 9, time % 1024 * 0.3) * 1.1)
+					* 2,
 				0,
 				1
 			)
@@ -106,7 +113,7 @@ local function draw(root)
 		mesh:SetColor(
 			p.color,
 			colors[tint]
-				:Lerp(Color3.fromRGB(47, 155, 158), math.clamp(h * 0.7, 0, 1))
+				:Lerp(Color3.fromRGB(44, 117, 123), math.clamp(h * 0.42, 0, 1))
 				:Lerp(Color3.fromRGB(227, 244, 241), white)
 		)
 		mesh:SetColorAlpha(p.color, p.fade * math.clamp(h * 3, 0, 1))
@@ -116,6 +123,7 @@ local function draw(root)
 	part.Parent = workspace
 end
 local function mount(remote)
+	local contact = require(script.Parent.WaterContact).new()
 	local gui = Instance.new("ScreenGui")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
@@ -166,6 +174,9 @@ local function mount(remote)
 	local function refresh()
 		if not config then
 			return
+		end
+		if infinite then
+			infinite.look(quality, foam, colors[tint], alpha)
 		end
 		labels.Engine.Text = "Motor · " .. W.engines[config.Engine]
 		labels.Preset.Text = "Preset · " .. W.presets[config.Preset]
@@ -232,7 +243,50 @@ local function mount(remote)
 			panel.Visible = false
 		end)
 	end
+	local axis = 0
+	local vertical = {}
+	for i, label in { "Bucear", "Subir" } do
+		local control = button(gui, label)
+		control.Size = UDim2.fromOffset(78, 42)
+		control.Position = UDim2.new(1, -92, 0.32, (i - 1) * 46)
+		control.Visible = false
+		local direction = if i == 1 then -1 else 1
+		control.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.Touch
+				or input.UserInputType == Enum.UserInputType.MouseButton1
+			then
+				axis = direction
+				input.Changed:Connect(function()
+					if
+						input.UserInputState == Enum.UserInputState.End
+						or input.UserInputState == Enum.UserInputState.Cancel
+					then
+						if axis == direction then
+							axis = 0
+						end
+					end
+				end)
+			end
+		end)
+		table.insert(vertical, control)
+	end
+	local function show(active)
+		if not active then
+			axis = 0
+		end
+		for _, b in vertical do
+			b.Visible = active
+		end
+	end
+	run.PreSimulation:Connect(function(dt)
+		if config then
+			show(contact.update(player.Character, config, dt, axis))
+		end
+	end)
 	local function leave()
+		contact.clear()
+		show(false)
 		config = nil
 		release()
 		top.Text = "Water Lab"
@@ -250,6 +304,8 @@ local function mount(remote)
 			end
 			if not old or old.Engine ~= data.Engine then
 				rebuild()
+			elseif infinite then
+				infinite.configure(config, W.level)
 			end
 			refresh()
 			top.Text = "Agua · " .. W.engines[data.Engine]
@@ -286,12 +342,13 @@ local function mount(remote)
 			updates += 1
 		end
 		if elapsed >= 1 then
+			local metrics = if infinite then infinite.stats() else nil
 			stats.Text = string.format(
 				"%d FPS · %.1f MB global\n%.2f ms/malla · %d vértices\n%d objetos · %s",
 				math.round(frames / elapsed),
 				game:GetService("Stats"):GetTotalMemoryUsageMb(),
-				1000 * cost / math.max(1, updates),
-				#points,
+				if metrics then metrics.UpdateMs else 1000 * cost / math.max(1, updates),
+				if metrics then metrics.Active else #points,
 				config.Objects,
 				if fallback then "Sin malla" else levels[quality]
 			)

@@ -68,6 +68,9 @@ local function close(s, restore)
 	if s ~= session then
 		return
 	end
+	if s.config.Engine == 4 then
+		W.infinite().stop()
+	end
 	s.tick:Disconnect()
 	s.removing:Disconnect()
 	clear(s)
@@ -284,6 +287,10 @@ local function start()
 		else
 			return
 		end
+		if s.config.Engine == 4 or s.infinite then
+			W.infinite().configure(s.config, W.level)
+		end
+		s.infinite = s.config.Engine == 4
 		local count = 0
 		for _ in s.items do
 			count += 1
