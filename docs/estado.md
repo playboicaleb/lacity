@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- Water Lab · salpicaduras y crestas Gerstner en codex/water-spray, acceso SkyDev. [Alcance y pruebas pendientes](physics/WATER.md).
+- Water Lab · rompiente, Rocas y estelas en codex/water-breakers, acceso SkyDev. [Alcance y pruebas pendientes](physics/WATER.md).
 - El Guest · Ondas finas y brillo del mar (Claude, rama `claude/project-thread-owg33m`). Comprobar en Studio y iPhone que el mar conserva color y espuma y que brilla con el sol. [Ondas finas](sistemas/terreno-vegetacion.md#ondas-finas-capa-2).
 - El Guest · Oleaje visible desde la playa en `codex/oleaje-visible`. Comprobar aviso de malla y aspecto en Mac y iPhone. [Agua](sistemas/terreno-vegetacion.md#oleaje-de-el-guest).
 - Radio y cielo al entrar (rama `codex/radio-cielo-al-entrar`): precarga de la pista en emisión y del skybox, con validación final pendiente en iPhone.

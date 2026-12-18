@@ -8,6 +8,33 @@ local sizes = { 12, 18, 24, 32 }
 local colors = { Color3.fromRGB(15, 75, 92), Color3.fromRGB(21, 109, 112), Color3.fromRGB(28, 56, 81) }
 local quality, foam, tint, alpha = 2, true, 1, 2
 local config, part, mesh
+local lighting = game:GetService("Lighting")
+local sheets = require(script.Parent.WaterFoam).new()
+local terrain = workspace.Terrain
+local original = {}
+local function restore()
+	for key, value in original do
+		terrain[key] = value
+	end
+	table.clear(original)
+end
+local function coast()
+	restore()
+	if not config or config.Engine ~= 2 then
+		return
+	end
+	for key, value in
+		{
+			WaterWaveSize = 0.08,
+			WaterReflectance = 0.48,
+			WaterTransparency = 0.62,
+			WaterColor = if tint == 1 then Color3.fromRGB(23, 101, 99) else colors[tint],
+		}
+	do
+		original[key] = terrain[key]
+		terrain[key] = value
+	end
+end
 local points = {}
 local ripple, uvX, uvZ
 local tile = require(storage.Shared.Physics.Ripples).TILE
@@ -18,6 +45,7 @@ local infinite
 local generation = 0
 local fallback = false
 local function release()
+	sheets.clear()
 	if infinite then
 		infinite.stop()
 		infinite = nil
@@ -37,7 +65,11 @@ local function release()
 end
 local function rebuild()
 	release()
-	if not config or config.Engine == 1 then
+	if not config then
+		return
+	end
+	sheets.start(config.Engine, quality)
+	if config.Engine == 1 then
 		return
 	end
 	if config.Engine == 4 then
@@ -57,9 +89,13 @@ local function rebuild()
 				m:SetFaceUVs(face, { vertices[a].uv, vertices[b].uv, vertices[c].uv })
 				m:SetFaceColors(face, { vertices[a].color, vertices[b].color, vertices[c].color })
 			end
+			local function axis(k)
+				local edge = math.max(0, math.abs(k) - n * 0.6)
+				return k * 3 + math.sign(k) * edge * edge * 0.95
+			end
 			for i = -n, n do
 				for j = -n, n do
-					local x, z = i * 3, j * 3
+					local x, z = axis(i), axis(j)
 					local vertex = m:AddVertex(Vector3.new(x, if (i + j) % 2 == 0 then 9 else -9, z))
 					table.insert(vertices, {
 						id = vertex,
@@ -107,13 +143,18 @@ local function rebuild()
 		end
 	end)
 end
-local lastCrest = 0
-local function draw(root, spray)
+
+local function draw(root)
 	local x, z = math.round(root.Position.X / 3) * 3, math.round(root.Position.Z / 3) * 3
 	local time = workspace:GetServerTimeNow()
 	local base = tone()
 	local crest = base:Lerp(Color3.fromRGB(145, 191, 194), 0.28)
-	local best, peak = 0.20, nil
+	local gerstner = config.Engine == 2
+	local sun = lighting:GetSunDirection()
+	local eye = workspace.CurrentCamera.CFrame.Position - Vector3.new(x, W.level, z)
+	local cool = Color3.fromRGB(141, 193, 178)
+	local sky = Color3.fromRGB(185, 206, 214)
+	local gold = Color3.fromRGB(255, 240, 209)
 	local shift = x ~= uvX or z ~= uvZ
 	uvX, uvZ = x, z
 	if ripple then
@@ -131,19 +172,31 @@ local function draw(root, spray)
 			white = math.clamp((h / config.Height - 0.24) * 2.4, 0, 0.58)
 				* math.clamp(0.36 + patch * 1.6, 0, 1)
 		end
-		if white * p.fade > best then
-			best = white * p.fade
-			peak = Vector3.new(x + p.x + dx, W.level + h + 0.08, z + p.z + dz)
+		local color = base:Lerp(crest, math.clamp(h * 0.5, 0, 1))
+		local opacity = math.clamp(h * 1.25, 0, 0.76)
+		if gerstner then
+			local north = z + p.z
+			local shoal = math.clamp((north - 60) / 138, 0, 1)
+			local view = eye - Vector3.new(p.x, h, p.z)
+			local grazing = (1 - math.clamp(view.Y / math.max(0.1, view.Magnitude), 0, 1)) ^ 4
+			local sheen = 0
+			if sun.Y > 0 and view.Y > 0 then
+				local half = sun + view.Unit
+				local slope = math.noise((x + p.x) / 12, north / 12, time % 1024 * 0.5) * 0.18
+				local alignment = (half.Y + half.X * slope - half.Z * slope * 0.65)
+					/ math.max(0.001, half.Magnitude)
+				sheen = math.clamp(alignment, 0, 1) ^ 90
+			end
+			color = base:Lerp(cool, 0.13 + 0.48 * shoal + 0.10 * math.min(1, h))
+				:Lerp(sky, grazing * 0.46)
+				:Lerp(gold, sheen * 0.58)
+			opacity = if h <= 0
+				then 0
+				else math.clamp(0.5 + grazing * 0.35 + sheen * 0.23 - 0.2 * shoal, 0.24, 0.94)
+			white *= 0.54
 		end
-		mesh:SetColor(
-			p.color,
-			base:Lerp(crest, math.clamp(h * 0.5, 0, 1)):Lerp(Color3.fromRGB(216, 236, 235), white)
-		)
-		mesh:SetColorAlpha(p.color, p.fade * math.clamp(h * 1.25, 0, 0.76))
-	end
-	if peak and time - lastCrest > 0.085 then
-		spray.crest(peak)
-		lastCrest = time
+		mesh:SetColor(p.color, color:Lerp(Color3.fromRGB(216, 236, 235), white))
+		mesh:SetColorAlpha(p.color, p.fade * opacity)
 	end
 	part.Transparency = alpha * 0.1
 	part.CFrame = CFrame.new(x, W.level, z)
@@ -154,9 +207,9 @@ local function mount(remote)
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
 	gui.Name = "LaCityWaterLab"
-	local spray = require(script.Parent.WaterSpray).new(gui)
+	local spray = require(script.Parent.WaterSpray).new()
 	local function emit(origin, mass, velocity, kind)
-		spray.emit(origin, mass, velocity, kind, quality, foam)
+		spray.emit(origin, mass, velocity, kind, quality)
 	end
 	local contact = require(script.Parent.WaterContact).new(emit)
 	local panel = Instance.new("ScrollingFrame")
@@ -203,6 +256,7 @@ local function mount(remote)
 	stats.TextSize = 13
 	local labels = {}
 	local function refresh()
+		coast()
 		if not config then
 			return
 		end
@@ -318,6 +372,7 @@ local function mount(remote)
 	local function leave()
 		contact.clear()
 		spray.clear()
+		restore()
 		show(false)
 		config = nil
 		release()
@@ -361,7 +416,7 @@ local function mount(remote)
 		if not root then
 			return
 		end
-		spray.step(dt)
+		spray.step()
 		drive += dt
 		if drive > 0.08 then
 			drive = 0
@@ -373,10 +428,13 @@ local function mount(remote)
 		frames += 1
 		elapsed += dt
 		delayDraw += dt
-		if part and delayDraw >= 1 / ({ 12, 20, 30, 40 })[quality] then
+		if delayDraw >= 1 / ({ 12, 20, 30, 40 })[quality] then
 			delayDraw = 0
 			local start = os.clock()
-			draw(root, spray)
+			if part then
+				draw(root)
+			end
+			sheets.draw(root, config, workspace:GetServerTimeNow(), spray.trail, spray.events, foam)
 			cost += os.clock() - start
 			updates += 1
 		end
@@ -387,7 +445,7 @@ local function mount(remote)
 				math.round(frames / elapsed),
 				game:GetService("Stats"):GetTotalMemoryUsageMb(),
 				if metrics then metrics.UpdateMs else 1000 * cost / math.max(1, updates),
-				if metrics then metrics.Active else #points,
+				(if metrics then metrics.Active else #points) + (if foam then sheets.count() else 0),
 				config.Objects,
 				if fallback then "Sin malla" else levels[quality]
 			)

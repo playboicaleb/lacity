@@ -29,6 +29,11 @@ local function build(folder)
 	fill(m.Water)
 	block(folder, V(1536, 4, 1536), 0, -82, 0, m.Sand, "81765d")
 	block(folder, V(1536, 14, 320), 0, -7, 200, m.Sand, "d8bf97", -0.1)
+	-- Franja húmeda sobre la pendiente de arena.
+	local wet = block(folder, V(1536, 0.08, 19), 0, 0.61, 206, m.Sand, "927e62", -0.1)
+	wet.CanCollide = false
+	wet.CanQuery = false
+	wet.Reflectance = 0.07
 	block(folder, V(1536, 90, 416), 0, -30, 560, m.Sand, "c4aa80")
 	block(folder, V(1536, 1, 48), 0, 15, 420, m.Asphalt, "44464a")
 	block(folder, V(30, 1, 190), 80, 15, 320, m.Asphalt, "494d51")
@@ -49,7 +54,22 @@ local function build(folder)
 	end
 	block(folder, V(90, 38, 90), 320, -4, -340, m.Sand, "c7af82")
 	for i = 0, 7 do
-		block(folder, V(56, 100 + i % 3 * 20, 110), -720 + i * 50, 0, 162, m.Rock, "68645a")
+		local x = -720 + i * 50
+		local cliff = block(folder, V(68, 90 + i % 3 * 17, 108), x, 0, 166, m.Rock, "68645a")
+		cliff.CFrame *= CFrame.Angles(0.17, 0.16 * math.sin(i * 3), 0.17 * math.cos(i))
+		for j = 0, 4 do
+			local index = i * 5 + j
+			local layer = block(
+				folder,
+				V(24 + index % 4 * 4, 19 + index % 3 * 11, 28),
+				x - 20 + j * 10,
+				2,
+				106 + 5 * math.sin(index * 0.8),
+				m.Slate,
+				if j % 2 == 0 then "55534d" else "68645b"
+			)
+			layer.CFrame *= CFrame.Angles(0.33, math.sin(index) * 0.5, index * 0.7)
+		end
 	end
 end
 local function move(s, x, y, z)

@@ -28,3 +28,10 @@ Playa empieza con Gerstner. Tono 1 sigue WaterColor local. Gerstner y JONSWAP us
 [Texturas del tutorial de Roblox](https://create.roblox.com/docs/tutorials/use-case-tutorials/vfx/create-waterfalls) referenciadas por ID, sin redistribución de imágenes. Agua densa 16829556885, gotas 17082061238, espuma 16811365086 y agua blanca 16808075391. Validar carga en la experiencia. El servidor avisa del cruce de superficie de coche, caja y lancha. El cliente calcula spray local y gotas balísticas según masa y velocidad. Tope de 24/40/64/88 gotas 3D reutilizadas por calidad. Las gotas en pantalla son un efecto visual temporal. No simulan humedad de la ropa.
 
 Probar en Studio y móvil. Nadar contra las crestas, comprobar golpe y gotas en cámara, comparar caja desde 14 studs y coche a velocidad alta, comprobar estela de lancha, repetir con espuma desactivada y medir FPS. Validar salida y reentrada. Pruebas CLI en water.luau y tools/ocean/ripples.luau.
+
+## Revisión de v237 · Gerstner en Playa
+Sustituye las bolas, las imágenes en pantalla y las ráfagas grandes de v237. WaterFoam anima bandas de geometría con la textura celular MIT de Infinite Ocean. Hasta 33 muestras de trayectoria, dos brazos de estela y tres coronas simultáneas según energía. Queda rocío fino como detalle secundario. Sin presupuesto EditableMesh se pierde la lámina de espuma. El panel incluye sus vértices asignados y su actualización en los modos locales.
+
+Breakers comparte el frente de agua y la pendiente con la consulta de altura. El color depende de la cámara, el sol y la distancia a la playa como aproximación a la profundidad. El ajuste local de Terrain dura sólo mientras Gerstner está activo. No hay refracción de pantalla ni simulación volumétrica. La piel de agua y las bandas de espuma pueden separarse a distancia. El suelo y las rocas son exclusivos del laboratorio.
+
+Prueba pendiente en dispositivo: entrar en Playa, mirar hacia el sol, acercarse a la arena, nadar en curva, Ir · Rocas, girar en lancha, lanzar el coche, cambiar a Terrain y regresar a ciudad. Comprobar memoria y FPS con y sin espuma. Pruebas matemáticas en docs/physics/water.luau y tools/ocean.
