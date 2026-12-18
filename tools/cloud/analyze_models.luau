@@ -747,7 +747,310 @@ require(SSS.MapService).build()
 print(("BUILD %.1f s"):format(os.clock() - t0))
 -- Recorrer la ruta de dibujo completa en una muestra real de costa de Westside.
 do
-	local ocean = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.OceanController)
+	local testOcean=(function()
+--!strict
+-- El Guest. Coordenadas X/Z en studs, tiempo en segundos de GetServerTimeNow().
+-- Espectro JONSWAP discretizado. La dispersión de mar abierto usa gravedad terrestre
+-- en la escala de Core, independiente de la gravedad de los personajes de Roblox.
+local Ocean = {}
+local tau = 2 * math.pi
+local gravity = 9.81 * 2.9
+local peak = 1 / 5.6
+local significantHeight = 3.6
+local chop = 0.72
+
+-- Frecuencias irregulares para evitar un periodo corto. El oleaje principal
+-- avanza desde el Pacífico hacia la playa de Westside, con mar cruzada secundaria.
+local bands = {
+	{ 0.72, -0.88, 2.13 },
+	{ 0.89, -0.43, 4.25 },
+	{ 0.98, -0.74, 0.19 },
+	{ 1.06, -0.55, 5.75 },
+	{ 1.21, -1.02, 3.06 },
+	{ 1.47, -0.24, 1.17 },
+	{ 1.83, -1.38, 5.12 },
+	{ 2.37, 0.26, 2.49 },
+}
+local waves = {}
+local variance = 0
+for i, band in bands do
+	local r = band[1]
+	local omega = tau * peak * r
+	local sigma = if r <= 1 then 0.07 else 0.09
+	local enhancement = math.exp(-0.5 * ((r - 1) / sigma) ^ 2)
+	local density = r ^ -5 * math.exp(-1.25 * r ^ -4) * 3.3 ^ enhancement
+	local low = if i == 1 then 0.6 else (bands[i - 1][1] + r) / 2
+	local high = if i == #bands then 2.65 else (bands[i + 1][1] + r) / 2
+	local energy = density * (high - low)
+	variance += energy
+	table.insert(waves, {
+		dx = math.cos(band[2]),
+		dz = math.sin(band[2]),
+		phase = band[3],
+		k = omega ^ 2 / gravity,
+		omega = omega,
+		amplitude = math.sqrt(2 * energy),
+	})
+end
+-- Hs = 4 sqrt(m0).
+for _, wave in waves do
+	wave.amplitude *= significantHeight / (4 * math.sqrt(variance))
+end
+
+-- Desplazamiento Gerstner desde las coordenadas de reposo de un vértice.
+function Ocean.displace(x: number, z: number, t: number, strength: number): (number, number, number)
+	local dx, y, dz = 0, 0, 0
+	for _, w in waves do
+		local a = w.k * (x * w.dx + z * w.dz) - w.omega * t + w.phase
+		local side = chop * w.amplitude * math.cos(a)
+		dx += w.dx * side
+		dz += w.dz * side
+		y += w.amplitude * math.sin(a)
+	end
+	return dx * strength, y * strength, dz * strength
+end
+
+-- Invertir el desplazamiento horizontal para consultar un punto fijo del casco.
+-- strength es la exposición local del agua (0 en el borde, 1 en mar abierto).
+function Ocean.height(x: number, z: number, t: number, strength: number): number
+	if strength == 0 then
+		return 0
+	end
+	local u, v = x, z
+	for _ = 1, 4 do
+		local dx, _, dz = Ocean.displace(u, v, t, strength)
+		u, v = x - dx, z - dz
+	end
+	local _, y = Ocean.displace(u, v, t, strength)
+	return y
+end
+return table.freeze(Ocean)
+
+end)()
+local ocean=(function()
+--!strict
+-- El mar nativo sigue visible entre las crestas y fuera de la zona próxima.
+-- Sin colisión, consultas de rayos ni cambios en la ocupación de Terrain.
+local Assets = game:GetService("AssetService")
+local Run = game:GetService("RunService")
+local touch = game:GetService("UserInputService").TouchEnabled
+local Physics = game:GetService("ReplicatedStorage").Shared.Physics
+local Ocean = testOcean
+local Surface = require(Physics.SeaSurface)
+local Controller = {}
+local radius = if touch then 24 else 32
+local count = 2 * radius + 1
+local interval = if touch then 1 / 24 else 1 / 40
+local step = 4
+
+function Controller.build(mesh: EditableMesh)
+	local points = {}
+	local ids = {}
+	local colors = {}
+	local deep = Color3.fromRGB(13, 74, 101)
+	local crest = Color3.fromRGB(47, 164, 171)
+	local foam = Color3.fromRGB(236, 252, 248)
+	for i = 1, count do
+		for j = 1, count do
+			local u, v = i - radius - 1, j - radius - 1
+			-- Volumen inicial simétrico para centrar el MeshPart y su caja de visibilidad.
+			local id = mesh:AddVertex(Vector3.new(u * step, if (i + j) % 2 == 0 then 4 else -4, v * step))
+			local color = mesh:AddColor(deep, 0)
+			local fade = math.clamp((radius - math.sqrt(u * u + v * v)) / 6, 0, 1)
+			table.insert(
+				points,
+				{ id = id, color = color, i = i, j = j, x = u * step, z = v * step, fade = fade }
+			)
+			table.insert(ids, id)
+			table.insert(colors, color)
+		end
+	end
+	local function face(a: number, b: number, c: number)
+		local f = mesh:AddTriangle(ids[a], ids[b], ids[c])
+		mesh:SetFaceColors(f, { colors[a], colors[b], colors[c] })
+	end
+	for i = 1, count - 1 do
+		for j = 1, count - 1 do
+			local a = (i - 1) * count + j
+			face(a, a + 1, a + count)
+			face(a + count, a + 1, a + count + 1)
+		end
+	end
+	-- Content.fromObject es parte de Roblox, aún ausente en Selene 0.27.1.
+	-- selene: allow(undefined_variable)
+	local part = Assets:CreateMeshPartAsync(Content.fromObject(mesh))
+	part.Name = "ElGuestOcean"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = Color3.new(1, 1, 1)
+	part.Reflectance = 0.08
+	part.Transparency = 0.11
+	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
+		for _, p in points do
+			local strength = mask[p.i][p.j]
+			if strength <= 0 or p.fade == 0 then
+				mesh:SetPosition(p.id, Vector3.new(p.x, -0.35, p.z))
+				mesh:SetColorAlpha(p.color, 0)
+				continue
+			end
+			local dx, y, dz = Ocean.displace(cx + p.x, cz + p.z, now, strength)
+			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
+			local light = math.clamp(y * 0.85, 0, 1)
+			-- La espuma aparece antes en la zona de rompiente. Fragmentar
+			-- el borde en coordenadas del mundo, sin ruido entre fotogramas.
+			local fringe = math.noise((cx + p.x) / 13, (cz + p.z) / 13, (now % 4096) / 4)
+			local white = math.clamp((y / strength - 0.58 - 0.4 * strength + fringe * 0.55) * 2.3, 0, 1)
+			mesh:SetColor(p.color, deep:Lerp(crest, light):Lerp(foam, white))
+			mesh:SetColorAlpha(p.color, p.fade * math.clamp(y * 3, 0, 1))
+		end
+		part.CFrame = CFrame.new(cx, 0, cz)
+		if part.Parent ~= workspace then
+			part.Parent = workspace
+		end
+	end
+	return part, draw
+end
+
+-- Buscar la primera franja de agua que mira el jugador. Mantener el muestreo
+-- en coordenadas del mundo evita que el oleaje gire con la cámara.
+local waterParams = RaycastParams.new()
+waterParams.FilterType = Enum.RaycastFilterType.Include
+waterParams.FilterDescendantsInstances = { workspace.Terrain }
+waterParams.IgnoreWater = false
+
+function Controller.focus(pos: Vector3, look: Vector3): Vector3
+	local forward = Vector3.new(look.X, 0, look.Z)
+	local origin = Vector3.new(pos.X, 8, pos.Z)
+	for d = 0, 480, 32 do
+		local point = origin + forward * d
+		local hit = workspace:Raycast(point, Vector3.new(0, -16, 0), waterParams)
+		if hit and hit.Material == Enum.Material.Water then
+			return point + forward * 48
+		end
+		if forward.Magnitude < 0.15 then
+			break
+		end
+	end
+	return pos
+end
+
+local function report(message: string)
+	local player = game:GetService("Players").LocalPlayer
+	if player and player:GetAttribute("SkyDev") then
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = "El Guest · Mar",
+				Text = message,
+				Duration = 5,
+			})
+		end)
+	end
+end
+
+local function run()
+	local mesh: EditableMesh? = nil
+	local part: MeshPart? = nil
+	local draw: ((number, number, { { number } }, number) -> ())? = nil
+	local cx, cz = math.huge, math.huge
+	local nextRead = 0
+	local mask: { { number } }? = nil
+	local visible = false
+	local announced = false
+	local nextFocus = 0
+	local focus = Vector3.zero
+	local function update()
+		local camera = workspace.CurrentCamera
+		if not camera or not workspace:GetAttribute("MapBuilt") then
+			if part then
+				part.Parent = nil
+			end
+			visible = false
+			return
+		end
+		local pos = camera.CFrame.Position
+		if pos.Y < 0 or pos.Y > 250 then
+			visible = false
+			nextRead = 0
+			if part then
+				part.Parent = nil
+			end
+			return
+		end
+		-- Mover por celdas enteras conserva la fase y los vértices que se solapan.
+		local now = workspace:GetServerTimeNow()
+		if now >= nextFocus then
+			focus = Controller.focus(pos, camera.CFrame.LookVector)
+			nextFocus = now + 0.15
+		end
+		local x, z = math.floor(focus.X / step) * step + 2, math.floor(focus.Z / step) * step + 2
+		if math.abs(x - cx) >= 16 or math.abs(z - cz) >= 16 or now >= nextRead then
+			cx, cz = x, z
+			nextRead = now + 1
+			local field = Surface.read(cx - radius * step, cz - radius * step, count)
+			mask = field
+			visible = false
+			for _, row in field do
+				if table.find(row, 1) then
+					visible = true
+					break
+				end
+			end
+		end
+		if not visible then
+			if part then
+				part.Parent = nil
+			end
+			return
+		end
+		if not draw then
+			local editable = Assets:CreateEditableMesh()
+			if not editable then
+				error("Sin memoria para la malla del mar")
+			end
+			mesh = editable
+			part, draw = Controller.build(editable)
+			return
+		end
+		if mask then
+			draw(cx, cz, mask, now)
+			if not announced then
+				announced = true
+				report("Malla de oleaje activa")
+			end
+		end
+	end
+	-- Un solo hilo, incluso mientras CreateMeshPartAsync cede el control.
+	local ok, err = pcall(function()
+		while true do
+			update()
+			local elapsed = 0
+			repeat
+				elapsed += Run.Heartbeat:Wait()
+			until elapsed >= (if visible then interval else 0.25)
+		end
+	end)
+	if not ok then
+		if part then
+			part:Destroy()
+		end
+		if mesh then
+			mesh:Destroy()
+		end
+		report("Solo agua nativa. Falló la malla.")
+		warn("[El Guest] Se conserva el agua nativa: " .. tostring(err))
+	end
+end
+
+function Controller.start()
+	task.spawn(run)
+end
+return Controller
+
+end)()
 	local surface = require(game.ReplicatedStorage.Shared.Physics.SeaSurface)
 	local mesh = assert(game:GetService("AssetService"):CreateEditableMesh(), "EditableMesh no disponible")
 	local part, draw = ocean.build(mesh)
