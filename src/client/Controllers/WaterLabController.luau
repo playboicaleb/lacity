@@ -27,7 +27,7 @@ local function coast()
 	for key, value in
 		{
 			WaterWaveSize = 0,
-			WaterReflectance = 0.48,
+			WaterReflectance = 0.26,
 			WaterTransparency = 0.62,
 			WaterColor = if tint == 1 then Color3.fromRGB(23, 101, 99) else colors[tint],
 		}
@@ -37,6 +37,8 @@ local function coast()
 	end
 end
 local points = {}
+local axis = require(storage.Shared.Physics.WaterGrid)
+local rows, columns = {}, {}
 local ripple, uvX, uvZ
 local tile = require(storage.Shared.Physics.Ripples).TILE
 local function tone()
@@ -90,21 +92,16 @@ local function rebuild()
 				m:SetFaceUVs(face, { vertices[a].uv, vertices[b].uv, vertices[c].uv })
 				m:SetFaceColors(face, { vertices[a].color, vertices[b].color, vertices[c].color })
 			end
-			local function axis(k)
-				local edge = math.max(0, math.abs(k) - n * 0.6)
-				return k * 3 + math.sign(k) * edge * edge * 0.95
-			end
 			for i = -n, n do
 				for j = -n, n do
-					local x, z = axis(i), axis(j)
+					local x, z = axis(i, n, 0), axis(j, n, 0)
 					local vertex = m:AddVertex(Vector3.new(x, if (i + j) % 2 == 0 then 9 else -9, z))
 					table.insert(vertices, {
 						id = vertex,
 						uv = m:AddUV(Vector2.new(x / tile, z / tile)),
-						x = x,
-						z = z,
+						i = i,
+						j = j,
 						color = m:AddColor(colors[1], 0),
-						fade = math.min(1, (n - math.max(math.abs(i), math.abs(j))) / 4),
 					})
 					local k = #vertices
 					if i > -n and j > -n then
@@ -158,40 +155,50 @@ local function draw(root, time, shade)
 	local shift = x ~= uvX or z ~= uvZ
 	uvX, uvZ = x, z
 
+	local n = sizes[quality]
+	for k = -n, n do
+		local col, row = columns[k] or {}, rows[k] or {}
+		col.pos, col.fade, col.detail = axis(k, n, root.Position.X - x)
+		row.pos, row.fade, row.detail = axis(k, n, root.Position.Z - z)
+		columns[k], rows[k] = col, row
+	end
 	local column, front
 	for _, p in points do
-		if shift then
-			-- Distorsión continua en coordenadas de reposo, sin costura al recentrar.
-			local wx, wz = x + p.x, z + p.z
+		local col, row = columns[p.i], rows[p.j]
+		local wx, wz = x + col.pos, z + row.pos
+		local detail = math.min(col.detail, row.detail)
+		if wx ~= p.wx or wz ~= p.wz then
+			p.wx, p.wz = wx, wz
 			local warp = math.noise(wx / 31, wz / 31, 7.4) * 0.21
-			mesh:SetUV(p.uv, Vector2.new(wx / tile + wz * 0.006 + warp, wz / tile - wx * 0.004 - warp * 0.68))
+			local cross = math.noise(wx / 54, wz / 54, 1.3) * 0.18
+			mesh:SetUV(p.uv, Vector2.new(wx / tile + wz * 0.006 + warp, wz / tile - wx * 0.004 + cross))
 		end
-		if gerstner and z + p.z >= 155 and column ~= p.x then
-			column = p.x
+		if gerstner and wz >= 155 and column ~= col.pos then
+			column = col.pos
 			front = beach.front(x + column, time * config.Speed / 3, config.Height)
 		end
-		local dx, h, dz = W.sample(config, x + p.x, z + p.z, time, front)
-		mesh:SetPosition(p.id, Vector3.new(p.x + dx, h, p.z + dz))
-		if gerstner and not shift and not shade and z + p.z < 155 then
+		local dx, h, dz = W.sample(config, wx, wz, time, front, detail)
+		mesh:SetPosition(p.id, Vector3.new(col.pos + dx, h, row.pos + dz))
+		if gerstner and not shift and not shade and wz < 155 then
 			continue
 		end
 		local white = 0
 		if foam and h > config.Height * 0.24 then
-			local patch = math.noise((x + p.x) / 8, (z + p.z) / 8, time % 1024 * 0.24)
+			local patch = math.noise(wx / 8, wz / 8, time % 1024 * 0.24)
 			white = math.clamp((h / config.Height - 0.24) * 2.4, 0, 0.58)
 				* math.clamp(0.36 + patch * 1.6, 0, 1)
 		end
 		local color = base:Lerp(crest, math.clamp(h * 0.5, 0, 1))
 		local opacity = math.clamp(h * 1.25, 0, 0.76)
 		if gerstner then
-			local north = z + p.z
+			local north = wz
 			local shoal = math.clamp((north - 60) / 138, 0, 1)
-			local view = eye - Vector3.new(p.x, h, p.z)
+			local view = eye - Vector3.new(col.pos, h, row.pos)
 			local grazing = (1 - math.clamp(view.Y / math.max(0.1, view.Magnitude), 0, 1)) ^ 4
 			local sheen = 0
 			if sun.Y > 0 and view.Y > 0 then
 				local half = sun + view.Unit
-				local slope = math.noise((x + p.x) / 12, north / 12, time % 1024 * 0.5) * 0.18
+				local slope = math.noise(wx / 12, north / 12, time % 1024 * 0.5) * 0.18 * detail
 				local alignment = (half.Y + half.X * slope - half.Z * slope * 0.65)
 					/ math.max(0.001, half.Magnitude)
 				sheen = math.clamp(alignment, 0, 1) ^ 90
@@ -202,10 +209,10 @@ local function draw(root, time, shade)
 			opacity = if h <= 0
 				then 0
 				else math.clamp(0.5 + grazing * 0.35 + sheen * 0.23 - 0.2 * shoal, 0.24, 0.94)
-			white *= 0.54
+			white *= 0.54 * detail
 		end
 		mesh:SetColor(p.color, color:Lerp(Color3.fromRGB(216, 236, 235), white))
-		mesh:SetColorAlpha(p.color, p.fade * opacity)
+		mesh:SetColorAlpha(p.color, col.fade * row.fade * opacity)
 	end
 	part.Transparency = alpha * 0.1
 	part.CFrame = CFrame.new(x, W.level, z)

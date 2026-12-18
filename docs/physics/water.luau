@@ -97,3 +97,27 @@ print(
 	difference / samples,
 	step
 )
+
+-- Mismo punto del mundo justo antes y después de recentrar en ambos sentidos.
+local axis = require("../../src/shared/Physics/WaterGrid")
+for _, n in { 12, 18, 24, 32 } do
+	for k = -n + 1, n do
+		local a, fadeA, detailA = axis(k, n, 1.5)
+		local b, fadeB, detailB = axis(k - 1, n, -1.5)
+		assert(math.abs(a - (3 + b)) < 1e-9 and fadeA == fadeB and detailA == detailB)
+	end
+	for step = -15, 15 do
+		local previousX = -math.huge
+		for k = -n, n do
+			local x, fade, detail = axis(k, n, step / 10)
+			assert(x > previousX and fade >= 0 and fade <= 1)
+			if math.abs(k) == n then
+				assert(fade == 0)
+			elseif math.abs(k) <= n * 0.5 then
+				assert(x == k * 3 and detail == 1 and fade == 1)
+			end
+			previousX = x
+		end
+	end
+end
+print("WaterGrid OK")
