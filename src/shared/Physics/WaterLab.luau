@@ -1,7 +1,7 @@
 local Ocean = require(if script then script.Parent.Ocean else "./Ocean")
 local M = {
 	level = 2200,
-	engines = { "Terrain", "Gerstner", "LaCity JONSWAP" },
+	engines = { "Terrain", "Gerstner", "LaCity JONSWAP", "Infinite Ocean" },
 	presets = { "Mar tranquilo", "Playa", "Océano abierto", "Mar agitado", "Tormenta", "Río", "Lago" },
 }
 M.settings = {
@@ -11,7 +11,7 @@ M.settings = {
 	Direction = { 1, 1, 2, 3, 1, 4, 1 },
 	Wind = { 1, 2, 3, 4, 5, 2, 1 },
 }
-M.limits = { Engine = 3, Height = 6, Speed = 5, Direction = 8, Wind = 5 }
+M.limits = { Engine = 4, Height = 6, Speed = 5, Direction = 8, Wind = 5 }
 M.zones = {
 	Playa = { 0, 230 },
 	Puerto = { -200, 120 },
@@ -28,7 +28,13 @@ function M.preset(index)
 	end
 	return s
 end
+function M.infinite()
+	return require(script.Parent.InfiniteLab)
+end
 function M.sample(s, x, z, t)
+	if s.Engine == 4 then
+		return M.infinite().waves.Displace(x, z, t * s.Speed / 3, t)
+	end
 	if s.Engine == 1 then
 		return 0, 0, 0
 	end
@@ -56,6 +62,9 @@ function M.sample(s, x, z, t)
 	return c * dx - b * dz, y, b * dx + c * dz
 end
 function M.height(s, x, z, t)
+	if s.Engine == 4 then
+		return M.infinite().waves.Height(x, z, t * s.Speed / 3, t) - M.level
+	end
 	local u, v = x, z
 	for _ = 1, 3 do
 		local dx, _, dz = M.sample(s, u, v, t)
