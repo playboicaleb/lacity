@@ -51,3 +51,19 @@ for q, limit in { 24, 40, 64, 88 } do
 end
 assert(water.preset(2).Engine == 2)
 print("OK: impacto, masa, velocidad, limites y Gerstner en playa")
+
+local beach = require("../../src/shared/Physics/Breakers")
+local gerstner = water.preset(2)
+local low, high = math.huge, -math.huge
+for i = 1, 360 do
+	local t = 1780000000 + i / 30
+	local z = beach.front(0, t, gerstner.Height)
+	low, high = math.min(low, z), math.max(high, z)
+	assert(water.height(gerstner, 0, z + 0.2, t) == 0)
+	assert(water.height(gerstner, 0, z - 0.2, t) > beach.sand(z - 0.2))
+	assert(water.height(gerstner, 0, 70, t) > 0)
+end
+assert(high - low > 5)
+assert(beach.crown(0, 2) == 0 and beach.crown(1.5, 5) == 0)
+assert(beach.crown(0.3, 4) > beach.crown(0.3, 1))
+print("OK: avance y retroceso, orilla, columna de impacto", low, high)

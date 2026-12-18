@@ -1,3 +1,4 @@
+local Breakers = require(if script then script.Parent.Breakers else "./Breakers")
 local Ocean = require(if script then script.Parent.Ocean else "./Ocean")
 local M = {
 	level = 2200,
@@ -14,6 +15,7 @@ M.settings = {
 M.limits = { Engine = 4, Height = 6, Speed = 5, Direction = 8, Wind = 5 }
 M.zones = {
 	Playa = { 0, 230 },
+	Rocas = { -480, 73 },
 	Puerto = { -200, 120 },
 	Isla = { 320, -340 },
 	Navegar = { 0, -300 },
@@ -41,14 +43,16 @@ function M.sample(s, x, z, t)
 	local a = (s.Direction - 1) * math.pi / 4 + 2.24
 	local c, b = math.cos(a), math.sin(a)
 	local u, v = c * x + b * z, -b * x + c * z
-	local strength = s.Height * 0.33 * math.clamp((222 - z) / 76, 0, 1)
+	local strength = s.Height
+		* 0.33
+		* (if s.Engine == 2 then math.clamp((195 - z) / 40, 0, 1) else math.clamp((222 - z) / 76, 0, 1))
 	local time = t * s.Speed / 3
 	local dx, y, dz = 0, 0, 0
 	if s.Engine == 3 then
 		dx, y, dz = Ocean.displace(u, v, time, strength)
 	else
 		for i = 1, 3 do
-			local angle = ({ -0.65, -0.22, -1.15 })[i]
+			local angle = if i == 1 then -0.65 elseif i == 2 then -0.22 else -1.15
 			local p, q = math.cos(angle), math.sin(angle)
 			local k = 0.056 * i * i
 			local phase = k * (p * u + q * v) - math.sqrt(28.45 * k) * time
@@ -58,6 +62,12 @@ function M.sample(s, x, z, t)
 			dz += q * side
 			y += amp * math.sin(phase)
 		end
+	end
+	if s.Engine == 2 then
+		local chop = 0.10
+			* math.sin(0.54 * x + 0.31 * z - 4.2 * time)
+			* math.cos(0.19 * x - 0.28 * z + 2.7 * time)
+		y = Breakers.surface(x, z, time, s.Height, y + chop * strength)
 	end
 	return c * dx - b * dz, y, b * dx + c * dz
 end
