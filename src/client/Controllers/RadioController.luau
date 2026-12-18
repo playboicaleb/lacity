@@ -418,7 +418,10 @@ function Radio.start()
 			local clock = os.clock()
 			local deadline = timeoutAt
 			local tuningExpired = deadline ~= nil and clock >= deadline and track.Text == "Sintonizando…"
-			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt or tuningExpired) then
+			if
+				selected > 0
+				and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt or tuningExpired)
+			then
 				checkAt = clock + 4
 				refresh()
 			end
