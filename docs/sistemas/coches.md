@@ -64,7 +64,7 @@ Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres
 tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
 uno de otro artista entre cada par de temas de Tobu. Una emisora con un solo tema lo repite.
 
-La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. Si el reloj avanza con PlaybackLoudness a cero durante seis segundos, reinicia el mismo audio en su posición actual, como máximo una vez cada 30 segundos por silencio. Si la descarga se bloquea vuelve a solicitar el mismo ID cada diez segundos.
+La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. RadioPlayback conserva como máximo dos objetos Sound, el actual y la precarga del siguiente. Cada vuelta usa un reproductor nuevo. Tras cuatro segundos sin señal, dos segundos sin avance o una parada inesperada, destruye el reproductor y vuelve a crear la misma pista. Deja ocho segundos entre reintentos y diez para una descarga bloqueada. Apagar, silenciar o salir libera ambos objetos.
 
 El servidor solo mide pistas sin duración conocida. Reintenta con intervalos crecientes hasta cinco minutos. Los fallos de red no retiran temas ya programados. En la prueba del PR 161 Roblox rechazó el audio 138173920368950 de RAGE por falta de autorización. Sigue en catálogo, pendiente de obtener duración y permiso.
 
