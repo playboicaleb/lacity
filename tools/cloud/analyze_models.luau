@@ -98,9 +98,12 @@ do
 		local h = small:FindFirstChildOfClass("Humanoid")
 		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
 		avatar.normalize(h)
+		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
+		task.wait(0.5)
+		print("[Avatar R15] escalas", h.BodyWidthScale.Value, h.BodyHeightScale.Value, h.HipHeight, rig.Humanoid.HipHeight)
 		for _, part in rig:GetChildren() do
 			if part:IsA("BasePart") then
-				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name)
+				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size))
 			end
 		end
 		assert(math.abs(h.HipHeight - rig.Humanoid.HipHeight) < 0.001)
