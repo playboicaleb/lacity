@@ -183,6 +183,30 @@ El modo directo usa un token de acceso preciso de corta duración limitado al re
   batalla del perfil LC0x (~3,5 studs/m) y quedaba pequeño para el R15 (pelo por el techo). taller.py añade
   como pintura el material de carrocería con más superficie si la declarada falta o cubre poco.
 
+### Estudio automotriz · diseño por piezas, R15 e interiores (Claude, 2026-12-19)
+
+- **IA por archivo** (`serie/ia.js`): «Preparar archivo» crea un ZIP con `INSTRUCCIONES.md`, vistas con números de
+  pieza, `piezas.json`, texturas con posibles logos y `modelo.glb` (geometría con mallas `pNN__nombre`). Se sube a
+  ChatGPT, Claude o al hilo del proyecto; vuelve `respuesta-lacity.json` (formato `lacity-diseno-2`). Por zonas:
+  regenerar solo frente, trasera, interior… sustituye solo esa zona. «Versión local» = mismas operaciones sin IA.
+- **Operaciones** (`serie/ops.js` ↔ `ac/components.py apply_ops`, mismas fórmulas): `material` (presets), `rejilla`
+  (panal/barras/malla/lamas/diamante con UV plana), `luz` (sufijo `l`+hex → Neon en WorkshopBody), `tapar` (rellena
+  el logo con el borde o pone el emblema LaCity) y `ocultar` (solo piezas pequeñas). Validadas una a una: las que no
+  se pueden hacer se explican y no bloquean las demás. Historial por autor (IA, Local, A mano) con deshacer suelto.
+  Van en la receta (`ops`); `finishes` antiguo sigue funcionando.
+- **R15** (`serie/maniqui.js`): maniquí estándar sentado medido con rayos contra las mallas reales (techo desde el
+  pecho sin asientos, pies apoyados en el suelo real con IK, rodillas, manos, hombros, cámara). «Ajustar asiento y
+  cámara solo» mueve el asiento (±1,2 studs). El visor escala modelos en metros a 4,8 studs/m (`wheelbase()` en
+  adapt.js), igual que el juego; antes WorkshopBody ignoraba `SeatOffset` si el coche traía `Wheelbase`.
+- **Interior** (pestaña 4): vistas por asiento, piezas de interior por función, nombre o posición, grupos, materiales,
+  emblema del volante e IA solo para el interior.
+- **Interfaz**: Mis coches · 1 Abrir · 2 Adaptar y R15 · 3 Diseño · 4 Interior · 5 Publicar · Personalizar; barra de
+  estado; el archivo se guarda en IndexedDB y «Continuar con …» lo reabre con sus cambios; «Ver como quedará en
+  Roblox»; el acceso de GitHub puede recordarse en el dispositivo (enlace con el token ya rellenado).
+- Regresión Chiron (privado, solo local): 40 operaciones de IA aplicadas en el visor y repetidas en Blender
+  (`/mnt/project-files/taller/chiron-respuesta-lacity.json`). Límites: logos modelados dentro de una malla grande
+  no se pueden quitar sin tocar la malla; no hay OCR (los logos en texturas los marca la IA o tú en el mapa).
+
 ## Física intercambiable
 Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. Los coches urbanos usan el motor del catálogo sin selector. Solo Physics Lab permite comparar modos. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
 

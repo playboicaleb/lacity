@@ -12,6 +12,7 @@ import {roles} from './adapt.js?v=studio147'
 const $=id=>document.getElementById(id)
 const r2=x=>Math.round(x*100)/100
 const BRAND=/bugatti|lamborghini|ferrari|porsche|mercedes|bmw|audi|chevrolet|corvette|ford|toyota|nissan|honda|mclaren|bentley|rolls|aston|jaguar|maserati|dodge|tesla|chiron|urus|logo|badge|emblem|insign|brand|crest|monogram|script/i
+const EMBLEM=/logo|badge|emblem|insign|crest|monogram|lettering|script|marque/i
 export const ZONE_LIST={todo:'Todo el coche',frente:'Frente',trasera:'Parte trasera',lateral:'Laterales',interior:'Interior',ruedas:'Ruedas y frenos',techo:'Techo'}
 const drawable=i=>i&&(i instanceof ImageBitmap||i instanceof HTMLImageElement||i instanceof HTMLCanvasElement||(self.OffscreenCanvas&&i instanceof OffscreenCanvas))
 
@@ -35,7 +36,7 @@ export function inventory(api,zone='todo'){
   piezas.push({id,nombre:r.name.slice(0,60),funcion:roles[r.role]||r.role,zona:z,material:(m?.name||'').slice(0,60),
    color:m?.color?'#'+m.color.getHexString():null,metal:r2(m?.metalness||0),rugosidad:r2(m?.roughness||0),
    pintura:!!m?.userData?.paint,transparente:!!(m?.transparent&&m.opacity<.98)||!!m?.transmission,textura:tex,
-   centro:c.toArray().map(r2),tamano:s.toArray().map(r2),triangulos:r.tri,pequena:small(r,check),posible_marca:candidates(r)||BRAND.test(words)})
+   centro:c.toArray().map(r2),tamano:s.toArray().map(r2),triangulos:r.tri,pequena:small(r,check),posible_marca:EMBLEM.test(words)||BRAND.test([m?.name,m?.map?.name].join(' '))})
  }
  return {ids,piezas,textures:[...textures.values()]}
 }
@@ -52,7 +53,8 @@ function frameCam(api,cam,pos,target,up){
 async function shoot(api,list){
  const {renderer,scene,check}=api,old=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio(),out=[]
  const W=1024,H=640,cam=new T.PerspectiveCamera(30,W/H,.05,2000),size=check.size,L=Math.max(size.z,size.x)
- const keep=new Map(api.rows.map(r=>[r,r.o.visible])),bg=scene.background
+ const keep=new Map(api.rows.map(r=>[r,r.o.visible])),bg=scene.background,rig=scene.getObjectByName('maniqui')
+ if(rig)rig.visible=false
  try{
   renderer.setPixelRatio(1);renderer.setSize(W,H,false);scene.background=new T.Color('#d9dedb')
   for(const v of list){
@@ -68,6 +70,7 @@ async function shoot(api,list){
   }
  }finally{
   for(const [r,vis] of keep)r.o.visible=vis
+  if(rig)rig.visible=true
   scene.background=bg;renderer.setPixelRatio(ratio);renderer.setSize(old.x,old.y,false);api.render()
  }
  return out
@@ -191,13 +194,21 @@ export async function makePackage(api,zone,name){
  files['texturas/indice.json']=strToU8(JSON.stringify(wanted.map(({id,w,h,piezas})=>({id,ancho:w,alto:h,piezas})),null,1))
  // el modelo 3D tal como está en el taller; cada malla se llama «pNN__nombre» (mismo id que piezas.json)
  let note='modelo.glb incluido'
- const named=api.rows.filter(r=>inv.ids['p'+r.id]).map(r=>[r.o,r.o.name])
+ // geometría + materiales simples (color, metal, rugosidad); las texturas van aparte en texturas/
  try{
-  for(const [o] of named)o.name=Object.keys(inv.ids).find(k=>inv.ids[k]===api.rows.find(r=>r.o===o).path)+'__'+o.name
-  const glb=await new GLTFExporter().parseAsync(api.model,{binary:true,onlyVisible:true})
+  const g=new T.Group()
+  api.model.updateMatrixWorld(true)
+  for(const r of api.rows){
+   const id=Object.keys(inv.ids).find(k=>inv.ids[k]===r.path)
+   if(!id||!r.o.visible)continue
+   const m=[r.o.material].flat()[0]
+   const mat=new T.MeshStandardMaterial({name:(m?.name||'').slice(0,60),color:m?.color||0x888888,metalness:m?.metalness??0,roughness:m?.roughness??.5,transparent:!!m?.transparent,opacity:m?.opacity??1})
+   const mesh=new T.Mesh(r.o.geometry,mat);mesh.name=id+'__'+r.name;mesh.matrixAutoUpdate=false;mesh.matrix.copy(r.o.matrixWorld);g.add(mesh)
+  }
+  const glb=await new GLTFExporter().parseAsync(g,{binary:true})
+  for(const c of g.children)c.material.dispose()
   if(glb.byteLength<80e6)files['modelo.glb']=[new Uint8Array(glb),{level:6}];else note='modelo demasiado grande para el chat (más de 80 MB): van solo fotos y piezas'
  }catch(e){note='No se pudo incluir el modelo ('+e.message+'): van fotos y piezas'}
- finally{for(const [o,n] of named)o.name=n}
  const zip=zipSync(files,{level:0})
  return {file:new File([zip],'LaCity-'+key+'-'+zone+'.zip',{type:'application/zip'}),ids:inv.ids,key,count:inv.piezas.length,note}
 }
@@ -229,7 +240,9 @@ export function localDesign(api){
  for(const r of rows){
   if(r.role==='Off')continue
   const w=words(r),m=[r.base].flat()[0],glass=m?.transmission||(m?.transparent&&m.opacity<.9)
-  if((candidates(r)||BRAND.test(w))&&small(r,check)){ops.push({path:r.path,accion:'ocultar',motivo:'emblema de la marca original'});continue}
+  // solo se quita una pieza si su nombre dice que ES un emblema; el nombre de la marca solo no basta
+  // (muchos mods ponen «BUG_CHIRON_…» a todas las piezas)
+  if(EMBLEM.test(w)&&small(r,check)){ops.push({path:r.path,accion:'ocultar',motivo:'emblema de la marca original'});continue}
   if(r.role==='Grille'&&!glass)ops.push({path:r.path,accion:'rejilla',patron:grille,celdas:22,color:'#1b1c1e',motivo:'rejilla propia LaCity'})
   else if(/^LampR/.test(r.role)&&!glass&&!m?.map)ops.push({path:r.path,accion:'luz',color:'#ff2a1e',intensidad:.85,motivo:'firma de pilotos'})
   else if(/^LampF/.test(r.role)&&!glass&&/led|drl|strip|ring|daytime/i.test(w))ops.push({path:r.path,accion:'luz',color:'#eef4ff',intensidad:.75,motivo:'luz diurna LED'})

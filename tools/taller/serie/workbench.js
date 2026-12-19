@@ -241,6 +241,7 @@ function pane(i){
  if(i===1)showCenterGuide()
  if(i===5)design.enter()
  if(i===6)interiorEnter()
+ if(dummy)dummy.visible=i===1||i===6
  status()
  box.visible=!!picked&&i===1;render()
 }

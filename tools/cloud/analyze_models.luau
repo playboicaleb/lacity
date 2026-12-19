@@ -1127,4 +1127,4 @@ for _, mobile in { false, true } do
 	end
 end
 print("FIN")
--- arreglos taller 2026-12-17
+-- estudio automotriz 2026-12-19
