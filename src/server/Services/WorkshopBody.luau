@@ -104,6 +104,13 @@ function Workshop.prepare(source: Model)
 	if typeof(wheelbase) == "number" then
 		return Workshop.measured(body, nodes, wheelbase)
 	end
+	local offset = source:GetAttribute("SeatOffset")
+	if typeof(offset) == "Vector3" then
+		local fitted = Workshop.measured(body, nodes, spec[4])
+		fitted.seat += offset
+		body:SetAttribute("EyeOffset", source:GetAttribute("EyeOffset"))
+		return fitted
+	end
 	return {
 		model = body,
 		size = Vector3.new(spec[2], spec[3], spec[1]),

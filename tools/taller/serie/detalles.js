@@ -82,3 +82,33 @@ export function addDetails(car,base,lines){
   part.userData.preview=true;part.userData.detail=true;car.add(part)
  }
 }
+
+// Reuse the fitted surfaces. Raycast only the requested family of accents in
+// profile coordinates, excluding earlier accents and the R15 guide.
+const families=['LampF','LampR','Grille','BumperFront','BumperRear','Interior']
+export function replaceAccent(car,base,index,value){
+ const family=families[index]
+ if(!family||!Number.isInteger(value)||Math.abs(value)>100)throw Error('Detalle fuera de rango')
+ if(car.userData.nose&&[0,2,3].includes(index))throw Error('El frente experimental controla este detalle. Elige Conservar frente.')
+ const stage=new T.Group()
+ for(const part of car.children){
+  if(!part.isMesh||part.userData.detail)continue
+  if(role(part).startsWith(family)||(family==='Interior'&&role(part)==='Steering')){
+   const copy=new T.Mesh(part.geometry,part.material)
+   copy.position.copy(part.position);copy.quaternion.copy(part.quaternion);copy.name=part.name
+   stage.add(copy)
+  }
+ }
+ const style=Array(8).fill(0);style[index]=value
+ const lines=trace(stage,base,style)
+ if(value&&!lines.length)throw Error('No hay superficie continua. Se conserva la pieza anterior.')
+ const next=[...(car.userData.lines||[]).filter(([k])=>!k.startsWith(family)),...lines]
+ if(next.length>16)throw Error('Demasiados segmentos. Reduce otro detalle primero.')
+ for(const part of [...car.children]){
+  if(part.userData.detail&&role(part).startsWith(family)){
+   car.remove(part);part.geometry.dispose();part.material.dispose()
+  }
+ }
+ addDetails(car,base,lines);car.userData.lines=next
+ return lines.length
+}

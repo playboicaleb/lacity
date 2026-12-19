@@ -1,12 +1,14 @@
+import {anchors,cameraAt,fitSeat} from './cabin.js'
+import {coat,operations,candidates,finishes} from './components.js'
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=guia-ruedas'
+import {studio,variant} from './design.js?v=studio147'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=guia-ruedas'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=studio147'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=direct3'
+import {init as garage} from './garaje.js?v=studio147'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -39,7 +41,140 @@ function fit(){
 new ResizeObserver(()=>{let w=C.clientWidth,h=C.clientHeight;if(w*h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fit()}}).observe(C.parentElement)
 $('home').onclick=fit
 const openDesign = new URLSearchParams(location.search).get('vista') === 'diseno'
+let historyOps=[],cabin=[0,0,0,0],cutaway=false,before=false,storageKey=''
+const isInside=r=>['Steering','Interior'].includes(r.role)||/seat|dash|cockpit|stitch|console|leather|headrest|pedal/i.test(r.path)
+function catalogue(){
+ const filter=[isInside,candidates,()=>true][$('area').selectedIndex]
+ const options=rows.filter(filter).map(r=>new Option(r.name+' · '+r.role+' #'+r.id,r.id))
+ $('component').replaceChildren(new Option('Selecciona · '+options.length,''),...options)
+ showPart(picked)
+}
+let startUV,rect
+const atlas=$('atlas')
+function drawAtlas(){
+ const image=picked?.base?.map?.image
+ if(!image||!$('mapEditor').open)return
+ const scale=Math.min(1,768/Math.max(image.width,image.height))
+ atlas.width=image.width*scale;atlas.height=image.height*scale
+ const ctx=atlas.getContext('2d')
+ ctx.drawImage(image,0,0,atlas.width,atlas.height)
+ if(rect){
+  const [l,t,r,b]=rect
+  ctx.strokeStyle='#bbff55';ctx.lineWidth=3
+  ctx.strokeRect(l*atlas.width,t*atlas.height,(r-l)*atlas.width,(b-t)*atlas.height)
+ }
+}
+$('mapEditor').ontoggle=drawAtlas
+const uv=e=>{const b=atlas.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height].map(x=>Math.max(0,Math.min(1,x)))}
+atlas.onpointerdown=e=>{atlas.setPointerCapture(e.pointerId);startUV=uv(e);rect=null;drawAtlas()}
+atlas.onpointermove=e=>{
+ if(!startUV)return
+ const [x,y]=uv(e),[u,v]=startUV
+ rect=[Math.min(x,u),Math.min(y,v),Math.max(x,u),Math.max(y,v)]
+ drawAtlas()
+}
+atlas.onlostpointercapture=()=>startUV=null
+for(const [id,finish] of [['cover','cubrir'],['seal','sello']])$(id).onclick=()=>runOps(()=>[{path:picked.path,color:$('tone').value,finish,rect}],'Mapa')
+function releaseCoat(r){
+ if(r.o.material===r.base)return
+ if(r.o.material.map!==r.base.map)r.o.material.map?.dispose()
+ r.o.material.dispose()
+}
+function showPart(r){
+ rect=null;startUV=null;$('mapEditor').hidden=!r?.base?.map?.image||before
+ if(!$('mapEditor').hidden)drawAtlas()
+ $('component').value=r?.id??''
+ $('surface').textContent=r?r.name+' · '+[r.base].flat().map(m=>[m.name,...(m.userData.slots||[]),m.map?.name].filter(Boolean).join(' / ')).join(', '):'Sin selección'
+ $('coat').disabled=!r||r.role==='Off'
+}
+function applyOps(input,author){
+ const changes=operations(rows,input)
+ for(const op of changes){
+  const r=rows.find(r=>r.path===op.path)
+  releaseCoat(r)
+  r.o.material=coat(r.base,op)
+  historyOps.push({...op,author})
+ }
+ showHistory();render()
+}
+function showHistory(){
+ $('changes').replaceChildren(...historyOps.map((op,i)=>{
+  const b=document.createElement('button')
+  b.textContent='Deshacer · '+op.author+' · '+op.path.split('/').pop()+' '+op.finish+' '+op.color
+  b.onclick=()=>{
+   historyOps.splice(i,1)
+   const r=rows.find(r=>r.path===op.path),prev=historyOps.findLast(x=>x.path===op.path)
+   releaseCoat(r);r.o.material=prev?coat(r.base,prev):r.base
+   showHistory();remember();render()
+  }
+  return b
+ }))
+}
+function runOps(read,author){
+ try{applyOps(read(),author);remember();message('Acabado aplicado. Revisa la pieza antes de publicar.')}
+ catch(e){message(e.message)}
+}
+$('component').onchange=()=>{ $('query').value='';list(rows.find(r=>String(r.id)===$('component').value)) }
+$('area').onchange=catalogue
+for(const key of Object.keys(finishes))$('trim').add(new Option(key,key))
+$('coat').onclick=()=>runOps(()=>[{path:picked.path,finish:$('trim').value,color:$('tone').value}],'Manual')
+$('brief').onclick=()=>{
+ const paths=new Set([...$('component').options].map(o=>o.value))
+ const parts=rows.filter(r=>paths.has(String(r.id))&&r.role!=='Off').map(r=>[r.path,[r.base].flat().map(m=>m.name)])
+ $('ops').value='Propón acabados coherentes con la pintura '+$('paint').value+'. Devuelve solo JSON [{"path":"ruta exacta","finish":"cuero","color":"#663322"}]. Una operación por pieza opaca, sin pintura, vidrio, insignias ni mapas compartidos con otros detalles. Acabados: '+Object.keys(finishes).join(', ')+'. Rutas y materiales: '+JSON.stringify(parts)
+ $('ops').select()
+}
+$('applyOps').onclick=()=>runOps(()=>JSON.parse($('ops').value),'JSON externo')
+$('shell').onclick=()=>{cutaway=!cutaway;solo=false;visibility()}
+function compare(on){
+ before=on
+ for(const r of rows){
+  if(on){r.modified=r.o.material;r.o.material=r.base}
+  else if(r.modified){r.o.material=r.modified;delete r.modified}
+ }
+ showPart(picked)
+ $('compare').textContent=on?'Volver a LaCity':'Ver acabados originales'
+ for(const id of ['coat','applyOps','changes'])$(id).hidden=on
+ render()
+}
+$('compare').onclick=()=>compare(!before)
+function fitCabin(){
+ if(!check||check.errors.length)return
+ cabin=fitSeat(check,index())
+ syncSliders();pose()
+}
+function syncSliders(){
+ $('offsets').querySelectorAll('input').forEach((s,i)=>{s.value=cabin[i];s.previousSibling.textContent=cabin[i]})
+}
+$('autoSeat').onclick=()=>{fitCabin();remember()}
+function pose(){
+ if(!check||check.errors.length){message('Revisa el montaje antes de entrar en cabina.');return}
+ const a=anchors(check,index(),cabin,$('place').selectedIndex)
+ $('clearance').textContent='Techo sobre asiento '+a.roof.toFixed(2)+' · margen sobre cabeza estándar '+(a.roof-3.2).toFixed(2)+' · suelo '+a.floor.toFixed(2)+' · ojos '+a.eye.y.toFixed(2)+'. Comprueba pelo y pies en Roblox.'
+ return a
+}
+for(const [i,name] of ['Lateral','Altura','Hacia atrás','Altura de cámara'].entries()){
+ const l=document.createElement('label'),s=document.createElement('input'),v=document.createElement('span')
+ s.type='range';s.min=-.6;s.max=.6;s.step=.02;s.value=0
+ s.oninput=()=>{cabin[i]=+s.value;v.textContent=s.value;pose();remember()}
+ l.append(name+' ',v,s);$('offsets').append(l)
+}
+$('eyes').onclick=()=>{const a=pose();if(a)cameraAt(api,a)}
+$('place').onchange=$('eyes').onclick
+$('pose').onclick=()=>{if(pose()){$('dsDummy').checked=true;pane(5)}}
+function editor(id){
+ if(!model){pane(0);message('Abre un coche para continuar.');return}
+ pane(1);catalogue();pose()
+ $('interior').open=id==='interior';$('rig').open=id==='rig'
+ $(id).scrollIntoView({block:'nearest'})
+}
+$('inside').onclick=()=>editor('interior')
+$('lab').onclick=()=>editor('rig')
+
 function pane(i){
+ if(before)compare(false)
+ if(i===2&&model){$('factoryChecks').textContent='Revisión de fábrica · '+rows.filter(r=>r.role!=='Off'&&candidates(r)).length+' posibles marcas activas. '+(check?.errors.length?'Corrige el montaje.':(pose(),$('clearance').textContent))}
+ if(i!==1&&cutaway){cutaway=false;visibility()}
  tab=i
  tabs.forEach((button,index)=>button.classList.toggle('on',index===i))
  for(let index=0;index<=5;index++)$('pane'+index).hidden=index!==i
@@ -57,11 +192,11 @@ $('next').onclick=()=>pane(1);$('verify').onclick=()=>pane(2)
 for(const [i,n] of ['Cuña corta · V10','Cuña larga · V12','Gran turismo','Berlinetta','Sedán','Familiar','Todoterreno','Pickup'].entries())$('profile').add(new Option('LC0'+(i+1)+' · '+n,i))
 for(const [v,label] of Object.entries(roles))$('role').add(new Option(label,v))
 function visibility(){
- for(let r of rows)r.o.visible=solo?r===picked:r.role!=='Off'
- $('isolate').textContent=solo?'Ver todo':'Aislar';render()
+ for(let r of rows)r.o.visible=solo?r===picked:r.role!=='Off'&&(!cutaway||isInside(r))
+ $('shell').textContent=cutaway?'Mostrar carrocería':'Ocultar carrocería';$('isolate').textContent=solo?'Ver todo':'Aislar';render()
 }
 function select(r){
- picked=r;box.visible=!!r&&tab===1
+ picked=r;showPart(r);box.visible=!!r&&tab===1
  $('markWind').hidden=!r||!!check?.groups?.Roof
  $('picked').textContent=r?r.path+' · '+r.tri.toLocaleString('es')+' triángulos':'Sin coincidencias'
  for(let id of ['role','pivot','isolate','undo'])$(id).disabled=!r
@@ -101,7 +236,7 @@ function review(){
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
  if(tab===1)showCenterGuide()
 }
-$('profile').onchange=review
+$('profile').onchange=()=>{review();fitCabin();remember()}
 $('query').oninput=()=>list()
 function current(){
  const opt=$('parts').selectedOptions[0]
@@ -127,29 +262,43 @@ function groups(){
 // pintura: tiñe los materiales de pintura del coche (en el juego, SurfaceAppearance.Color)
 const swatches=['#b01218','#f2b705','#e8e8e6','#121417','#1d4e89','#2f7d4f','#ff6a00','#7b7f86']
 for(const c of swatches){const b=document.createElement('button');b.style.background=c;b.ariaLabel=c;b.onclick=()=>{$('paint').value=c;paint(c)};$('swatches').append(b)}
-function paint(c){model?.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)m.color.set(c)});render();remember()}
+function paint(c,save=true){model?.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)m.color.set(c)});render();if(save)remember()}
 $('paint').oninput=e=>paint(e.target.value)
 // receta: lo que el taller en la nube necesita para repetir este montaje (comprimida para pegarla)
 function recipe(){
- const parts={}
+ const parts=Object.create(null)
  for(const r of rows)parts[r.path]=r.role
- return {v:1,source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color,rect})=>[path,{path,finish,color,rect}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
+function remember(){try{if(storageKey){
+ localStorage.setItem(storageKey,JSON.stringify({...recipe(),centers:chosenCenters,historyOps,draft:api.getDraft?.()}))
+ $('saved').textContent='Borrador local · '+source+' · vuelve a abrir el mismo archivo para recuperar'
+ }}catch{$('saved').textContent='Sin guardar · comprueba el espacio disponible'}}
 let chosenCenters={}
-function remember(){
- try{if(source)localStorage.setItem('receta:'+source,JSON.stringify({...recipe(),centers:chosenCenters}))}catch{}
-}
 function restore(){
- let saved;try{saved=JSON.parse(localStorage.getItem('receta:'+source)||'null')}catch{}
- if(!saved)return
+ let saved
+ try{
+  saved=JSON.parse(localStorage.getItem(storageKey)||'null')
+  if(!saved){
+   const legacy=JSON.parse(localStorage.getItem('receta:'+source)||'null')
+   if(legacy?.parts&&legacy.skin===skinName&&Object.keys(legacy.parts).length===rows.length&&rows.every(r=>Object.hasOwn(legacy.parts,r.path)))saved=legacy
+  }
+ }catch{}
+ if(!saved)return false
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
+ if(saved.profile)$('profile').value=Number(saved.profile.slice(-1))-1
+ if(saved.cabin)cabin=saved.cabin
+ try{for(const op of saved.historyOps||[])applyOps([op],op.author)}
+ catch{$('saved').textContent='Revisa los acabados recuperados'}
+ api.restored=saved.draft
+ if(saved.paint){$('paint').value=saved.paint;paint(saved.paint,false)}
  for(const [role,path] of Object.entries(saved.centers||{})){
   if(!['FL','FR','RL','RR','Steering'].includes(role))continue
   const i=rows.findIndex(row=>row.role===role&&row.path===path)
   if(i<0)continue
   rows.unshift(...rows.splice(i,1));chosenCenters[role]=path
  }
- if(saved.paint){$('paint').value=saved.paint;paint(saved.paint)}
+ return true
 }
 $('send').onclick=async()=>{
  const json=JSON.stringify({...recipe(),...api.draftRecipe?.()}),z=deflateSync(strToU8(json),{level:9})
@@ -248,10 +397,16 @@ function message(s){$('notice').textContent=s}
 async function load(name,read,profile){
  let token=++revision;message('Abriendo '+name+'…');pane(0)
  try{
- let root=await loadCar(name,await read())
+ const bytes=await read()
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+ let root=await loadCar(name,bytes)
  if(token!==revision){dispose(root);return}
+ root.userData.modelSHA256=hash
  let next=inspect(root)
- if(model){scene.remove(model);dispose(model)}
+ if(model){for(const r of rows)if(r.base!==r.o.material){releaseCoat(r);r.o.material=r.base}
+ scene.remove(model);dispose(model)}
+ for(const r of next)r.base=r.o.material
+ historyOps=[];cabin=[0,0,0,0];api.restored=null;showHistory();$('saved').textContent=''
  model=root;scene.add(root);rows=next;source=name.split('/').pop();solo=false
  centerGuide=false;chosenCenters={}
  if(profile!=null)$('profile').value=profile
@@ -259,14 +414,17 @@ async function load(name,read,profile){
  skinName=root.userData.skinName||''
  const first=[];root.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.paint)first.push(m)})
  if(first[0])$('paint').value='#'+first[0].color.getHexString()
- restore()
+ storageKey='studio4:'+hash+':'+skinName
+ const recovered=restore()
+ syncSliders()
+ catalogue()
  if(!rows.some(r=>r.role==='Roof')){
   const r=findWind(rows)
   if(r&&r.role!=='Off'&&(r.role==='Glass'||r.inferred)){r.role='Roof';r.inferred=true}
  }
- list();review();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
+ list();review();if(!recovered)fitCabin();groups();fit();message('');$('hint').textContent='Toca una pieza para editarla'
  $('empty').hidden=true
- api.onload?.()
+ api.onload?.();
  if(openDesign||api.designAfterOpen){api.designAfterOpen=false;pane(5)}
  }catch(e){if(token===revision)message('No se pudo abrir. '+e.message+(model?' Sigue visible el modelo anterior.':''))}
 }
@@ -331,9 +489,9 @@ $('save').onclick=async()=>{
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,openCenterGuide,
+const api={openCenterGuide,remember,get cabin(){return cabin},renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)
-review();if(!document.body.dataset.nosample&&!new URLSearchParams(location.search).has('coche'))sample(0)
+review()
 if(openDesign)pane(5)

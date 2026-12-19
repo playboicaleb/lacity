@@ -1,13 +1,12 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
-import {install,direct} from './publicar.js?v=direct3'
+import {install,direct} from './publicar.js?v=studio147'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {roles} from './adapt.js?v=frontal2'
-const $=id=>document.getElementById(id),REPO='playboicaleb/lacity'
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+import {roles} from './adapt.js?v=studio147'
+const $=id=>document.getElementById(id)
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
 let A,data={vehicles:{},modkits:null,accessories:[]},current=null, selected=null, linkedModel=null // selección del catálogo y modelo cargado para editar
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}}
@@ -18,14 +17,13 @@ const SAY={publicar:'adapta el modelo, lo sube a Roblox, lo comprueba en un serv
 function order(p,box){
  const body=`Pedido del administrador de vehículos: ${SAY[p.action]}.\n\nPEDIDO-VEHICULO:${pack(p)}\n`
  const title=`Vehículo: ${p.action} ${p.id}`
- if(box===$('pubOut')){direct(title,body,p);return}
- let url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`,long=url.length>7800
- if(long)url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('(pega aquí el pedido copiado)')}`
- const ta=el('textarea',{readOnly:true,value:body,className:'code'}),copy=el('button',{textContent:'Copiar pedido'})
- copy.onclick=async()=>{try{await navigator.clipboard.writeText(body);copy.textContent='Copiado'}catch{ta.select();copy.textContent='Mantén pulsado para copiar'}}
- box.replaceChildren(...[el('p',{className:'how',innerHTML:`<b>Casi listo:</b> esto ${esc(SAY[p.action])}.<br>1. Toca «Abrir en GitHub».<br>2. Allí pulsa <b>Create</b> (abajo).<br>3. En unos minutos aparece un comentario con el resultado${['publicar','actualizar','renombrar','clasificar','apariencia','ocultar','restaurar','revertir'].includes(p.action)?' y un enlace: ábrelo y pulsa <b>Merge</b> para que llegue al juego':''}.`}),
-  el('a',{href:url,className:'action full',target:'_blank',rel:'noopener',textContent:'Abrir en GitHub'}),long?el('p',{className:'warn',textContent:'El pedido es largo: cópialo y pégalo en el cuerpo del issue.'}):null,copy,ta].filter(Boolean))
- box.hidden=false
+ if(box===$('pubOut'))return direct(title,body,p)
+ const b=el('button',{textContent:'Enviar a procesamiento · '+p.action+' '+p.id,className:'action full'})
+ b.onclick=()=>direct(title,body,p)
+ A.pane(2)
+ $('pubOut').hidden=false
+ $('pubOut').replaceChildren(el('p',{textContent:SAY[p.action]}),b)
+ b.scrollIntoView({block:'nearest'})
 }
 
 // ---------- clasificación por reglas (ficha ui_car.json de AC, medidas y piezas) ----------
@@ -47,6 +45,7 @@ export function classify(ui,rows){
  else if(/\b(police|ambulance|fire truck|sheriff)\b/.test(t))c='Emergency'
  else if(/\bpick[ _-]?up\b/.test(t)){c='Off-Road';tags.add('Pickup')}
  else if(/\b(truck|lorry|semi[ -]?truck|tractor trailer)\b/.test(t)||/^semi$/i.test(ui?.class||''))c='Industrial'
+ else if(/\burus\b/.test(t))c='SUVs'
  else if(/offroad|off-road|4x4|rally.?raid|crawler/.test(t))c='Off-Road'
  else if(/\bsuv\b/.test(t)||H>1.62&&L>4.2)c='SUVs'
  else if(/muscle/.test(t))c='Muscle'
@@ -318,7 +317,7 @@ function fillPublish(){
 function setTags(list){$('pubTags').replaceChildren(...data.modkits.tags.map(t=>{const b=el('button',{textContent:t,className:list.includes(t)?'on':''});b.onclick=()=>{b.classList.toggle('on')};return b}))}
 function suggest(){
  if(!A.model||!data.modkits)return
- suggestion=classify(A.model.userData.ui,A.rows)
+ suggestion=classify(A.model.userData.ui||{name:A.source.replace(/[_-]/g,' ')},A.rows)
  $('pubSuggest').textContent=`Te sugiero: ${catLabel(suggestion.category)}${suggestion.tags.length?' · '+suggestion.tags.join(', '):''} (${suggestion.why}). Puedes cambiarlo.`
  if(!data.vehicles[$('pubId').value.trim()]){$('pubCat').value=suggestion.category;setTags(suggestion.tags)}
  const ui=A.model.userData.ui;if(ui&&!$('pubName').value)$('pubName').placeholder='Nombre inventado (no '+(ui.name||'el real')+')'
@@ -368,6 +367,8 @@ function publish(){
  const dup=Object.entries(data.vehicles).find(([o,x])=>o!==id&&x.name.toLowerCase()===$('pubName').value.trim().toLowerCase()&&x.brand.toLowerCase()===$('pubBrand').value.trim().toLowerCase())
  if(dup)return order0(out,`Ya existe «${dup[1].brand} ${dup[1].name}» (${dup[0]}). Usa ese id para actualizarlo o cambia el nombre.`)
  if(draft&&v)return order0(out,'Elige un código libre para conservar el original.')
+ if(v&&v.profile!==A.code())return order0(out,'El perfil del catálogo es '+v.profile+'. Selecciónalo en Abrir y vuelve a comprobar la cabina.')
+ if(!$('reviewFactory').checked)return order0(out,'Confirma la revisión de marcas, cabina y permisos antes de enviar.')
  const receta=A.recipe()
  Object.assign(receta,A.draftRecipe())
  if(v?.madeForLaCity||$('pubAI').checked)receta.madeForLaCity=true
@@ -399,21 +400,22 @@ export async function init(api){
  }
  for(const [k,s] of Object.entries(C.slots))if(s.kind==='part')$('accSlot').add(new Option(s.label,k))
  $('changeSource').onclick=()=>{manualSource();$('pubOut').hidden=true;$('pubSource').focus()}
+ api.getDraft=()=>draft
  api.draftRecipe=()=>draft?{design:'lacity-forma-v1',forma:draft.v,nose:draft.nose,details:draft.details,madeForLaCity:true}:{}
  api.newDesign=p=>{
-  draft=p
+  draft=p;api.remember()
   $('pubId').value=nextId();$('pubName').value=p.name;$('pubBrand').value=p.make
   $('pubAI').checked=true;$('pubAI').disabled=true
   $('chosenDesign').hidden=false;$('designTitle').textContent='Hecho para LaCity · '+p.name+' · '+p.provider
   $('pubOut').hidden=true;A.pane(2);A.message('Nueva versión. El original se conserva.')
  }
  $('cancelDesign').onclick=()=>{
-  A.previewDesign(null);A.message('');draft=null;$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
+  A.previewDesign(null);A.message('');draft=null;api.remember();$('chosenDesign').hidden=true;$('pubAI').checked=false;$('pubAI').disabled=false
   $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;fillPublish()
  }
  api.onload=()=>{unsnap();draft=null;$('chosenDesign').hidden=true;$('pubAI').disabled=false;
  $('pubName').value='';$('pubBrand').value='Taller';$('pubId').value=current||nextId();$('pubOut').hidden=true;$('pubSource').value='';reuseSource()
- $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('')}
+ $('pubAI').checked=false;linkedModel=current?A.model:null;cfg=store.get('prueba:'+(current||A.source),{});suggest();fillPublish();if(!$('pubId').value)$('pubId').value=nextId();A.pane(A.designAfterOpen?5:current?3:1);A.designAfterOpen=false;A.message('');if(api.restored){api.newDesign(api.restored);api.restored=null}}
  api.onpane=i=>{
   cataloguePreview(i===4?selected:i===3&&!readyToEdit()?current:null)
   if(i===3){
@@ -421,8 +423,9 @@ export async function init(api){
    if(readyToEdit()){kitEditor();apply()}
    $('tSave').disabled=!readyToEdit()
   }else unsnap()
-  if(i===2){suggest();fillPublish();if(draft)A.previewDesign(draft)}
+  if(i===2){$('reviewFactory').checked=false;suggest();fillPublish();if(draft)A.previewDesign(draft)}
  }
+ if(api.model&&api.restored)api.onload()
  garage()
  const focus=new URLSearchParams(location.search).get('coche')
  if(focus&&Object.hasOwn(data.vehicles,focus)){A.pane(4);detail(focus);return}

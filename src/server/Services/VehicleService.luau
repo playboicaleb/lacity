@@ -181,6 +181,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 	eye.Parent = seat
 	if skin then
 		local own = skin.model:GetAttribute("Workshop")
+		seat:SetAttribute("CabinFloor", -skin.bottom - skin.seat.Y + 0.28)
 		Rig.fit(seat, roof)
 		local center = Vector3.new(0, eye.Position.Y - 0.86, -1.48)
 		if own then
@@ -197,6 +198,7 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 			-- Adelantar la vista al respaldo y mantenerla por encima del volante.
 			local ceiling = math.max(1.05, roof - 0.68)
 			local height = math.min(ceiling, math.max(center.Y + 0.92, roof - 1.05))
+			height = math.clamp(height + (skin.model:GetAttribute("EyeOffset") or 0), 1.05, ceiling)
 			eye.Position = Vector3.new(0, height, math.clamp(center.Z * 0.25, -0.68, -0.22))
 			local passenger = model:FindFirstChild("Passenger")
 			if passenger then

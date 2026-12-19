@@ -70,3 +70,13 @@ for(const plan of plans){
  assert.deepEqual(geom(base,'FL'),geom(car,'FL'))
 }
 console.log('OK · tres frentes, reconstrucción y ruedas')
+
+const {replaceAccent}=await import('./detalles.js')
+car.userData.lines=lines
+const keep=car.getObjectByName('FL_1')
+assert.ok(replaceAccent(car,9.6,0,40)>0)
+assert.equal(car.getObjectByName('FL_1'),keep)
+assert.throws(()=>replaceAccent(car,9.6,1,40))
+assert.equal(replaceAccent(car,9.6,0,0),0)
+assert.ok(!car.userData.lines.some(([k])=>k.startsWith('LampF')))
+console.log('OK · regeneración de faros, rechazo y reversión')

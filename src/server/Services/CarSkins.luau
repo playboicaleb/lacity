@@ -239,6 +239,11 @@ function CarSkins.load()
 			if spec and spec.wheelbase then
 				asset:SetAttribute("Wheelbase", spec.wheelbase)
 			end
+			if spec and spec.cabin then
+				local c = spec.cabin
+				asset:SetAttribute("SeatOffset", Vector3.new(c[1], c[2], c[3]))
+				asset:SetAttribute("EyeOffset", c[4])
+			end
 			if spec and spec.paint then
 				asset:SetAttribute("Paint", spec.paint)
 			end

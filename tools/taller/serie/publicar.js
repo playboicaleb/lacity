@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 let key='',timer,active,busy=false
 const storage='lc:pedido:1'
 async function call(path,method='GET',data){
- const res=await fetch(base+path,{method,cache:'no-store',redirect:'error',credentials:'omit',
+ const res=await fetch(base+path,{signal:AbortSignal.timeout(45000),method,cache:'no-store',redirect:'error',credentials:'omit',
  headers:{Accept:'application/vnd.github+json',...(key?{Authorization:'Bearer '+key}:{}),...(data?{'Content-Type':'application/json'}:{})},
  body:data?JSON.stringify(data):undefined})
  if(!res.ok){
@@ -18,6 +18,10 @@ function save(){
 function status(text,poll=false){
  clearTimeout(timer)
  $('job').hidden=false;$('jobStatus').textContent=text
+ if(poll&&active){
+  active.since??=Date.now()
+  if(Date.now()-active.since>1800000){$('jobStatus').textContent+=' · Seguimiento pausado. Actualiza el estado sin repetir el pedido.';return}
+ }
  if(poll)timer=setTimeout(refresh,22000)
 }
 function connect(){
@@ -27,7 +31,7 @@ function connect(){
  return false
 }
 function validPR(p){
- return p?.base?.ref==='main'&&p.head.repo?.full_name===repo&&p.head.ref==='claude/vehiculos-'+active.issue&&p.body?.includes('issue #'+active.issue+')')&&p.title.endsWith(' '+active.id)
+ return p?.base?.ref==='main'&&p.head.repo?.full_name===repo&&p.head.ref==='claude/vehiculos-'+active.issue&&p.body?.includes('issue #'+active.issue+')')&&p.title===active.title?.replace('Vehículo: ','Vehículos: ')
 }
 async function refresh(){
  if(!active||busy)return
@@ -36,7 +40,11 @@ async function refresh(){
   if(active.sha){
    const runs=await call('/actions/runs?head_sha='+active.sha+'&event=push')
    const publish=runs.workflow_runs.find(r=>r.name==='Publicar en Roblox')
-   if(publish?.conclusion==='success')status('Publicado en Roblox · '+active.name+'. Entra en un servidor nuevo.')
+   if(publish?.conclusion==='success'){
+    const {jobs}=await call('/actions/runs/'+publish.id+'/jobs')
+    const uploaded=jobs.some(j=>j.steps?.some(s=>s.name==='Publicar'&&s.conclusion==='success'))
+    status(uploaded?'Publicado en Roblox · '+active.name+'. Entra en un servidor nuevo.':'El cambio se fusionó, pero no consta el envío a Roblox. Revisa la configuración del despliegue. No repitas el pedido.')
+   }
    else if(publish?.conclusion)status('La actualización requiere revisión. No vuelvas a enviar el coche.')
    else status('Cambios aceptados. Esperando confirmación de Roblox…',true)
    return
@@ -56,7 +64,7 @@ async function refresh(){
   if(pr.merged_at){active.sha=pr.merge_commit_sha;save();status('Verificando el despliegue…',true);return}
   if(pr.state!=='open'){status('Cambio cerrado sin publicar.');return}
   const files=await call('/pulls/'+pr.number+'/files?per_page=100')
-  if(!files.length||files.length>=100||files.some(f=>f.status==='removed'||!['src/shared/Config/Vehiculos.json','src/shared/Config/ModKits.json','vehiculos/historial/'+active.id+'.json'].includes(f.filename)&&!['recetas','materiales'].some(folder=>f.filename.startsWith('vehiculos/'+folder+'/'+active.id+'/')))){
+  if(pr.changed_files!==files.length||!files.length||files.length>=100||files.some(f=>f.status==='removed'||!['src/shared/Config/Vehiculos.json','src/shared/Config/ModKits.json','vehiculos/historial/'+active.id+'.json'].includes(f.filename)&&!['recetas','materiales',...(active.title?.startsWith('Vehículo: prueba ')?['pruebas']:[])].some(folder=>f.filename.startsWith('vehiculos/'+folder+'/'+active.id+'/')))){
    status('El cambio incluye archivos inesperados. Se requiere revisión en GitHub.');return
   }
   active.pr=pr.number;active.head=pr.head.sha;save()
@@ -71,7 +79,7 @@ export function direct(title,body,p){
  busy=true;$('pubGo').disabled=true
  status('Enviando el pedido a GitHub…')
  call('/issues','POST',{title,body}).then(issue=>{
-  active={issue:issue.number,owner:issue.user.login,name:p.brand+' '+p.name,id:p.id,title}
+  active={issue:issue.number,owner:issue.user.login,name:p.name?[p.brand,p.name].filter(Boolean).join(' '):title,id:p.id,title}
   save();status('Pedido #'+issue.number+' enviado. Te avisaremos aquí.',true)
  }).catch(e=>status(e.message+' Si se cortó la conexión, comprueba si ya se envió.')).finally(()=>{busy=false;$('pubGo').disabled=false})
 }
@@ -89,14 +97,14 @@ export function install(){
   busy=true
   try{
    const issue=await call('/issues/'+n)
-   const found=issue.title.match(/^Vehículo: (publicar|actualizar) ([A-Za-z0-9_]+)$/)
+   const found=issue.title.match(/^Vehículo: (publicar|actualizar|ocultar|restaurar|revertir|renombrar|clasificar|apariencia|modkit|prueba) ([A-Za-z0-9_]+)$/)
    if(!found)throw Error('Ese número no corresponde a un pedido de vehículo.')
    active={issue:n,owner:issue.user.login,name:found[2],id:found[2],title:issue.title}
    save()
   }catch(e){status(e.message);return}finally{busy=false}
   refresh()
  }
- $('refreshJob').onclick=refresh
+ $('refreshJob').onclick=()=>{if(active)active.since=Date.now();return refresh()}
  $('clearJob').onclick=()=>{
   if(busy)return
   active=null;save();clearTimeout(timer);$('job').hidden=true;$('confirmJob').hidden=$('makePR').hidden=true

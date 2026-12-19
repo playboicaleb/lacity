@@ -23,27 +23,40 @@ function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 		if not head or not head:IsA("BasePart") then
 			return
 		end
-		local function top(part: BasePart): number
+		local function bound(part: BasePart, sign: number): number
 			local rel = seat.CFrame:ToObjectSpace(part.CFrame)
 			return rel.Y
-				+ 0.5
+				+ sign
+					* 0.5
 					* (math.abs(rel.RightVector.Y) * part.Size.X + math.abs(rel.UpVector.Y) * part.Size.Y + math.abs(
 						rel.LookVector.Y
 					) * part.Size.Z)
 		end
-		local crown = top(head)
+		local crown = bound(head, 1)
 		for _, item in char:GetChildren() do
 			if item:IsA("Accessory") then
 				local handle = item:FindFirstChild("Handle")
 				if handle and handle:IsA("BasePart") then
 					if handle:FindFirstChild("HairAttachment") or handle:FindFirstChild("HatAttachment") then
-						crown = math.max(crown, top(handle))
+						crown = math.max(crown, bound(handle, 1))
 					end
 				end
 			end
 		end
 		local previous = weld:GetAttribute("CabinDrop") or 0
-		local correction = math.clamp(previous + crown + 0.24 - roof, previous, MAX_DROP)
+		local floor = seat:GetAttribute("CabinFloor")
+		local limit = MAX_DROP
+		if typeof(floor) == "number" then
+			for _, side in { "Left", "Right" } do
+				local foot = char:FindFirstChild(side .. "Foot")
+				if foot and foot:IsA("BasePart") then
+					limit = math.min(limit, previous + bound(foot, -1) - floor)
+				end
+			end
+		end
+		local need = previous + crown + 0.18 - roof
+		local correction = math.clamp(need, 0, math.max(0, limit))
+		seat:SetAttribute("CabinConflict", need > correction + 0.03 or limit < 0)
 		weld:SetAttribute("CabinDrop", correction)
 		weld.C0 = CFrame.new(0, previous - correction, 0) * weld.C0
 		seat:SetAttribute("SeatDrop", correction)
@@ -51,6 +64,7 @@ function Rig.fit(seat: Seat | VehicleSeat, roof: number)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant
 		seat:SetAttribute("SeatDrop", 0)
+		seat:SetAttribute("CabinConflict", false)
 		if occupant then
 			task.delay(0.32, fit, occupant)
 			task.delay(1.2, fit, occupant)
@@ -104,6 +118,7 @@ function Rig.passengers(
 		s:GetPropertyChangedSignal("Occupant"):Connect(function()
 			prompt.Enabled = not s.Occupant
 		end)
+		s:SetAttribute("CabinFloor", driver:GetAttribute("CabinFloor"))
 		Rig.fit(s, roof)
 	end
 end
@@ -132,7 +147,35 @@ function Rig.hands(seat: VehicleSeat, center: Vector3)
 		if not h or not char or h.RigType ~= Enum.HumanoidRigType.R15 then
 			return
 		end
+		local floor = seat:GetAttribute("CabinFloor")
 		for i, side in { "Left", "Right" } do
+			local leg = char:FindFirstChild(side .. "UpperLeg")
+			local foot = char:FindFirstChild(side .. "Foot")
+			if typeof(floor) == "number" and leg and foot and foot:IsA("BasePart") then
+				local pedal = seat:FindFirstChild(side .. "Pedal")
+				if not pedal then
+					local target = Instance.new("Attachment")
+					target.Name = side .. "Pedal"
+					target.Parent = seat
+					pedal = target
+				end
+				if pedal:IsA("Attachment") then
+					pedal.Position = Vector3.new(
+						if i == 1 then -0.48 else 0.48,
+						floor + foot.Size.Y / 2 + 0.16,
+						math.clamp(center.Z - 0.45, -2.9, -1.85)
+					)
+					local ik = Instance.new("IKControl")
+					ik.Name = side .. "FootPlacement"
+					ik.Type = Enum.IKControlType.Position
+					ik.ChainRoot = leg
+					ik.EndEffector = foot
+					ik.Target = pedal
+					ik.SmoothTime = 0.1
+					ik.Parent = h
+					table.insert(controls, ik)
+				end
+			end
 			local arm = char:FindFirstChild(side .. "UpperArm")
 			local hand = char:FindFirstChild(side .. "Hand")
 			if arm and hand then
