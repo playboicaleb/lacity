@@ -15,13 +15,22 @@ local player = Players.LocalPlayer
 local VehicleController = {}
 
 -- El control nativo suma el eje vertical del stick y los gatillos.
-local function pedals(): number?
+local function pedals(): (number?, number)
 	local pad = UserInputService:GetLastInputType()
 	if not pad.Name:match("^Gamepad") or not UserInputService:GetGamepadConnected(pad) then
-		return nil
+		if
+			pad == Enum.UserInputType.Keyboard
+			and not GuiService.MenuIsOpen
+			and not UserInputService:GetFocusedTextBox()
+			and UserInputService:IsKeyDown(Enum.KeyCode.W)
+			and UserInputService:IsKeyDown(Enum.KeyCode.S)
+		then
+			return 0, 1
+		end
+		return nil, 0
 	end
 	if GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
-		return 0
+		return 0, 0
 	end
 	local gas, brake = 0, 0
 	for _, key in UserInputService:GetGamepadState(pad) do
@@ -31,8 +40,10 @@ local function pedals(): number?
 			brake = key.Position.Z
 		end
 	end
-	local pressure = gas - brake
-	return math.sign(pressure) * math.clamp((math.abs(pressure) - 0.04) / 0.96, 0, 1)
+	gas = math.clamp((gas - 0.04) / 0.96, 0, 1)
+	brake = math.clamp((brake - 0.04) / 0.96, 0, 1)
+	-- La presión común frena el eje delantero sin anular el empuje trasero.
+	return gas - brake, math.min(gas, brake)
 end
 
 local function drive(seat: VehicleSeat)
@@ -62,9 +73,9 @@ local function drive(seat: VehicleSeat)
 			connection:Disconnect()
 			return
 		end
-		local pedal = pedals()
+		local pedal, overlap = pedals()
 		local throttle, steer = pedal or seat.ThrottleFloat, seat.SteerFloat
-		if math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
+		if overlap == 0 and math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
 			stalled += math.min(dt, 0.1)
 			if stalled >= 1.5 then
 				stalled = 0
@@ -87,7 +98,7 @@ local function drive(seat: VehicleSeat)
 		if model:GetAttribute("LabReducedPower") then
 			power *= 0.8
 		end
-		step(dt, throttle, steer, power, limit, pedal ~= nil)
+		step(dt, throttle, steer, power, limit, pedal ~= nil, overlap)
 	end)
 end
 

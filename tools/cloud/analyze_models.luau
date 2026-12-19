@@ -190,6 +190,22 @@ do
 					assert(not p["Parking" .. name].CanCollide)
 					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
 				end
+				if engine == "open-tire" then
+					for _, direction in { 1, -1, 0 } do
+						for _ = 1, 42 do
+							assert(step(1 / 60, 0, direction, 1, 1, true, 1) == 4)
+						end
+						local front = p.SuspensionFL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						local rear = p.SuspensionRL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						print("[Pedales]", id, direction, front, rear)
+						if direction == 0 then
+							assert(math.abs(front - rear) < 0.1, "gira sin dirección")
+						else
+							assert(front * direction > 0 and rear * direction < 0, "giro con ambos gatillos")
+						end
+					end
+					step(1 / 60, 0, 0, 1, 1, true, 0)
+				end
 				local rest = p.SuspensionFL.VectorForce.Force.Y
 				-- Misma perturbación vertical durante un paso largo: la variación de velocidad
 				-- no debe invertir el movimiento por usar la fuerza de un paso corto.
@@ -215,7 +231,7 @@ do
 				end
 				print("[Bordillo] dos sentidos", engine, id)
 				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
-				assert(step(1 / 30, 1, 0, 1, 1) == 0)
+				assert(step(1 / 30, 0, 1, 1, 1, true, 1) == 0)
 				for _, name in { "FL", "FR", "RL", "RR" } do
 					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
 				end
@@ -354,6 +370,9 @@ do
 		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
 		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
 		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local launched = root.AssemblyLinearVelocity
+		print("[Atropello] velocidad inicial", launched)
+		assert(launched.Y > 0 and launched.Z < 0, "impulso R15")
 		city.release(rig)
 		collision:Destroy()
 		print("[Ciudad] impacto validado y recuperación OK")

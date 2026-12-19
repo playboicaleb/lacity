@@ -88,7 +88,7 @@ local function new(chassis, spec, character)
 	local steer = 0
 	local airTime = math.huge
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
-	local function step(dt, throttle, input, power, limit, pedals)
+	local function step(dt, throttle, input, power, limit, pedals, overlap)
 		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
 		-- amortiguador anterior mantenía durante 100 ms la fuerza de un paso corto.
 		local stiffness, damping = Suspension.gains(omega, dt)
@@ -118,6 +118,12 @@ local function new(chassis, spec, character)
 		config.REVERSE_SPEED = math.max(1, reverseSpeed * limit * pressure)
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
+		-- El freno sujeta el morro y las ruedas traseras pierden agarre lateral.
+		-- Limitar la ayuda de giro a maniobras lentas y con ruedas apoyadas.
+		local both = overlap or 0
+		local slide = both * math.clamp((65 - math.abs(speed)) / 40, 0, 1)
+		local yaw = chassis.AssemblyAngularVelocity:Dot(up)
+		local turn = math.clamp(steer + yaw / 2.4, -1, 1) * slide
 		local count = 0
 		for _, w in wheels do
 			local hit = if up.Y > 0.35
@@ -186,6 +192,25 @@ local function new(chassis, spec, character)
 					local grip = load
 						* surface.grip
 						* (if w.front then 0.96 else 0.94 - 0.17 * math.min(math.abs(slip) / 32, 1))
+					if tire.Magnitude > grip then
+						tire = tire.Unit * grip
+					end
+				end
+				if both > 0 and load > 0 then
+					local along = (frame.LookVector - normal * frame.LookVector:Dot(normal)).Unit
+					local across = along:Cross(normal)
+					local lateral = tire:Dot(across)
+					if not w.front then
+						lateral *= 1 - 0.88 * slide
+					end
+					-- Par opuesto en los dos ejes, sin girar el chasis directamente.
+					local side = (if w.front then 1 else -1) * turn * 36 * power
+					local braking = math.clamp(speed * 6, -95, 95) * both
+					local push = if w.front then -1 else 1
+					local traction = push * slide * math.min(42, config.ACCELERATION)
+					tire = along * (tire:Dot(along) + wheelMass * (traction - braking))
+						+ across * (lateral + wheelMass * side)
+					local grip = load * surface.grip
 					if tire.Magnitude > grip then
 						tire = tire.Unit * grip
 					end
