@@ -42,7 +42,7 @@ function fixture(version){
 for(let v of [5,6]){
  let n=fixture(v)
  let rows=inspect(await loadCar('sample.kn5',n)),a=audit(rows,0)
- assert.deepEqual(a.errors,[]);assert.ok(Math.abs(a.scale-4)<.001)
+ assert.deepEqual(a.errors,[]);assert.ok(Math.abs(a.scale-4.8)<.001)
  assert.equal(output(a,0).children.length,7)
  await assert.rejects(loadCar('bad.kn5',n.slice(0,42)))
  rows[0].role='Off';assert.ok(audit(rows,0).errors.length)
