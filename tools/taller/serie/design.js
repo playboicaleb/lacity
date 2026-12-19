@@ -7,7 +7,7 @@ import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {roles as labels,output,profiles,loadCar,inspect,audit} from './adapt.js?v=studio147'
+import {roles as labels,output,profiles,wheelbase,loadCar,inspect,audit} from './adapt.js?v=studio147'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
@@ -25,13 +25,13 @@ export function variant(check,index,{shape,level,zone,forma,style,details,nose,p
    const g=o.geometry,p=g.attributes.position
    for(let j=0;j<p.count;j++){
     v.fromBufferAttribute(p,j).add(o.position)
-    warp(v,profiles[index][0],forma)
+    warp(v,wheelbase(index),forma)
     v.sub(o.position);p.setXYZ(j,v.x,v.y,v.z)
    }
    p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()
   }
   if(nose){
-   const b=profiles[index][0],s=nose===true?section(car,b):null
+   const b=wheelbase(index),s=nose===true?section(car,b):null
    const spec=s?{version:1,section:s,style:style||[]}:nose
    if(spec!==true){
     applyNose(car,b,build(spec.section,forma,spec.style),paint||'#889397')
@@ -39,13 +39,13 @@ export function variant(check,index,{shape,level,zone,forma,style,details,nose,p
    }
   }
   if(style||details){
-   const b=profiles[index][0],lines=details||trace(car,b,car.userData.nose?[0,style[1],0,0,...style.slice(4)]:style)
+   const b=wheelbase(index),lines=details||trace(car,b,car.userData.nose?[0,style[1],0,0,...style.slice(4)]:style)
    addDetails(car,b,lines);car.userData.lines=lines
   }
   return car
  }
  if(!shape)return car
- const bounds=new T.Box3().setFromObject(car),half=profiles[index][0]/2
+ const bounds=new T.Box3().setFromObject(car),half=wheelbase(index)/2
  const width=Math.max(.1,bounds.max.x,-bounds.min.x)
  const slope=(value,min,max)=>{
   const u=T.MathUtils.clamp((value-min)/(max-min),0,1)
@@ -194,7 +194,7 @@ export function studio(api,download,dispose){
    $('PhotoLink').href=url;$('PhotoLink').download=photo.name
    $('PastePhoto').hidden=!(window.ClipboardItem&&navigator.clipboard?.write)
    $('Share').hidden=!navigator.canShare?.({files:[photo]})
-   $('Prompt').value=lines.join('\n')+'\nMedidas en studs '+info.size.join(' × ')+'. Batalla '+profiles[api.index][0]+'. Secciones Z, ancho, Y inferior y superior '+JSON.stringify(info.sections)+'. Grupos '+Object.keys(api.check.groups).join(', ')+'.'
+   $('Prompt').value=lines.join('\n')+'\nMedidas en studs '+info.size.join(' × ')+'. Batalla '+wheelbase(api.index)+'. Secciones Z, ancho, Y inferior y superior '+JSON.stringify(info.sections)+'. Grupos '+Object.keys(api.check.groups).join(', ')+'.'
    $('Prepare').textContent='Volver a capturar'
    $('SheetMsg').textContent='Lista. Adjunta la imagen completa al chat. Incluye la solicitud y el código '+key+'.'
   }catch(e){if(id===serial)$('SheetMsg').textContent='No se creó la lámina. '+e.message}
@@ -252,7 +252,7 @@ export function studio(api,download,dispose){
   const value=undo?original[i]:Number($('Stroke').value)
   try{
    if($('View').selectedIndex!==0)throw Error('Selecciona la vista completa para editar.')
-   const count=replaceAccent(preview,profiles[api.index][0],i,value)
+   const count=replaceAccent(preview,wheelbase(api.index),i,value)
    chosen.initialStyle=[...original];chosen.style=[...(chosen.style||original)]
    chosen.style[i]=value;$('Stroke').value=value
    $('StrokeInfo').textContent=$('Family').value+' · '+count+' trazos · '+(undo?'propuesta restaurada':'ajuste local')
@@ -303,6 +303,8 @@ export function studio(api,download,dispose){
  function draw(published){
   leave()
   if(!api.model||api.check.errors.length)return
+  // Sin silueta, frente nuevo ni capa especial se ve el coche real: así se ven los cambios de la IA
+  if(!published&&!chosen&&$('Nose').value!=='new'&&!$('View').selectedIndex&&!$('Dummy').checked&&!$('Finish').checked){report('');return}
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
   const final=Array.isArray(published?.v)
   $('Accent').hidden=final||!chosen

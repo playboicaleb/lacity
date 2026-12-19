@@ -84,8 +84,12 @@ export function direct(title,body,p){
  }).catch(e=>status(e.message+' Si se cortó la conexión, comprueba si ya se envió.')).finally(()=>{busy=false;$('pubGo').disabled=false})
 }
 export function install(){
+ // «Recordar en este dispositivo»: el token queda solo en este navegador (nunca en el repo ni en el pedido)
+ try{key=localStorage.getItem('lc:gh')||''}catch{}
+ if(key){$('auth').open=false;$('authLabel').textContent='Acceso cargado · desconectar o cambiar'}
  $('setAccess').onclick=()=>{
   key=$('access').value.trim();$('access').value=''
+  try{if(key&&$('rememberAccess')?.checked)localStorage.setItem('lc:gh',key);else localStorage.removeItem('lc:gh')}catch{}
   $('auth').open=!key;$('authLabel').textContent=key?'Acceso cargado · desconectar o cambiar':'Conectar GitHub'
   if(active)refresh()
  }

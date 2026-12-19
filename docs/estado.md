@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- [Automotive Studio, PR 147](sistemas/coches.md#automotive-studio--pr-147-en-curso). Rama codex/automotive-studio. Pendientes Urus autorizado, Roblox y Safari.
+- Estudio automotriz (Claude, rama `claude/estudio-automotriz`, sobre #147): IA por archivo con operaciones por pieza, maniquí R15, interior y borrador persistente. [Detalle](sistemas/coches.md#estudio-automotriz--diseño-por-piezas-r15-e-interiores-claude-2026-12-19). Pendiente: Urus de Caleb, prueba en Roblox y Safari real.
 - LaCity IA · Guía de centros de giro con piezas compatibles, selección en el visor y avance al siguiente centro. Pendiente de probar el KN5 del Gallardo en iPhone.
 - `codex/avatar-r15` · Unificación de piezas y escalas al cargar cada apariencia. Probar dos jugadores con paquetes distintos al reaparecer.
 - `codex/agua-mando-radio` · Playa en ciudad, gatillos, cámara del copiloto y recuperación de la misma canción sin sustituciones. Audio 138173920368950 pendiente de autorización de Roblox. Pendiente probar en PlayStation con dos jugadores.

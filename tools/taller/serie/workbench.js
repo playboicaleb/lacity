@@ -1,12 +1,15 @@
 import {anchors,cameraAt,fitSeat} from './cabin.js'
-import {coat,operations,candidates,finishes} from './components.js'
+import {candidates} from './components.js'
+import {build,normalize,PRESETS,small as ops_small0} from './ops.js'
+import {check as rigCheck,autoFit,draw as drawRig} from './maniqui.js'
+import {makePackage,readAnswer,localDesign,carKey,ZONE_LIST} from './ia.js'
 import {checkSize,openZip} from './large.js'
 import {studio,variant} from './design.js?v=studio147'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=studio147'
+import {findWind,loadCar,inspect,roles,profiles,wheelbase,audit,output} from './adapt.js?v=studio147'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
 import {init as garage} from './garaje.js?v=studio147'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
@@ -42,9 +45,22 @@ new ResizeObserver(()=>{let w=C.clientWidth,h=C.clientHeight;if(w*h){renderer.se
 $('home').onclick=fit
 const openDesign = new URLSearchParams(location.search).get('vista') === 'diseno'
 let historyOps=[],cabin=[0,0,0,0],cutaway=false,before=false,storageKey=''
-const isInside=r=>['Steering','Interior'].includes(r.role)||/seat|dash|cockpit|stitch|console|leather|headrest|pedal/i.test(r.path)
+// Interior: por función, por nombre o por posición (dentro del volumen de la cabina), aunque la malla esté mal nombrada
+const OUTSIDE=/^(FL|FR|RL|RR|Brake|Glass|Roof|Engine|Exhaust|Lamp|Mirror|Wing|Bumper|Hood|Deck|Grille|Sill|Off)/
+function isInside(r){
+ if(['Steering','Interior'].includes(r.role)||/seat|dash|cockpit|stitch|console|leather|headrest|pedal|asiento|tablero/i.test(r.path))return true
+ if(OUTSIDE.test(r.role)||!check?.transform)return false
+ const b=r.box.clone().applyMatrix4(check.transform),c=b.getCenter(new T.Vector3()),z=b.getSize(new T.Vector3()),S=check.size,base=wheelbase(index())
+ return Math.abs(c.x)<.36*S.x&&c.z>-.42*base&&c.z<.42*base&&c.y<.72*S.y&&Math.max(z.x,z.y,z.z)<.55*Math.max(S.x,S.z)
+}
+const IN_GROUPS=[
+ ['Asientos',r=>/seat|chair|asiento|headrest|cushion/i.test(r.path)],['Volante',r=>r.role==='Steering'||/steer|volante/i.test(r.path)],
+ ['Tablero',r=>/dash|panel|gauge|cluster|screen|display|tablero|instrument/i.test(r.path)],['Consola',r=>/console|shift|gear|consola|lever/i.test(r.path)],
+ ['Puertas',r=>/door|puerta/i.test(r.path)],['Techo',r=>/headliner|roof|ceiling|techo/i.test(r.path)],['Costuras',r=>/stitch|costura|seam/i.test(r.path)],['Otros',()=>true]]
+function inGroup(r){return IN_GROUPS.find(([,f])=>f(r))[0]}
+let inFilter=null
 function catalogue(){
- const filter=[isInside,candidates,()=>true][$('area').selectedIndex]
+ const filter=inFilter||[isInside,candidates,()=>true][$('area').selectedIndex]
  const options=rows.filter(filter).map(r=>new Option(r.name+' · '+r.role+' #'+r.id,r.id))
  $('component').replaceChildren(new Option('Selecciona · '+options.length,''),...options)
  showPart(picked)
@@ -74,7 +90,7 @@ atlas.onpointermove=e=>{
  drawAtlas()
 }
 atlas.onlostpointercapture=()=>startUV=null
-for(const [id,finish] of [['cover','cubrir'],['seal','sello']])$(id).onclick=()=>runOps(()=>[{path:picked.path,color:$('tone').value,finish,rect}],'Mapa')
+for(const [id,modo] of [['cover','color'],['seal','emblema']])$(id).onclick=()=>runOps(()=>[{accion:'tapar',path:picked.path,color:modo==='emblema'?'#e8e8e8':null,modo,rect}],'Manual')
 function releaseCoat(r){
  if(r.o.material===r.base)return
  if(r.o.material.map!==r.base.map)r.o.material.map?.dispose()
@@ -87,61 +103,102 @@ function showPart(r){
  $('surface').textContent=r?r.name+' · '+[r.base].flat().map(m=>[m.name,...(m.userData.slots||[]),m.map?.name].filter(Boolean).join(' / ')).join(', '):'Sin selección'
  $('coat').disabled=!r||r.role==='Off'
 }
-function applyOps(input,author){
- const changes=operations(rows,input)
- for(const op of changes){
-  const r=rows.find(r=>r.path===op.path)
+// Diseño por piezas (ops.js): cada operación es independiente, se puede deshacer sola y se repite igual en la nube
+let opSeq=0
+const AUTH={IA:'Hecho por la IA',Local:'Generador local',Manual:'A mano',Mapa:'A mano'}
+function rebuild(paths){
+ if(robloxView)robloxLook(false)
+ for(const path of new Set(paths)){
+  const r=rows.find(x=>x.path===path);if(!r)continue
+  const ops=historyOps.filter(o=>o.path===path)
   releaseCoat(r)
-  r.o.material=coat(r.base,op)
-  historyOps.push({...op,author})
+  if(r.baseGeo){if(r.o.geometry!==r.baseGeo)r.o.geometry.dispose();r.o.geometry=r.baseGeo;delete r.baseGeo}
+  r.hiddenByOp=false
+  if(!ops.length){r.o.material=r.base;continue}
+  const {m,geo,hidden}=build(r,ops,$('paint').value)
+  r.o.material=m;r.hiddenByOp=hidden
+  if(geo){r.baseGeo=r.o.geometry;r.o.geometry=geo}
  }
- showHistory();render()
+ visibility()
+}
+// Aplica una lista: las válidas entran, las que no se pueden hacer se explican (no se cae todo)
+function applyOps(input,author,{zone,ids}={}){
+ if(!Array.isArray(input))throw Error('Se esperaba una lista de operaciones')
+ if(input.length>400)throw Error('Demasiadas operaciones (máximo 400)')
+ const touched=[],rejected=[],ok=[]
+ if(zone){for(const o of historyOps.filter(o=>o.autor===author&&(zone==='todo'||o.zona===zone)))touched.push(o.path);historyOps=historyOps.filter(o=>!(o.autor===author&&(zone==='todo'||o.zona===zone)))}
+ for(const raw of input){
+  try{const op=normalize(rows,raw,ids,check);op.id=++opSeq;op.autor=author;historyOps.push(op);ok.push(op);touched.push(op.path)}
+  catch(e){rejected.push((raw?.pieza||raw?.path||'?')+': '+e.message)}
+ }
+ rebuild(touched);showHistory()
+ return {ok,rejected}
+}
+function describe(op){
+ const r=rows.find(x=>x.path===op.path),name=r?r.name:op.path.split('/').pop()
+ const what={material:'material '+op.preset+(op.color?' '+op.color:''),tapar:op.modo==='emblema'?'logo tapado con emblema LaCity':'logo tapado',ocultar:'emblema quitado',rejilla:'rejilla '+op.patron,luz:'luz '+op.color}[op.accion]
+ return name+' · '+what
+}
+// barra fija: qué coche, original o LaCity, si está guardado y qué falta para publicar
+function status(){
+ const el=$('status');if(!el)return
+ if(!model){el.hidden=true;return}
+ el.hidden=false
+ const n=historyOps.length,ia=historyOps.filter(o=>o.autor==='IA').length
+ el.textContent='Editando: '+source+' · '+(before?'viendo el ORIGINAL':n?'versión LaCity · '+n+' cambios'+(ia?' ('+ia+' de la IA)':''):'original sin cambios')+' · '+(storageKey?'guardado en este dispositivo':'sin guardar')+' · '+(check?.errors.length?'Falta: '+check.errors[0]:'listo para publicar')
 }
 function showHistory(){
- $('changes').replaceChildren(...historyOps.map((op,i)=>{
-  const b=document.createElement('button')
-  b.textContent='Deshacer · '+op.author+' · '+op.path.split('/').pop()+' '+op.finish+' '+op.color
-  b.onclick=()=>{
-   historyOps.splice(i,1)
-   const r=rows.find(r=>r.path===op.path),prev=historyOps.findLast(x=>x.path===op.path)
-   releaseCoat(r);r.o.material=prev?coat(r.base,prev):r.base
-   showHistory();remember();render()
+ const by={}
+ for(const op of historyOps)(by[op.autor]??=[]).push(op)
+ const out=[]
+ for(const [author,ops] of Object.entries(by)){
+  const head=document.createElement('p');head.className='tag';head.textContent=(AUTH[author]||author)+' · '+ops.length+' cambios'
+  const all=document.createElement('button');all.textContent='Deshacer todo';all.onclick=()=>{const paths=ops.map(o=>o.path);historyOps=historyOps.filter(o=>o.autor!==author);rebuild(paths);showHistory();remember();render()}
+  out.push(head,all)
+  for(const op of ops){
+   const b=document.createElement('button');b.className='op'
+   b.innerHTML='<span></span><small></small>';b.firstChild.textContent='↺ '+op.zona+' · '+describe(op);b.lastChild.textContent=op.motivo||''
+   b.onclick=()=>{historyOps=historyOps.filter(o=>o!==op);rebuild([op.path]);showHistory();remember();render()}
+   out.push(b)
   }
-  return b
- }))
+ }
+ for(const id of ['changes','dzChanges'])$(id)?.replaceChildren(...out.map(n=>{const c=n.cloneNode(true);c.onclick=n.onclick;return c}))
+ api.onops?.();status()
 }
 function runOps(read,author){
- try{applyOps(read(),author);remember();message('Acabado aplicado. Revisa la pieza antes de publicar.')}
+ try{const {ok,rejected}=applyOps(read(),author);remember();message(ok.length+' cambios aplicados.'+(rejected.length?' No se pudo: '+rejected.join(' · '):''))}
  catch(e){message(e.message)}
 }
 $('component').onchange=()=>{ $('query').value='';list(rows.find(r=>String(r.id)===$('component').value)) }
 $('area').onchange=catalogue
-for(const key of Object.keys(finishes))$('trim').add(new Option(key,key))
-$('coat').onclick=()=>runOps(()=>[{path:picked.path,finish:$('trim').value,color:$('tone').value}],'Manual')
+for(const key of Object.keys(PRESETS))$('trim').add(new Option(key.replace('_',' '),key))
+$('coat').onclick=()=>runOps(()=>[{accion:'material',path:picked.path,preset:$('trim').value,color:$('tone').value}],'Manual')
 $('brief').onclick=()=>{
  const paths=new Set([...$('component').options].map(o=>o.value))
  const parts=rows.filter(r=>paths.has(String(r.id))&&r.role!=='Off').map(r=>[r.path,[r.base].flat().map(m=>m.name)])
  $('ops').value='Propón acabados coherentes con la pintura '+$('paint').value+'. Devuelve solo JSON [{"path":"ruta exacta","finish":"cuero","color":"#663322"}]. Una operación por pieza opaca, sin pintura, vidrio, insignias ni mapas compartidos con otros detalles. Acabados: '+Object.keys(finishes).join(', ')+'. Rutas y materiales: '+JSON.stringify(parts)
  $('ops').select()
 }
-$('applyOps').onclick=()=>runOps(()=>JSON.parse($('ops').value),'JSON externo')
+$('applyOps').onclick=()=>runOps(()=>{const j=JSON.parse($('ops').value);return Array.isArray(j)?j:j.operaciones},'IA')
 $('shell').onclick=()=>{cutaway=!cutaway;solo=false;visibility()}
 function compare(on){
  before=on
  for(const r of rows){
-  if(on){r.modified=r.o.material;r.o.material=r.base}
-  else if(r.modified){r.o.material=r.modified;delete r.modified}
+  if(on){r.modified=r.o.material;r.o.material=r.base;if(r.baseGeo){r.modGeo=r.o.geometry;r.o.geometry=r.baseGeo}}
+  else if(r.modified){r.o.material=r.modified;delete r.modified;if(r.modGeo){r.o.geometry=r.modGeo;delete r.modGeo}}
  }
  showPart(picked)
- $('compare').textContent=on?'Volver a LaCity':'Ver acabados originales'
+ $('compare').textContent=on?'Volver a LaCity':'Ver acabados originales';status()
  for(const id of ['coat','applyOps','changes'])$(id).hidden=on
- render()
+ visibility()
 }
 $('compare').onclick=()=>compare(!before)
+// Laboratorio R15: maniquí estándar contra las mallas reales (maniqui.js). Ajuste automático por vehículo.
+let dummy=null
 function fitCabin(){
  if(!check||check.errors.length)return
- cabin=fitSeat(check,index())
- syncSliders();pose()
+ const {cabin:c,res}=autoFit(api,[0,0,0,0],$('place').selectedIndex)
+ cabin=c;syncSliders();pose();message(res.ok?'Asiento ajustado: el maniquí R15 cabe sin tocar nada.':'Ajustado lo posible. Revisa en rojo lo que aún no cabe.')
 }
 function syncSliders(){
  $('offsets').querySelectorAll('input').forEach((s,i)=>{s.value=cabin[i];s.previousSibling.textContent=cabin[i]})
@@ -149,35 +206,33 @@ function syncSliders(){
 $('autoSeat').onclick=()=>{fitCabin();remember()}
 function pose(){
  if(!check||check.errors.length){message('Revisa el montaje antes de entrar en cabina.');return}
- const a=anchors(check,index(),cabin,$('place').selectedIndex)
- $('clearance').textContent='Techo sobre asiento '+a.roof.toFixed(2)+' · margen sobre cabeza estándar '+(a.roof-3.2).toFixed(2)+' · suelo '+a.floor.toFixed(2)+' · ojos '+a.eye.y.toFixed(2)+'. Comprueba pelo y pies en Roblox.'
- return a
+ const res=rigCheck(api,cabin,$('place').selectedIndex)
+ $('clearance').replaceChildren(...res.rows.map(r=>{const d=document.createElement('div');d.className=r.ok?'good':'warn';d.textContent=(r.ok?'✓ ':'✗ ')+r.text;return d}))
+ if(dummy){scene.remove(dummy);dummy.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});dummy=null}
+ if($('showRig')?.checked){dummy=drawRig(api,res);scene.add(dummy)}
+ render()
+ return res.pose
 }
 for(const [i,name] of ['Lateral','Altura','Hacia atrás','Altura de cámara'].entries()){
  const l=document.createElement('label'),s=document.createElement('input'),v=document.createElement('span')
- s.type='range';s.min=-.6;s.max=.6;s.step=.02;s.value=0
+ s.type='range';s.min=-1.2;s.max=1.2;s.step=.02;s.value=0
  s.oninput=()=>{cabin[i]=+s.value;v.textContent=s.value;pose();remember()}
  l.append(name+' ',v,s);$('offsets').append(l)
 }
 $('eyes').onclick=()=>{const a=pose();if(a)cameraAt(api,a)}
 $('place').onchange=$('eyes').onclick
-$('pose').onclick=()=>{if(pose()){$('dsDummy').checked=true;pane(5)}}
-function editor(id){
- if(!model){pane(0);message('Abre un coche para continuar.');return}
- pane(1);catalogue();pose()
- $('interior').open=id==='interior';$('rig').open=id==='rig'
- $(id).scrollIntoView({block:'nearest'})
-}
-$('inside').onclick=()=>editor('interior')
-$('lab').onclick=()=>editor('rig')
+$('pose').onclick=()=>{$('showRig').checked=!$('showRig').checked;pose()}
+$('showRig').onchange=()=>pose()
+
 
 function pane(i){
  if(before)compare(false)
+ if(robloxView)robloxLook(false)
  if(i===2&&model){$('factoryChecks').textContent='Revisión de fábrica · '+rows.filter(r=>r.role!=='Off'&&candidates(r)).length+' posibles marcas activas. '+(check?.errors.length?'Corrige el montaje.':(pose(),$('clearance').textContent))}
- if(i!==1&&cutaway){cutaway=false;visibility()}
+ if(i!==1&&i!==6&&cutaway){cutaway=false;visibility()}
  tab=i
- tabs.forEach((button,index)=>button.classList.toggle('on',index===i))
- for(let index=0;index<=5;index++)$('pane'+index).hidden=index!==i
+ tabs.forEach(button=>button.classList.toggle('on',+button.dataset.pane===i))
+ for(let index=0;index<=6;index++)$('pane'+index).hidden=index!==i
  $('designOpen').classList.toggle('on',i===5)
  $('designOpen').setAttribute('aria-pressed',String(i===5))
  document.querySelector('aside').scrollTop=0
@@ -185,14 +240,17 @@ function pane(i){
  design.leave();api.onpane?.(i)
  if(i===1)showCenterGuide()
  if(i===5)design.enter()
+ if(i===6)interiorEnter()
+ if(dummy)dummy.visible=i===1||i===6
+ status()
  box.visible=!!picked&&i===1;render()
 }
-tabs.forEach((t,i)=>t.onclick=()=>pane(i))
+tabs.forEach(t=>t.onclick=()=>pane(+t.dataset.pane))
 $('next').onclick=()=>pane(1);$('verify').onclick=()=>pane(2)
 for(const [i,n] of ['Cuña corta · V10','Cuña larga · V12','Gran turismo','Berlinetta','Sedán','Familiar','Todoterreno','Pickup'].entries())$('profile').add(new Option('LC0'+(i+1)+' · '+n,i))
 for(const [v,label] of Object.entries(roles))$('role').add(new Option(label,v))
 function visibility(){
- for(let r of rows)r.o.visible=solo?r===picked:r.role!=='Off'&&(!cutaway||isInside(r))
+ for(let r of rows)r.o.visible=solo?r===picked:r.role!=='Off'&&!(r.hiddenByOp&&!before)&&(!cutaway||isInside(r))
  $('shell').textContent=cutaway?'Mostrar carrocería':'Ocultar carrocería';$('isolate').textContent=solo?'Ver todo':'Aislar';render()
 }
 function select(r){
@@ -228,7 +286,7 @@ function review(){
  $('markWind').hidden=!!wind||!picked
  let {errors,warnings,size,scale,tris,live}=check
  $('stats').textContent=source?source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.':'Sin coche abierto · pulsa «Abrir archivo» para ver uno aquí'
- $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
+ $('dims').textContent='Batalla objetivo '+wheelbase(index())+' studs · '+(index()<4?'2 plazas':'4 plazas')
  $('code').textContent=code();if($('pubProfile'))$('pubProfile').textContent=code()
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
  $('result').className=errors.length?'warn':'good'
@@ -268,12 +326,12 @@ $('paint').oninput=e=>paint(e.target.value)
 function recipe(){
  const parts=Object.create(null)
  for(const r of rows)parts[r.path]=r.role
- return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color,rect})=>[path,{path,finish,color,rect}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],ops:historyOps.map(({id,autor,...o})=>o),source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
 function remember(){try{if(storageKey){
  localStorage.setItem(storageKey,JSON.stringify({...recipe(),centers:chosenCenters,historyOps,draft:api.getDraft?.()}))
  $('saved').textContent='Borrador local · '+source+' · vuelve a abrir el mismo archivo para recuperar'
- }}catch{$('saved').textContent='Sin guardar · comprueba el espacio disponible'}}
+ }}catch{$('saved').textContent='Sin guardar · comprueba el espacio disponible'}status()}
 let chosenCenters={}
 function restore(){
  let saved
@@ -288,7 +346,7 @@ function restore(){
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
  if(saved.profile)$('profile').value=Number(saved.profile.slice(-1))-1
  if(saved.cabin)cabin=saved.cabin
- try{for(const op of saved.historyOps||[])applyOps([op],op.author)}
+ try{const prev=saved.historyOps||[];for(const a of new Set(prev.map(o=>o.autor||o.author||'Manual')))applyOps(prev.filter(o=>(o.autor||o.author||'Manual')===a),a)}
  catch{$('saved').textContent='Revisa los acabados recuperados'}
  api.restored=saved.draft
  if(saved.paint){$('paint').value=saved.paint;paint(saved.paint,false)}
@@ -436,8 +494,28 @@ function sample(i){
 $('sample1').onclick=()=>sample(0);$('sample2').onclick=()=>sample(1)
 $('open').onclick=()=>$('in').click()
 for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>$('in').click()
-$('in').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;e.target.value=''
+// Borrador que no se pierde: el archivo original se guarda en este dispositivo (IndexedDB) y los cambios por
+// huella del modelo (localStorage). Al recargar Safari aparece «Continuar con …».
+const IDB={
+ open(){return new Promise((ok,ko)=>{const r=indexedDB.open('lacity-taller',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})},
+ async put(v){const db=await this.open();return new Promise(ok=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(v,'ultimo');t.oncomplete=ok;t.onerror=()=>ok()})},
+ async get(){const db=await this.open();return new Promise(ok=>{const r=db.transaction('f').objectStore('f').get('ultimo');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})}
+}
+async function keepFile(file){
+ try{if(file.size>450*1048576)return;navigator.storage?.persist?.();await IDB.put({file,name:file.name,at:Date.now()})}catch{}
+}
+IDB.get().then(v=>{
+ if(!v?.file||model)return
+ const b=document.createElement('button');b.className='action full big';b.id='resume'
+ const mins=Math.round((Date.now()-v.at)/60000)
+ b.textContent='Continuar con '+v.name+' (guardado hace '+(mins<60?mins+' min':Math.round(mins/60)+' h')+')'
+ b.onclick=()=>{b.remove();openFile(v.file)}
+ $('pane0').prepend(b)
+}).catch(()=>{})
+$('in').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)openFile(file)}
+async function openFile(file){
+ if(!/\.json$/i.test(file.name))keepFile(file)
+ $('resume')?.remove()
  pane(0);zip=null;$('archive').hidden=true
  let token=++revision,compressed=/\.zip$/i.test(file.name)
  try{checkSize(file.size,compressed)}catch(err){message(err.message);return}
@@ -492,6 +570,98 @@ $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check
 const api={openCenterGuide,remember,get cabin(){return cabin},renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
+// ---- Diseño por piezas con IA por archivo (ia.js) ----
+let iaIds=null
+const iaMsg=t=>{$('iaMsg').textContent=t}
+async function giveFile(file){
+ if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:file.name});return 'Archivo listo. '}catch(e){if(e.name==='AbortError')return ''}}
+ download(file,file.name,file.type);return 'Archivo guardado en Descargas. '
+}
+$('iaMake').onclick=async()=>{
+ if(!model||check?.errors.length){iaMsg('Primero abre el coche y deja la revisión sin errores (paso «Revisar»).');return}
+ $('iaMake').disabled=true;iaMsg('Preparando fotos y piezas…')
+ try{
+  const zone=$('iaZone').value,pkg=await makePackage(api,zone,source)
+  iaIds=pkg.ids;remember()
+  iaMsg((await giveFile(pkg.file))+'Súbelo a ChatGPT o Claude con: «Haz lo que dice INSTRUCCIONES.md». '+pkg.count+' piezas de '+ZONE_LIST[zone].toLowerCase()+' · '+pkg.note+'.')
+ }catch(e){iaMsg('No se pudo preparar: '+e.message)}
+ finally{$('iaMake').disabled=false}
+}
+$('iaOpen').onclick=()=>$('iaFile').click()
+function showAnswer(j,res,who){
+ const by={};for(const o of res.ok)by[o.accion]=(by[o.accion]||0)+1
+ const lines=[(who==='IA'?'Lo que hizo la IA':'Lo que hizo el generador local')+(j.nombre?' · '+[j.marca,j.nombre].filter(Boolean).join(' '):'')]
+ if(j.resumen)lines.push(String(j.resumen).slice(0,400))
+ lines.push(Object.entries(by).map(([k,n])=>n+' × '+k).join(' · ')||'Ningún cambio aplicado')
+ const box=[];for(const l of lines){const p=document.createElement('p');p.textContent=l;box.push(p)}
+ if(res.rejected.length){const w=document.createElement('p');w.className='warn';w.textContent='No se aplicaron '+res.rejected.length+':\n'+res.rejected.slice(0,12).join('\n');box.push(w)}
+ $('iaResult').replaceChildren(...box)
+}
+function useAnswer(j,who){
+ if(j.coche&&j.coche!==carKey(api))iaMsg('Aviso: la respuesta es de otro archivo ('+j.coche+'). Se aplica lo que coincida.')
+ const zone=ZONE_LIST[j.zona]?j.zona:'todo'
+ const res=applyOps(j.operaciones,who,{zone,ids:iaIds||Object.fromEntries(rows.map(r=>['p'+r.id,r.path]))})
+ if(j.nombre&&$('pubName'))$('pubName').value=String(j.nombre).slice(0,40)
+ if(j.marca&&$('pubBrand'))$('pubBrand').value=String(j.marca).slice(0,30)
+ if(j.categoria&&$('pubCat')&&[...$('pubCat').options].some(o=>o.value===j.categoria))$('pubCat').value=j.categoria
+ showAnswer(j,res,who);remember()
+ return res
+}
+$('iaFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(!f)return
+ if(!model){iaMsg('Abre primero el coche al que corresponde la respuesta.');return}
+ try{const j=await readAnswer(f);const res=useAnswer(j,'IA');iaMsg(res.ok.length+' cambios de la IA aplicados. Compáralos con «Ver original».')}
+ catch(err){iaMsg('No se pudo leer la respuesta: '+err.message)}
+}
+$('iaLocal').onclick=()=>{
+ if(!model||check?.errors.length){iaMsg('Primero abre el coche y deja la revisión sin errores.');return}
+ const res=useAnswer(localDesign(api),'Local');iaMsg(res.ok.length+' cambios locales, sin IA.')
+}
+// ---- Estudio de interiores ----
+const ops_small=r=>ops_small0(r,check)
+function interiorEnter(){
+ if(!model||check?.errors.length){$('inMsg').textContent='Abre el coche y deja la revisión sin errores para trabajar el interior.';return}
+ const inside=rows.filter(r=>r.role!=='Off'&&isInside(r)),by={}
+ for(const r of inside)(by[inGroup(r)]??=[]).push(r)
+ $('inGroups').replaceChildren(...Object.entries(by).map(([g,list])=>{const b=document.createElement('button');b.textContent=g+' · '+list.length;b.onclick=()=>{inFilter=r=>list.includes(r);catalogue();inFilter=null;select(list[0]);$('inMsg').textContent=g+': elige la pieza en la lista o tócala en el coche.'};return b}))
+ $('inMsg').textContent=inside.length+' piezas de interior encontradas (por función, nombre y posición).'
+ catalogue()
+}
+function seatView(place){const a=anchors(check,index(),cabin,place);cameraAt(api,a)}
+$('inDriver').onclick=()=>{if(check?.transform){cutaway=false;visibility();seatView(0)}}
+$('inPassenger').onclick=()=>{if(check?.transform){cutaway=false;visibility();seatView(1)}}
+$('inRear').onclick=()=>{if(check?.transform){cutaway=false;visibility();seatView(2)}}
+$('inTop').onclick=()=>{cutaway=true;solo=false;visibility();fit()}
+$('inRig').onclick=()=>{$('showRig').checked=true;pose();cutaway=true;visibility();fit()}
+$('inWheelLogo').onclick=()=>{
+ const wheel=rows.filter(r=>r.role==='Steering'),logo=rows.find(r=>r.role!=='Off'&&(r.role==='Steering'||isInside(r))&&candidates(r)&&ops_small(r))
+ if(logo){runOps(()=>[{accion:'ocultar',path:logo.path,motivo:'emblema del volante'}],'Manual');$('inMsg').textContent='Emblema del volante quitado ('+logo.name+'). Deshazlo en el historial si no era.';return}
+ const tex=wheel.find(r=>[r.base].flat()[0]?.map?.image)
+ if(tex){select(tex);$('mapEditor').hidden=false;$('mapEditor').open=true;drawAtlas();$('inMsg').textContent='Arrastra sobre el logo en la textura del volante y pulsa «Emblema LaCity».';return}
+ $('inMsg').textContent='El logo del volante es parte de la malla: tócalo en el coche y, si es una pieza pequeña, quítalo; si no, la IA puede proponer cómo taparlo.'
+}
+$('inAI').onclick=()=>{$('iaZone').value='interior';pane(5);$('iaMake').click()}
+// Vista «como en Roblox»: quita lo que SurfaceAppearance no admite (clearcoat, transmisión, emisivos, mapas AO)
+// para que el visor no prometa calidad que se pierde al importar. Cristales = Glass 0,55; luces = Neon.
+let robloxView=false
+function robloxLook(on){
+ robloxView=on
+ for(const r of rows){
+  if(on){
+   const m=r.o.material;if(Array.isArray(m)||r.rbx)continue
+   const k=m.clone();r.rbx=m
+   if(m.transmission||(m.transparent&&m.opacity<.9)){k.transmission=0;k.transparent=true;k.opacity=.45;k.color.set('#a3a2a5');k.map=null;k.roughness=.05;k.metalness=0}
+   else if(m.emissive&&m.emissiveIntensity>0&&m.emissive.getHex()){r.o.material=new T.MeshBasicMaterial({color:m.emissive});k.dispose();continue}
+   k.clearcoat=0;k.sheen=0;k.aoMap=null;k.emissiveMap=null;k.envMapIntensity=.8
+   r.o.material=k
+  }else if(r.rbx){r.o.material.dispose();r.o.material=r.rbx;delete r.rbx}
+ }
+ $('rbxView').textContent=on?'Volver a la vista del taller':'Ver como quedará en Roblox';render()
+}
+$('rbxView').onclick=()=>robloxLook(!robloxView)
+$('iaCompare').onclick=()=>{compare(!before);$('iaCompare').textContent=before?'Volver a la versión LaCity':'Ver original'}
+$('iaClear').onclick=()=>{const paths=historyOps.filter(o=>o.autor==='IA'||o.autor==='Local').map(o=>o.path);historyOps=historyOps.filter(o=>o.autor!=='IA'&&o.autor!=='Local');rebuild(paths);showHistory();remember();$('iaResult').replaceChildren();iaMsg('Diseño quitado. El original sigue intacto.')}
 garage(api)
 review()
 if(openDesign)pane(5)

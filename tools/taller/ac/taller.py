@@ -684,17 +684,41 @@ def split_limits(objs):
     return out
 
 
+def guess_paint(objs):
+    """Si no hay pintura declarada (o cubre poco), nada o casi nada se tiñe: se toma como pintura
+    el material de carrocería opaco con más superficie (y los de nombre paint/body/carroceria)."""
+    mats = [bpy.data.materials.get(o.get("mat", "")) for o in objs]
+    area: dict = {}
+    for o, m in zip(objs, mats):
+        if m and o["role"] == "Body" and not m.get("glass"):
+            area[m.name] = area.get(m.name, 0.0) + sum(f.area for f in o.data.polygons) * max(o.scale) ** 2
+    if not area:
+        return
+    dull = r"black|plastic|carbon|chrome|rubber|grill|matte|under|interior"
+    best = max((n for n in area if not re.search(dull, n, re.I)), key=area.get, default=max(area, key=area.get))
+    painted = sum(a for n, a in area.items() if bpy.data.materials[n].get("paint"))
+    if painted >= 0.25 * area[best]:
+        return  # la pintura declarada cubre la carrocería
+    # (también si lo marcado como pintura es una pieza pequeña: así el Chuchon solo teñía 1 pieza)
+    for n in area:
+        if n == best or re.search(r"paint|body|carroc", n, re.I) and not re.search(dull, n, re.I):
+            bpy.data.materials[n]["paint"] = True
+    log(f"Pintura no declarada o pequeña: se añade {best} (el de más superficie)")
+
+
 def name_parts(objs):
     """Rol_N con el pivote primero: la pieza más grande (rueda: neumático; volante: aro)."""
     by = {}
     for o in objs:
         by.setdefault(o["role"], []).append(o)
+    guess_paint(objs)
     for role, obs in by.items():
         obs.sort(key=lambda o: (max(o.dimensions), tris(o)), reverse=True)
         for i, o in enumerate(obs, 1):
             # p = pintura (el juego la tiñe), g = cristal; WorkshopBody quita la letra al montar
             mat = bpy.data.materials.get(o.get("mat", ""))
-            tag = "g" if mat and mat.get("glass") else "p" if mat and mat.get("paint") else ""
+            # l + color = luz (WorkshopBody la monta en neón)
+            tag = "g" if mat and mat.get("glass") else "l" + mat["light"][1:] if mat and mat.get("light") else "p" if mat and mat.get("paint") else ""
             o.name = f"{role}_{i}{tag}"
             o.data.name = o.name
     return by
@@ -839,6 +863,15 @@ def run(args):
     if RECIPE.get("finishes"):
         import components
         components.apply(live, RECIPE["finishes"], path_key, _img_array, new_image)
+    if RECIPE.get("ops"):
+        # diseño por piezas (lacity-diseno-2): las mismas operaciones que se aprobaron en el visor
+        import components
+        gone = components.apply_ops(live, RECIPE["ops"], path_key, _img_array, new_image, RECIPE.get("paint") or "#888888")
+        names = {o.name for o in gone}
+        live = [o for o in live if o.name not in names]
+        for o in gone:
+            bpy.data.objects.remove(o)
+        log(f"Operaciones de diseño: {len(RECIPE['ops'])} ({len(gone)} emblemas quitados)")
     frame, mirrored, wheelbase, track, _ = car_frame(live)
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)

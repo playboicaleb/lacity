@@ -202,7 +202,7 @@ def validate(p: dict) -> dict:
             raise Error("Falta la receta del adaptador (piezas).")
         if "cabin" in recipe:
             c = recipe["cabin"]
-            if not isinstance(c, list) or len(c) != 4 or any(type(n) not in (float, int) or not -.6 <= n <= .6 for n in c):
+            if not isinstance(c, list) or len(c) != 4 or any(type(n) not in (float, int) or not -1.2 <= n <= 1.2 for n in c):
                 raise Error("Anclajes de cabina fuera de rango")
         recipe["profile"] = prof
         out["receta"] = recipe
@@ -403,6 +403,10 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
         if informe and os.path.isfile(informe):
             rep = read(informe)
             geo["wheelbase_m"], geo["track_m"] = rep.get("batalla_m"), rep.get("via_m")
+            if rep.get("batalla_m"):
+                # batalla en studs a la escala realista del avatar R15 (4,8 studs/m): sin ella el coche
+                # se escala a la batalla del perfil LC0x y queda pequeño (cabeza y pelo atraviesan el techo)
+                geo["wheelbase"] = round(rep["batalla_m"] * geo["scale"], 2)
             bump(v, "materials", set=entry.get("materiales"))
         entry["cabin"] = geo["cabin"] = p["receta"].get("cabin")
         bump(v, "geometry", **geo)
