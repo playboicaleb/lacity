@@ -1,5 +1,5 @@
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=frontal2'
+import {studio,variant} from './design.js?v=ai-montaje'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'

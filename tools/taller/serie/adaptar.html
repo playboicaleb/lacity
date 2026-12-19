@@ -58,6 +58,11 @@
 <div id="pane5" hidden>
 <small id="dsSource"></small>
 <h1>Crear versión LaCity</h1>
+<div id="dsBlocked" hidden>
+<p id="dsBlockReason" class="warn" role="status"></p>
+<button id="dsFix" type="button" class="action full">Revisar piezas</button>
+<button id="dsBlockedBuild" type="button" class="full" disabled>Aplicar diseño</button>
+</div>
 <div id="dsControls">
 <label>Diseñador<select id="dsProvider"><option>ChatGPT</option><option>Claude</option><option value="local">Taller local · inmediato y sin tokens</option></select></label>
 <div class="line"><label>Propuestas<select id="dsCount"><option value="1">1</option><option value="3">3</option></select></label><label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label></div>
@@ -118,4 +123,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=direct3"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=ai-montaje"></script></body></html>
