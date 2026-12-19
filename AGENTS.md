@@ -50,6 +50,7 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 | Terreno, texturas, vegetación, viento | `docs/sistemas/terreno-vegetacion.md` |
 | Coches, menú de coches, buscar modelos | `docs/sistemas/coches.md` |
 | HUD, minimapa, economía, trabajos | `docs/sistemas/hud-economia.md` |
+| Beats que Caleb tiene que comprar | `docs/beats-por-comprar.md` |
 | Reparto Claude/Codex, modelos, gasto | `docs/agentes.md`, `docs/uso.md` |
 
 ## Ahorro de contexto
