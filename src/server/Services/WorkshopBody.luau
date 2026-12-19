@@ -44,7 +44,19 @@ function Workshop.prepare(source: Model)
 			part.Massless = true
 			-- taller AC: letra final p = pintura (se tiñe), g = cristal; luego se quita del nombre
 			local base, finish = part.Name:match("^(.-_%d+)([pg])$")
-			if base then
+			-- l + color = luz del diseño LaCity (faros, pilotos, firmas LED)
+			local lit, hex = part.Name:match("^(.-_%d+)l(%x%x%x%x%x%x)$")
+			if lit then
+				part.Name = lit
+				part:SetAttribute("Finish", "l")
+				local look = part:FindFirstChildWhichIsA("SurfaceAppearance")
+				if look then
+					look:Destroy()
+				end
+				part.Material = Enum.Material.Neon
+				part.Color = Color3.fromHex(hex)
+				part.CastShadow = false
+			elseif base then
 				part.Name = base
 				part:SetAttribute("Finish", finish)
 				if finish == "g" then
@@ -101,14 +113,16 @@ function Workshop.prepare(source: Model)
 	end
 	body:SetAttribute("Workshop", true)
 	body:SetAttribute("FourSeats", profile >= "LC05")
-	if typeof(wheelbase) == "number" then
-		return Workshop.measured(body, nodes, wheelbase)
-	end
+	-- el ajuste de asiento del taller (SeatOffset/EyeOffset) se aplica también a los coches a escala real:
+	-- antes se ignoraba cuando el coche traía Wheelbase y el maniquí aprobado no llegaba al juego
 	local offset = source:GetAttribute("SeatOffset")
-	if typeof(offset) == "Vector3" then
-		local fitted = Workshop.measured(body, nodes, spec[4])
-		fitted.seat += offset
-		body:SetAttribute("EyeOffset", source:GetAttribute("EyeOffset"))
+	if typeof(wheelbase) == "number" or typeof(offset) == "Vector3" then
+		local fitted =
+			Workshop.measured(body, nodes, if typeof(wheelbase) == "number" then wheelbase else spec[4])
+		if typeof(offset) == "Vector3" then
+			fitted.seat += offset
+			body:SetAttribute("EyeOffset", source:GetAttribute("EyeOffset"))
+		end
 		return fitted
 	end
 	return {

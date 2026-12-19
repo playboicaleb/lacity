@@ -1,10 +1,10 @@
 import * as T from './lib/three.js'
-import {profiles} from './adapt.js?v=studio147'
+import {profiles,wheelbase} from './adapt.js?v=studio147'
 
 export function anchors(check,index,[x,y,z,eye],place=0){
  const bounds=r=>r.o.geometry.boundingBox.clone().applyMatrix4(check.transform.clone().multiply(r.o.matrixWorld))
  const wheel=bounds(check.groups.Steering[0]).getCenter(new T.Vector3())
- const base=profiles[index][0],radius=bounds(check.groups.FL[0]).getSize(new T.Vector3()).y/2
+ const base=wheelbase(index),radius=bounds(check.groups.FL[0]).getSize(new T.Vector3()).y/2
  const seat=new T.Vector3(wheel.x+x,-radius+.1*base+y,wheel.z+.24*base+z)
  if(place%2)seat.x*=-1
  if(place>1)seat.z+=3.24
