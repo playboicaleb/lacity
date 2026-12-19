@@ -86,6 +86,7 @@
 					"asset": 100504395083322,
 					"scale": 4.8,
 					"version": 1,
+					"wheelbase": 12.98,
 					"wheelbase_m": 2.705,
 					"track_m": 1.737
 				}
@@ -127,6 +128,7 @@
 					"asset": 99542307508813,
 					"scale": 4.8,
 					"version": 1,
+					"wheelbase": 12.98,
 					"wheelbase_m": 2.705,
 					"track_m": 1.737
 				}
@@ -167,6 +169,7 @@
 					"asset": 74590192521815,
 					"scale": 4.8,
 					"version": 1,
+					"wheelbase": 14.41,
 					"wheelbase_m": 3.003,
 					"track_m": 1.714
 				}
