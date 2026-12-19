@@ -202,7 +202,7 @@ def validate(p: dict) -> dict:
             raise Error("Falta la receta del adaptador (piezas).")
         if "cabin" in recipe:
             c = recipe["cabin"]
-            if not isinstance(c, list) or len(c) != 4 or any(type(n) not in (float, int) or not -.6 <= n <= .6 for n in c):
+            if not isinstance(c, list) or len(c) != 4 or any(type(n) not in (float, int) or not -1.2 <= n <= 1.2 for n in c):
                 raise Error("Anclajes de cabina fuera de rango")
         recipe["profile"] = prof
         out["receta"] = recipe

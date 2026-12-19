@@ -40,10 +40,10 @@
 <button id="applyOps">Aplicar respuesta</button></details>
 <p>Revisa volante, pantallas, asientos, motor, frenos y ruedas. La lista usa nombres de mallas y mapas. Puede omitir logos dibujados. Excluye solo insignias independientes desde Piezas.</p>
 </details>
-<details id="rig"><summary>Laboratorio R15 · estimación en studs</summary>
+<details id="rig" open><summary>Laboratorio R15 · maniquí estándar dentro del coche</summary><p class="how">El maniquí R15 (el avatar único del juego) se sienta en el coche y se mide contra las piezas reales: techo y pelo, pies, rodillas, manos, hombros y cámara. «Ajustar solo» mueve el asiento y la cámara de este coche; lo que apruebes aquí se usa en Roblox.</p><label><input type="checkbox" id="showRig" checked style="display:inline;width:auto"> Ver maniquí</label>
 <select id="place" aria-label="Vista"><option>Conductor</option><option>Copiloto</option><option>Atrás izquierda</option><option>Atrás derecha</option></select>
-<button class="full" id="autoSeat">Recalcular asiento y cámara</button><div id="offsets"></div><p id="clearance"></p>
-<div class="line"><button id="eyes">Primera persona</button><button id="pose">Maniquí conductor</button></div></details>
+<button class="full action" id="autoSeat">Ajustar asiento y cámara solo</button><div id="offsets"></div><p id="clearance"></p>
+<div class="line"><button id="eyes">Primera persona</button><button id="pose">Mostrar / ocultar maniquí</button></div></details>
 <div id="centerGuide" class="selected" hidden>
 <h2 id="centerGuideTitle">Centros de giro</h2>
 <p id="centerGuideStatus" role="status"></p>
@@ -99,7 +99,7 @@
 </div>
 <div id="dsControls">
 <section id="iaBox">
-<p class="how"><b>Con ChatGPT o Claude</b> (usa tu suscripción, sin pagar API): 1) pulsa «Preparar archivo». 2) Súbelo al chat y escribe <i>«Haz lo que dice INSTRUCCIONES.md»</i>. 3) El chat te da <b>respuesta-lacity.json</b>: ábrelo aquí y el taller cambia cada pieza. <b>Sin IA</b>: «Versión local» lo hace el taller solo, gratis.</p>
+<p class="how"><b>Con ChatGPT o Claude</b> (usa tu suscripción, sin pagar API): 1) pulsa «Preparar archivo». 2) Súbelo a ChatGPT, a Claude o al hilo del proyecto de LaCity, y escribe <i>«Haz lo que dice INSTRUCCIONES.md»</i>. 3) El chat te da <b>respuesta-lacity.json</b>: ábrelo aquí y el taller cambia cada pieza. <b>Sin IA</b>: «Versión local» lo hace el taller solo, gratis.</p>
 <label>Qué zona diseñar<select id="iaZone"><option value="todo">Todo el coche</option><option value="frente">Solo el frente</option><option value="trasera">Solo la parte trasera</option><option value="lateral">Solo los laterales</option><option value="interior">Solo el interior</option><option value="ruedas">Solo ruedas y frenos</option><option value="techo">Solo el techo</option></select></label>
 <button id="iaMake" type="button" class="action full big">1 · Preparar archivo para el chat</button>
 <div class="line"><a class="action" id="iaGPT" href="https://chatgpt.com/" target="_blank" rel="noopener">2 · Abrir ChatGPT ↗</a><a class="action" href="https://claude.ai/new" target="_blank" rel="noopener">o Claude ↗</a></div>

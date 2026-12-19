@@ -1,6 +1,7 @@
 import {anchors,cameraAt,fitSeat} from './cabin.js'
 import {candidates} from './components.js'
 import {build,normalize,PRESETS} from './ops.js'
+import {check as rigCheck,autoFit,draw as drawRig} from './maniqui.js'
 import {makePackage,readAnswer,localDesign,carKey,ZONE_LIST} from './ia.js'
 import {checkSize,openZip} from './large.js'
 import {studio,variant} from './design.js?v=studio147'
@@ -8,7 +9,7 @@ import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=studio147'
+import {findWind,loadCar,inspect,roles,profiles,wheelbase,audit,output} from './adapt.js?v=studio147'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
 import {init as garage} from './garaje.js?v=studio147'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
@@ -170,10 +171,12 @@ function compare(on){
  visibility()
 }
 $('compare').onclick=()=>compare(!before)
+// Laboratorio R15: maniquí estándar contra las mallas reales (maniqui.js). Ajuste automático por vehículo.
+let dummy=null
 function fitCabin(){
  if(!check||check.errors.length)return
- cabin=fitSeat(check,index())
- syncSliders();pose()
+ const {cabin:c,res}=autoFit(api,[0,0,0,0],$('place').selectedIndex)
+ cabin=c;syncSliders();pose();message(res.ok?'Asiento ajustado: el maniquí R15 cabe sin tocar nada.':'Ajustado lo posible. Revisa en rojo lo que aún no cabe.')
 }
 function syncSliders(){
  $('offsets').querySelectorAll('input').forEach((s,i)=>{s.value=cabin[i];s.previousSibling.textContent=cabin[i]})
@@ -181,19 +184,23 @@ function syncSliders(){
 $('autoSeat').onclick=()=>{fitCabin();remember()}
 function pose(){
  if(!check||check.errors.length){message('Revisa el montaje antes de entrar en cabina.');return}
- const a=anchors(check,index(),cabin,$('place').selectedIndex)
- $('clearance').textContent='Techo sobre asiento '+a.roof.toFixed(2)+' · margen sobre cabeza estándar '+(a.roof-3.2).toFixed(2)+' · suelo '+a.floor.toFixed(2)+' · ojos '+a.eye.y.toFixed(2)+'. Comprueba pelo y pies en Roblox.'
- return a
+ const res=rigCheck(api,cabin,$('place').selectedIndex)
+ $('clearance').replaceChildren(...res.rows.map(r=>{const d=document.createElement('div');d.className=r.ok?'good':'warn';d.textContent=(r.ok?'✓ ':'✗ ')+r.text;return d}))
+ if(dummy){scene.remove(dummy);dummy.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});dummy=null}
+ if($('showRig')?.checked){dummy=drawRig(api,res);scene.add(dummy)}
+ render()
+ return res.pose
 }
 for(const [i,name] of ['Lateral','Altura','Hacia atrás','Altura de cámara'].entries()){
  const l=document.createElement('label'),s=document.createElement('input'),v=document.createElement('span')
- s.type='range';s.min=-.6;s.max=.6;s.step=.02;s.value=0
+ s.type='range';s.min=-1.2;s.max=1.2;s.step=.02;s.value=0
  s.oninput=()=>{cabin[i]=+s.value;v.textContent=s.value;pose();remember()}
  l.append(name+' ',v,s);$('offsets').append(l)
 }
 $('eyes').onclick=()=>{const a=pose();if(a)cameraAt(api,a)}
 $('place').onchange=$('eyes').onclick
-$('pose').onclick=()=>{if(pose()){$('dsDummy').checked=true;pane(5)}}
+$('pose').onclick=()=>{$('showRig').checked=!$('showRig').checked;pose()}
+$('showRig').onchange=()=>pose()
 function editor(id){
  if(!model){pane(0);message('Abre un coche para continuar.');return}
  pane(1);catalogue();pose()
@@ -260,7 +267,7 @@ function review(){
  $('markWind').hidden=!!wind||!picked
  let {errors,warnings,size,scale,tris,live}=check
  $('stats').textContent=source?source+' · '+live.length+' mallas · '+tris.toLocaleString('es')+' tri.':'Sin coche abierto · pulsa «Abrir archivo» para ver uno aquí'
- $('dims').textContent='Batalla objetivo '+profiles[index()][0]+' studs · '+(index()<4?'2 plazas':'4 plazas')
+ $('dims').textContent='Batalla objetivo '+wheelbase(index())+' studs · '+(index()<4?'2 plazas':'4 plazas')
  $('code').textContent=code();if($('pubProfile'))$('pubProfile').textContent=code()
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
  $('result').className=errors.length?'warn':'good'
@@ -537,7 +544,7 @@ $('iaMake').onclick=async()=>{
  try{
   const zone=$('iaZone').value,pkg=await makePackage(api,zone,source)
   iaIds=pkg.ids;remember()
-  iaMsg((await giveFile(pkg.file))+'Súbelo a ChatGPT o Claude con: «Haz lo que dice INSTRUCCIONES.md». '+pkg.count+' piezas de '+ZONE_LIST[zone].toLowerCase()+'.')
+  iaMsg((await giveFile(pkg.file))+'Súbelo a ChatGPT o Claude con: «Haz lo que dice INSTRUCCIONES.md». '+pkg.count+' piezas de '+ZONE_LIST[zone].toLowerCase()+' · '+pkg.note+'.')
  }catch(e){iaMsg('No se pudo preparar: '+e.message)}
  finally{$('iaMake').disabled=false}
 }

@@ -2,6 +2,7 @@
 // da a ChatGPT o Claude y el chat devuelve «respuesta-lacity.json». El taller lo valida y lo aplica pieza a pieza.
 // La IA decide; ops.js ejecuta. Nada de esto gasta tokens salvo lo que haga el chat.
 import * as T from './lib/three.js'
+import {GLTFExporter} from './lib/GLTFExporter.js'
 import {zipSync,unzipSync,strToU8,strFromU8} from './lib/fflate.module.js'
 import {zoneOf,small,PRESETS,PATTERNS,ACTIONS} from './ops.js'
 import {candidates} from './components.js'
@@ -110,7 +111,7 @@ function instructions(api,key,zone,inv,name){
  const presets=Object.keys(PRESETS).join(', ')
  return `# Encargo de diseño · LaCity (${ZONE_LIST[zone]})
 
-Eres el diseñador e ingeniero de vehículos de LaCity, un juego de Roblox con ciudad ficticia. Tienes el coche
+Eres el diseñador e ingeniero de vehículos de LaCity (sirve igual para ChatGPT, Claude o el agente del proyecto), un juego de Roblox con ciudad ficticia. Tienes el coche
 «${name}» (clave ${key}). Debes convertirlo en un vehículo PROPIO de LaCity: conservar ~90 % de su esencia,
 proporciones y arquetipo, pero con identidad ficticia, como hacen los coches inventados de GTA V (sin copiar ninguno).
 
@@ -120,6 +121,8 @@ proporciones y arquetipo, pero con identidad ficticia, como hacen los coches inv
 - \`piezas.json\`: inventario. Cada pieza: id, nombre, función, zona, material, color, metal, rugosidad,
   textura (t3…), centro y tamaño en studs (X derecha, Y arriba, Z hacia atrás; frente = Z negativa),
   triángulos, si es pequeña y si podría llevar una marca.
+- \`modelo.glb\`: el modelo 3D completo. Cada malla se llama \`pNN__nombre\` (mismo id que piezas.json). Puedes
+  analizarlo con Python (trimesh) para entender formas y uniones; no lo devuelvas, solo el JSON.
 - \`texturas/t*.jpg\`: texturas que pueden tener logos impresos (volante, tablero, llantas, frenos, insignias).
 ${zone==='todo'?'':`\nSolo trabaja en la zona «${ZONE_LIST[zone]}». No toques nada fuera de ella.\n`}
 ## Qué tienes que hacer
@@ -186,8 +189,17 @@ export async function makePackage(api,zone,name){
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));files['texturas/'+t.id+'.jpg']=new Uint8Array(await b.arrayBuffer())
  }
  files['texturas/indice.json']=strToU8(JSON.stringify(wanted.map(({id,w,h,piezas})=>({id,ancho:w,alto:h,piezas})),null,1))
+ // el modelo 3D tal como está en el taller; cada malla se llama «pNN__nombre» (mismo id que piezas.json)
+ let note='modelo.glb incluido'
+ const named=api.rows.filter(r=>inv.ids['p'+r.id]).map(r=>[r.o,r.o.name])
+ try{
+  for(const [o] of named)o.name=Object.keys(inv.ids).find(k=>inv.ids[k]===api.rows.find(r=>r.o===o).path)+'__'+o.name
+  const glb=await new GLTFExporter().parseAsync(api.model,{binary:true,onlyVisible:true})
+  if(glb.byteLength<80e6)files['modelo.glb']=[new Uint8Array(glb),{level:6}];else note='modelo demasiado grande para el chat (más de 80 MB): van solo fotos y piezas'
+ }catch(e){note='No se pudo incluir el modelo ('+e.message+'): van fotos y piezas'}
+ finally{for(const [o,n] of named)o.name=n}
  const zip=zipSync(files,{level:0})
- return {file:new File([zip],'LaCity-'+key+'-'+zone+'.zip',{type:'application/zip'}),ids:inv.ids,key,count:inv.piezas.length}
+ return {file:new File([zip],'LaCity-'+key+'-'+zone+'.zip',{type:'application/zip'}),ids:inv.ids,key,count:inv.piezas.length,note}
 }
 
 // Lee la respuesta del chat: JSON suelto, un .txt con el JSON dentro o un ZIP que lo contenga

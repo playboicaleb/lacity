@@ -4,6 +4,9 @@ import {OBJLoader} from './lib/OBJLoader.js'
 import {readKN5,paintMaterial} from './kn5.js?v=studio147'
 import {checkSize} from './large.js'
 
+// batalla (studs) con la que se escaló el último coche revisado
+let lastBase=null
+export const wheelbase=index=>lastBase??profiles[index][0]
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
 export const roles={FL:'Delantera izquierda',FR:'Delantera derecha',RL:'Trasera izquierda',RR:'Trasera derecha',Steering:'Volante',Interior:'Interior',Roof:'Parabrisas',Body:'Carrocería',DoorFL:'Puerta delantera izq.',DoorFR:'Puerta delantera der.',DoorRL:'Puerta trasera izq.',DoorRR:'Puerta trasera der.',BumperFront:'Parachoques delantero',BumperRear:'Parachoques trasero',MirrorL:'Espejo izquierdo',MirrorR:'Espejo derecho',LampFL:'Faro izquierdo',LampFR:'Faro derecho',LampRL:'Piloto izquierdo',LampRR:'Piloto derecho',Hood:'Capó',Deck:'Tapa trasera',Wing:'Alerón',SillL:'Faldón izquierdo',SillR:'Faldón derecho',Engine:'Motor',Exhaust:'Escape',Grille:'Rejillas',Brake:'Frenos',Glass:'Cristales',Off:'Excluir'}
 const corner={LF:'FL',RF:'FR',LR:'RL',FL:'FL',FR:'FR',RL:'RL',RR:'RR'}
@@ -127,7 +130,11 @@ export function audit(rows,index){
  const centers=['FL','FR','RL','RR'].map(k=>groups[k][0].box.getCenter(new T.Vector3()))
  const [fl,fr,rl,rr]=centers,front=fl.clone().lerp(fr,.5),rear=rl.clone().lerp(rr,.5)
  const z=rear.clone().sub(front),x=fr.clone().sub(fl),back=rr.clone().sub(rl)
- const [base,width,height]=profiles[index]
+ // Modelos en metros (Assetto Corsa, la mayoría de GLB): escala realista del avatar R15, 4,8 studs/m, igual que
+ // gestionar.py (geometry.wheelbase). Si no, la batalla del perfil LC0x.
+ const real=z.length(),metric=real>1.8&&real<4.2,k=metric?real*4.8/profiles[index][0]:1
+ const base=profiles[index][0]*k,width=profiles[index][1]*k,height=profiles[index][2]*k
+ lastBase=base
  if(z.length()<1e-5||x.length()<1e-5||back.length()<1e-5||x.clone().normalize().dot(back.normalize())<.94||Math.abs(x.clone().normalize().dot(z.clone().normalize()))>.18)errors.push('Revisa las cuatro ruedas. Los ejes no son coherentes.')
  else{
  scale=base/z.length()
