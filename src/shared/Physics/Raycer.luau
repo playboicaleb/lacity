@@ -87,7 +87,7 @@ local function new(chassis, spec, character)
 	local steer = 0
 	local airTime = math.huge
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
-	local function step(dt, throttle, input, power, limit)
+	local function step(dt, throttle, input, power, limit, pedals)
 		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
 		-- amortiguador anterior mantenía durante 100 ms la fuerza de un paso corto.
 		local stiffness, damping = Suspension.gains(omega, dt)
@@ -105,14 +105,14 @@ local function new(chassis, spec, character)
 		end
 		local wheelMass = mass / 4
 		local peak = math.max(math.abs(throttle), math.abs(input))
-		if peak > 0 then
+		if not pedals and peak > 0 then
 			local scale = math.min(math.sqrt(throttle ^ 2 + input ^ 2), 1) / peak
 			throttle *= scale
 			input *= scale
 		end
 		steer += math.clamp(input - steer, -3 * dt, 3 * dt)
 		local angle = -steer * math.rad(math.clamp(13 * spec.turn, 23, 36)) / (1 + (speed / 63) ^ 2)
-		config.MAX_SPEED = math.max(1, spec.top * limit)
+		config.MAX_SPEED = math.max(1, spec.top * limit * (if pedals then math.abs(throttle) else 1))
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
 		local count = 0

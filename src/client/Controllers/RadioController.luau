@@ -13,6 +13,29 @@ function Radio.start()
 	local sounds: { [string]: Sound } = {}
 	local preloadAfter: { [Sound]: number } = {}
 	local current: Sound? = nil
+	local lastPosition, lastProgress = -1, 0
+	local silentSince: number? = nil
+	local silenceRetryAt = 0
+
+	local function preload(sound: Sound)
+		local now = os.clock()
+		local retryAt = preloadAfter[sound]
+		if sound.IsLoaded or (retryAt and now < retryAt) then
+			return
+		end
+		-- El plazo también cubre PreloadAsync si no vuelve a responder.
+		preloadAfter[sound] = now + 10
+		if retryAt then
+			local audio = sound.SoundId
+			sound.SoundId = ""
+			sound.SoundId = audio
+		end
+		task.spawn(function()
+			pcall(function()
+				Content:PreloadAsync({ sound })
+			end)
+		end)
+	end
 
 	local function stop()
 		if current then
@@ -144,28 +167,30 @@ function Radio.start()
 			track.Text = "Sin señal"
 			return
 		end
+		if nextChange - now < 20 then
+			local upcoming = Dial.nowPlaying(selected, nextChange + 0.01)
+			local upcomingSound = upcoming and sounds[upcoming.audio]
+			if upcomingSound and upcomingSound ~= sound then
+				preload(upcomingSound)
+			end
+		end
 		if current ~= sound then
 			stop()
 			current = sound
+			lastPosition = -1
+			silentSince = nil
+			silenceRetryAt = 0
+			timeoutAt = nil
 		end
-		if not sound.IsLoaded or sound.TimeLength <= 0 then
-			local clock = os.clock()
-			local deadline = timeoutAt or (clock + 10)
+		local clock = os.clock()
+		if not sound.IsLoaded or sound.TimeLength <= target then
+			local deadline = timeoutAt or (clock + 6)
 			timeoutAt = deadline
-			track.Text = if clock < deadline then "Sintonizando…" else "Sin señal"
-			if clock >= (preloadAfter[sound] or 0) then
-				preloadAfter[sound] = math.huge
-				task.spawn(function()
-					pcall(function()
-						Content:PreloadAsync({ sound })
-					end)
-					if sounds[song.audio] == sound then
-						preloadAfter[sound] = os.clock() + 30
-					end
-				end)
-			end
+			track.Text = if clock < deadline then "Sintonizando…" else "Reconectando · " .. song.track
+			preload(sound)
 			return
 		end
+		preloadAfter[sound] = nil
 		timeoutAt = nil
 		local caption = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
 		if song.shortArtist then
@@ -184,12 +209,40 @@ function Radio.start()
 			end
 		end
 		track.Text = caption
-		if not sound.IsPlaying then
-			sound.TimePosition = target
+		local position = sound.TimePosition
+		if position ~= lastPosition then
+			lastProgress = clock
+		end
+		-- El reloj de Roblox puede avanzar incluso sin salida del decodificador.
+		-- Evitar reinicios en intros, finales y pausas musicales breves.
+		if sound.IsPlaying and sound.PlaybackLoudness == 0 and sound.Volume > 0 then
+			silentSince = silentSince or clock
+		else
+			silentSince = nil
+		end
+		local silent = silentSince ~= nil
+			and clock - silentSince >= 6
+			and clock >= silenceRetryAt
+			and nextChange - now > 3
+		if silent then
+			silenceRetryAt = clock + 30
+			warn(
+				("[Radio] Sin señal de audio en %s a %.1f s. Reiniciando la misma pista."):format(
+					song.track,
+					target
+				)
+			)
+		end
+		if not sound.IsPlaying or clock - lastProgress >= 2 or silent then
+			silentSince = nil
+			sound:Stop()
 			sound:Play()
+			sound.TimePosition = target
+			lastProgress = clock
 		elseif math.abs(sound.TimePosition - target) > 0.35 then
 			sound.TimePosition = target
 		end
+		lastPosition = sound.TimePosition
 	end
 
 	local function close()
@@ -417,12 +470,9 @@ function Radio.start()
 			task.wait(0.1)
 			local clock = os.clock()
 			local deadline = timeoutAt
-			local tuningExpired = deadline ~= nil and clock >= deadline and track.Text == "Sintonizando…"
-			if
-				selected > 0
-				and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt or tuningExpired)
-			then
-				checkAt = clock + 4
+
+			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt) then
+				checkAt = clock + (if deadline then 0.5 else 1)
 				refresh()
 			end
 		end

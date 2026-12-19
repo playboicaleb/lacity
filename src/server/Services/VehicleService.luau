@@ -198,6 +198,10 @@ function VehicleService.makeCar(modelId: string, cf: CFrame, owner: Player?, eng
 			local ceiling = math.max(1.05, roof - 0.68)
 			local height = math.min(ceiling, math.max(center.Y + 0.92, roof - 1.05))
 			eye.Position = Vector3.new(0, height, math.clamp(center.Z * 0.25, -0.68, -0.22))
+			local passenger = model:FindFirstChild("Passenger")
+			if passenger then
+				eye:Clone().Parent = passenger
+			end
 		end
 		seat:SetAttribute("GripCenter", center)
 		Rig.hands(seat, center)

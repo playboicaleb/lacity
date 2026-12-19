@@ -2,6 +2,14 @@
 do
 	local ocean = require(game:GetService("ReplicatedStorage").Shared.Physics.Ocean)
 	local t = workspace:GetServerTimeNow()
+	local surface = require(game:GetService("ReplicatedStorage").Shared.Physics.SeaSurface)
+	for _, z in { -800, 800 } do
+		local sx, sy, sz = surface.displace(-3200, z, t, 0)
+		assert(sx == 0 and sy == 0 and sz == 0)
+		local _, crest = surface.displace(-3200, z, t, 1)
+		assert(crest > 0 and crest < 8, "Oleaje fuera de rango")
+	end
+	print("[LaCity] Playa OK a ambos lados de la ciudad")
 	local dx, y, dz = ocean.displace(-3200, 800, t, 1)
 	assert(math.abs(ocean.height(-3200 + dx, 800 + dz, t, 1) - y) < 0.001)
 	local ok, reason = pcall(function()
@@ -765,7 +773,12 @@ do
 	module:SetAttribute(keyRed, nil)
 	Dial.rebuild()
 	local live, offset = Dial.nowPlaying(3, 213)
-	assert(live.audio == song.audio and offset == 13)
+	assert(live.audio == song.audio and math.abs(offset - 213 % song.duration) < 0.001)
+    module:SetAttribute(durationRed, nil)
+    Dial.rebuild()
+    local again, sameOffset = Dial.nowPlaying(3, 213)
+    assert(again.audio == live.audio and sameOffset == offset)
+    print("[Radio] Reloj estable sin medición del servidor")
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
 	local counts = table.create(#Dial.stations, 0)
 	for i = 1, 100 do

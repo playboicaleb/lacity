@@ -64,13 +64,9 @@ Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres
 tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
 uno de otro artista entre cada par de temas de Tobu. Una emisora con un solo tema lo repite.
 
-RadioService prueba los audios al arrancar cada servidor y cada 30 minutos. Tras tres fallos
-marca Unavailable_ID en ReplicatedStorage.Shared.RadioDial. Los clientes recalculan la lista.
-Reintenta cada cinco minutos y restaura la pista al cargar. Buscar [Radio] en Salida de Studio
-durante una prueba o en los registros del servidor. El estado es local a cada servidor y puede
-variar temporalmente entre servidores. Si no queda ninguna pista la emisora indica Sin señal.
-El cliente solicita la precarga de la pista en emisión. Si el audio sigue sin estar listo
-después de diez segundos, muestra «Sin señal» hasta que pueda reproducir la emisión.
+La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. Si el reloj avanza con PlaybackLoudness a cero durante seis segundos, reinicia el mismo audio en su posición actual, como máximo una vez cada 30 segundos por silencio. Si la descarga se bloquea vuelve a solicitar el mismo ID cada diez segundos.
+
+El servidor solo mide pistas sin duración conocida. Reintenta con intervalos crecientes hasta cinco minutos. Los fallos de red no retiran temas ya programados. En la prueba del PR 161 Roblox rechazó el audio 138173920368950 de RAGE por falta de autorización. Sigue en catálogo, pendiente de obtener duración y permiso.
 
 ### Perspectiva
 Paseo usa altura 9, distancia 25 y campo de visión 59° antes del ajuste móvil. El foco
@@ -182,3 +178,6 @@ Ambos modos usan Physics/Curb y comparten altura de bordillo con MapService. Veh
 Desde #144 cualquier propietario accede a StreetEngine. Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension. Se recortan los giros extremos y el chasis pierde velocidad al raspar suelo de costado o de techo. Al despegar de una rampa se reduce brevemente la gravedad efectiva. Open-Tire sincroniza el giro del neumático con su velocidad de rodadura al retomar contacto.
 
 Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll y añaden un impulso acotado hacia arriba y lejos del coche.
+
+## Mando y cabina
+R2 regula aceleración y velocidad máxima hacia delante. L2 frena y luego da marcha atrás. El stick izquierdo dirige. El copiloto delantero del taller cambia de vista con cruceta derecha, V o el botón táctil hasta primera persona. Cruceta izquierda sigue asignada a radio.

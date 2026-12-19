@@ -40,7 +40,7 @@ for i, angle in { -0.65, -0.18, -1.19 } do
 	bands[i] =
 		{ p = math.cos(angle), q = math.sin(angle), k = k, omega = math.sqrt(28.45 * k), amp = 1 / (i * i) }
 end
-function M.sample(s, x, z, t, columnFront, detail)
+function M.sample(s, x, z, t, columnFront, detail, seaMask)
 	if s.Engine == 4 then
 		return M.infinite().waves.Displace(x, z, t * s.Speed / 3, t)
 	end
@@ -52,7 +52,10 @@ function M.sample(s, x, z, t, columnFront, detail)
 	local u, v = c * x + b * z, -b * x + c * z
 	local strength = s.Height
 		* 0.33
-		* (if s.Engine == 2 then math.clamp((195 - z) / 40, 0, 1) else math.clamp((222 - z) / 76, 0, 1))
+		* (
+			seaMask
+			or (if s.Engine == 2 then math.clamp((195 - z) / 40, 0, 1) else math.clamp((222 - z) / 76, 0, 1))
+		)
 	local time = t * s.Speed / 3
 	local dx, y, dz = 0, 0, 0
 	if s.Engine == 3 then
@@ -76,7 +79,13 @@ function M.sample(s, x, z, t, columnFront, detail)
 		local chop = 0.10
 			* math.sin(0.54 * x + 0.31 * z - 4.2 * time)
 			* math.cos(0.19 * x - 0.28 * z + 2.7 * time)
-		y = Breakers.surface(x, z, time, s.Height, y + chop * strength * (detail or 1), columnFront)
+		local wave = y + chop * strength * (detail or 1)
+		if seaMask then
+			-- La ciudad tiene su propia costa, sin el banco de arena de la cuenca.
+			y = Breakers.swell(s.Height, wave) * seaMask
+		else
+			y = Breakers.surface(x, z, time, s.Height, wave, columnFront)
+		end
 	end
 	return c * dx - b * dz, y, b * dx + c * dz
 end

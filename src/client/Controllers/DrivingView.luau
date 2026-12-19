@@ -12,7 +12,7 @@ local mobile = input.TouchEnabled and not input.KeyboardEnabled
 local pov, style = 1, 1
 local locked, returning, reset = false, false, true
 local yaw, pitch, radius, last = 0, 0, 13, 0
-local seat: VehicleSeat? = nil
+local seat: BasePart? = nil
 local owner: Humanoid? = nil
 local camera: Camera? = nil
 local originalMin, originalMax, originalFov = 0, 0, 0
@@ -148,7 +148,7 @@ local function backAction(_: string, state: Enum.UserInputState, inputObject: In
 	return Enum.ContextActionResult.Sink
 end
 
-local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
+local function enter(h: Humanoid, c: Camera, driver: BasePart?)
 	release(false)
 	seat = driver
 	pan, tilt = 0, 0
@@ -212,10 +212,10 @@ end
 
 -- Roblox lee CameraSubject en prioridad Camera. Preparar el foco antes y
 -- reutilizar la misma pose al aplicar la órbita después de la cámara nativa.
-local sampled: VehicleSeat? = nil
+local sampled: BasePart? = nil
 local carBase = Vector3.zero
 local front = Vector3.zero
-local function sample(driver: VehicleSeat, dt: number)
+local function sample(driver: BasePart, dt: number)
 	local pose = driver.CFrame
 	local pos = pose * center
 	-- Referencia fija al chasis incluso al perder el suelo en una rampa.
@@ -240,7 +240,7 @@ local function sample(driver: VehicleSeat, dt: number)
 	sampled = driver
 end
 
-local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number, manual: boolean)
+local function drive(c: Camera, driver: BasePart, root: BasePart, dt: number, manual: boolean)
 	if sampled ~= driver then
 		sample(driver, dt)
 	end
@@ -261,7 +261,8 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 		end
 		local angle = if lookBack then math.pi else pan
 		local shoulder = math.clamp((math.abs(angle) - 1.1) / 1.8, 0, 1)
-		local eye = marker.WorldPosition + driver.CFrame.RightVector * shoulder * 1.08
+		local eye = marker.WorldPosition
+			+ driver.CFrame.RightVector * shoulder * (if driver.Name == "Passenger" then -1.08 else 1.08)
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)
 		c.CFrame = CFrame.new(eye)
@@ -447,8 +448,7 @@ function DrivingView.start()
 		local root = h.RootPart
 		local part = h.SeatPart
 		local driver = if part
-				and part:IsA("VehicleSeat")
-				and part.Name == "DriveSeat"
+				and ((part:IsA("VehicleSeat") and part.Name == "DriveSeat") or (part:IsA("Seat") and part.Name == "Passenger"))
 				and part.Parent
 				and part.Parent:GetAttribute("ArcadeCar")
 			then part
