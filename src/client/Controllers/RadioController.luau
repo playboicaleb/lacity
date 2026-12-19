@@ -10,39 +10,20 @@ local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 local Radio = {}
 
 function Radio.start()
-	local sounds: { [string]: Sound } = {}
-	local preloadAfter: { [Sound]: number } = {}
-	local current: Sound? = nil
-	local lastPosition, lastProgress = -1, 0
-	local silentSince: number? = nil
-	local silenceRetryAt = 0
-
-	local function preload(sound: Sound)
-		local now = os.clock()
-		local retryAt = preloadAfter[sound]
-		if sound.IsLoaded or (retryAt and now < retryAt) then
-			return
-		end
-		-- El plazo también cubre PreloadAsync si no vuelve a responder.
-		preloadAfter[sound] = now + 10
-		if retryAt then
-			local audio = sound.SoundId
-			sound.SoundId = ""
-			sound.SoundId = audio
-		end
+	local playback = require(script.Parent.RadioPlayback).new(function(song)
+		local sound = Instance.new("Sound")
+		sound.Name = song.track
+		sound.Volume = math.clamp(Dial.VOLUME * (song.gain or 1), 0, 10)
+		sound.SoundId = song.audio
+		sound.Parent = game:GetService("SoundService")
 		task.spawn(function()
 			pcall(function()
 				Content:PreloadAsync({ sound })
 			end)
 		end)
-	end
-
-	local function stop()
-		if current then
-			current:Stop()
-			current = nil
-		end
-	end
+		return sound
+	end)
+	local stop = playback.stop
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Radio"
@@ -132,7 +113,6 @@ function Radio.start()
 	local muted = false
 	local carSignal: RBXScriptConnection? = nil
 	local held: Enum.KeyCode? = nil
-	local timeoutAt: number? = nil
 
 	local nextChange = math.huge
 	local captionSong, captionWidth, shortCaption = "", 0, false
@@ -161,37 +141,13 @@ function Radio.start()
 			return
 		end
 		nextChange = now + Dial.endTime(song) - target
-		local sound = sounds[song.audio]
-		if not sound then
-			stop()
-			track.Text = "Sin señal"
+		local remaining = nextChange - now
+		local upcoming = if remaining < 20 then Dial.nowPlaying(selected, nextChange + 0.01) else nil
+		local status = playback.update(song, target, remaining, upcoming, os.clock())
+		if status then
+			track.Text = status
 			return
 		end
-		if nextChange - now < 20 then
-			local upcoming = Dial.nowPlaying(selected, nextChange + 0.01)
-			local upcomingSound = upcoming and sounds[upcoming.audio]
-			if upcomingSound and upcomingSound ~= sound then
-				preload(upcomingSound)
-			end
-		end
-		if current ~= sound then
-			stop()
-			current = sound
-			lastPosition = -1
-			silentSince = nil
-			silenceRetryAt = 0
-			timeoutAt = nil
-		end
-		local clock = os.clock()
-		if not sound.IsLoaded or sound.TimeLength <= target then
-			local deadline = timeoutAt or (clock + 6)
-			timeoutAt = deadline
-			track.Text = if clock < deadline then "Sintonizando…" else "Reconectando · " .. song.track
-			preload(sound)
-			return
-		end
-		preloadAfter[sound] = nil
-		timeoutAt = nil
 		local caption = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
 		if song.shortArtist then
 			local width = track.AbsoluteSize.X
@@ -209,40 +165,6 @@ function Radio.start()
 			end
 		end
 		track.Text = caption
-		local position = sound.TimePosition
-		if position ~= lastPosition then
-			lastProgress = clock
-		end
-		-- El reloj de Roblox puede avanzar incluso sin salida del decodificador.
-		-- Evitar reinicios en intros, finales y pausas musicales breves.
-		if sound.IsPlaying and sound.PlaybackLoudness == 0 and sound.Volume > 0 then
-			silentSince = silentSince or clock
-		else
-			silentSince = nil
-		end
-		local silent = silentSince ~= nil
-			and clock - silentSince >= 6
-			and clock >= silenceRetryAt
-			and nextChange - now > 3
-		if silent then
-			silenceRetryAt = clock + 30
-			warn(
-				("[Radio] Sin señal de audio en %s a %.1f s. Reiniciando la misma pista."):format(
-					song.track,
-					target
-				)
-			)
-		end
-		if not sound.IsPlaying or clock - lastProgress >= 2 or silent then
-			silentSince = nil
-			sound:Stop()
-			sound:Play()
-			sound.TimePosition = target
-			lastProgress = clock
-		elseif math.abs(sound.TimePosition - target) > 0.35 then
-			sound.TimePosition = target
-		end
-		lastPosition = sound.TimePosition
 	end
 
 	local function close()
@@ -257,7 +179,6 @@ function Radio.start()
 		end
 		Net.get("CarRadio"):FireServer(index)
 		selected = index
-		timeoutAt = nil
 		refresh()
 	end
 
@@ -272,7 +193,6 @@ function Radio.start()
 
 	local function toggleMute()
 		muted = not muted
-		timeoutAt = nil
 		radioButton.Text = if muted then "×" else "♫"
 		refresh()
 	end
@@ -355,29 +275,6 @@ function Radio.start()
 	local radioModule = game:GetService("ReplicatedStorage").Shared.RadioDial
 	local function updatePlaylist()
 		Dial.rebuild()
-		for _, station in ipairs(Dial.stations) do
-			for _, song in ipairs(station.songs) do
-				local existing = sounds[song.audio]
-				if not Dial.playable(song) then
-					if existing then
-						if current == existing then
-							stop()
-						end
-						preloadAfter[existing] = nil
-						existing:Destroy()
-						sounds[song.audio] = nil
-					end
-				elseif not existing then
-					local sound = Instance.new("Sound")
-					sounds[song.audio] = sound
-					sound.Name = song.track
-					sound.Volume = math.clamp(Dial.VOLUME * (song.gain or 1), 0, 10)
-					sound.Loaded:Connect(refresh)
-					sound.SoundId = song.audio
-					sound.Parent = game:GetService("SoundService")
-				end
-			end
-		end
 		refresh()
 	end
 	radioModule.AttributeChanged:Connect(updatePlaylist)
@@ -391,7 +288,6 @@ function Radio.start()
 		seat = part
 		driving = part ~= nil and part:IsA("VehicleSeat")
 		muted = false
-		timeoutAt = nil
 		radioButton.Text = "♫"
 		gui.Enabled = part ~= nil
 		Actions:UnbindAction("RadioMenu")
@@ -408,7 +304,6 @@ function Radio.start()
 					and value ~= selected
 				then
 					selected = value :: number
-					timeoutAt = nil
 					refresh()
 				end
 			end
@@ -469,10 +364,13 @@ function Radio.start()
 		while gui.Parent do
 			task.wait(0.1)
 			local clock = os.clock()
-			local deadline = timeoutAt
 
-			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt) then
-				checkAt = clock + (if deadline then 0.5 else 1)
+			if
+				selected > 0
+				and not muted
+				and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt)
+			then
+				checkAt = clock + 0.25
 				refresh()
 			end
 		end

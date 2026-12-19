@@ -826,6 +826,71 @@ do
 	b:Destroy()
 end
 
+-- Dos horas de EL UNDER con reloj acelerado y un Sound simulado que queda mudo.
+do
+	local Dial = require(game.ReplicatedStorage.Shared.RadioDial)
+	local Playback = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.RadioPlayback)
+	local live, count, turns = nil, 0, 0
+	local fanta = "rbxassetid://93079809666405"
+	local playback = Playback.new(function(song)
+		count += 1
+		assert(count <= 2, "se acumulan reproductores")
+		local sound = {
+			SoundId = song.audio, IsLoaded = true, TimeLength = song.duration,
+			IsPlaying = false, TimePosition = 0, Volume = 1, PlaybackLoudness = 10,
+		}
+		function sound:Play()
+			assert(not live, "dos pistas simultáneas")
+			live = self
+			self.IsPlaying = true
+		end
+		function sound:Destroy()
+			assert(not self.destroyed)
+			self.destroyed = true
+			count -= 1
+			if live == self then
+				live = nil
+			end
+		end
+		return sound
+	end)
+	local previous, first, muted, stuck
+	for tickIndex = 0, 28800 do
+		local time = tickIndex * 0.25
+		local song, target = Dial.nowPlaying(4, time)
+		local left = Dial.endTime(song) - target
+		local upcoming = if left < 20 then Dial.nowPlaying(4, time + left + 0.01) else nil
+		if live and live ~= stuck then
+			live.TimePosition += 0.25
+		end
+		if song.audio == fanta then
+			if previous ~= fanta then
+				turns += 1
+			elseif turns == 2 and target > 15 and not muted then
+				muted = live
+				muted.PlaybackLoudness = 0
+			elseif turns == 3 and target > 15 and not stuck then
+				stuck = live
+			end
+		end
+		assert(not playback.update(song, target, left, upcoming, time))
+		assert(live.SoundId == song.audio and math.abs(live.TimePosition - target) <= 0.501)
+		if song.audio == fanta then
+			first = first or live
+			assert(turns == 1 or first.destroyed)
+			if target > 20 and turns == 2 then
+				assert(muted.destroyed, "silencio persistente")
+			elseif target > 20 and turns == 3 then
+				assert(stuck.destroyed, "reloj bloqueado")
+			end
+		end
+		previous = song.audio
+	end
+	playback.stop()
+	assert(count == 0 and turns >= 3 and muted.destroyed and stuck.destroyed)
+	print("[Radio] EL UNDER 2h OK, emisiones de FANTA", turns)
+end
+
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
 	local playable = 0
