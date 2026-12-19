@@ -14,6 +14,8 @@ function Radio.start()
 	local preloadAfter: { [Sound]: number } = {}
 	local current: Sound? = nil
 	local lastPosition, lastProgress = -1, 0
+	local silentSince: number? = nil
+	local silenceRetryAt = 0
 
 	local function preload(sound: Sound)
 		local now = os.clock()
@@ -176,6 +178,8 @@ function Radio.start()
 			stop()
 			current = sound
 			lastPosition = -1
+			silentSince = nil
+			silenceRetryAt = 0
 			timeoutAt = nil
 		end
 		local clock = os.clock()
@@ -209,7 +213,28 @@ function Radio.start()
 		if position ~= lastPosition then
 			lastProgress = clock
 		end
-		if not sound.IsPlaying or clock - lastProgress >= 2 then
+		-- El reloj de Roblox puede avanzar incluso sin salida del decodificador.
+		-- Evitar reinicios en intros, finales y pausas musicales breves.
+		if sound.IsPlaying and sound.PlaybackLoudness == 0 and sound.Volume > 0 then
+			silentSince = silentSince or clock
+		else
+			silentSince = nil
+		end
+		local silent = silentSince ~= nil
+			and clock - silentSince >= 6
+			and clock >= silenceRetryAt
+			and nextChange - now > 3
+		if silent then
+			silenceRetryAt = clock + 30
+			warn(
+				("[Radio] Sin señal de audio en %s a %.1f s. Reiniciando la misma pista."):format(
+					song.track,
+					target
+				)
+			)
+		end
+		if not sound.IsPlaying or clock - lastProgress >= 2 or silent then
+			silentSince = nil
 			sound:Stop()
 			sound:Play()
 			sound.TimePosition = target
