@@ -790,21 +790,6 @@ for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.Rad
 		if ok and statusName == "Success" and radio.IsLoaded and radio.TimeLength > 0 then
 			playable += 1
 			print("[Radio]", station.name, song.track, id, statusName, radio.TimeLength)
-			if station.name == "EL UNDER" then
-				local source = Instance.new("AudioPlayer")
-				source.Asset = id
-				source.Parent = game:GetService("SoundService")
-				local measured, result = pcall(function()
-					local samples = source:GetWaveformAsync(NumberRange.new(0, radio.TimeLength), 128)
-					local peak = 0
-					for _, value in samples do
-						peak = math.max(peak, math.abs(value))
-					end
-					return peak
-				end)
-				print("[EL UNDER] amplitud", song.track, measured, result)
-				source:Destroy()
-			end
 		else
 			warn("[Radio]", station.name, song.track, id, statusName, err or "sin duración disponible")
 		end
