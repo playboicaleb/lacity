@@ -1,9 +1,9 @@
 # Conducción y R15 en ciudad
 > En codex/water-lab, la pista queda archivada. Ver [Water Lab](WATER.md).
-Base #144. Rama codex/open-tire-ciudad. Main publica automáticamente y exige permiso de Caleb para este PR. Mantener experiencia privada por licencias del catálogo.
+Rama codex/mar-playa. Main publica automáticamente y exige permiso de Caleb para este PR. Mantener experiencia privada por licencias del catálogo.
 
 ## Ciudad tras publicar
-Todos los jugadores pueden pulsar **Motor** arriba a la izquierda, a pie a menos de 25 studs de su propio coche detenido y vacío. Open-Tire de serie, Raycer opcional. El cambio conserva carrocería y daños y se aplica a los próximos coches durante esa sesión. Solo SkyDev tiene acceso a la pista.
+Los coches urbanos usan Open-Tire sin selector. R2 y L2 a la vez permiten girar con el stick izquierdo mientras patina la trasera. El autocentrado se pausa al retroceder. El laboratorio conserva la comparación de motores.
 
 Ragdoll automático al sufrir caídas fuertes o atropellos, con recuperación. La inercia de marcha y la caja de prueba siguen en la pista. Ver NEXT para validación móvil.
 
