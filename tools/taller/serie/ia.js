@@ -162,7 +162,12 @@ perfecta se descarta (el coche conserva su pieza original). Formato exacto:
   {"orden": "recolorear_zona", "pieza": "p24", "caja": [-6, 2.9, 7.2, 6, 6, 12], "tono": "secundario", "acabado": "brillo", "motivo": "letras modeladas en el alerón"},
   {"orden": "quitar", "piezas": ["p129"], "motivo": "insignia del frente"},
   {"orden": "tira_led", "caja": [-4.2, 1.38, -12, -2.4, 1.45, -8], "color": "#eaf3ff", "motivo": "firma LED sobre el faro izquierdo"},
-  {"orden": "luz", "piezas": ["p55"], "color": "#ff2a1e", "motivo": "pilotos"}
+  {"orden": "luz", "piezas": ["p55"], "color": "#ff2a1e", "motivo": "pilotos"},
+  {"orden": "deformar", "zona": "morro_bajo", "cantidad": 4, "motivo": "frente más bajo y agresivo"},
+  {"orden": "deformar", "zona": "aletas_delanteras", "cantidad": 4, "motivo": "aletas más anchas"},
+  {"orden": "deformar", "zona": "aletas_traseras", "cantidad": 5, "motivo": "caderas más anchas"},
+  {"orden": "deformar", "zona": "difusor", "cantidad": 4, "motivo": "difusor más largo"},
+  {"orden": "deformar", "zona": "aleron", "cantidad": 4, "motivo": "alerón más grande"}
  ]
 }
 \`\`\`
@@ -178,9 +183,29 @@ perfecta se descarta (el coche conserva su pieza original). Formato exacto:
 - \`tira_led\`: caja fina (alto ≤ 0,3 studs) delante (Z negativa) o detrás (Z positiva) → tira de luz que sigue la
   superficie. Si la superficie tiene bordes se recorta o se descarta sola.
 - \`luz\`: piezas que deben brillar (reflectores, tiras ya existentes), con su color.
+- \`deformar\`: zona + cantidad en cm (1–10) → cambia la FORMA de esa zona de manera suave. La nube ya ha
+  medido las zonas en este coche; tú solo eliges zona y cantidad. Zonas:
+  morro_bajo (baja y adelanta el parachoques delantero), labio_delantero (alarga el labio inferior),
+  capo (sube el centro del capó), aletas_delanteras y aletas_traseras (ensanchan las aletas; las ruedas se
+  mueven con ellas), faldones (bajan los faldones laterales), difusor (alarga y baja la trasera inferior),
+  aleron (agranda y levanta el alerón o el borde del techo).
 
-Reglas: ids solo de piezas.json; nada de piezas nuevas pegadas ni deformaciones; máximo 150 órdenes; explica
-cada una en «motivo». Si no estás seguro de dónde está un logo, dilo en el resumen.
+## Cambios de forma: OBLIGATORIOS y sutiles, como GTA
+GTA cambia poco pero se nota: el coche se reconoce al instante y aun así es otro. Haz SIEMPRE al menos:
+- 1 cambio en el frente (morro_bajo o labio_delantero, 3–6 cm),
+- 1 en los laterales (aletas_delanteras, aletas_traseras o faldones, 3–6 cm),
+- 1 en la trasera (difusor o aleron, 3–6 cm).
+Un deportivo o un SUV agresivo admite 5–7 cm en aletas; un sedán o un clásico, 2–3 cm. No pases de 8 cm salvo
+que el resumen explique por qué. Si te falta alguno, la nube pone uno por defecto.
+
+## Comprobación antes de entregar
+- ¿Quitaste o alisaste TODOS los logos y letras, también los del volante y las llantas?
+- ¿Hay al menos un cambio de forma en el frente, en los laterales y en la trasera?
+- ¿La pintura es lisa${opts.carbono?'':' y no hay ningún acabado «carbono»'}?
+- ¿Cada id existe en piezas.json?
+
+Reglas: ids solo de piezas.json; nada de piezas nuevas pegadas; la forma solo se cambia con \`deformar\`;
+máximo 150 órdenes; explica cada una en «motivo». Si no estás seguro de dónde está un logo, dilo en el resumen.
 `
 }
 

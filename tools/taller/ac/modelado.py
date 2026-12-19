@@ -14,6 +14,9 @@ Z atrás) y se convierten aquí con la batalla.
                    bitono de capó o techo). Nunca borra caras: así no quedan huecos.
   tira_led         caja (fina) delante o detrás → tira de luz que sigue la superficie
   luz              piezas → neón del color dado
+  deformar         caja + mover [dx, dy, dz] (studs) + suave (studs) [+ espejo] → desplaza el espacio de forma
+                   suave (parachoques más bajo, aletas más anchas, difusor más largo). Mueve todas las piezas
+                   a la vez, así que no abre huecos ni arruga nada; la revisión limita cuánto y cómo de brusco.
 Fibra de carbono solo si la respuesta trae "carbono": true.
 """
 import re
@@ -35,6 +38,11 @@ FINISH = {"brillo": (.22, .35), "metalizado": (.28, .55), "mate": (.62, .1), "sa
           "carbono": (.3, .25)}
 WHEELS = ("FL", "FR", "RL", "RR", "Brake")
 MAX_ORDERS = 200
+DEFAULT_SHAPE = [
+    (("morro_bajo", "labio_delantero"), ("morro_bajo", 4)),
+    (("aletas_delanteras", "aletas_traseras", "faldones"), ("aletas_traseras", 4)),
+    (("difusor", "aleron"), ("difusor", 4)),
+]
 
 
 def tag_paths(objs, key):
@@ -132,8 +140,12 @@ class Run:
         n = 0
         for path in o["piezas"]:
             for p in self.by_path(path):
-                if max(p.dimensions) > 0.09 * self.wb * 1.7 or len(p.data.polygons) > 6000:
-                    raise ValueError(p.name + " es demasiado grande para quitarla: usa recolorear_zona o pintar")
+                painted = any(m and m.get("paint") for m in p.data.materials)
+                # números y letras de adorno pueden medir medio metro (el «16» de una parrilla); la
+                # carrocería pintada nunca se quita: dejaría un agujero
+                limit = 0.09 * self.wb * 1.7 if painted else 0.25 * self.wb
+                if max(p.dimensions) > limit or len(p.data.polygons) > 6000:
+                    raise ValueError(f"{p.name} es demasiado grande para quitarla ({max(p.dimensions):.2f} m): usa recolorear_zona o pintar")
                 self.removed.add(p.name)
                 n += 1
         return n
@@ -249,6 +261,135 @@ class Run:
         self.added.append(ob)
         return 1
 
+    def zones(self):
+        """Zonas con nombre, medidas en este coche: la IA solo elige zona y cantidad (cm)."""
+        if getattr(self, "_zones", None):
+            return self._zones
+        pts, wheels = [], {}
+        for p in self.pieces:
+            if p.type != "MESH" or p.name in self.removed:
+                continue
+            bb = [p.matrix_world @ Vector(c) for c in p.bound_box]
+            if p["role"] in ("FL", "FR", "RL", "RR"):
+                lo = Vector([min(v[i] for v in bb) for i in range(3)])
+                hi = Vector([max(v[i] for v in bb) for i in range(3)])
+                w = wheels.setdefault(p["role"], [lo, hi])
+                w[0] = Vector(map(min, w[0], lo))
+                w[1] = Vector(map(max, w[1], hi))
+            elif p["role"] not in ("Interior", "Steering", "Brake") and not p["role"].startswith("Seat"):
+                pts += bb
+        if not pts or len(wheels) < 4:
+            raise ValueError("no se pudieron medir carrocería y ruedas")
+        lo = Vector([min(v[i] for v in pts) for i in range(3)])
+        hi = Vector([max(v[i] for v in pts) for i in range(3)])
+        c = {k: (a + b) / 2 for k, (a, b) in wheels.items()}
+        r = max((b.z - a.z) / 2 for a, b in wheels.values())
+        fy, ry = (c["FL"].y + c["FR"].y) / 2, (c["RL"].y + c["RR"].y) / 2
+        wx = max(abs(v.x) for v in c.values())
+        V = Vector
+        # (min, max, dirección por cm, espejo, mueve ruedas)
+        self._zones = {
+            "morro_bajo": (V((lo.x, lo.y - .1, lo.z - .1)), V((hi.x, lo.y + .3, lo.z + .22)), (0, -.6, -.8), False, False),
+            "labio_delantero": (V((lo.x * .8, lo.y - .1, lo.z - .1)), V((hi.x * .8, lo.y + .18, lo.z + .1)), (0, -1, 0), False, False),
+            "capo": (V((-.35, lo.y + .25, hi.z - .9)), V((.35, fy + .4, hi.z)), (0, 0, 1), False, False),
+            "aletas_delanteras": (V((wx - .05, fy - r - .25, -r - .05)), V((hi.x + .1, fy + r + .25, r + .2)), (1, 0, 0), True, True),
+            "aletas_traseras": (V((wx - .05, ry - r - .25, -r - .05)), V((hi.x + .1, ry + r + .25, r + .2)), (1, 0, 0), True, True),
+            "faldones": (V((wx - .25, fy + r + .15, lo.z - .1)), V((hi.x + .1, ry - r - .15, lo.z + .16)), (.4, 0, -1), True, False),
+            "difusor": (V((lo.x, hi.y - .35, lo.z - .1)), V((hi.x, hi.y + .1, lo.z + .3)), (0, .6, -.8), False, False),
+            "aleron": (V((lo.x * .85, hi.y - .45, hi.z - .3)), V((hi.x * .85, hi.y + .1, hi.z + .1)), (0, .6, .8), False, False),
+        }
+        return self._zones
+
+    def deformar(self, o):
+        k = self.wb / self.base
+        if o.get("zona"):
+            z = self.zones().get(o["zona"])
+            if not z:
+                raise ValueError("zona desconocida: " + str(o["zona"]) + " (usa: " + ", ".join(self.zones()) + ")")
+            lo, hi, d, mirror_z, with_wheels = z
+            cm = float(o.get("cantidad", 3))
+            if not 0 < cm <= 10:
+                raise ValueError("cantidad fuera de rango (1-10 cm)")
+            d = np.array(d, float)
+            move_m = d / np.linalg.norm(d) * cm / 100
+            o = {**o, "espejo": mirror_z, "ruedas": False}
+            move = move_m
+            soft = max(0.25, 3 * cm / 100)
+            if with_wheels:
+                # las ruedas acompañan a las aletas (vía más ancha), en bloque
+                for p in self.pieces:
+                    if p["role"] in ("FL", "FR", "RL", "RR", "Brake") and p.name not in self.removed:
+                        bb = [p.matrix_world @ Vector(c) for c in p.bound_box]
+                        cy = sum(v.y for v in bb) / 8
+                        if lo.y <= cy <= hi.y:
+                            sx = 1 if sum(v.x for v in bb) > 0 else -1
+                            p.data.transform(__import__("mathutils").Matrix.Translation((sx * move_m[0] * .8, 0, 0)))
+        else:
+            lo, hi = _to_frame(o["caja"], self.base, self.wb)
+            dx, dy, dz = [float(v) for v in o["mover"]]
+            move = np.array((-dx * k, dz * k, dy * k))
+            soft = float(o.get("suave", 2)) * k
+        size = float(np.linalg.norm(move))
+        if size > 0.16:
+            raise ValueError("demasiado desplazamiento (máx. 16 cm): cambiaría la esencia del coche")
+        if size == 0:
+            raise ValueError("no mueve nada")
+        if soft < 2.5 * size:
+            raise ValueError("transición demasiado brusca: «suave» debe ser al menos 2,5 veces el desplazamiento")
+        mirror = bool(o.get("espejo"))
+        wheels = bool(o.get("ruedas"))
+        boxes = [(np.array(lo), np.array(hi), 1.0)]
+        if mirror:
+            boxes.append((np.array((-hi.x, lo.y, lo.z)), np.array((-lo.x, hi.y, hi.z)), -1.0))
+        n = 0
+        for p in self.pieces:
+            if p.name in self.removed or p.type != "MESH":
+                continue
+            if p["role"] in WHEELS and not wheels:
+                continue
+            me = p.data
+            co = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            mw = np.array(p.matrix_world)
+            world = co @ mw[:3, :3].T + mw[:3, 3]
+            def field(x):
+                out = np.zeros_like(x)
+                for blo, bhi, sx in boxes:
+                    d = np.linalg.norm(np.maximum(0, np.maximum(blo - x, x - bhi)), axis=1)
+                    t = np.clip(1 - d / soft, 0, 1)
+                    w = t * t * (3 - 2 * t)
+                    m = move * (sx, 1, 1)
+                    out = np.where(w[:, None] * np.linalg.norm(m) > np.linalg.norm(out, axis=1)[:, None], w[:, None] * m, out)
+                return out
+
+            shift = field(world)
+            moved = np.abs(shift).sum(axis=1) > 1e-6
+            if not moved.any():
+                continue
+            # normales: se giran con la deformación (n' = J^-T n); si no, los paneles salen abollados
+            loops = np.empty(len(me.loops) * 3)
+            me.corner_normals.foreach_get("vector", loops)
+            loops = loops.reshape(-1, 3) @ mw[:3, :3].T
+            vidx = np.empty(len(me.loops), dtype=np.int64)
+            me.loops.foreach_get("vertex_index", vidx)
+            eps = 0.004
+            J = np.repeat(np.eye(3)[None], len(world), axis=0)
+            for i in range(3):
+                e = np.zeros(3)
+                e[i] = eps
+                J[:, :, i] += (field(world + e) - field(world - e)) / (2 * eps)
+            Jit = np.linalg.inv(J).transpose(0, 2, 1)
+            nl = np.einsum("nij,nj->ni", Jit[vidx], loops)
+            nl /= np.linalg.norm(nl, axis=1, keepdims=True) + 1e-12
+            nl = nl @ np.linalg.inv(mw[:3, :3]).T
+            local = (world + shift - mw[:3, 3]) @ np.linalg.inv(mw[:3, :3]).T
+            me.vertices.foreach_set("co", local.ravel())
+            me.update()
+            me.normals_split_custom_set([tuple(v) for v in nl])
+            n += 1
+        return n
+
     def luz(self, o):
         color = o.get("color", "#fff4e0")
         if not HEX.match(color):
@@ -273,9 +414,16 @@ def apply(pieces, answer, base_studs, wheelbase, log):
         raise ValueError("Lista de órdenes inválida")
     run = Run(pieces, answer, float(base_studs), float(wheelbase), log)
     ok = bad = 0
+    # mínimo de forma: frente, laterales y trasera. Lo que falte se completa con valores sutiles
+    if answer.get("forma_minima", True):
+        used = {o.get("zona") for o in orders if isinstance(o, dict) and o.get("orden") == "deformar"}
+        for group, default in DEFAULT_SHAPE:
+            if not used & set(group):
+                orders = orders + [{"orden": "deformar", "zona": default[0], "cantidad": default[1], "motivo": "mínimo por defecto"}]
+                log(f"  falta cambio de forma en {group[0]}…: se usa {default[0]} {default[1]} cm")
     for i, o in enumerate(orders, 1):
         kind = o.get("orden") if isinstance(o, dict) else None
-        fn = getattr(run, kind, None) if kind in ("pintar", "quitar", "recolorear_zona", "tira_led", "luz") else None
+        fn = getattr(run, kind, None) if kind in ("pintar", "quitar", "recolorear_zona", "tira_led", "luz", "deformar") else None
         try:
             if not fn:
                 raise ValueError("orden desconocida: " + str(kind))
@@ -286,11 +434,10 @@ def apply(pieces, answer, base_studs, wheelbase, log):
         except (ValueError, KeyError, TypeError) as e:
             bad += 1
             log(f"  orden {i} ({kind}) descartada: {e}")
+    out = [p for p in pieces + run.added if p.name not in run.removed]
     for name in run.removed:
         ob = bpy.data.objects.get(name)
         if ob:
             bpy.data.objects.remove(ob)
-    live = {o.name for o in bpy.data.objects}
-    out = [p for p in pieces if p.name in live] + [p for p in run.added if p.name in live]
     log(f"Modelado: {ok} órdenes aplicadas, {bad} descartadas")
     return out
