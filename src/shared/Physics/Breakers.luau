@@ -27,10 +27,13 @@ end
 function B.runup(z, front)
 	return math.max(0, B.sand(z)) + 0.08 + math.min(0.42, (front - z) * 0.065)
 end
-function B.surface(x, z, t, height, wave, columnFront)
+function B.swell(height, wave)
 	-- Mínimo suave por encima de Terrain, sin aplanar los valles en polígonos.
 	local d = height * 0.195 + wave * 0.66 - 0.21
-	local swell = 0.21 + 0.5 * (d + math.sqrt(d * d + 0.072))
+	return 0.21 + 0.5 * (d + math.sqrt(d * d + 0.072))
+end
+function B.surface(x, z, t, height, wave, columnFront)
+	local swell = B.swell(height, wave)
 	if z < 155 then
 		return swell
 	end

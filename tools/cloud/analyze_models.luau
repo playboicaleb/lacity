@@ -2,6 +2,14 @@
 do
 	local ocean = require(game:GetService("ReplicatedStorage").Shared.Physics.Ocean)
 	local t = workspace:GetServerTimeNow()
+	local surface = require(game:GetService("ReplicatedStorage").Shared.Physics.SeaSurface)
+	for _, z in { -800, 800 } do
+		local sx, sy, sz = surface.displace(-3200, z, t, 0)
+		assert(sx == 0 and sy == 0 and sz == 0)
+		local _, crest = surface.displace(-3200, z, t, 1)
+		assert(crest > 0 and crest < 8, "Oleaje fuera de rango")
+	end
+	print("[LaCity] Playa OK a ambos lados de la ciudad")
 	local dx, y, dz = ocean.displace(-3200, 800, t, 1)
 	assert(math.abs(ocean.height(-3200 + dx, 800 + dz, t, 1) - y) < 0.001)
 	local ok, reason = pcall(function()

@@ -14,6 +14,27 @@ local player = Players.LocalPlayer
 
 local VehicleController = {}
 
+-- El control nativo suma el eje vertical del stick y los gatillos.
+local function pedals(): number?
+	local pad = UserInputService:GetLastInputType()
+	if not pad.Name:match("^Gamepad") or not UserInputService:GetGamepadConnected(pad) then
+		return nil
+	end
+	if GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
+		return 0
+	end
+	local gas, brake = 0, 0
+	for _, key in UserInputService:GetGamepadState(pad) do
+		if key.KeyCode == Enum.KeyCode.ButtonR2 then
+			gas = key.Position.Z
+		elseif key.KeyCode == Enum.KeyCode.ButtonL2 then
+			brake = key.Position.Z
+		end
+	end
+	local pressure = gas - brake
+	return math.sign(pressure) * math.clamp((math.abs(pressure) - 0.04) / 0.96, 0, 1)
+end
+
 local function drive(seat: VehicleSeat)
 	local model = seat.Parent :: Model
 	local chassis = model:FindFirstChild("Chassis")
@@ -41,7 +62,8 @@ local function drive(seat: VehicleSeat)
 			connection:Disconnect()
 			return
 		end
-		local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+		local pedal = pedals()
+		local throttle, steer = pedal or seat.ThrottleFloat, seat.SteerFloat
 		if math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
 			stalled += math.min(dt, 0.1)
 			if stalled >= 1.5 then
@@ -65,7 +87,7 @@ local function drive(seat: VehicleSeat)
 		if model:GetAttribute("LabReducedPower") then
 			power *= 0.8
 		end
-		step(dt, throttle, steer, power, limit)
+		step(dt, throttle, steer, power, limit, pedal ~= nil)
 	end)
 end
 

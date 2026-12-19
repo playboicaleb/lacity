@@ -46,3 +46,6 @@ WaterGrid conserva la posición mundial al recentrar la malla. El render de Gers
 
 ## Tras v240 · codex/water-sync
 Alta predeterminada al iniciar y restaurar. Alta y Ultra recuperan la reflectancia 0,48 y el detalle de v239 sobre la cuadrícula continua de v240. Gerstner actualiza 169 vértices centrales entre dibujos completos. Comparar Estela Local y Servidor en la misma curva con la lancha, manteniendo Alta. El cambio de estela solo afecta al dibujo. Pendiente medir FPS y ms/malla en iPhone con los 2401 vértices de Alta.
+
+## Playa en la ciudad
+SeaSurface comparte el preset Playa de Water Lab y su oleaje Gerstner para la malla y la consulta de altura. La ocupación de Terrain sustituye la playa fija del laboratorio. Comprobar la transición junto a muelles y orillas y el coste de los fotogramas intermedios de ondas finas en equipos sin pantalla táctil.

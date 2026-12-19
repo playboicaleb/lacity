@@ -110,6 +110,7 @@ function Radio.start()
 	local carSignal: RBXScriptConnection? = nil
 	local held: Enum.KeyCode? = nil
 	local timeoutAt: number? = nil
+	local pending: Sound? = nil
 
 	local nextChange = math.huge
 	local captionSong, captionWidth, shortCaption = "", 0, false
@@ -144,29 +145,58 @@ function Radio.start()
 			track.Text = "Sin señal"
 			return
 		end
+		if pending ~= sound then
+			pending = sound
+			timeoutAt = nil
+		end
+		if not sound.IsLoaded or sound.TimeLength <= target then
+			local clock = os.clock()
+			local deadline = timeoutAt or (clock + 6)
+			timeoutAt = deadline
+			track.Text = if clock < deadline then "Sintonizando…" else "Sin señal"
+			local requested = sound
+			local audio = song.audio
+			if not requested.IsLoaded and clock >= (preloadAfter[requested] or 0) then
+				preloadAfter[requested] = math.huge
+				task.spawn(function()
+					pcall(function()
+						Content:PreloadAsync({ requested })
+					end)
+					if sounds[audio] == requested then
+						preloadAfter[requested] = os.clock() + 8
+					end
+				end)
+			end
+			-- Sustitución local hasta recuperar la emisión. No cambiar el reloj del coche.
+			local backup = false
+			if clock >= deadline or (requested.IsLoaded and requested.TimeLength > 0) then
+				for _, entry in ipairs(station.songs) do
+					local other = sounds[entry.audio]
+					local item = Dial.playable(entry)
+					if item and other and other ~= requested and other.IsLoaded then
+						local start = item.startAt or 0
+						local length = math.min(other.TimeLength, Dial.endTime(item)) - start
+						if length > 0 then
+							song, sound = item, other
+							target = start + target % length
+							nextChange = math.min(nextChange, now + start + length - target)
+							backup = true
+							break
+						end
+					end
+				end
+			end
+			if not backup then
+				stop()
+				return
+			end
+		else
+			timeoutAt = nil
+		end
 		if current ~= sound then
 			stop()
 			current = sound
 		end
-		if not sound.IsLoaded or sound.TimeLength <= 0 then
-			local clock = os.clock()
-			local deadline = timeoutAt or (clock + 10)
-			timeoutAt = deadline
-			track.Text = if clock < deadline then "Sintonizando…" else "Sin señal"
-			if clock >= (preloadAfter[sound] or 0) then
-				preloadAfter[sound] = math.huge
-				task.spawn(function()
-					pcall(function()
-						Content:PreloadAsync({ sound })
-					end)
-					if sounds[song.audio] == sound then
-						preloadAfter[sound] = os.clock() + 30
-					end
-				end)
-			end
-			return
-		end
-		timeoutAt = nil
 		local caption = if song.artist == "" then song.track else song.track .. "  ·  " .. song.artist
 		if song.shortArtist then
 			local width = track.AbsoluteSize.X
@@ -422,7 +452,7 @@ function Radio.start()
 				selected > 0
 				and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt or tuningExpired)
 			then
-				checkAt = clock + 4
+				checkAt = clock + (if deadline then 1 else 4)
 				refresh()
 			end
 		end

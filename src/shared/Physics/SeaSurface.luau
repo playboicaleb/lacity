@@ -1,7 +1,8 @@
 --!strict
 -- Una muestra por columna del Terrain. La primera capa bajo Y=0 distingue
 -- agua real de arena, calles, terreno sin cargar y el exterior del mapa.
-local Ocean = require(script.Parent.Ocean)
+local Water = require(script.Parent.WaterLab)
+local beach = Water.preset(2)
 local Surface = {}
 local step = 4
 local channels = { "LiquidOccupancy" }
@@ -45,6 +46,10 @@ function Surface.read(x: number, z: number, count: number): { { number } }
 	return result
 end
 
+function Surface.displace(x: number, z: number, t: number, strength: number)
+	return Water.sample(beach, x, z, t, nil, 1, strength)
+end
+
 -- Para flotación: nil en seco. Pasar el mismo instante a todos los puntos.
 function Surface.height(x: number, z: number, t: number): number?
 	local cx, cz = math.floor(x / step) * step + 2, math.floor(z / step) * step + 2
@@ -52,6 +57,12 @@ function Surface.height(x: number, z: number, t: number): number?
 	if strength < 0 then
 		return nil
 	end
-	return Ocean.height(x, z, t, strength)
+	local u, v = x, z
+	for _ = 1, 3 do
+		local dx, _, dz = Surface.displace(u, v, t, strength)
+		u, v = x - dx, z - dz
+	end
+	local _, y = Surface.displace(u, v, t, strength)
+	return y
 end
 return Surface

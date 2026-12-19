@@ -5,7 +5,6 @@ local Assets = game:GetService("AssetService")
 local Run = game:GetService("RunService")
 local touch = game:GetService("UserInputService").TouchEnabled
 local Physics = game:GetService("ReplicatedStorage").Shared.Physics
-local Ocean = require(Physics.Ocean)
 local Surface = require(Physics.SeaSurface)
 local Ripples = require(Physics.Ripples)
 local Controller = {}
@@ -64,7 +63,7 @@ function Controller.build(mesh: EditableMesh)
 	part.Color = Color3.new(1, 1, 1)
 	part.Reflectance = 0.08
 	part.Transparency = 0.11
-	local ripple = Controller.ripples(part)
+	local ripple = Controller.ripples(part, nil, not touch)
 	local uvX, uvZ = math.huge, math.huge
 	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
 		-- UV en coordenadas del mundo: las ondas finas no se deslizan al mover la malla.
@@ -84,13 +83,13 @@ function Controller.build(mesh: EditableMesh)
 				mesh:SetColorAlpha(p.color, 0)
 				continue
 			end
-			local dx, y, dz = Ocean.displace(cx + p.x, cz + p.z, now, strength)
+			local dx, y, dz = Surface.displace(cx + p.x, cz + p.z, now, strength)
 			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
 			local light = math.clamp(y * 0.85, 0, 1)
 			-- La espuma aparece antes en la zona de rompiente. Fragmentar
 			-- el borde en coordenadas del mundo, sin ruido entre fotogramas.
 			local fringe = math.noise((cx + p.x) / 13, (cz + p.z) / 13, (now % 4096) / 4)
-			local white = math.clamp((y / strength - 0.58 - 0.4 * strength + fringe * 0.55) * 2.3, 0, 1)
+			local white = math.clamp((y / strength - 0.69 - 0.28 * strength + fringe * 0.55) * 2.3, 0, 1)
 			mesh:SetColor(p.color, deep:Lerp(crest, light):Lerp(foam, white))
 			mesh:SetColorAlpha(p.color, p.fade * math.clamp(y * 3, 0, 1))
 		end
@@ -160,9 +159,9 @@ function Controller.ripples(part: MeshPart, active: (() -> boolean)?, smooth: bo
 			appearance.Parent = part
 			image = normal
 			-- El laboratorio puede completar los medios pasos sin retrasar el primer bucle.
-			if smooth and active then
+			if smooth then
 				for i = 0, Ripples.FRAMES - 1 do
-					if not active() then
+					if active and not active() then
 						return
 					end
 					halves[i + 1] = Ripples.frame(tables, i + 0.5, function()
