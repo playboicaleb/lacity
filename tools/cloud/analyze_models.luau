@@ -218,6 +218,22 @@ do
 					assert(not p["Parking" .. name].CanCollide)
 					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
 				end
+				if engine == "open-tire" then
+					for _, direction in { 1, -1, 0 } do
+						for _ = 1, 42 do
+							assert(step(1 / 60, 0, direction, 1, 1, true, 1) == 4)
+						end
+						local front = p.SuspensionFL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						local rear = p.SuspensionRL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						print("[Pedales]", id, direction, front, rear)
+						if direction == 0 then
+							assert(math.abs(front - rear) < 0.1, "gira sin dirección")
+						else
+							assert(front * direction > 0 and rear * direction < 0, "giro con ambos gatillos")
+						end
+					end
+					step(1 / 60, 0, 0, 1, 1, true, 0)
+				end
 				local rest = p.SuspensionFL.VectorForce.Force.Y
 				-- Misma perturbación vertical durante un paso largo: la variación de velocidad
 				-- no debe invertir el movimiento por usar la fuerza de un paso corto.
@@ -243,7 +259,7 @@ do
 				end
 				print("[Bordillo] dos sentidos", engine, id)
 				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
-				assert(step(1 / 30, 1, 0, 1, 1) == 0)
+				assert(step(1 / 30, 0, 1, 1, 1, true, 1) == 0)
 				for _, name in { "FL", "FR", "RL", "RR" } do
 					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
 				end
@@ -269,24 +285,14 @@ do
 				car:Destroy()
 			end
 		end
-		local engines = require(services.VehicleEngines)
 		local owner = { UserId = 100 }
 		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
 		assert(street:GetAttribute("PhysicsEngine") == "open-tire")
 		street.Parent = track
 		local chassis = street.PrimaryPart
-		assert(not engines.cycle(street, { UserId = 101 }))
-		for _, expected in { "raycer", "open-tire", "raycer", "open-tire" } do
-			assert(engines.cycle(street, owner) == expected)
-			assert(chassis.CustomPhysicalProperties.Friction > 0)
-			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
-			local n = 0
-			for _, item in chassis:GetChildren() do
-				if item.Name == "Drive" or item.Name == "Move" or item.Name == "Upright" then
-					n += 1
-				end
-			end
-			assert(n == 0)
+		assert(chassis.CustomPhysicalProperties.Friction > 0)
+		for _, name in { "Drive", "Move", "Upright" } do
+			assert(not chassis:FindFirstChild(name))
 		end
 		street:Destroy()
 		print("[PhysicsLab] motor urbano, vuelo y limpieza OK")
@@ -307,19 +313,8 @@ do
 		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
 		testCar.Parent = track
 		local state = { car = testCar, stuck = false }
-		own.SetAttribute = function(self, k, v)
-			self[k] = v
-		end
-		assert(not own:GetAttribute("SkyDev"))
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "raycer")
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 101
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 100
-		print("[Ciudad] selector público y propietario OK")
+		assert(testCar:GetAttribute("PhysicsEngine") == "open-tire")
+		print("[Ciudad] Open-Tire OK")
 		assert(not recovery.eligible(own, state), "aparcado")
 		state.stuck = true
 		assert(not recovery.eligible(own, state), "falso atasco")
@@ -401,12 +396,21 @@ do
 		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
 		assert(not rig:GetAttribute("R15Fallen"))
 		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
-		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
-		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local hit, launch, applied = city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(hit and rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local run = game:GetService("RunService")
+		print("[Atropello] impulso por masa, conjuntos y simulación", launch, applied, run:IsRunning())
+		assert(applied > 0 and launch.Y > 32 and launch.Z < -20, "impulso R15")
+		assert(not city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200), "doble impulso")
+		if run:IsRunning() then
+			task.wait()
+			local launched = root.AssemblyLinearVelocity
+			print("[Atropello] velocidad tras integrar", launched)
+			assert(launched.Y > 0 and launched.Z < 0, "trayectoria R15")
+		end
 		city.release(rig)
 		collision:Destroy()
 		print("[Ciudad] impacto validado y recuperación OK")
-		local run = game:GetService("RunService")
 		local water = require(services.VehicleWater)
 		local pool = CFrame.new(128, -20, 732)
 		local poolSize = Vector3.new(32, 40, 32)
@@ -878,6 +882,12 @@ for _, d in MS:GetDescendants() do
 end
 local t0 = os.clock()
 require(SSS.MapService).build()
+assert(workspace:GetAttribute("MapBuilt"))
+require(SSS.MapService).start()
+local terrain = workspace.Terrain
+assert(math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001)
+assert(terrain.WaterColor == Color3.fromRGB(23, 101, 99))
+print("[Olas] Playa en Terrain OK")
 print(("BUILD %.1f s"):format(os.clock() - t0))
 -- Recorrer la ruta de dibujo completa en una muestra real de costa de Westside.
 do
@@ -898,7 +908,7 @@ do
 			local focus = ocean.focus(view, look)
 			print("[Olas] avance desde la arena", (focus - view).Magnitude)
 			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
-			local high, opaque = 0, 0
+			local high, opaque, foam = 0, 0, 0
 			for i = 1, 5 do
 				draw(cx, cz, field, 1797616000 + i)
 				for _, id in mesh:GetVertices() do
@@ -907,11 +917,14 @@ do
 				for _, id in mesh:GetColors() do
 					if mesh:GetColorAlpha(id) > 0.5 then
 						opaque += 1
+						if mesh:GetColor(id).R > 0.78 then
+							foam += 1
+						end
 					end
 				end
 			end
-			print("[Olas] muestra", cx, cz, size, high, opaque, part.Size, part.Parent)
-			assert(part.Parent == workspace and high > 0.5 and opaque > 0)
+			print("[Olas] muestra", cx, cz, size, high, opaque, foam, part.Size, part.Parent)
+			assert(part.Parent == workspace and high > 0.5 and opaque > 0 and foam > 0)
 			found = true
 			break
 		end

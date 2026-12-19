@@ -179,18 +179,24 @@ local function new(character, dummy)
 		if car and car:GetAttribute("ArcadeCar") then
 			local away = delta.Unit
 			local velocity = root.AssemblyLinearVelocity
-			local forward = math.max(0, math.min(change * 0.24, 20, 65 - velocity:Dot(away)))
-			local rise = math.max(0, math.clamp(change * 0.35, 10, 32) - velocity.Y)
+			-- Conservar los roces suaves. Los golpes rápidos proyectan el cuerpo por encima del capó.
+			local strong = math.clamp((change - 20) / 40, 0, 1)
+			local forward =
+				math.max(0, math.min(change * (0.24 + 0.32 * strong), 52, 96 - velocity:Dot(away)))
+			local rise = math.max(0, math.clamp(change * (0.35 + 0.35 * strong), 10, 60) - velocity.Y)
 			local launch = away * forward + Vector3.yAxis * rise
 			local assemblies = { [root.AssemblyRootPart or root] = true }
 			for limb in limbs do
 				assemblies[limb.AssemblyRootPart or limb] = true
 			end
+			local applied = 0
 			for assembly in assemblies do
 				if not assembly.Anchored then
 					assembly:ApplyImpulse(launch * assembly.AssemblyMass)
+					applied += 1
 				end
 			end
+			return true, launch, applied
 		end
 		return true
 	end

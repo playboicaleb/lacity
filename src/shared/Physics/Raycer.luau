@@ -4,6 +4,7 @@ local Materials = require(script.Parent.Materials)
 local Curb = require(script.Parent.Curb)
 local Core = require(script.Parent.Core)
 local Suspension = require(script.Parent.Suspension)
+local reverseSpeed = 54
 local function getDriveAcceleration(config, throttle: number, speed: number, dt: number): number
 	if throttle > 0 then
 		if speed < -1 then
@@ -32,7 +33,7 @@ local function new(chassis, spec, character)
 		MAX_SPEED = spec.top,
 		ACCELERATION = spec.acc,
 		BRAKE_DECELERATION = 138,
-		REVERSE_SPEED = 36,
+		REVERSE_SPEED = reverseSpeed,
 		COAST_DECELERATION = 10,
 	}
 	local wheels = {}
@@ -87,7 +88,7 @@ local function new(chassis, spec, character)
 	local steer = 0
 	local airTime = math.huge
 	local omega = 2 * math.pi * (if tall then 2.55 else 3.05)
-	local function step(dt, throttle, input, power, limit, pedals)
+	local function step(dt, throttle, input, power, limit, pedals, overlap)
 		-- Usar el tiempo físico antes de acotar los controles. A 10 Hz el
 		-- amortiguador anterior mantenía durante 100 ms la fuerza de un paso corto.
 		local stiffness, damping = Suspension.gains(omega, dt)
@@ -112,9 +113,17 @@ local function new(chassis, spec, character)
 		end
 		steer += math.clamp(input - steer, -3 * dt, 3 * dt)
 		local angle = -steer * math.rad(math.clamp(13 * spec.turn, 23, 36)) / (1 + (speed / 63) ^ 2)
-		config.MAX_SPEED = math.max(1, spec.top * limit * (if pedals then math.abs(throttle) else 1))
+		local pressure = if pedals then math.abs(throttle) else 1
+		config.MAX_SPEED = math.max(1, spec.top * limit * pressure)
+		config.REVERSE_SPEED = math.max(1, reverseSpeed * limit * pressure)
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
+		-- El freno sujeta el morro y las ruedas traseras pierden agarre lateral.
+		-- Limitar la ayuda de giro a maniobras lentas y con ruedas apoyadas.
+		local both = overlap or 0
+		local slide = both * math.clamp((65 - math.abs(speed)) / 40, 0, 1)
+		local yaw = chassis.AssemblyAngularVelocity:Dot(up)
+		local turn = math.clamp(steer + yaw / 2.4, -1, 1) * slide
 		local count = 0
 		for _, w in wheels do
 			local hit = if up.Y > 0.35
@@ -183,6 +192,25 @@ local function new(chassis, spec, character)
 					local grip = load
 						* surface.grip
 						* (if w.front then 0.96 else 0.94 - 0.17 * math.min(math.abs(slip) / 32, 1))
+					if tire.Magnitude > grip then
+						tire = tire.Unit * grip
+					end
+				end
+				if both > 0 and load > 0 then
+					local along = (frame.LookVector - normal * frame.LookVector:Dot(normal)).Unit
+					local across = along:Cross(normal)
+					local lateral = tire:Dot(across)
+					if not w.front then
+						lateral *= 1 - 0.88 * slide
+					end
+					-- Par opuesto en los dos ejes, sin girar el chasis directamente.
+					local side = (if w.front then 1 else -1) * turn * 36 * power
+					local braking = math.clamp(speed * 6, -95, 95) * both
+					local push = if w.front then -1 else 1
+					local traction = push * slide * math.min(42, config.ACCELERATION)
+					tire = along * (tire:Dot(along) + wheelMass * (traction - braking))
+						+ across * (lateral + wheelMass * side)
+					local grip = load * surface.grip
 					if tire.Magnitude > grip then
 						tire = tire.Unit * grip
 					end

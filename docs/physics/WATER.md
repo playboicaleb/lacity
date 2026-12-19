@@ -1,6 +1,6 @@
 # LaCity Water Physics Lab
 
-Arranque de esta rama en Studio con Play, cuenta SkyDev y un probador. Water Lab arriba a la izquierda. Para recuperar la pista cambiar WaterLab por PhysicsLab y WaterLabController por PhysicsLabController en ambos init. Los módulos originales siguen intactos. Sin descargas de tienda.
+Arranque de esta rama en Studio con Play, cuenta SkyDev y un probador. Water Lab en la segunda fila a la izquierda, 52 píxeles por debajo del margen seguro. Para recuperar la pista cambiar WaterLab por PhysicsLab y WaterLabController por PhysicsLabController en ambos init. Los módulos originales siguen intactos. Sin descargas de tienda.
 
 ## Aceptación pendiente en Studio
 1. Entrar a pie, caminar por la playa hasta nadar y sumergirse con los controles nativos R15. Probar reaparición y regreso a Ciudad. Verificar que desaparecen piezas y agua a Y 2200.

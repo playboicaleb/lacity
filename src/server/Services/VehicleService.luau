@@ -377,10 +377,7 @@ local function spawnFor(player: Player, character: Model, key: string?)
 	end
 	local h = if CarSkins.get(id) then SKIN_CHASSIS_H else spec.size.Y * 0.45
 	local cf = CFrame.lookAt(ground, ground + flat) + Vector3.new(0, h / 2 + 1.5, 0)
-	local engine = player:GetAttribute("StreetEngine") or Cars.ENGINES.physics
-	local streetCar = VehicleService.makeCar(id, cf, player, engine)
-	player:SetAttribute("StreetEngine", streetCar:GetAttribute("PhysicsEngine"))
-	table.insert(owned[player], streetCar)
+	table.insert(owned[player], VehicleService.makeCar(id, cf, player))
 end
 
 -- Una solicitud como máximo por jugador, sin ceder el hilo de la física.
@@ -413,35 +410,6 @@ local function streamRoad(player: Player)
 	end
 end
 
-function VehicleService.cycleStreet(player: Player, car: Model?): string?
-	if player:GetAttribute("InPhysicsLab") then
-		return nil
-	end
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local human = character and character:FindFirstChildOfClass("Humanoid")
-	if
-		not human
-		or human.Health <= 0
-		or human.Sit
-		or human.SeatPart
-		or not root
-		or not root:IsA("BasePart")
-		or not car
-		or not car:IsDescendantOf(workspace)
-		or not car.PrimaryPart
-		or (car.PrimaryPart.Position - root.Position).Magnitude > 25
-	then
-		return "Acércate a tu coche"
-	end
-	local engine = Engines.cycle(car, player)
-	if not engine then
-		return "Detén y vacía el coche"
-	end
-	player:SetAttribute("StreetEngine", engine)
-	return nil
-end
-
 function VehicleService.start()
 	Recovery.start()
 	folder = Instance.new("Folder")
@@ -465,18 +433,6 @@ function VehicleService.start()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
-	local lastChange: { [Player]: number } = {}
-	Net.get("StreetEngine").OnServerEvent:Connect(function(player)
-		local now = os.clock()
-		if now - (lastChange[player] or -math.huge) < 0.75 then
-			return
-		end
-		lastChange[player] = now
-		local message = VehicleService.cycleStreet(player, owned[player] and owned[player][1])
-		if message then
-			Net.get("Notify"):FireClient(player, message)
-		end
-	end)
 	local lastRequest: { [Player]: number } = {}
 	Net.get("CarSpawn").OnServerEvent:Connect(function(player, key)
 		if player:GetAttribute("InPhysicsLab") then
@@ -503,7 +459,6 @@ function VehicleService.start()
 		end
 		owned[player] = nil
 		chosen[player] = nil
-		lastChange[player] = nil
 		lastRequest[player] = nil
 	end)
 end
