@@ -138,10 +138,11 @@ export function studio(api,download,dispose){
  function provider(){
   const name=$('Provider').value,local=name==='local'
   $('Remote').hidden=local
-  $('Build').textContent=local?'Crear versión LaCity':'Aplicar diseño de '+name
+  $('Build').textContent=local?'Crear versión LaCity':'4 · Aplicar diseño de '+name
+  $('BlockedBuild').textContent=$('Build').textContent
   $('Instructions').textContent='Prepara una imagen con las vistas 3D y la solicitud. Tú eliges si la compartes. El ZIP se queda en tu dispositivo.'
   $('Chat').href=name==='Claude'?'https://claude.ai/new':'https://chatgpt.com/'
-  $('Chat').textContent='Abrir '+name+' y adjuntar la imagen ↗'
+  $('Chat').textContent='2 · Abrir '+name+' y adjuntar la imagen ↗'
   $('Prompt').hidden=true;$('Reply').value=''
  }
  $('Provider').onchange=provider
@@ -244,6 +245,10 @@ export function studio(api,download,dispose){
  $('Build').onclick=()=>{
   try{
    const provider=$('Provider').value
+   if(provider!=='local'&&!$('Reply').value.trim()){
+    $('Status').textContent='Pega la respuesta de '+provider+' para aplicar el diseño.'
+    $('Reply').focus();return
+   }
    const items=provider==='local'?localPlans(api.check,Number($('Count').value)):parsePlans($('Reply').value,originalKey)
    if(provider!=='local')$('Received').textContent='Se recibieron '+items.length+' de '+$('Count').value+' propuestas. Puedes usar cualquiera de las recibidas.'
    proposals=items.map(p=>({...p,provider:provider==='local'?'Taller local':provider}))
@@ -311,7 +316,14 @@ export function studio(api,download,dispose){
   const invalid=!api.model||!!api.check.errors.length
   for(const k of ['Export','Save','Brief','History'])$(k).disabled=invalid
   $('Controls').hidden=invalid
-  if(invalid){$('Status').textContent='';report(api.model?api.check.errors.join(' · '):'Abre un carro o procesa un lote.');return}
+  $('Blocked').hidden=!invalid
+  $('Fix').hidden=!api.model
+  $('Fix').textContent=api.check.groups.Roof?'Revisar piezas':'Identificar parabrisas'
+  if(invalid){
+   $('Status').textContent=''
+   $('BlockReason').textContent=api.model?api.check.errors.join(' · '):'Abre el archivo del coche para crear una versión.'
+   report('');return
+  }
   const data=JSON.stringify([api.source,api.index,api.recipe(),api.check.live.map(r=>[r.id,r.tri,r.box.min,r.box.max])])
   let hash=2166136261
   for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619)
@@ -329,6 +341,10 @@ export function studio(api,download,dispose){
    for(const k of ['Shape','Zone','Level','View'])$(k).selectedIndex=0
   }
   history();draw();selection()
+ }
+ $('Fix').onclick=()=>{
+  if(api.check.groups.Roof)api.pane(1)
+  else document.getElementById('windFix').click()
  }
  const launch=()=>{
   if(api.model){api.pane(5);return}

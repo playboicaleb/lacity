@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- LaCity IA · El panel muestra el bloqueo del montaje y abre la revisión de piezas o la identificación del parabrisas. Pendiente de validar el KN5 del usuario en iPhone.
 - `codex/avatar-r15` · Unificación de piezas y escalas al cargar cada apariencia. Probar dos jugadores con paquetes distintos al reaparecer.
 - `codex/agua-mando-radio` · Playa en ciudad, gatillos, cámara del copiloto y recuperación de la misma canción sin sustituciones. Audio 138173920368950 pendiente de autorización de Roblox. Pendiente probar en PlayStation con dos jugadores.
 - `codex/mar-playa` · Aspecto de Playa en ciudad, Water Lab en segunda fila y Open-Tire fijo en calle y marcha atrás hasta 54 studs/s sin autocentrado de cámara, giro con ambos gatillos y mayor impulso R15 en golpes fuertes. Verificar la vista en consola y móvil.
