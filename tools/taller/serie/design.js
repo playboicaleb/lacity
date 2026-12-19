@@ -303,6 +303,8 @@ export function studio(api,download,dispose){
  function draw(published){
   leave()
   if(!api.model||api.check.errors.length)return
+  // Sin silueta, frente nuevo ni capa especial se ve el coche real: así se ven los cambios de la IA
+  if(!published&&!chosen&&$('Nose').value!=='new'&&!$('View').selectedIndex&&!$('Dummy').checked&&!$('Finish').checked){report('');return}
   document.getElementById('hint').textContent='Vista de diseño · Gira con un dedo'
   const final=Array.isArray(published?.v)
   $('Accent').hidden=final||!chosen
