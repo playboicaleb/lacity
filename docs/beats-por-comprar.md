@@ -7,3 +7,4 @@ Al comprar uno: marca la casilla, apunta el tipo de licencia y dónde está el a
 | --- | --- | --- | --- | --- |
 | [ ] | (pendiente de título) | (pendiente) | https://youtu.be/7LTik78iZ0Y | Añadido 2026-12-19 |
 | [ ] | (pendiente de título) | (pendiente) | https://youtu.be/7KcJzofiDbI | Añadido 2026-12-19 |
+| [ ] | (pendiente de título) | (pendiente) | https://youtu.be/qGJTR7LL-og | Añadido 2026-12-19 |
