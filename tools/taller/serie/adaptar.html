@@ -19,6 +19,13 @@
 <details><summary>Cómo usar un mod de Assetto Corsa</summary><p>ZIP hasta 1 GB y modelo hasta 384 MB. En móvil, abre un carro a la vez. Usa archivos con permiso del autor para adaptarlos y distribuirlos en Roblox. Descomprime RAR o 7z antes de abrirlos. Busca el KN5 principal y prueba una variante LOD más ligera si pesa demasiado.</p><p>El lector importa geometría estática y color base DDS compatible. Las animaciones, físicas, shaders de Assetto Corsa y archivos protegidos quedan fuera. Si faltan materiales, utiliza un GLB con texturas integradas.</p></details>
 <p id="sourceInfo"></p></div>
 <div id="pane1" hidden><small>Paso 2 de 3</small><h1>Revisa las piezas</h1><p class="how">Toca un grupo para quitarlo o ponerlo (por ejemplo, el alerón). Si todo se ve bien, pulsa «Siguiente» abajo del todo.</p>
+<div id="centerGuide" class="selected" hidden>
+<h2 id="centerGuideTitle">Centros de giro</h2>
+<p id="centerGuideStatus" role="status"></p>
+<label id="centerCandidates">Pieza para el centro<select id="centerOptions"></select></label>
+<button id="centerApply" type="button" class="action full">Usar esta pieza y continuar</button>
+<button id="centerBack" type="button" class="action full" hidden>Volver a LaCity IA</button>
+</div>
 <label>Pintura</label><div class="swatches" id="swatches"><input id="paint" type="color" value="#b01218" aria-label="Color de pintura"></div>
 <label>Grupos de piezas (tachado = quitado)</label><div id="groups"></div><details id="advParts" class="adv"><summary>Ajustes avanzados de quitar piezas (pieza por pieza)</summary><p class="how">Toca una pieza del coche (o búscala por nombre) y elige qué es. «Excluir» la quita. El recuadro verde marca la pieza elegida.</p>
 <input id="query" type="search" placeholder="Nombre, grupo o función" aria-label="Filtrar piezas">
@@ -123,4 +130,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=ai-montaje"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=guia-ruedas"></script></body></html>

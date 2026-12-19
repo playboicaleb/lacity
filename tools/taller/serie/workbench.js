@@ -1,10 +1,10 @@
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=ai-montaje'
+import {studio,variant} from './design.js?v=guia-ruedas'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=frontal2'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=guia-ruedas'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
 import {init as garage} from './garaje.js?v=direct3'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
@@ -48,6 +48,7 @@ function pane(i){
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
  design.leave();api.onpane?.(i)
+ if(i===1)showCenterGuide()
  if(i===5)design.enter()
  box.visible=!!picked&&i===1;render()
 }
@@ -98,6 +99,7 @@ function review(){
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
+ if(tab===1)showCenterGuide()
 }
 $('profile').onchange=review
 $('query').oninput=()=>list()
@@ -133,11 +135,20 @@ function recipe(){
  for(const r of rows)parts[r.path]=r.role
  return {v:1,source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
-function remember(){try{if(source)localStorage.setItem('receta:'+source,JSON.stringify(recipe()))}catch{}}
+let chosenCenters={}
+function remember(){
+ try{if(source)localStorage.setItem('receta:'+source,JSON.stringify({...recipe(),centers:chosenCenters}))}catch{}
+}
 function restore(){
  let saved;try{saved=JSON.parse(localStorage.getItem('receta:'+source)||'null')}catch{}
  if(!saved)return
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
+ for(const [role,path] of Object.entries(saved.centers||{})){
+  if(!['FL','FR','RL','RR','Steering'].includes(role))continue
+  const i=rows.findIndex(row=>row.role===role&&row.path===path)
+  if(i<0)continue
+  rows.unshift(...rows.splice(i,1));chosenCenters[role]=path
+ }
  if(saved.paint){$('paint').value=saved.paint;paint(saved.paint)}
 }
 $('send').onclick=async()=>{
@@ -162,7 +173,48 @@ $('undo').onclick=()=>{
  delete r.prev
  update()
 }
-$('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
+function setCenter(row){
+ rows.splice(rows.indexOf(row),1);rows.unshift(row)
+ chosenCenters[row.role]=row.path
+ update()
+}
+$('pivot').onclick=()=>{
+ if(!picked)return
+ setCenter(picked);$('picked').textContent+=' · Centro seleccionado'
+}
+let centerGuide=false
+function showCenterGuide(){
+ const issues=check?.pivotIssues||[]
+ const issue=issues.find(item=>item.candidates.length)||issues[0]
+ $('centerGuide').hidden=!centerGuide&&!issue
+ if($('centerGuide').hidden)return
+ const options=issue?.candidates||[]
+ $('centerCandidates').hidden=!options.length
+ $('centerApply').hidden=!options.length
+ $('centerBack').hidden=!!issue
+ $('centerOptions').replaceChildren(...options.map((row,i)=>new Option(
+  (i===0?'Sugerida · ':'')+row.name+' · '+row.tri.toLocaleString('es')+' triángulos',
+  String(row.id))))
+ $('centerGuideTitle').textContent=issue?roles[issue.role]:'Centros revisados'
+ $('centerGuideStatus').textContent=!issue?'Puedes volver a LaCity IA.':
+  issues.length+' por corregir. '+(options.length?'Comprueba en el visor que la pieza corresponde a esta rueda.':
+  'No encontramos una pieza válida para este centro. Prueba una variante más ligera (LOD) del mismo coche. Si solo tienes este archivo, la pieza central necesita simplificarse antes de importarla.')
+ if(centerGuide&&options.length)select(options[0])
+}
+function openCenterGuide(){
+ centerGuide=true;pane(1);$('centerGuide').scrollIntoView({block:'nearest'})
+}
+function centerCandidate(){
+ const id=$('centerOptions').value
+ return check.pivotIssues.flatMap(issue=>issue.candidates).find(row=>String(row.id)===id)
+}
+$('centerOptions').onchange=()=>select(centerCandidate()||null)
+$('centerApply').onclick=()=>{
+ const row=centerCandidate()
+ if(!row)return
+ centerGuide=true;setCenter(row)
+}
+$('centerBack').onclick=()=>pane(5)
 let start
 C.addEventListener('pointerdown',e=>start=e)
 C.addEventListener('pointerup',e=>{
@@ -201,6 +253,7 @@ async function load(name,read,profile){
  let next=inspect(root)
  if(model){scene.remove(model);dispose(model)}
  model=root;scene.add(root);rows=next;source=name.split('/').pop();solo=false
+ centerGuide=false;chosenCenters={}
  if(profile!=null)$('profile').value=profile
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
  skinName=root.userData.skinName||''
@@ -278,7 +331,7 @@ $('save').onclick=async()=>{
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
+const api={renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,openCenterGuide,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)

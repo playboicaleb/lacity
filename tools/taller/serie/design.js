@@ -318,10 +318,13 @@ export function studio(api,download,dispose){
   $('Controls').hidden=invalid
   $('Blocked').hidden=!invalid
   $('Fix').hidden=!api.model
-  $('Fix').textContent=api.check.groups.Roof?'Revisar piezas':'Identificar parabrisas'
+  const centers=api.check?.pivotIssues?.length||0
+  $('Fix').textContent=centers?'Corregir centros de giro':api.check.groups.Roof?'Revisar piezas':'Identificar parabrisas'
   if(invalid){
    $('Status').textContent=''
-   $('BlockReason').textContent=api.model?api.check.errors.join(' · '):'Abre el archivo del coche para crear una versión.'
+   $('BlockReason').textContent=!api.model?'Abre el archivo del coche para crear una versión.':
+    centers?'Hay '+centers+(centers===1?' centro de giro por corregir.':' centros de giro por corregir.')+
+     ' El taller te muestra las piezas válidas y te guía una por una.':api.check.errors.join(' · ')
    report('');return
   }
   const data=JSON.stringify([api.source,api.index,api.recipe(),api.check.live.map(r=>[r.id,r.tri,r.box.min,r.box.max])])
@@ -343,7 +346,8 @@ export function studio(api,download,dispose){
   history();draw();selection()
  }
  $('Fix').onclick=()=>{
-  if(api.check.groups.Roof)api.pane(1)
+  if(api.check.pivotIssues.length)api.openCenterGuide()
+  else if(api.check.groups.Roof)api.pane(1)
   else document.getElementById('windFix').click()
  }
  const launch=()=>{
