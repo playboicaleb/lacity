@@ -126,7 +126,7 @@ proporciones y arquetipo, pero con identidad ficticia, como hacen los coches inv
   triángulos, si es pequeña y si podría llevar una marca.
 - \`modelo.glb\`: el modelo 3D completo. Cada malla se llama \`pNN__nombre\` (mismo id que piezas.json). Puedes
   analizarlo con Python (trimesh) para entender formas y uniones; no lo devuelvas, solo el JSON.
-- \`texturas/t*.jpg\`: texturas que pueden tener logos impresos (volante, tablero, llantas, frenos, insignias).
+- \`texturas/t*.jpg\`: texturas que pueden tener logos impresos (carrocería pintada, alerón, volante, tablero, llantas, frenos, insignias).
 ${zone==='todo'?'':`\nSolo trabaja en la zona «${ZONE_LIST[zone]}». No toques nada fuera de ella.\n`}
 ## Qué tienes que hacer
 1. Mira todas las vistas y entiende el diseño (frente, faros, pilotos, rejillas, defensas, capó, interior).
@@ -184,8 +184,10 @@ export async function makePackage(api,zone,name){
  files['INSTRUCCIONES.md']=strToU8(instructions(api,key,zone,inv,name))
  files['piezas.json']=strToU8(JSON.stringify({coche:key,zona:zone,ejes:'studs · X derecha, Y arriba, Z atrás',medidas:api.check.size.toArray().map(r2),piezas:inv.piezas},null,1))
  for(const [file,blob] of await shoot(api,viewList(api,zone,inv)))files[file]=new Uint8Array(await blob.arrayBuffer())
- // texturas que pueden llevar logos (las del interior, ruedas y piezas marcadas), máx. 24
- const wanted=inv.textures.filter(t=>t.piezas.some(id=>{const p=inv.piezas.find(x=>x.id===id);return p.posible_marca||['interior','ruedas','motor'].includes(p.zona)})).slice(0,24)
+ // texturas que pueden llevar logos, máx. 32: primero piezas marcadas, luego carrocería pintada
+ // (los rótulos de alerones y costados suelen ir en su textura) y luego interior, ruedas y motor
+ const rank=t=>Math.min(...t.piezas.map(id=>{const p=inv.piezas.find(x=>x.id===id);return p.posible_marca?0:p.pintura?1:['interior','ruedas','motor'].includes(p.zona)?2:9}))
+ const wanted=inv.textures.map(t=>[rank(t),t]).filter(([r])=>r<9).sort((a,b)=>a[0]-b[0]).map(([,t])=>t).slice(0,32)
  for(const t of wanted){
   const k=Math.min(1,1024/Math.max(t.w,t.h)),c=document.createElement('canvas');c.width=Math.max(1,t.w*k|0);c.height=Math.max(1,t.h*k|0)
   c.getContext('2d').drawImage(t.image,0,0,c.width,c.height)
