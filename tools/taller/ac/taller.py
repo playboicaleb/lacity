@@ -251,6 +251,10 @@ def load_kn5(path: str):
                 face_n = np.cross(P[idx[:, 1]] - P[idx[:, 0]], P[idx[:, 2]] - P[idx[:, 0]])
                 if (face_n * (N[idx[:, 0]] + N[idx[:, 1]] + N[idx[:, 2]])).sum() < 0:
                     idx = idx[:, ::-1]
+                # triángulos degenerados o fuera de rango: Blender se cae al poner normales
+                ok = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
+                ok &= (idx < len(P)).all(axis=1)
+                idx = idx[ok]
                 faces = [tuple(f) for f in idx.tolist()]
                 me.from_pydata(n["positions"], [], faces)
                 uv = me.uv_layers.new(name="UVMap")
@@ -260,10 +264,11 @@ def load_kn5(path: str):
                 flat[:, 0] = uvs[loops, 0]
                 flat[:, 1] = 1.0 - uvs[loops, 1]
                 uv.data.foreach_set("uv", flat.ravel())
-                me.normals_split_custom_set_from_vertices([Vector(v) for v in n["normals"]])
                 if n["material"] < len(mats):
                     me.materials.append(mats[n["material"]])
                 me.validate()
+                if len(me.vertices) == len(N) and len(me.polygons):
+                    me.normals_split_custom_set_from_vertices([Vector(v) for v in n["normals"]])
                 ob = bpy.data.objects.new(n["name"], me)
             ob["ac_path"] = full
         bpy.context.scene.collection.objects.link(ob)
@@ -627,24 +632,69 @@ def merge_groups(pieces):
 def decimate(o, ratio: float):
     if ratio >= 0.999:
         return
+    # copia de la malla original para devolverle sus normales: sin eso, los paneles grandes
+    # reducidos salen arrugados en cuanto la pintura tiene brillo
+    src = o.copy()
+    src.data = o.data.copy()
+    bpy.context.scene.collection.objects.link(src)
     mod = o.modifiers.new("reducir", "DECIMATE")
     mod.ratio = max(ratio, 0.02)
     mod.use_collapse_triangulate = True
     select_only([o])
     bpy.ops.object.modifier_apply(modifier=mod.name)
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+    dt = o.modifiers.new("normales", "DATA_TRANSFER")
+    dt.object = src
+    dt.use_object_transform = False
+    dt.use_loop_data = True
+    dt.data_types_loops = {"CUSTOM_NORMAL"}
+    dt.loop_mapping = "POLYINTERP_NEAREST"
+    try:
+        bpy.ops.object.modifier_apply(modifier=dt.name)
+    except RuntimeError as e:
+        o.modifiers.remove(dt)
+        log(f"  normales no transferidas en {o.name}: {e}")
+    me = src.data
+    bpy.data.objects.remove(src)
+    bpy.data.meshes.remove(me)
 
 
-def fit_budget(objs, budget: int):
-    """Reduce todo con la misma proporción; las piezas pequeñas (<400) no se tocan."""
-    total = sum(tris(o) for o in objs)
-    if total <= budget:
+def fit_budget(objs, budget: int, far: bool = False):
+    """Reduce hasta el presupuesto. La carrocería pintada se reduce menos (en los paneles grandes
+    una reducción fuerte arruga los reflejos); interior, frenos y bajos, más. Las piezas pequeñas
+    (<400) no se tocan."""
+    if sum(tris(o) for o in objs) <= budget:
         return
-    small = sum(tris(o) for o in objs if tris(o) < 400)
-    ratio = max(0.03, (budget - small) / max(1, total - small))
-    for o in objs:
-        if tris(o) >= 400:
-            decimate(o, ratio)
+
+    def weight(o):
+        if any(m and m.get("paint") for m in o.data.materials):
+            return 2.0 if far else 3.0
+        if o["role"] in ("Interior", "Brake", "Engine"):
+            return 0.3 if far else 0.6  # de lejos el interior apenas se ve
+        return 1.0
+
+    if far:
+        # de lejos: del interior solo queda la pieza mayor; lo demás (botones, costuras, agujas)
+        # se come el presupuesto y la carrocería se queda en añicos
+        inner = [o for o in objs if o["role"] in ("Interior", "Engine")]
+        keep = max((o for o in inner if o["role"] == "Interior"), key=tris, default=None)
+        for o in [o for o in inner if o is not keep]:
+            objs.remove(o)
+            bpy.data.objects.remove(o)
+    big = [o for o in objs if tris(o) >= (120 if far else 400)]
+    small = sum(tris(o) for o in objs) - sum(tris(o) for o in big)
+    w = {o.name: weight(o) for o in big}
+
+    def kept(r):
+        return small + sum(tris(o) * min(1.0, max(0.03, w[o.name] * r)) for o in big)
+
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if kept(mid) <= budget else (lo, mid)
+    log(f"Reducción {'lejos' if far else 'cerca'}: base {lo:.3f}, pintura {min(1, 3 * lo):.3f}, fijas {small} tri")
+    for o in big:
+        decimate(o, min(1.0, max(0.03, w[o.name] * lo)))
 
 
 def split_limits(objs):
@@ -839,15 +889,21 @@ def run(args):
             if n.type == "TEX_IMAGE" and n.image
         )
         text = (o.name + " " + mats).lower()
-        if RECIPE.get("nose"):
-            # Muchos mapas del tablero llevan el nombre del coche. No son insignias.
-            hit = next((w for w in BRAND_WORDS if w in text or w in imgs.lower()), None)
-            hit = hit or next((w for w in words if w in o.name.lower()), None)
-        else:
-            hit = next((w for w in words if w in text or w in imgs.lower()), None)
-        wheel_logo = RECIPE.get("nose") and re.search(r"logo|emblem|badge", o.name, re.I)
+        # Muchos materiales y mapas (tablero, espejos) llevan el nombre del coche y no son
+        # insignias: la marca y el modelo solo cuentan en el nombre de la pieza.
+        hit = next((w for w in BRAND_WORDS if w in text or w in imgs.lower()), None)
+        hit = hit or next((w for w in words if w in o.name.lower()), None)
+        wheel_logo = re.search(r"logo|emblem|badge", text, re.I)
+        body = next((m for m in bpy.data.materials if m.get("paint")), None)
+        badge = hit in ("logo", "badge", "emblem") and role not in ("FL", "FR", "RL", "RR", "Interior", "Steering")
         if hit and RECIPE.get("reviewedParts"):
             log(f"Revisar marca: {o.name} ({hit})")
+        elif badge and body and o.type == "MESH" and max(o.dimensions) < 0.35:
+            # insignia pegada a la carrocería: borrarla deja su hueco con la forma del escudo.
+            # Se pinta del color de la carrocería y queda lisa.
+            o.data.materials.clear()
+            o.data.materials.append(body)
+            log(f"  - insignia lisa: {o.name} ({hit})")
         elif hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
             role = "Off"
@@ -875,7 +931,14 @@ def run(args):
     frame, mirrored, wheelbase, track, _ = car_frame(live)
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
+    if RECIPE.get("modelado"):
+        import modelado
+        modelado.tag_paths(live, path_key)
     pieces = flatten(live, frame)
+    if RECIPE.get("modelado"):
+        # órdenes de modelado de la IA (lacity-modelado-1), con revisión automática de cada una
+        import modelado
+        pieces = modelado.apply(pieces, RECIPE["modelado"], RECIPE["modelado"].get("batalla_studs") or wheelbase * 4.8, wheelbase, log)
     if RECIPE.get("design") == "lacity-forma-v1":
         import forma
         forma.apply_shape(pieces, wheelbase, RECIPE.get("forma"))
@@ -908,20 +971,27 @@ def run(args):
 
     # LOD A: detallado; LOD B: ligero para tráfico y coches aparcados
     results = {}
+    # copia para el LOD B antes de tocar el A: reducir, partir y mover pivotes del A cambia sus
+    # piezas, y copiarlas después dejaba capó, puertas y portón fuera de sitio
+    dup = []
+    for p in pieces:
+        c = p.copy()
+        c.data = p.data.copy()
+        bpy.context.scene.collection.objects.link(c)
+        dup.append(c)
     for lod, budget in (("A", args.tris), ("B", args.tris_ligero)):
         if lod == "B":
-            dup = []
-            for p in pieces:
-                c = p.copy()
-                c.data = p.data.copy()
-                bpy.context.scene.collection.objects.link(c)
-                if p["role"] in ("Interior",):
-                    c["role"] = "Interior"
-                dup.append(c)
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in [o for o in bpy.data.objects if o.type == "MESH" and o not in dup]:
+                o.hide_set(True)
+            for o in dup:
+                o.hide_set(False)
             work_set = dup
         else:
+            for o in dup:
+                o.hide_set(True)
             work_set = list(pieces)
-        fit_budget(work_set, budget)
+        fit_budget(work_set, budget, far=lod == "B")
         final = split_limits(work_set)
         by = name_parts(final)
         center_origins(final)
@@ -957,6 +1027,8 @@ def run(args):
         else:
             for o in final:
                 bpy.data.objects.remove(o)
+            for o in keep_a:
+                o.hide_set(False)
 
     renders = []
     if not args.sin_capturas:
