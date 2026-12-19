@@ -4,12 +4,11 @@
 @media(max-width:800px) and (orientation:portrait){main{grid-template-columns:100%;grid-template-rows:41% minmax(0,1fr)}header{padding:5px 12px}header small{display:none}aside{padding-inline:14px}nav{padding:8px 0}h1{font-size:22px}#hint{font-size:11px}}
 @media(orientation:landscape) and (max-height:550px){header{padding:2px 10px}main{grid-template-columns:minmax(0,1fr) min(45%,350px)}aside{padding-inline:10px}}
 #garagePreview{position:absolute;inset:0;z-index:4;margin:0;display:grid;place-items:center;background:#191d1e;color:#fff}#garagePreview[hidden]{display:none}#garagePreview img{width:100%;height:100%;min-height:0;object-fit:contain}#garagePreview figcaption{position:absolute;bottom:10px;background:#151818;padding:6px 12px;border-radius:8px}#garagePreview p{text-align:center;padding:12px}[hidden]{display:none!important}#dsChat{display:block;padding:14px 0;color:#caf686}#dsChoices button.on{background:#cbfa82;color:#151818}#dsControls label{flex:1}#windMsg{color:#ffce82}#designOpen{margin:10px 0}#saved,#changes,#surface{overflow-wrap:anywhere;font-size:13px;padding:6px 0}#interior,#rig{padding:12px 0;border-bottom:1px solid #8885}#interior summary,#rig summary{font-weight:700;cursor:pointer}#ops{width:100%;min-height:100px}#offsets input{padding:0} @media(pointer:coarse){button,select,summary{min-height:44px}input,select,textarea{font-size:16px}}
-#iaBox{border:1px solid #3a4441;border-radius:10px;padding:2px 12px 10px;margin:8px 0}.op{display:block;width:100%;text-align:left;margin:4px 0}.op small{display:block;color:#aab4ae;font-weight:400}#iaResult .warn{white-space:pre-line}.status{position:sticky;top:52px;z-index:1;background:#26302a;border-radius:6px;padding:6px 10px;font-size:12px;margin:4px 0}</style></head><body>
+#iaBox{border:1px solid #3a4441;border-radius:10px;padding:2px 12px 10px;margin:8px 0}.op{display:block;width:100%;text-align:left;margin:4px 0}.op small{display:block;color:#aab4ae;font-weight:400}#iaResult .warn{white-space:pre-line}.status{background:#26302a;border-radius:6px;padding:6px 10px;font-size:12px;margin:4px 0}</style></head><body>
 <header><b>LACITY</b><small>Automotive Studio</small><a href="index.html">Serie V</a><button type="button" data-design aria-controls="pane5">Diseño</button><button id="open" class="action">Abrir archivo</button><input id="in" type="file" accept=".glb,.kn5,.zip,.obj,.json"></header>
 <main><section><canvas></canvas><figure id="garagePreview" hidden></figure><div id="stats">Sin coche abierto</div><div id="empty"><button class="action big" data-open>Abrir archivo del coche</button></div><div id="hint">Gira con un dedo · Pellizca para acercar</div><button id="home">Centrar</button></section>
-<aside><nav><button>1 · Abrir</button><button>2 · Revisar</button><button>3 · Publicar</button><button>Personalizar</button><button style="order:-1">Mis coches</button></nav>
+<aside><nav><button data-pane="4">Mis coches</button><button data-pane="0">1 · Abrir</button><button data-pane="1">2 · Adaptar y R15</button><button data-pane="5">3 · Diseño</button><button data-pane="6">4 · Interior</button><button data-pane="2">5 · Publicar</button><button data-pane="3">Personalizar</button></nav><div id="status" class="status" hidden></div>
 <button id="designOpen" class="full action" aria-controls="pane5" aria-pressed="false">Crear versión LaCity · local o IA</button>
-<div class="line"><button id="inside">Interiores y marcas</button><button id="lab">Laboratorio R15</button></div>
 <div id="saved" aria-live="polite"></div>
 <div id="wind" hidden><p id="windMsg"></p><button class="full" id="windFix">Identificar parabrisas</button></div><div id="notice" role="status" class="warn"></div>
 <div id="pane0"><small>Estudio de diseño</small><h1>Abre el coche</h1>
@@ -22,24 +21,7 @@
 <details><summary>Cómo usar un mod de Assetto Corsa</summary><p>ZIP hasta 1 GB y modelo hasta 384 MB. En móvil, abre un carro a la vez. Usa archivos con permiso del autor para adaptarlos y distribuirlos en Roblox. Descomprime RAR o 7z antes de abrirlos. Busca el KN5 principal y prueba una variante LOD más ligera si pesa demasiado.</p><p>El lector importa geometría estática y color base DDS compatible. Las animaciones, físicas, shaders de Assetto Corsa y archivos protegidos quedan fuera. Si faltan materiales, utiliza un GLB con texturas integradas.</p></details>
 <p id="sourceInfo"></p></div>
 <div id="pane1" hidden><small>Adaptación e interiores</small><h1>Revisa las piezas</h1><p class="how">Toca un grupo para quitarlo o ponerlo (por ejemplo, el alerón). Si todo se ve bien, pulsa «Siguiente» abajo del todo.</p>
-<details id="interior"><summary>Estudio de interiores y marcas</summary>
-<p>Toca una pieza o elige en la lista. El acabado sustituye el color y el mapa base de toda esa malla. Si incluye varios componentes, separa las caras en Blender antes de editar.</p>
-<select id="area"><option>Cabina</option><option>Posibles marcas</option><option>Todas las piezas</option></select>
-<select id="component" aria-label="Componente"></select><p id="surface"></p>
-<div class="line"><button id="shell">Ocultar carrocería</button><button id="compare">Ver acabados originales</button></div>
-<div class="line"><select id="trim" aria-label="Acabado"></select><input type="color" id="tone" aria-label="Color de acabado" value="#683c31"></div>
-<button id="coat" class="full action">Aplicar acabado a esta pieza</button>
-<details id="mapEditor" hidden><summary>Corregir un emblema en el mapa base</summary>
-<p>Arrastra sobre la textura. Usa el color elegido arriba. Cada edición reemplaza el acabado anterior de esa pieza. Si varias caras comparten esa zona, cambiarán juntas.</p>
-<canvas id="atlas" style="position:static;width:100%;height:auto;touch-action:none;display:block"></canvas>
-<div class="line"><button id="cover">Cubrir zona</button><button id="seal">Emblema LaCity</button></div></details>
-<div id="changes"></div>
-<details><summary>Proponer acabados con Claude o ChatGPT</summary>
-<p>Copia el inventario filtrado y adjúntalo a las fotos del diseño. Pega el JSON que recibas. El chat propone y el taller aplica localmente.</p>
-<button id="brief">Preparar solicitud</button><textarea id="ops" aria-label="Solicitud o respuesta"></textarea>
-<button id="applyOps">Aplicar respuesta</button></details>
-<p>Revisa volante, pantallas, asientos, motor, frenos y ruedas. La lista usa nombres de mallas y mapas. Puede omitir logos dibujados. Excluye solo insignias independientes desde Piezas.</p>
-</details>
+
 <details id="rig" open><summary>Laboratorio R15 · maniquí estándar dentro del coche</summary><p class="how">El maniquí R15 (el avatar único del juego) se sienta en el coche y se mide contra las piezas reales: techo y pelo, pies, rodillas, manos, hombros y cámara. «Ajustar solo» mueve el asiento y la cámara de este coche; lo que apruebes aquí se usa en Roblox.</p><label><input type="checkbox" id="showRig" checked style="display:inline;width:auto"> Ver maniquí</label>
 <select id="place" aria-label="Vista"><option>Conductor</option><option>Copiloto</option><option>Atrás izquierda</option><option>Atrás derecha</option></select>
 <button class="full action" id="autoSeat">Ajustar asiento y cámara solo</button><div id="offsets"></div><p id="clearance"></p>
@@ -64,8 +46,10 @@
 <div id="chosenDesign" hidden><b id="designTitle"></b><button id="cancelDesign" class="full">Descartar selección y ver original</button></div><p id="pubMode"></p><div class="line"><label>Nombre<input id="pubName" autocomplete="off"></label><label>Marca<input id="pubBrand" value="Taller" autocomplete="off"></label></div><label>Tipo de coche<select id="pubCat"></select></label><p id="pubSuggest"></p><p id="sourceHelp">La nube usa el ZIP original para montar la versión que ves. No subas el resultado de la IA a Drive.</p><button id="changeSource" hidden>Usar otro enlace</button><label id="sourceLabel">Drive · ZIP original compartido<input id="pubSource" placeholder="https://drive.google.com/file/d/…" autocomplete="off"></label><p>Se publican la geometría elegida, las piezas y la pintura. Lo que pruebes en «Probar» no se publica. Chasis: <b id="pubProfile"></b>.</p><details id="auth"><summary id="authLabel">Conectar GitHub</summary>
 <p>Para usar los botones necesitas un token de GitHub de acceso preciso solo para este repositorio. Escritura en Issues, Pull requests y Contents, lectura en Actions. Permite modificar código. Usa un vencimiento corto. Nunca lo envíes por chat.</p>
 <label>Acceso temporal de GitHub<input type="password" id="access" autocomplete="off" autocapitalize="none"></label>
-<button class="full" id="setAccess">Usar en esta pestaña</button>
-<p>Se borra al recargar. Para desconectar, deja el campo vacío y pulsa el botón.</p></details>
+<a class="action full" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=LaCity%20taller&amp;description=Publicar%20coches%20desde%20el%20taller&amp;target_name=playboicaleb&amp;expires_in=90&amp;issues=write&amp;pull_requests=write&amp;contents=write&amp;actions=read">Crear el acceso en GitHub (ya rellenado) ↗</a><p>Elige solo el repositorio lacity, pulsa «Generate token», cópialo y pégalo aquí.</p>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rememberAccess" style="width:auto;display:inline"> Recordar en este dispositivo</label>
+<button class="full" id="setAccess">Usar este acceso</button>
+<p>Sin «Recordar» se borra al recargar. Para desconectar, deja el campo vacío y pulsa el botón.</p></details>
 <details><summary>Consultar un pedido anterior</summary><label>Número del pedido<input id="recoverNumber" type="number" min="1" inputmode="numeric"></label><button id="recoverJob" class="full">Abrir pedido en el taller</button></details>
 <p>El pedido, incluidos los enlaces que pegues, se registra en el repositorio público.</p>
 <p id="factoryChecks"></p>
@@ -89,6 +73,31 @@
 <select id="gCat" aria-label="Tipo"><option value="">Todos los tipos</option></select><details class="adv"><summary>Ajustes avanzados de búsqueda</summary><div class="line"><select id="gStatus" aria-label="Estado"><option value="">Todos</option><option value="publicado">En el juego</option><option value="oculto">Escondidos</option></select><select id="gTag" aria-label="Etiqueta"><option value="">Todas las etiquetas</option></select></div></details>
 <div id="gList"></div><div id="gDetail" class="selected" hidden></div>
 <p>Esconder un coche nunca borra nada: lo puedes volver a mostrar.</p></div>
+<div id="pane6" hidden><small>Estudio de interiores</small><h1>Interior</h1>
+<p class="how">Mira la cabina desde cada asiento, toca una pieza (o elígela abajo) y cámbiale material y color. Todo se puede deshacer pieza por pieza. Para que lo diseñe la IA, usa «Diseñar el interior con IA».</p>
+<div class="line"><button id="inDriver" type="button">Conductor</button><button id="inPassenger" type="button">Copiloto</button><button id="inRear" type="button">Atrás</button></div>
+<div class="line"><button id="inTop" type="button">Vista general</button><button id="inRig" type="button">Con maniquí R15</button></div>
+<div id="inGroups" class="chips"></div>
+<div class="line"><button id="inWheelLogo" type="button">Cambiar emblema del volante</button><button id="inAI" type="button" class="action">Diseñar el interior con IA</button></div>
+<p id="inMsg" role="status"></p>
+
+<p>Toca una pieza o elige en la lista. El acabado sustituye el color y el mapa base de toda esa malla. Si incluye varios componentes, separa las caras en Blender antes de editar.</p>
+<select id="area"><option>Cabina</option><option>Posibles marcas</option><option>Todas las piezas</option></select>
+<select id="component" aria-label="Componente"></select><p id="surface"></p>
+<div class="line"><button id="shell">Ocultar carrocería</button><button id="compare">Ver acabados originales</button></div>
+<div class="line"><select id="trim" aria-label="Acabado"></select><input type="color" id="tone" aria-label="Color de acabado" value="#683c31"></div>
+<button id="coat" class="full action">Aplicar acabado a esta pieza</button>
+<details id="mapEditor" hidden><summary>Corregir un emblema en el mapa base</summary>
+<p>Arrastra sobre la textura. Usa el color elegido arriba. Cada edición reemplaza el acabado anterior de esa pieza. Si varias caras comparten esa zona, cambiarán juntas.</p>
+<canvas id="atlas" style="position:static;width:100%;height:auto;touch-action:none;display:block"></canvas>
+<div class="line"><button id="cover">Cubrir zona</button><button id="seal">Emblema LaCity</button></div></details>
+<div id="changes"></div>
+<details><summary>Proponer acabados con Claude o ChatGPT</summary>
+<p>Copia el inventario filtrado y adjúntalo a las fotos del diseño. Pega el JSON que recibas. El chat propone y el taller aplica localmente.</p>
+<button id="brief">Preparar solicitud</button><textarea id="ops" aria-label="Solicitud o respuesta"></textarea>
+<button id="applyOps">Aplicar respuesta</button></details>
+<p>Revisa volante, pantallas, asientos, motor, frenos y ruedas. La lista usa nombres de mallas y mapas. Puede omitir logos dibujados. Excluye solo insignias independientes desde Piezas.</p>
+</div>
 <div id="pane5" hidden>
 <small id="dsSource"></small>
 <h1>Crear versión LaCity</h1>
@@ -98,8 +107,8 @@
 <button id="dsBlockedBuild" type="button" class="full" disabled>Aplicar diseño</button>
 </div>
 <div id="dsControls">
-<section id="iaBox">
-<p class="how"><b>Con ChatGPT o Claude</b> (usa tu suscripción, sin pagar API): 1) pulsa «Preparar archivo». 2) Súbelo a ChatGPT, a Claude o al hilo del proyecto de LaCity, y escribe <i>«Haz lo que dice INSTRUCCIONES.md»</i>. 3) El chat te da <b>respuesta-lacity.json</b>: ábrelo aquí y el taller cambia cada pieza. <b>Sin IA</b>: «Versión local» lo hace el taller solo, gratis.</p>
+<div id="iaBox">
+<p class="how"><strong>Con ChatGPT o Claude</strong> (usa tu suscripción, sin pagar API): 1) pulsa «Preparar archivo». 2) Súbelo a ChatGPT, a Claude o al hilo del proyecto de LaCity, y escribe <i>«Haz lo que dice INSTRUCCIONES.md»</i>. 3) El chat te da <strong>respuesta-lacity.json</strong>: ábrelo aquí y el taller cambia cada pieza. <strong>Sin IA</strong>: «Versión local» lo hace el taller solo, gratis.</p>
 <label>Qué zona diseñar<select id="iaZone"><option value="todo">Todo el coche</option><option value="frente">Solo el frente</option><option value="trasera">Solo la parte trasera</option><option value="lateral">Solo los laterales</option><option value="interior">Solo el interior</option><option value="ruedas">Solo ruedas y frenos</option><option value="techo">Solo el techo</option></select></label>
 <button id="iaMake" type="button" class="action full big">1 · Preparar archivo para el chat</button>
 <div class="line"><a class="action" id="iaGPT" href="https://chatgpt.com/" target="_blank" rel="noopener">2 · Abrir ChatGPT ↗</a><a class="action" href="https://claude.ai/new" target="_blank" rel="noopener">o Claude ↗</a></div>
@@ -107,9 +116,9 @@
 <button id="iaLocal" type="button" class="full">Versión local sin IA (gratis)</button>
 <p id="iaMsg" role="status"></p>
 <div id="iaResult"></div>
-<div class="line"><button id="iaCompare" type="button">Ver original</button><button id="iaClear" type="button">Quitar diseño</button></div>
+<button id="rbxView" type="button" class="full">Ver como quedará en Roblox</button><div class="line"><button id="iaCompare" type="button">Ver original</button><button id="iaClear" type="button">Quitar diseño</button></div>
 <details class="adv"><summary>Historial por pieza · deshacer cambios sueltos</summary><div id="dzChanges"></div></details>
-</section>
+</div>
 <details class="adv"><summary>Ajustes avanzados de forma (silueta LC2 y frente nuevo)</summary>
 <p>El taller local genera y aplica la forma sin consumir IA. En el modo asistido, el chat propone la forma y los detalles desde las fotos. El taller ejecuta la geometría. Para cambiar piezas concretas usa Interiores y marcas.</p><label>Diseñador<select id="dsProvider"><option>ChatGPT</option><option>Claude</option><option value="local">Taller local · inmediato y sin tokens</option></select></label>
 <div class="line"><label>Propuestas<select id="dsCount"><option value="1">1</option><option value="3">3</option></select></label><label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label></div>
