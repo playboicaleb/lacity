@@ -1,4 +1,5 @@
 local storage = game:GetService("ReplicatedStorage")
+local look = require(storage.Shared.Physics.BeachLook)
 local W = require(storage.Shared.Physics.WaterLab)
 local beach = require(storage.Shared.Physics.Breakers)
 local player = game:GetService("Players").LocalPlayer
@@ -27,9 +28,9 @@ local function coast()
 	for key, value in
 		{
 			WaterWaveSize = 0,
-			WaterReflectance = if quality >= 3 then 0.48 else 0.26,
-			WaterTransparency = 0.62,
-			WaterColor = if tint == 1 then Color3.fromRGB(23, 101, 99) else colors[tint],
+			WaterReflectance = if quality >= 3 then look.reflectance else 0.26,
+			WaterTransparency = look.transparency,
+			WaterColor = if tint == 1 then look.color else colors[tint],
 		}
 	do
 		original[key] = terrain[key]
@@ -149,9 +150,6 @@ local function draw(root, time, shade)
 	local gerstner = config.Engine == 2
 	local sun = lighting:GetSunDirection()
 	local eye = workspace.CurrentCamera.CFrame.Position - Vector3.new(x, W.level, z)
-	local cool = Color3.fromRGB(141, 193, 178)
-	local sky = Color3.fromRGB(185, 206, 214)
-	local gold = Color3.fromRGB(255, 240, 209)
 	local shift = x ~= uvX or z ~= uvZ
 	uvX, uvZ = x, z
 
@@ -194,21 +192,7 @@ local function draw(root, time, shade)
 			local north = wz
 			local shoal = math.clamp((north - 60) / 138, 0, 1)
 			local view = eye - Vector3.new(col.pos, h, row.pos)
-			local grazing = (1 - math.clamp(view.Y / math.max(0.1, view.Magnitude), 0, 1)) ^ 4
-			local sheen = 0
-			if sun.Y > 0 and view.Y > 0 then
-				local half = sun + view.Unit
-				local slope = math.noise(wx / 12, north / 12, time % 1024 * 0.5) * 0.18 * detail
-				local alignment = (half.Y + half.X * slope - half.Z * slope * 0.65)
-					/ math.max(0.001, half.Magnitude)
-				sheen = math.clamp(alignment, 0, 1) ^ 90
-			end
-			color = base:Lerp(cool, 0.13 + 0.48 * shoal + 0.10 * math.min(1, h))
-				:Lerp(sky, grazing * 0.46)
-				:Lerp(gold, sheen * 0.58)
-			opacity = if h <= 0
-				then 0
-				else math.clamp(0.5 + grazing * 0.35 + sheen * 0.23 - 0.2 * shoal, 0.24, 0.94)
+			color, opacity = look.shade(base, sun, view, wx, wz, h, time, shoal, detail)
 			white *= 0.54 * detail
 		end
 		mesh:SetColor(p.color, color:Lerp(Color3.fromRGB(216, 236, 235), white))
@@ -250,8 +234,13 @@ local function mount(remote)
 	end
 	local contact = require(script.Parent.WaterContact).new(emit)
 	local panel = Instance.new("ScrollingFrame")
-	panel.Size = UDim2.new(0, 226, 0.68, 0)
-	panel.Position = UDim2.fromOffset(6, 52)
+	local buttonY = 52
+	local panelY = buttonY + 48
+	panel.Size = UDim2.new(0, 226, 1, -panelY - 8)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(226, 520)
+	cap.Parent = panel
+	panel.Position = UDim2.fromOffset(6, panelY)
 	panel.BackgroundColor3 = Color3.fromRGB(13, 29, 39)
 	panel.CanvasSize = UDim2.new()
 	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -287,7 +276,7 @@ local function mount(remote)
 			remote:FireServer("Entrar")
 		end
 	end)
-	top.Position = UDim2.fromOffset(6, 4)
+	top.Position = UDim2.fromOffset(6, buttonY)
 	local stats = button(panel, "Midiendo…")
 	stats.Size = UDim2.fromOffset(218, 76)
 	stats.TextSize = 13

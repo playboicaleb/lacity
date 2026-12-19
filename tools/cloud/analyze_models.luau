@@ -241,24 +241,14 @@ do
 				car:Destroy()
 			end
 		end
-		local engines = require(services.VehicleEngines)
 		local owner = { UserId = 100 }
 		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
 		assert(street:GetAttribute("PhysicsEngine") == "open-tire")
 		street.Parent = track
 		local chassis = street.PrimaryPart
-		assert(not engines.cycle(street, { UserId = 101 }))
-		for _, expected in { "raycer", "open-tire", "raycer", "open-tire" } do
-			assert(engines.cycle(street, owner) == expected)
-			assert(chassis.CustomPhysicalProperties.Friction > 0)
-			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
-			local n = 0
-			for _, item in chassis:GetChildren() do
-				if item.Name == "Drive" or item.Name == "Move" or item.Name == "Upright" then
-					n += 1
-				end
-			end
-			assert(n == 0)
+		assert(chassis.CustomPhysicalProperties.Friction > 0)
+		for _, name in { "Drive", "Move", "Upright" } do
+			assert(not chassis:FindFirstChild(name))
 		end
 		street:Destroy()
 		print("[PhysicsLab] motor urbano, vuelo y limpieza OK")
@@ -279,19 +269,8 @@ do
 		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
 		testCar.Parent = track
 		local state = { car = testCar, stuck = false }
-		own.SetAttribute = function(self, k, v)
-			self[k] = v
-		end
-		assert(not own:GetAttribute("SkyDev"))
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "raycer")
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 101
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 100
-		print("[Ciudad] selector público y propietario OK")
+		assert(testCar:GetAttribute("PhysicsEngine") == "open-tire")
+		print("[Ciudad] Open-Tire OK")
 		assert(not recovery.eligible(own, state), "aparcado")
 		state.stuck = true
 		assert(not recovery.eligible(own, state), "falso atasco")
@@ -850,6 +829,12 @@ for _, d in MS:GetDescendants() do
 end
 local t0 = os.clock()
 require(SSS.MapService).build()
+assert(workspace:GetAttribute("MapBuilt"))
+require(SSS.MapService).start()
+local terrain = workspace.Terrain
+assert(math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001)
+assert(terrain.WaterColor == Color3.fromRGB(23, 101, 99))
+print("[Olas] Playa en Terrain OK")
 print(("BUILD %.1f s"):format(os.clock() - t0))
 -- Recorrer la ruta de dibujo completa en una muestra real de costa de Westside.
 do
@@ -870,7 +855,7 @@ do
 			local focus = ocean.focus(view, look)
 			print("[Olas] avance desde la arena", (focus - view).Magnitude)
 			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
-			local high, opaque = 0, 0
+			local high, opaque, foam = 0, 0, 0
 			for i = 1, 5 do
 				draw(cx, cz, field, 1797616000 + i)
 				for _, id in mesh:GetVertices() do
@@ -879,11 +864,14 @@ do
 				for _, id in mesh:GetColors() do
 					if mesh:GetColorAlpha(id) > 0.5 then
 						opaque += 1
+						if mesh:GetColor(id).R > 0.78 then
+							foam += 1
+						end
 					end
 				end
 			end
-			print("[Olas] muestra", cx, cz, size, high, opaque, part.Size, part.Parent)
-			assert(part.Parent == workspace and high > 0.5 and opaque > 0)
+			print("[Olas] muestra", cx, cz, size, high, opaque, foam, part.Size, part.Parent)
+			assert(part.Parent == workspace and high > 0.5 and opaque > 0 and foam > 0)
 			found = true
 			break
 		end

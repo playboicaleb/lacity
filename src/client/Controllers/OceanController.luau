@@ -5,6 +5,8 @@ local Assets = game:GetService("AssetService")
 local Run = game:GetService("RunService")
 local touch = game:GetService("UserInputService").TouchEnabled
 local Physics = game:GetService("ReplicatedStorage").Shared.Physics
+local Beach = require(Physics.BeachLook)
+local lighting = game:GetService("Lighting")
 local Surface = require(Physics.SeaSurface)
 local Ripples = require(Physics.Ripples)
 local Controller = {}
@@ -18,8 +20,7 @@ function Controller.build(mesh: EditableMesh)
 	local ids = {}
 	local colors = {}
 	local uvs = {}
-	local deep = Color3.fromRGB(13, 74, 101)
-	local crest = Color3.fromRGB(47, 164, 171)
+	local deep = Beach.color
 	local foam = Color3.fromRGB(236, 252, 248)
 	for i = 1, count do
 		for j = 1, count do
@@ -61,8 +62,8 @@ function Controller.build(mesh: EditableMesh)
 	part.CastShadow = false
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1)
-	part.Reflectance = 0.08
-	part.Transparency = 0.11
+	part.Reflectance = 0.06
+	part.Transparency = 0.2
 	local ripple = Controller.ripples(part, nil, not touch)
 	local uvX, uvZ = math.huge, math.huge
 	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
@@ -70,12 +71,19 @@ function Controller.build(mesh: EditableMesh)
 		if cx ~= uvX or cz ~= uvZ then
 			uvX, uvZ = cx, cz
 			local tile = Ripples.TILE
-			local ox, oz = cx - math.floor(cx / tile) * tile, cz - math.floor(cz / tile) * tile
 			for _, p in points do
-				mesh:SetUV(p.uv, Vector2.new((ox + p.x) / tile, (oz + p.z) / tile))
+				local wx, wz = cx + p.x, cz + p.z
+				local warp = math.noise(wx / 31, wz / 31, 7.4) * 0.21
+				mesh:SetUV(
+					p.uv,
+					Vector2.new(wx / tile + wz * 0.006 + warp, wz / tile - wx * 0.004 - warp * 0.68)
+				)
 			end
 		end
 		ripple(now)
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position - Vector3.new(cx, 0, cz) else Vector3.new(0, 6, 0)
+		local sun = lighting:GetSunDirection()
 		for _, p in points do
 			local strength = mask[p.i][p.j]
 			if strength <= 0 or p.fade == 0 then
@@ -85,13 +93,20 @@ function Controller.build(mesh: EditableMesh)
 			end
 			local dx, y, dz = Surface.displace(cx + p.x, cz + p.z, now, strength)
 			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
-			local light = math.clamp(y * 0.85, 0, 1)
-			-- La espuma aparece antes en la zona de rompiente. Fragmentar
-			-- el borde en coordenadas del mundo, sin ruido entre fotogramas.
-			local fringe = math.noise((cx + p.x) / 13, (cz + p.z) / 13, (now % 4096) / 4)
-			local white = math.clamp((y / strength - 0.69 - 0.28 * strength + fringe * 0.55) * 2.3, 0, 1)
-			mesh:SetColor(p.color, deep:Lerp(crest, light):Lerp(foam, white))
-			mesh:SetColorAlpha(p.color, p.fade * math.clamp(y * 3, 0, 1))
+			local wx, wz = cx + p.x, cz + p.z
+			local shoal = 1 - strength
+			local view = eye - Vector3.new(p.x, y, p.z)
+			local color, opacity = Beach.shade(deep, sun, view, wx, wz, y, now, shoal, 1)
+			local patch = math.noise(wx / 8, wz / 8, now % 1024 * 0.24)
+			local white = math.clamp((y - 0.72) * 0.8, 0, 0.58) * math.clamp(0.36 + patch * 1.6, 0, 1)
+			if shoal > 0 then
+				-- El frente recorre las franjas de profundidad hacia la orilla real.
+				local phase = now * 1.23 + strength * 5 + math.noise(wx / 38, wz / 38) * 3
+				local surge = (0.5 + 0.5 * math.sin(phase)) ^ 3
+				white = math.max(white, math.clamp((surge + patch * 0.6) * (0.55 + shoal), 0, 0.95))
+			end
+			mesh:SetColor(p.color, color:Lerp(foam, white))
+			mesh:SetColorAlpha(p.color, p.fade * math.max(opacity, white))
 		end
 		part.CFrame = CFrame.new(cx, 0, cz)
 		if part.Parent ~= workspace then
@@ -269,7 +284,7 @@ local function run()
 			mask = field
 			visible = false
 			for _, row in field do
-				if table.find(row, 1) then
+				if table.find(row, 1) or table.find(row, 1 / 3) then
 					visible = true
 					break
 				end
