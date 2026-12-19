@@ -2,7 +2,7 @@ import {anchors,cameraAt,fitSeat} from './cabin.js'
 import {candidates} from './components.js'
 import {build,normalize,PRESETS,small as ops_small0} from './ops.js'
 import {check as rigCheck,autoFit,draw as drawRig} from './maniqui.js'
-import {makePackage,readAnswer,localDesign,carKey,ZONE_LIST} from './ia.js'
+import {makePackage,readAnswer,localDesign,carKey,ZONE_LIST,fromModelado} from './ia.js'
 import {checkSize,openZip} from './large.js'
 import {studio,variant} from './design.js?v=studio147'
 import * as T from './lib/three.js'
@@ -326,7 +326,9 @@ $('paint').oninput=e=>paint(e.target.value)
 function recipe(){
  const parts=Object.create(null)
  for(const r of rows)parts[r.path]=r.role
- return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],ops:historyOps.map(({id,autor,...o})=>o),source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ const out={v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],ops:historyOps.map(({id,autor,...o})=>o),source,skin:skinName,profile:code(),paint:$('paint').value,parts}
+ if(modelado)out.modelado=modelado // órdenes que Blender ejecuta en la nube (lacity-modelado-1)
+ return out
 }
 function remember(){try{if(storageKey){
  localStorage.setItem(storageKey,JSON.stringify({...recipe(),centers:chosenCenters,historyOps,draft:api.getDraft?.()}))
@@ -346,6 +348,7 @@ function restore(){
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
  if(saved.profile)$('profile').value=Number(saved.profile.slice(-1))-1
  if(saved.cabin)cabin=saved.cabin
+ modelado=saved.modelado||null
  try{const prev=saved.historyOps||[];for(const a of new Set(prev.map(o=>o.autor||o.author||'Manual')))applyOps(prev.filter(o=>(o.autor||o.author||'Manual')===a),a)}
  catch{$('saved').textContent='Revisa los acabados recuperados'}
  api.restored=saved.draft
@@ -571,7 +574,7 @@ const api={openCenterGuide,remember,get cabin(){return cabin},renderer,scene,cam
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 // ---- Diseño por piezas con IA por archivo (ia.js) ----
-let iaIds=null
+let iaIds=null,modelado=null
 const iaMsg=t=>{$('iaMsg').textContent=t}
 async function giveFile(file){
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:file.name});return 'Archivo listo. '}catch(e){if(e.name==='AbortError')return ''}}
@@ -581,7 +584,7 @@ $('iaMake').onclick=async()=>{
  if(!model||check?.errors.length){iaMsg('Primero abre el coche y deja la revisión sin errores (paso «Revisar»).');return}
  $('iaMake').disabled=true;iaMsg('Preparando fotos y piezas…')
  try{
-  const zone=$('iaZone').value,pkg=await makePackage(api,zone,source)
+  const zone=$('iaZone').value,pkg=await makePackage(api,zone,source,{carbono:$('iaCarbon').checked})
   iaIds=pkg.ids;remember()
   iaMsg((await giveFile(pkg.file))+'Súbelo a ChatGPT o Claude con: «Haz lo que dice INSTRUCCIONES.md». '+pkg.count+' piezas de '+ZONE_LIST[zone].toLowerCase()+' · '+pkg.note+'.')
  }catch(e){iaMsg('No se pudo preparar: '+e.message)}
@@ -594,13 +597,22 @@ function showAnswer(j,res,who){
  if(j.resumen)lines.push(String(j.resumen).slice(0,400))
  lines.push(Object.entries(by).map(([k,n])=>n+' × '+k).join(' · ')||'Ningún cambio aplicado')
  const box=[];for(const l of lines){const p=document.createElement('p');p.textContent=l;box.push(p)}
+ if(res.later?.length){const p=document.createElement('p');p.textContent=res.later.length+' órdenes de forma (zonas recoloreadas, tiras LED) se ven en las fotos de la nube al publicar o probar.';box.push(p)}
  if(res.rejected.length){const w=document.createElement('p');w.className='warn';w.textContent='No se aplicaron '+res.rejected.length+':\n'+res.rejected.slice(0,12).join('\n');box.push(w)}
  $('iaResult').replaceChildren(...box)
 }
 function useAnswer(j,who){
  if(j.coche&&j.coche!==carKey(api))iaMsg('Aviso: la respuesta es de otro archivo ('+j.coche+'). Se aplica lo que coincida.')
- const zone=ZONE_LIST[j.zona]?j.zona:'todo'
- const res=applyOps(j.operaciones,who,{zone,ids:iaIds||Object.fromEntries(rows.map(r=>['p'+r.id,r.path]))})
+ const zone=ZONE_LIST[j.zona]?j.zona:'todo',ids=iaIds||Object.fromEntries(rows.map(r=>['p'+r.id,r.path]))
+ let res,later=[]
+ if(j.formato==='lacity-modelado-1'){
+  // órdenes de modelado: lo que se puede ver aquí se aplica ya; el resto lo hace Blender en la nube
+  const m=fromModelado(j,ids,wheelbase(index()))
+  modelado=m.modelado;later=m.later
+  if(/^#[0-9a-f]{6}$/i.test(j.pintura||'')){$('paint').value=j.pintura;paint(j.pintura,false)}
+  res=applyOps(m.preview,who,{zone:'todo',ids})
+ }else res=applyOps(j.operaciones,who,{zone,ids})
+ res.later=later
  if(j.nombre&&$('pubName'))$('pubName').value=String(j.nombre).slice(0,40)
  if(j.marca&&$('pubBrand'))$('pubBrand').value=String(j.marca).slice(0,30)
  if(j.categoria&&$('pubCat')&&[...$('pubCat').options].some(o=>o.value===j.categoria))$('pubCat').value=j.categoria
@@ -661,7 +673,7 @@ function robloxLook(on){
 }
 $('rbxView').onclick=()=>robloxLook(!robloxView)
 $('iaCompare').onclick=()=>{compare(!before);$('iaCompare').textContent=before?'Volver a la versión LaCity':'Ver original'}
-$('iaClear').onclick=()=>{const paths=historyOps.filter(o=>o.autor==='IA'||o.autor==='Local').map(o=>o.path);historyOps=historyOps.filter(o=>o.autor!=='IA'&&o.autor!=='Local');rebuild(paths);showHistory();remember();$('iaResult').replaceChildren();iaMsg('Diseño quitado. El original sigue intacto.')}
+$('iaClear').onclick=()=>{const paths=historyOps.filter(o=>o.autor==='IA'||o.autor==='Local').map(o=>o.path);historyOps=historyOps.filter(o=>o.autor!=='IA'&&o.autor!=='Local');modelado=null;rebuild(paths);showHistory();remember();$('iaResult').replaceChildren();iaMsg('Diseño quitado. El original sigue intacto.')}
 garage(api)
 review()
 if(openDesign)pane(5)
