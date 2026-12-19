@@ -97,6 +97,8 @@ do
 		small.Parent = workspace
 		local h = small:FindFirstChildOfClass("Humanoid")
 		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
+		-- La descripción nueva también puede traer proporciones distintas de las de LaCity.
+		avatar.normalize(rig.Humanoid)
 		avatar.normalize(h)
 		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
 		task.wait(0.5)
