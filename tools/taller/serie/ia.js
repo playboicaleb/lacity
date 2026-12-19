@@ -1,0 +1,232 @@
+// Diseño con IA por archivo: el taller prepara un ZIP (vistas, piezas, texturas e instrucciones), Caleb se lo
+// da a ChatGPT o Claude y el chat devuelve «respuesta-lacity.json». El taller lo valida y lo aplica pieza a pieza.
+// La IA decide; ops.js ejecuta. Nada de esto gasta tokens salvo lo que haga el chat.
+import * as T from './lib/three.js'
+import {zipSync,unzipSync,strToU8,strFromU8} from './lib/fflate.module.js'
+import {zoneOf,small,PRESETS,PATTERNS,ACTIONS} from './ops.js'
+import {candidates} from './components.js'
+import {anchors} from './cabin.js'
+import {roles} from './adapt.js?v=studio147'
+
+const $=id=>document.getElementById(id)
+const r2=x=>Math.round(x*100)/100
+const BRAND=/bugatti|lamborghini|ferrari|porsche|mercedes|bmw|audi|chevrolet|corvette|ford|toyota|nissan|honda|mclaren|bentley|rolls|aston|jaguar|maserati|dodge|tesla|chiron|urus|logo|badge|emblem|insign|brand|crest|monogram|script/i
+export const ZONE_LIST={todo:'Todo el coche',frente:'Frente',trasera:'Parte trasera',lateral:'Laterales',interior:'Interior',ruedas:'Ruedas y frenos',techo:'Techo'}
+const drawable=i=>i&&(i instanceof ImageBitmap||i instanceof HTMLImageElement||i instanceof HTMLCanvasElement||(self.OffscreenCanvas&&i instanceof OffscreenCanvas))
+
+export function carKey(api){return (api.model?.userData.modelSHA256||api.source||'coche').slice(0,12)}
+
+// Inventario compacto: solo lo que el chat necesita para decidir (nunca vértices ni archivos 3D)
+export function inventory(api,zone='todo'){
+ const {rows,check}=api,inv=check.transform,ids={},textures=new Map(),piezas=[]
+ for(const r of rows){
+  if(r.role==='Off')continue
+  const z=zoneOf(r,check)
+  if(zone!=='todo'&&z!==zone)continue
+  const id='p'+r.id,m=[r.base].flat()[0],box=r.box.clone().applyMatrix4(inv),c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3())
+  ids[id]=r.path
+  let tex=null
+  if(m?.map?.image&&drawable(m.map.image)&&[r.base].flat().length===1){
+   if(!textures.has(m.map.image))textures.set(m.map.image,{id:'t'+textures.size,w:m.map.image.width,h:m.map.image.height,piezas:[],image:m.map.image})
+   const t=textures.get(m.map.image);t.piezas.push(id);tex=t.id
+  }
+  const words=[r.name,r.path,m?.name,m?.map?.name].join(' ')
+  piezas.push({id,nombre:r.name.slice(0,60),funcion:roles[r.role]||r.role,zona:z,material:(m?.name||'').slice(0,60),
+   color:m?.color?'#'+m.color.getHexString():null,metal:r2(m?.metalness||0),rugosidad:r2(m?.roughness||0),
+   pintura:!!m?.userData?.paint,transparente:!!(m?.transparent&&m.opacity<.98)||!!m?.transmission,textura:tex,
+   centro:c.toArray().map(r2),tamano:s.toArray().map(r2),triangulos:r.tri,pequena:small(r,check),posible_marca:candidates(r)||BRAND.test(words)})
+ }
+ return {ids,piezas,textures:[...textures.values()]}
+}
+
+// ------------------------------------------------------------------ vistas renderizadas
+function frameCam(api,cam,pos,target,up){
+ up??=[0,1,0]
+ const inv=api.check.transform.clone().invert()
+ cam.position.fromArray(pos).applyMatrix4(inv)
+ const t=new T.Vector3().fromArray(target).applyMatrix4(inv)
+ const u=new T.Vector3().fromArray(up).transformDirection(inv)
+ cam.up.copy(u);cam.lookAt(t);cam.updateProjectionMatrix()
+}
+async function shoot(api,list){
+ const {renderer,scene,check}=api,old=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio(),out=[]
+ const W=1024,H=640,cam=new T.PerspectiveCamera(30,W/H,.05,2000),size=check.size,L=Math.max(size.z,size.x)
+ const keep=new Map(api.rows.map(r=>[r,r.o.visible])),bg=scene.background
+ try{
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);scene.background=new T.Color('#d9dedb')
+  for(const v of list){
+   for(const r of api.rows)r.o.visible=keep.get(r)&&(!v.only||v.only(r))
+   cam.fov=v.fov||30
+   frameCam(api,cam,v.pos.map(x=>x*(v.abs?1:L)),v.target||[0,size.y*.25,0],v.up)
+   renderer.render(scene,cam)
+   const c=document.createElement('canvas');c.width=W;c.height=H
+   const ctx=c.getContext('2d');ctx.drawImage(renderer.domElement,0,0)
+   if(v.labels)label(ctx,cam,v.labels,W,H)
+   ctx.fillStyle='#101414cc';ctx.fillRect(0,0,W,34);ctx.font='600 20px system-ui';ctx.fillStyle='#d6ff8f';ctx.fillText(v.title,12,24)
+   out.push([v.file,await new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.86))])
+  }
+ }finally{
+  for(const [r,vis] of keep)r.o.visible=vis
+  scene.background=bg;renderer.setPixelRatio(ratio);renderer.setSize(old.x,old.y,false);api.render()
+ }
+ return out
+}
+function label(ctx,cam,items,W,H){
+ ctx.font='bold 15px system-ui';ctx.textAlign='center'
+ const used=[]
+ for(const [id,r] of items){
+  const p=r.box.getCenter(new T.Vector3()).project(cam)
+  if(p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1)continue
+  let x=(p.x+1)/2*W,y=(1-p.y)/2*H
+  while(used.some(([a,b])=>Math.abs(a-x)<34&&Math.abs(b-y)<18))y+=18
+  used.push([x,y])
+  ctx.fillStyle='#111c';ctx.fillRect(x-18,y-12,36,18);ctx.fillStyle='#ffe066';ctx.fillText(id,x,y+2)
+ }
+ ctx.textAlign='left'
+}
+function viewList(api,zone,inv){
+ const s=api.check.size,h=s.y,ids=new Set(inv.piezas.map(p=>p.id))
+ const pick=fn=>api.rows.filter(r=>ids.has('p'+r.id)&&fn(r)).map(r=>['p'+r.id,r])
+ const ext=r=>!/^(Interior|Steering)$/.test(r.role)
+ const inside=r=>/^(Interior|Steering)$/.test(r.role)
+ const views=[]
+ if(zone==='todo'||zone==='frente')views.push({file:'vistas/frente.jpg',title:'Frente',pos:[0,.12,-1.45]},{file:'vistas/frente-piezas.jpg',title:'Frente · números de pieza',pos:[0,.12,-1.45],labels:pick(r=>ext(r)&&zoneOf(r,api.check)==='frente')})
+ if(zone==='todo'||zone==='trasera')views.push({file:'vistas/trasera.jpg',title:'Parte trasera',pos:[0,.14,1.45]},{file:'vistas/trasera-piezas.jpg',title:'Trasera · números de pieza',pos:[0,.14,1.45],labels:pick(r=>ext(r)&&zoneOf(r,api.check)==='trasera')})
+ if(zone==='todo'||zone==='lateral'||zone==='ruedas')views.push({file:'vistas/lateral.jpg',title:'Perfil izquierdo',pos:[-1.6,.08,0],labels:zone==='todo'?null:pick(ext)})
+ if(zone==='todo')views.push({file:'vistas/tres-cuartos.jpg',title:'Tres cuartos delantero',pos:[-1.05,.42,-1.05]},{file:'vistas/tres-cuartos-trasero.jpg',title:'Tres cuartos trasero',pos:[1.05,.38,1.05]},{file:'vistas/arriba.jpg',title:'Desde arriba',pos:[0,1.7,.01],up:[0,0,-1]})
+ if(zone==='todo'||zone==='techo')views.push({file:'vistas/techo.jpg',title:'Techo',pos:[-.7,1.2,.3]})
+ if(zone==='todo'||zone==='interior'){
+  let eye=[0,h*.55,0]
+  try{const p=anchors(api.check,api.index,api.cabin||[0,0,0,0]);eye=p.eye.clone().add(p.seat).toArray()}catch{}
+  views.push({file:'vistas/cabina-conductor.jpg',title:'Cabina desde el conductor',abs:true,fov:68,pos:eye,target:[eye[0]*.3,eye[1]-.25,eye[2]-6]},
+   {file:'vistas/interior-piezas.jpg',title:'Interior sin carrocería · números de pieza',pos:[.55,1.05,.35],only:inside,labels:pick(inside)})
+ }
+ if(zone==='ruedas')views.push({file:'vistas/rueda.jpg',title:'Rueda delantera',pos:[-1,.1,-.45],labels:pick(r=>zoneOf(r,api.check)==='ruedas')})
+ return views
+}
+
+// ------------------------------------------------------------------ instrucciones para el chat
+function instructions(api,key,zone,inv,name){
+ const presets=Object.keys(PRESETS).join(', ')
+ return `# Encargo de diseño · LaCity (${ZONE_LIST[zone]})
+
+Eres el diseñador e ingeniero de vehículos de LaCity, un juego de Roblox con ciudad ficticia. Tienes el coche
+«${name}» (clave ${key}). Debes convertirlo en un vehículo PROPIO de LaCity: conservar ~90 % de su esencia,
+proporciones y arquetipo, pero con identidad ficticia, como hacen los coches inventados de GTA V (sin copiar ninguno).
+
+## Qué hay en este archivo
+- \`vistas/*.jpg\`: fotos reales del modelo tal como está ahora en el taller. Las que dicen «números de pieza»
+  llevan encima el id de cada pieza (p12, p40…).
+- \`piezas.json\`: inventario. Cada pieza: id, nombre, función, zona, material, color, metal, rugosidad,
+  textura (t3…), centro y tamaño en studs (X derecha, Y arriba, Z hacia atrás; frente = Z negativa),
+  triángulos, si es pequeña y si podría llevar una marca.
+- \`texturas/t*.jpg\`: texturas que pueden tener logos impresos (volante, tablero, llantas, frenos, insignias).
+${zone==='todo'?'':`\nSolo trabaja en la zona «${ZONE_LIST[zone]}». No toques nada fuera de ella.\n`}
+## Qué tienes que hacer
+1. Mira todas las vistas y entiende el diseño (frente, faros, pilotos, rejillas, defensas, capó, interior).
+2. Busca TODA marca real: emblemas, letras, logos en volante, tablero, reposacabezas, pantallas, llantas,
+   pinzas de freno, motor y texturas. En texturas, da el rectángulo exacto del logo dentro de la imagen.
+3. Propón cambios concretos por pieza que den identidad propia y se vean limpios y profesionales:
+   frente y rejillas, firma de luces, materiales de molduras, llantas, pinzas, interior coherente con el exterior.
+   Prioriza calidad: si un cambio empeora una pieza buena, no lo hagas.
+4. Pon un nombre y marca ficticios (que no se parezcan a marcas reales) y la categoría.
+
+## Lo que devuelves
+Crea y entrégame para descargar un archivo llamado **respuesta-lacity.json** (no lo escribas en el chat).
+Formato exacto:
+
+\`\`\`json
+{
+ "formato": "lacity-diseno-2",
+ "coche": "${key}",
+ "zona": "${zone}",
+ "marca": "Nombre de marca ficticia",
+ "nombre": "Nombre del modelo",
+ "categoria": "Super | Sports | Sports Classics | Muscle | Sedans | Coupes | Compacts | SUVs | Off-Road | Vans ...",
+ "resumen": "2-3 frases sencillas: qué identidad le diste y qué cambiaste",
+ "operaciones": [
+  {"pieza": "p12", "accion": "material", "preset": "cromo_oscuro", "motivo": "molduras oscuras para la nueva identidad"},
+  {"pieza": "p40", "accion": "rejilla", "patron": "panal", "celdas": 24, "color": "#1c1d1f", "motivo": "parrilla propia"},
+  {"pieza": "p55", "accion": "luz", "color": "#ff2a1e", "intensidad": 0.9, "motivo": "firma de pilotos"},
+  {"pieza": "p71", "accion": "tapar", "rect": [0.41, 0.38, 0.59, 0.52], "modo": "emblema", "motivo": "logo del volante"},
+  {"pieza": "p80", "accion": "ocultar", "motivo": "insignia trasera con letras de la marca"}
+ ]
+}
+\`\`\`
+
+## Acciones (solo estas; el taller las ejecuta con geometría y texturas)
+- \`material\`: preset = ${presets}. \`color\` opcional "#rrggbb". «pintura» = se pinta con el color del coche.
+  No sirve en cristales ni en piezas con varios materiales.
+- \`rejilla\`: patron = ${PATTERNS.join(', ')}; celdas 4–80; color de las barras.
+- \`luz\`: firma de luz (neón) en el reflector o la tira LED, NO en el cristal transparente. color, intensidad 0–1.
+- \`tapar\`: borra un logo impreso en la textura de esa pieza. rect = [izquierda, arriba, derecha, abajo] de 0 a 1
+  medidos sobre la imagen texturas/tN.jpg de esa pieza. modo "color" (rellena con lo de alrededor) o "emblema"
+  (pone el emblema LaCity; usa color claro).
+- \`ocultar\`: quita una pieza PEQUEÑA que sea solo un emblema o letras. Nunca piezas grandes: usa tapar.
+
+Reglas: usa solo ids que existan en piezas.json; una pieza puede tener varias operaciones (p. ej. material y luego
+tapar); explica cada una en «motivo» con pocas palabras; máximo 150 operaciones. Si no estás seguro de un logo, dilo
+en el resumen en vez de inventar el rectángulo.
+`
+}
+
+export async function makePackage(api,zone,name){
+ if(!api.model||!api.check?.transform)throw Error('Abre y revisa un coche antes de preparar el archivo.')
+ const key=carKey(api),inv=inventory(api,zone)
+ if(!inv.piezas.length)throw Error('No hay piezas en esa zona.')
+ const files={}
+ files['INSTRUCCIONES.md']=strToU8(instructions(api,key,zone,inv,name))
+ files['piezas.json']=strToU8(JSON.stringify({coche:key,zona:zone,ejes:'studs · X derecha, Y arriba, Z atrás',medidas:api.check.size.toArray().map(r2),piezas:inv.piezas},null,1))
+ for(const [file,blob] of await shoot(api,viewList(api,zone,inv)))files[file]=new Uint8Array(await blob.arrayBuffer())
+ // texturas que pueden llevar logos (las del interior, ruedas y piezas marcadas), máx. 24
+ const wanted=inv.textures.filter(t=>t.piezas.some(id=>{const p=inv.piezas.find(x=>x.id===id);return p.posible_marca||['interior','ruedas','motor'].includes(p.zona)})).slice(0,24)
+ for(const t of wanted){
+  const k=Math.min(1,1024/Math.max(t.w,t.h)),c=document.createElement('canvas');c.width=Math.max(1,t.w*k|0);c.height=Math.max(1,t.h*k|0)
+  c.getContext('2d').drawImage(t.image,0,0,c.width,c.height)
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));files['texturas/'+t.id+'.jpg']=new Uint8Array(await b.arrayBuffer())
+ }
+ files['texturas/indice.json']=strToU8(JSON.stringify(wanted.map(({id,w,h,piezas})=>({id,ancho:w,alto:h,piezas})),null,1))
+ const zip=zipSync(files,{level:0})
+ return {file:new File([zip],'LaCity-'+key+'-'+zone+'.zip',{type:'application/zip'}),ids:inv.ids,key,count:inv.piezas.length}
+}
+
+// Lee la respuesta del chat: JSON suelto, un .txt con el JSON dentro o un ZIP que lo contenga
+export async function readAnswer(file){
+ let text
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ if(bytes[0]===0x50&&bytes[1]===0x4b){
+  const z=unzipSync(bytes),name=Object.keys(z).find(n=>/\.json$/i.test(n)&&!/piezas|indice/.test(n))
+  if(!name)throw Error('El ZIP no trae respuesta-lacity.json')
+  text=strFromU8(z[name])
+ }else text=strFromU8(bytes)
+ const start=text.indexOf('{'),end=text.lastIndexOf('}')
+ if(start<0)throw Error('El archivo no contiene la respuesta en JSON')
+ const j=JSON.parse(text.slice(start,end+1))
+ if(j.formato!=='lacity-diseno-2'||!Array.isArray(j.operaciones))throw Error('No es una respuesta del taller (formato lacity-diseno-2)')
+ return j
+}
+
+// ------------------------------------------------------------------ generador local (sin IA, sin tokens)
+export function localDesign(api){
+ const {rows,check}=api,key=carKey(api)
+ let h=0;for(const ch of key)h=(h*31+ch.charCodeAt(0))>>>0
+ const pick=a=>a[h%a.length],ops=[],words=r=>[r.name,r.path,[r.base].flat().map(m=>m?.name).join(' ')].join(' ')
+ const accent=pick(['#c8102e','#f2b705','#2f7dd6','#1fa37a','#ff6a00'])
+ const leather=pick(['#3b2a20','#5a1f1f','#2b2b2d','#6b5a45','#1f2a3a'])
+ const grille=pick(['panal','barras','malla','diamante'])
+ for(const r of rows){
+  if(r.role==='Off')continue
+  const w=words(r),m=[r.base].flat()[0],glass=m?.transmission||(m?.transparent&&m.opacity<.9)
+  if((candidates(r)||BRAND.test(w))&&small(r,check)){ops.push({path:r.path,accion:'ocultar',motivo:'emblema de la marca original'});continue}
+  if(r.role==='Grille'&&!glass)ops.push({path:r.path,accion:'rejilla',patron:grille,celdas:22,color:'#1b1c1e',motivo:'rejilla propia LaCity'})
+  else if(/^LampR/.test(r.role)&&!glass&&!m?.map)ops.push({path:r.path,accion:'luz',color:'#ff2a1e',intensidad:.85,motivo:'firma de pilotos'})
+  else if(/^LampF/.test(r.role)&&!glass&&/led|drl|strip|ring|daytime/i.test(w))ops.push({path:r.path,accion:'luz',color:'#eef4ff',intensidad:.75,motivo:'luz diurna LED'})
+  else if(/chrome|cromo|trim|molding|moulding/i.test(w)&&!glass&&!m?.userData?.paint)ops.push({path:r.path,accion:'material',preset:'cromo_oscuro',motivo:'molduras oscuras'})
+  else if(r.role==='Brake'&&/caliper|pinza/i.test(w))ops.push({path:r.path,accion:'material',preset:'lacado',color:accent,motivo:'pinzas con color de acento'})
+  else if(/^(FL|FR|RL|RR)$/.test(r.role)&&/rim|wheel|alloy|llanta/i.test(w)&&!/tyre|tire|rubber/i.test(w))ops.push({path:r.path,accion:'material',preset:pick(['cromo_oscuro','aluminio','metal']),motivo:'llantas propias'})
+  else if(r.role==='Interior'&&/seat|leather|asiento|cuero/i.test(w))ops.push({path:r.path,accion:'material',preset:'cuero',color:leather,motivo:'tapicería LaCity'})
+  else if(r.role==='Interior'&&/stitch|costura/i.test(w))ops.push({path:r.path,accion:'material',preset:'cuero',color:accent,motivo:'costuras de acento'})
+ }
+ return {formato:'lacity-diseno-2',coche:key,zona:'todo',resumen:'Versión local sin IA: emblemas fuera, rejilla '+grille+', molduras oscuras, pilotos LED, llantas y tapicería propias.',operaciones:ops}
+}
+export {ACTIONS}

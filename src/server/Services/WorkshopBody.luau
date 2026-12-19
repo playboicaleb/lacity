@@ -44,7 +44,19 @@ function Workshop.prepare(source: Model)
 			part.Massless = true
 			-- taller AC: letra final p = pintura (se tiñe), g = cristal; luego se quita del nombre
 			local base, finish = part.Name:match("^(.-_%d+)([pg])$")
-			if base then
+			-- l + color = luz del diseño LaCity (faros, pilotos, firmas LED)
+			local lit, hex = part.Name:match("^(.-_%d+)l(%x%x%x%x%x%x)$")
+			if lit then
+				part.Name = lit
+				part:SetAttribute("Finish", "l")
+				local look = part:FindFirstChildWhichIsA("SurfaceAppearance")
+				if look then
+					look:Destroy()
+				end
+				part.Material = Enum.Material.Neon
+				part.Color = Color3.fromHex(hex)
+				part.CastShadow = false
+			elseif base then
 				part.Name = base
 				part:SetAttribute("Finish", finish)
 				if finish == "g" then

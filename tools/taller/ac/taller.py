@@ -694,7 +694,8 @@ def name_parts(objs):
         for i, o in enumerate(obs, 1):
             # p = pintura (el juego la tiñe), g = cristal; WorkshopBody quita la letra al montar
             mat = bpy.data.materials.get(o.get("mat", ""))
-            tag = "g" if mat and mat.get("glass") else "p" if mat and mat.get("paint") else ""
+            # l + color = luz (WorkshopBody la monta en neón)
+            tag = "g" if mat and mat.get("glass") else "l" + mat["light"][1:] if mat and mat.get("light") else "p" if mat and mat.get("paint") else ""
             o.name = f"{role}_{i}{tag}"
             o.data.name = o.name
     return by
@@ -839,6 +840,15 @@ def run(args):
     if RECIPE.get("finishes"):
         import components
         components.apply(live, RECIPE["finishes"], path_key, _img_array, new_image)
+    if RECIPE.get("ops"):
+        # diseño por piezas (lacity-diseno-2): las mismas operaciones que se aprobaron en el visor
+        import components
+        gone = components.apply_ops(live, RECIPE["ops"], path_key, _img_array, new_image, RECIPE.get("paint") or "#888888")
+        names = {o.name for o in gone}
+        live = [o for o in live if o.name not in names]
+        for o in gone:
+            bpy.data.objects.remove(o)
+        log(f"Operaciones de diseño: {len(RECIPE['ops'])} ({len(gone)} emblemas quitados)")
     frame, mirrored, wheelbase, track, _ = car_frame(live)
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
