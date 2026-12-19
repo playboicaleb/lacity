@@ -1,5 +1,5 @@
 import * as T from './lib/three.js'
-import {profiles} from './adapt.js?v=studio4'
+import {profiles} from './adapt.js?v=studio147'
 
 export function anchors(check,index,[x,y,z,eye],place=0){
  const bounds=r=>r.o.geometry.boundingBox.clone().applyMatrix4(check.transform.clone().multiply(r.o.matrixWorld))

@@ -1,3 +1,67 @@
+-- El Guest: probar en el servidor guardado sin depender de un cliente ni de la cámara.
+do
+	local ocean = require(game:GetService("ReplicatedStorage").Shared.Physics.Ocean)
+	local t = workspace:GetServerTimeNow()
+	local surface = require(game:GetService("ReplicatedStorage").Shared.Physics.SeaSurface)
+	for _, z in { -800, 800 } do
+		local sx, sy, sz = surface.displace(-3200, z, t, 0)
+		assert(sx == 0 and sy == 0 and sz == 0)
+		local _, crest = surface.displace(-3200, z, t, 1)
+		assert(crest > 0 and crest < 8, "Oleaje fuera de rango")
+	end
+	print("[LaCity] Playa OK a ambos lados de la ciudad")
+	local dx, y, dz = ocean.displace(-3200, 800, t, 1)
+	assert(math.abs(ocean.height(-3200 + dx, 800 + dz, t, 1) - y) < 0.001)
+	local ok, reason = pcall(function()
+		local mesh = assert(game:GetService("AssetService"):CreateEditableMesh(), "Sin memoria")
+		mesh:AddVertex(Vector3.zero)
+		mesh:Destroy()
+	end)
+	print("[El Guest] Altura OK, EditableMesh en servidor", ok, reason)
+	-- Ondas finas: mismo camino que OceanController.ripples, sin cámara.
+	local Assets = game:GetService("AssetService")
+	local Ripples = require(game:GetService("ReplicatedStorage").Shared.Physics.Ripples)
+	local ok2, reason2 = pcall(function()
+		local c0 = os.clock()
+		local tables = Ripples.tables()
+		local frame = Ripples.frame(tables, 0)
+		local ms = (os.clock() - c0) * 1000
+		local size = Vector2.new(Ripples.SIZE, Ripples.SIZE)
+		local normal = assert(Assets:CreateEditableImage({ Size = size }), "Sin memoria imagen")
+		normal:WritePixelsBuffer(Vector2.zero, size, frame)
+		local color = assert(Assets:CreateEditableImage({ Size = size }), "Sin memoria imagen")
+		color:DrawRectangle(Vector2.zero, size, Color3.new(1, 1, 1), 1, Enum.ImageCombineType.Overwrite)
+		local mesh = assert(Assets:CreateEditableMesh(), "Sin memoria malla")
+		local ids, uvs = {}, {}
+		for _, v in { Vector3.new(0, 0, 0), Vector3.new(8, 1, 0), Vector3.new(0, -1, 8) } do
+			table.insert(ids, mesh:AddVertex(v))
+			table.insert(uvs, mesh:AddUV(Vector2.new(v.X / 8, v.Z / 8)))
+		end
+		local f = mesh:AddTriangle(ids[1], ids[2], ids[3])
+		mesh:SetFaceUVs(f, uvs)
+		-- selene: allow(undefined_variable)
+		local part = Assets:CreateMeshPartAsync(Content.fromObject(mesh))
+		-- selene: allow(undefined_variable)
+		local sa = Assets:CreateSurfaceAppearanceAsync({
+			ColorMap = Content.fromObject(color),
+			NormalMap = Content.fromObject(normal),
+		})
+		sa.AlphaMode = Enum.AlphaMode.Overlay
+		sa.Parent = part
+		part.Parent = workspace
+		local c1 = os.clock()
+		normal:WritePixelsBuffer(Vector2.zero, size, Ripples.frame(tables, 1))
+		print(
+			("[El Guest] Ondas finas: tablas+fotograma %.0f ms, otro fotograma %.0f ms"):format(
+				ms,
+				(os.clock() - c1) * 1000
+			)
+		)
+		part:Destroy()
+	end)
+	print("[El Guest] SurfaceAppearance con EditableImage", ok2, reason2)
+end
+
 -- Avatar R15 estándar (AvatarService): medidas para calibrar las cabinas de los coches.
 do
 	local desc = Instance.new("HumanoidDescription")
@@ -12,7 +76,41 @@ do
 		local top = head.Position.Y + head.Size.Y / 2
 		local hip = lower.Position.Y - lower.Size.Y / 2
 		local ground = foot.Position.Y - foot.Size.Y / 2
-		print(("[Avatar R15] altura %.2f · cadera→coronilla %.2f · ojos sobre cadera %.2f"):format(top - ground, top - hip, head.Position.Y + 0.15 - hip))
+		print(
+			("[Avatar R15] altura %.2f · cadera→coronilla %.2f · ojos sobre cadera %.2f"):format(
+				top - ground,
+				top - hip,
+				head.Position.Y + 0.15 - hip
+			)
+		)
+		local avatar = require(game:GetService("ServerScriptService").Server.Services.AvatarService)
+		local custom = Instance.new("HumanoidDescription")
+		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg = 1, 2, 3, 4, 5, 6
+		custom.Face, custom.Shirt, custom.Pants = 7, 8, 9
+		assert(avatar.standardize(custom))
+		assert(custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg == 0)
+		assert(custom.Face == 7 and custom.Shirt == 8 and custom.Pants == 9)
+		assert(not avatar.standardize(custom))
+		custom:Destroy()
+		desc.HeightScale, desc.WidthScale, desc.HeadScale = 0.9, 0.8, 0.95
+		local small = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		small.Parent = workspace
+		local h = small:FindFirstChildOfClass("Humanoid")
+		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
+		-- La descripción nueva también puede traer proporciones distintas de las de LaCity.
+		avatar.normalize(rig.Humanoid)
+		avatar.normalize(h)
+		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
+		task.wait(0.5)
+		print("[Avatar R15] escalas", h.BodyWidthScale.Value, h.BodyHeightScale.Value, h.HipHeight, rig.Humanoid.HipHeight)
+		for _, part in rig:GetChildren() do
+			if part:IsA("BasePart") then
+				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size))
+			end
+		end
+		assert(math.abs(h.HipHeight - rig.Humanoid.HipHeight) < 0.001)
+		small:Destroy()
+		print("[Avatar R15] Medidas uniformes y vestuario conservado OK")
 		rig:Destroy()
 	else
 		print("[Avatar R15] no se pudo crear", rig)
@@ -27,7 +125,13 @@ do
 	CarSkins.load() -- en la sesión de análisis los Script del servidor no arrancan solos
 	for key in Cars.WORKSHOP_ASSETS do
 		local skin = CarSkins.wait(key, 30)
-		print(("[Taller AC] %s skin=%s menu=%s"):format(key, tostring(skin ~= nil), tostring(table.find(Cars.MENU, key) ~= nil)))
+		print(
+			("[Taller AC] %s skin=%s menu=%s"):format(
+				key,
+				tostring(skin ~= nil),
+				tostring(table.find(Cars.MENU, key) ~= nil)
+			)
+		)
 		if skin then
 			print("  tamaño", skin.size, "rueda", skin.wheelRadius, "asiento", skin.seat.Position)
 			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 400, 0))
@@ -41,7 +145,15 @@ do
 				local p = body and body:FindFirstChild("Body_1", true)
 				if p and p:IsA("MeshPart") then
 					local sa = p:FindFirstChildWhichIsA("SurfaceAppearance")
-					print("  Body_1 color", p.Color, "SA", sa ~= nil, "acabado", p:GetAttribute("Finish"), sa and sa.Color)
+					print(
+						"  Body_1 color",
+						p.Color,
+						"SA",
+						sa ~= nil,
+						"acabado",
+						p:GetAttribute("Finish"),
+						sa and sa.Color
+					)
 				end
 				local glass = 0
 				for _, d in car:GetDescendants() do
@@ -106,6 +218,22 @@ do
 					assert(not p["Parking" .. name].CanCollide)
 					assert(math.abs(p["Wheel" .. name]:GetAttribute("LabTravel")) < 0.01)
 				end
+				if engine == "open-tire" then
+					for _, direction in { 1, -1, 0 } do
+						for _ = 1, 42 do
+							assert(step(1 / 60, 0, direction, 1, 1, true, 1) == 4)
+						end
+						local front = p.SuspensionFL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						local rear = p.SuspensionRL.VectorForce.Force:Dot(p.CFrame.RightVector)
+						print("[Pedales]", id, direction, front, rear)
+						if direction == 0 then
+							assert(math.abs(front - rear) < 0.1, "gira sin dirección")
+						else
+							assert(front * direction > 0 and rear * direction < 0, "giro con ambos gatillos")
+						end
+					end
+					step(1 / 60, 0, 0, 1, 1, true, 0)
+				end
 				local rest = p.SuspensionFL.VectorForce.Force.Y
 				-- Misma perturbación vertical durante un paso largo: la variación de velocidad
 				-- no debe invertir el movimiento por usar la fuerza de un paso corto.
@@ -131,7 +259,7 @@ do
 				end
 				print("[Bordillo] dos sentidos", engine, id)
 				car:PivotTo(car:GetPivot() + Vector3.yAxis * 20)
-				assert(step(1 / 30, 1, 0, 1, 1) == 0)
+				assert(step(1 / 30, 0, 1, 1, 1, true, 1) == 0)
 				for _, name in { "FL", "FR", "RL", "RR" } do
 					assert(p["Suspension" .. name].VectorForce.Force == Vector3.zero)
 				end
@@ -157,24 +285,14 @@ do
 				car:Destroy()
 			end
 		end
-		local engines = require(services.VehicleEngines)
 		local owner = { UserId = 100 }
 		local street = service.makeCar(cars.MENU[1], CFrame.new(0, 2202, 730), owner)
 		assert(street:GetAttribute("PhysicsEngine") == "open-tire")
 		street.Parent = track
 		local chassis = street.PrimaryPart
-		assert(not engines.cycle(street, { UserId = 101 }))
-		for _, expected in { "raycer", "open-tire", "raycer", "open-tire" } do
-			assert(engines.cycle(street, owner) == expected)
-			assert(chassis.CustomPhysicalProperties.Friction > 0)
-			assert(street.PrimaryPart == chassis and street:GetAttribute("PhysicsEngine") == expected)
-			local n = 0
-			for _, item in chassis:GetChildren() do
-				if item.Name == "Drive" or item.Name == "Move" or item.Name == "Upright" then
-					n += 1
-				end
-			end
-			assert(n == 0)
+		assert(chassis.CustomPhysicalProperties.Friction > 0)
+		for _, name in { "Drive", "Move", "Upright" } do
+			assert(not chassis:FindFirstChild(name))
 		end
 		street:Destroy()
 		print("[PhysicsLab] motor urbano, vuelo y limpieza OK")
@@ -195,19 +313,8 @@ do
 		local testCar = service.makeCar(cars.MENU[1], CFrame.new(0, 2201, 730), own)
 		testCar.Parent = track
 		local state = { car = testCar, stuck = false }
-		own.SetAttribute = function(self, k, v)
-			self[k] = v
-		end
-		assert(not own:GetAttribute("SkyDev"))
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "raycer")
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 101
-		service.cycleStreet(own, testCar)
-		assert(own.StreetEngine == "open-tire")
-		own.UserId = 100
-		print("[Ciudad] selector público y propietario OK")
+		assert(testCar:GetAttribute("PhysicsEngine") == "open-tire")
+		print("[Ciudad] Open-Tire OK")
 		assert(not recovery.eligible(own, state), "aparcado")
 		state.stuck = true
 		assert(not recovery.eligible(own, state), "falso atasco")
@@ -289,12 +396,21 @@ do
 		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
 		assert(not rig:GetAttribute("R15Fallen"))
 		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
-		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
-		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local hit, launch, applied = city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(hit and rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local run = game:GetService("RunService")
+		print("[Atropello] impulso por masa, conjuntos y simulación", launch, applied, run:IsRunning())
+		assert(applied > 0 and launch.Y > 32 and launch.Z < -20, "impulso R15")
+		assert(not city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200), "doble impulso")
+		if run:IsRunning() then
+			task.wait()
+			local launched = root.AssemblyLinearVelocity
+			print("[Atropello] velocidad tras integrar", launched)
+			assert(launched.Y > 0 and launched.Z < 0, "trayectoria R15")
+		end
 		city.release(rig)
 		collision:Destroy()
 		print("[Ciudad] impacto validado y recuperación OK")
-		local run = game:GetService("RunService")
 		local water = require(services.VehicleWater)
 		local pool = CFrame.new(128, -20, 732)
 		local poolSize = Vector3.new(32, 40, 32)
@@ -465,7 +581,16 @@ do
 		if addon and body then
 			local bcf, bsize = body:GetBoundingBox()
 			local acf, asize = (addon :: Model):GetBoundingBox()
-			print("[Taller] montado", okKeys[1], "tamaño", asize, "posición en el coche", bcf:PointToObjectSpace(acf.Position), "coche", bsize)
+			print(
+				"[Taller] montado",
+				okKeys[1],
+				"tamaño",
+				asize,
+				"posición en el coche",
+				bcf:PointToObjectSpace(acf.Position),
+				"coche",
+				bsize
+			)
 		else
 			print("[Taller] no se montó")
 		end
@@ -474,45 +599,61 @@ do
 end
 -- El contrato de importación se prueba con puntos sintéticos, sin subir assets.
 do
- local services=game:GetService("ServerScriptService").Server.Services
- local workshop=require(services.WorkshopBody)
- local rig=require(services.CabinRig)
- local sample=Instance.new("Model")
- sample.Name="LC05"
- for key,position in {
- FL_1=Vector3.new(-3,1,-5.3),FR_1=Vector3.new(3,1,-5.3),
- RL_1=Vector3.new(-3,1,5.3),RR_1=Vector3.new(3,1,5.3),
- Steering_1=Vector3.new(-1,2,-1),Interior_1=Vector3.new(0,2,0),Roof_1=Vector3.new(0,4,0)
- } do
- local mesh=Instance.new("MeshPart")
- mesh.Name=key
- mesh.Position=position
- mesh.Parent=sample
- end
- local skin=assert(workshop.prepare(sample))
- assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X<0)
- local ch=Instance.new("Part")
- ch.Parent=sample
- local driver=Instance.new("VehicleSeat")
- driver.Parent=sample
- rig.fit(driver,4)
- rig.hands(driver,Vector3.new(0,1,-1))
- rig.passengers(sample,ch,driver,4,3.5,true)
- assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
- sample:Destroy()
- skin.model:Destroy()
- print("[Taller 02] contrato de montaje y plazas OK")
+	local services = game:GetService("ServerScriptService").Server.Services
+	local workshop = require(services.WorkshopBody)
+	local rig = require(services.CabinRig)
+	local sample = Instance.new("Model")
+	sample.Name = "LC05"
+	for key, position in
+		{
+			FL_1 = Vector3.new(-3, 1, -5.3),
+			FR_1 = Vector3.new(3, 1, -5.3),
+			RL_1 = Vector3.new(-3, 1, 5.3),
+			RR_1 = Vector3.new(3, 1, 5.3),
+			Steering_1 = Vector3.new(-1, 2, -1),
+			Interior_1 = Vector3.new(0, 2, 0),
+			Roof_1 = Vector3.new(0, 4, 0),
+		}
+	do
+		local mesh = Instance.new("MeshPart")
+		mesh.Name = key
+		mesh.Position = position
+		mesh.Parent = sample
+	end
+	local skin = assert(workshop.prepare(sample))
+	assert(skin.model:GetAttribute("FourSeats") and skin.model.Wheels.FL and skin.seat.X < 0)
+	local ch = Instance.new("Part")
+	ch.Parent = sample
+	local driver = Instance.new("VehicleSeat")
+	driver.Parent = sample
+	rig.fit(driver, 4)
+	rig.hands(driver, Vector3.new(0, 1, -1))
+	rig.passengers(sample, ch, driver, 4, 3.5, true)
+	assert(sample.RearLeft and sample.RearRight and driver.LeftGrip and driver.RightGrip)
+	sample:Destroy()
+	skin.model:Destroy()
+	print("[Taller 02] contrato de montaje y plazas OK")
 end
 do
- local damage=require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
- assert(damage.loss(140,12)==0 and damage.loss(10,160)==0)
- assert(damage.loss(47,47)==0 and damage.loss(48,48)==10)
- assert(damage.loss(85,90)==24 and damage.loss(135,135)==40)
- for _,row in {{100,1,1},{70,1,1},{69,0.9,1},{40,0.9,1},{39,0.6,0.75},{16,0.6,0.75},{15,0.3,0.35},{0,0.3,0.35}} do
- local p,v=damage.performance(row[1])
- assert(p==row[2] and v==row[3])
- end
- print("[Taller] impactos y potencia OK")
+	local damage = require(game:GetService("ReplicatedStorage").Shared.VehicleDamage)
+	assert(damage.loss(140, 12) == 0 and damage.loss(10, 160) == 0)
+	assert(damage.loss(47, 47) == 0 and damage.loss(48, 48) == 10)
+	assert(damage.loss(85, 90) == 24 and damage.loss(135, 135) == 40)
+	for _, row in
+		{ { 100, 1, 1 }, { 70, 1, 1 }, { 69, 0.9, 1 }, { 40, 0.9, 1 }, { 39, 0.6, 0.75 }, { 16, 0.6, 0.75 }, {
+			15,
+			0.3,
+			0.35,
+		}, {
+			0,
+			0.3,
+			0.35,
+		} }
+	do
+		local p, v = damage.performance(row[1])
+		assert(p == row[2] and v == row[3])
+	end
+	print("[Taller] impactos y potencia OK")
 end
 -- Comprobar selección, cambio circular y memoria por coche con el módulo del cliente.
 do
@@ -532,12 +673,16 @@ do
 		local seen = {}
 		local different = false
 		for i, song in ipairs(order) do
-			if (i-1) % #list == 0 then table.clear(seen) end
+			if (i - 1) % #list == 0 then
+				table.clear(seen)
+			end
 			assert(not seen[song.audio] and second[i] == song)
 			seen[song.audio] = true
-			if i > #list and song ~= order[i-#list] then different = true end
-			for d = 1, distance-1 do
-				assert(order[(i-1+d) % #order+1].artist ~= song.artist)
+			if i > #list and song ~= order[i - #list] then
+				different = true
+			end
+			for d = 1, distance - 1 do
+				assert(order[(i - 1 + d) % #order + 1].artist ~= song.artist)
 			end
 			if #list == 6 and song.artist == "Tobu" then
 				assert(i % 2 == 1)
@@ -549,7 +694,7 @@ do
 	verify(songs, 2)
 	local nine = table.clone(songs)
 	for i = 1, 9 - #songs do
-		table.insert(nine, {artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test"})
+		table.insert(nine, { artist = "Test" .. i, audio = "test" .. i, duration = 60, track = "Test" })
 	end
 	verify(nine, 3)
 	-- Nunca la misma canción dos veces seguidas, tampoco entre rondas ni al dar la vuelta.
@@ -576,14 +721,14 @@ do
 	noRepeats(nine, "nueve")
 	local trimmed = 0
 	local t = 0
-	for _, song in ipairs(Dial.schedule(songs,7321)) do
+	for _, song in ipairs(Dial.schedule(songs, 7321)) do
 		local start = song.startAt or 0
 		if song.audio == "rbxassetid://71081898119547" then
 			assert(start == 15 and song.track == "Alone" and song.artist == "")
 			trimmed += 1
 		end
 		local length = song.duration - start
-		for _, elapsed in {0.001, length / 2, length - 0.001} do
+		for _, elapsed in { 0.001, length / 2, length - 0.001 } do
 			local playing, pos = Dial.nowPlaying(2, t + elapsed)
 			assert(playing == song and math.abs(pos - start - elapsed) < 0.0001)
 		end
@@ -624,24 +769,31 @@ do
 	module:SetAttribute(blocked, unavailable)
 	Dial.rebuild()
 	print("Raspa OK")
- local key = Dial.statusKey(songs[1].audio)
-	module:SetAttribute(key,true)
+	local key = Dial.statusKey(songs[1].audio)
+	module:SetAttribute(key, true)
 	Dial.rebuild()
 	for time = 0, 5000, 15 do
-		assert(Dial.nowPlaying(2,time) ~= songs[1])
+		assert(Dial.nowPlaying(2, time) ~= songs[1])
 	end
-	module:SetAttribute(key,nil)
+	module:SetAttribute(key, nil)
 	Dial.rebuild()
 	local restored = false
 	for time = 0, 2000, 15 do
-		if Dial.nowPlaying(2,time) == songs[1] then restored = true end
+		if Dial.nowPlaying(2, time) == songs[1] then
+			restored = true
+		end
 	end
 	assert(restored)
 	print("Playlist OK", #songs)
 	local rage, under = Dial.stations[3], Dial.stations[4]
-	assert(rage.name == "RAGE" and #rage.songs == 1 and has(rage, "98336475569397"))
+	assert(rage.name == "RAGE" and #rage.songs == 2 and has(rage, "98336475569397"))
+	assert(has(rage, "138173920368950"))
+	noRepeats(rage.songs, "RAGE")
 	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
 	local song = rage.songs[1]
+	local otherKey = Dial.statusKey(rage.songs[2].audio)
+	local otherStatus = module:GetAttribute(otherKey)
+	module:SetAttribute(otherKey, true)
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
 	module:SetAttribute(keyRed, true)
@@ -653,7 +805,12 @@ do
 	module:SetAttribute(keyRed, nil)
 	Dial.rebuild()
 	local live, offset = Dial.nowPlaying(3, 213)
-	assert(live.audio == song.audio and offset == 13)
+	assert(live.audio == song.audio and math.abs(offset - 213 % song.duration) < 0.001)
+    module:SetAttribute(durationRed, nil)
+    Dial.rebuild()
+    local again, sameOffset = Dial.nowPlaying(3, 213)
+    assert(again.audio == live.audio and sameOffset == offset)
+    print("[Radio] Reloj estable sin medición del servidor")
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
 	local counts = table.create(#Dial.stations, 0)
 	for i = 1, 100 do
@@ -663,6 +820,7 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
+	module:SetAttribute(otherKey, otherStatus)
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()
@@ -670,22 +828,40 @@ end
 
 -- Verificar acceso al audio en el universo de prueba sin reproducirlo.
 for _, station in ipairs(require(game:GetService("ReplicatedStorage").Shared.RadioDial).stations) do
+	local playable = 0
 	for _, song in ipairs(station.songs) do
 		local id = song.audio
 		local radio = Instance.new("Sound")
 		radio.SoundId = id
 		radio.Parent = game:GetService("SoundService")
+		local statusName = "Sin respuesta"
 		local ok, err = pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync({ radio }, function(_, status)
-				print(id, status.Name)
+				statusName = status.Name
 			end)
 		end)
-		if ok and radio.TimeLength > 0 then
-			print(song.track, id, "duración y diferencia", radio.TimeLength, radio.TimeLength - song.duration)
+		if ok and statusName == "Success" and radio.IsLoaded and radio.TimeLength > 0 then
+			playable += 1
+			print("[Radio]", station.name, song.track, id, statusName, radio.TimeLength)
 		else
-			warn(id, "sin duración disponible", err)
+			warn("[Radio]", station.name, song.track, id, statusName, err or "sin duración disponible")
 		end
 		radio:Destroy()
+	end
+	print(("[Radio] %s: %d/%d pistas disponibles"):format(station.name, playable, #station.songs))
+end
+
+-- Comprobar que las imágenes que usa el cliente para montar el cielo sean accesibles.
+do
+	local content = game:GetService("ContentProvider")
+	local assets = require(game:GetService("ReplicatedStorage").Shared.Sky.SkyConfig).Assets
+	for _, id in { assets.SkyboxSide, assets.SkyboxUp, assets.SkyboxDown } do
+		local decal = Instance.new("Decal")
+		decal.Texture = id
+		content:PreloadAsync({ decal }, function(_, status)
+			print("[Skybox]", id, status.Name)
+		end)
+		decal:Destroy()
 	end
 end
 
@@ -706,23 +882,79 @@ for _, d in MS:GetDescendants() do
 end
 local t0 = os.clock()
 require(SSS.MapService).build()
+assert(workspace:GetAttribute("MapBuilt"))
+require(SSS.MapService).start()
+local terrain = workspace.Terrain
+assert(math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001)
+assert(terrain.WaterColor == Color3.fromRGB(23, 101, 99))
+print("[Olas] Playa en Terrain OK")
 print(("BUILD %.1f s"):format(os.clock() - t0))
+-- Recorrer la ruta de dibujo completa en una muestra real de costa de Westside.
+do
+	local ocean = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.OceanController)
+	local surface = require(game.ReplicatedStorage.Shared.Physics.SeaSurface)
+	local mesh = assert(game:GetService("AssetService"):CreateEditableMesh(), "EditableMesh no disponible")
+	local part, draw = ocean.build(mesh)
+	local size = math.round(math.sqrt(#mesh:GetVertices()))
+	local radius = (size - 1) * 2
+	local found = false
+	for cross = 0, 1500, 48 do
+		local cx = math.floor((-3800 + 2200 * 0.63 - cross * 0.7766) / 4) * 4 + 2
+		local cz = math.floor((-2800 + 2200 * 0.7766 + cross * 0.63) / 4) * 4 + 2
+		local field = surface.read(cx - radius, cz - radius, size)
+		if field[(size + 1) / 2][(size + 1) / 2] == 1 then
+			local look = Vector3.new(-0.7766, 0, 0.63).Unit
+			local view = Vector3.new(cx, 6, cz) - look * 100
+			local focus = ocean.focus(view, look)
+			print("[Olas] avance desde la arena", (focus - view).Magnitude)
+			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
+			local high, opaque, foam = 0, 0, 0
+			for i = 1, 5 do
+				draw(cx, cz, field, 1797616000 + i)
+				for _, id in mesh:GetVertices() do
+					high = math.max(high, mesh:GetPosition(id).Y)
+				end
+				for _, id in mesh:GetColors() do
+					if mesh:GetColorAlpha(id) > 0.5 then
+						opaque += 1
+						if mesh:GetColor(id).R > 0.78 then
+							foam += 1
+						end
+					end
+				end
+			end
+			print("[Olas] muestra", cx, cz, size, high, opaque, foam, part.Size, part.Parent)
+			assert(part.Parent == workspace and high > 0.5 and opaque > 0 and foam > 0)
+			found = true
+			break
+		end
+	end
+	part:Destroy()
+	mesh:Destroy()
+	assert(found, "Sin mar en el perfil de costa")
+end
 task.wait()
 -- Streaming y continuidad física del perfil de costa, sin confundir el agua con el suelo.
 do
-	print("STREAM", workspace.StreamingEnabled, workspace.StreamingMinRadius,
-		workspace.StreamingTargetRadius, workspace.StreamingIntegrityMode.Name)
+	print(
+		"STREAM",
+		workspace.StreamingEnabled,
+		workspace.StreamingMinRadius,
+		workspace.StreamingTargetRadius,
+		workspace.StreamingIntegrityMode.Name
+	)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = {workspace.Terrain}
+	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 	params.RespectCanCollide = true
 	local samples, sand, gaps, profiles = 0, 0, 0, 0
 	for along = 400, 6400, 100 do
 		local found = false
 		for cross = -200, 700, 10 do
-			local p = Vector3.new(-3800 + along*0.63 - cross*0.7766, 500, -2800 + along*0.7766 + cross*0.63)
-			local hit = workspace:Raycast(p, Vector3.new(0,-900,0), params)
+			local p =
+				Vector3.new(-3800 + along * 0.63 - cross * 0.7766, 500, -2800 + along * 0.7766 + cross * 0.63)
+			local hit = workspace:Raycast(p, Vector3.new(0, -900, 0), params)
 			samples += 1
 			if not hit then
 				gaps += 1
@@ -731,7 +963,9 @@ do
 				found = true
 			end
 		end
-		if found then profiles += 1 end
+		if found then
+			profiles += 1
+		end
 		task.wait()
 	end
 	print("COSTA", samples, sand, gaps, profiles, MS:GetBaseMaterialOverride(Enum.Material.Sand))

@@ -24,26 +24,4 @@ local function attach(id: string, model: Model, chassis: Part)
 	setParked(chassis, true)
 end
 
-local function cycle(model: Model, player: Player): string?
-	local chassis = model.PrimaryPart
-	if
-		not chassis
-		or not chassis:IsA("Part")
-		or model:GetAttribute("OwnerUserId") ~= player.UserId
-		or model:GetAttribute("LabVehicle")
-		or model:GetAttribute("Flooded")
-		or chassis.AssemblyLinearVelocity.Magnitude > 1
-		or chassis.AssemblyAngularVelocity.Magnitude > 0.3
-	then
-		return nil
-	end
-	for _, part in model:GetDescendants() do
-		if (part:IsA("Seat") or part:IsA("VehicleSeat")) and part.Occupant then
-			return nil
-		end
-	end
-	local id = nextId(model:GetAttribute("PhysicsEngine") :: string)
-	model:SetAttribute("PhysicsEngine", id)
-	return id
-end
-return table.freeze({ setParked = setParked, attach = attach, nextId = nextId, cycle = cycle })
+return table.freeze({ setParked = setParked, attach = attach, nextId = nextId })

@@ -1,10 +1,6 @@
 --!strict
--- Tamaño de avatar único (R15 estándar): altura, anchura, profundidad y cabeza al 100 %,
--- sin proporciones Rthro. Cada jugador conserva ropa, pelo, cara y accesorios.
--- Así los coches (taller AC) se calibran para un solo tamaño y caben todos.
-
+-- El mismo porcentaje en dos paquetes distintos no garantiza las mismas medidas.
 local Players = game:GetService("Players")
-
 local AvatarService = {}
 
 AvatarService.SCALES = {
@@ -16,32 +12,63 @@ AvatarService.SCALES = {
 	BodyTypeScale = 0,
 }
 
-local function normalize(character: Model)
-	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 10)
-	if not humanoid or not humanoid:IsA("Humanoid") or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
-		return
-	end
-	local ok, desc = pcall(humanoid.GetAppliedDescription, humanoid)
-	if not ok or not desc then
-		return
-	end
+local bodyParts = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+
+function AvatarService.standardize(desc: HumanoidDescription): boolean
 	local changed = false
 	for key, value in AvatarService.SCALES do
-		if math.abs((desc :: any)[key] - value) > 0.001 then
+		if (desc :: any)[key] ~= value then
 			(desc :: any)[key] = value
 			changed = true
 		end
 	end
-	if changed then
-		pcall(humanoid.ApplyDescription, humanoid, desc)
+	-- El ID 0 selecciona la pieza R15 de Roblox. Se conserva Face y el vestuario.
+	for _, key in bodyParts do
+		if (desc :: any)[key] ~= 0 then
+			(desc :: any)[key] = 0
+			changed = true
+		end
+	end
+	return changed
+end
+
+function AvatarService.normalize(humanoid: Humanoid)
+	local desc = humanoid:GetAppliedDescription()
+	if AvatarService.standardize(desc) then
+		humanoid:ApplyDescriptionResetAsync(desc)
 	end
 end
 
 function AvatarService.start()
 	local function watch(player: Player)
-		player.CharacterAppearanceLoaded:Connect(normalize)
+		local last: Model? = nil
+		local function loaded(character: Model)
+			if last == character or player.Character ~= character then
+				return
+			end
+			last = character
+			local h = character:WaitForChild("Humanoid", 10)
+			if not h or not h:IsA("Humanoid") or h.RigType ~= Enum.HumanoidRigType.R15 then
+				warn("[Avatar] Se esperaba un personaje R15", player.UserId)
+				return
+			end
+			for attempt = 1, 3 do
+				if player.Character ~= character or not h.Parent then
+					return
+				end
+				local ok, err = pcall(AvatarService.normalize, h)
+				if ok then
+					return
+				end
+				warn("[Avatar] Error al aplicar el cuerpo R15", player.UserId, attempt, err)
+				if attempt < 3 then
+					task.wait(attempt)
+				end
+			end
+		end
+		player.CharacterAppearanceLoaded:Connect(loaded)
 		if player.Character and player:HasAppearanceLoaded() then
-			task.spawn(normalize, player.Character)
+			task.spawn(loaded, player.Character)
 		end
 	end
 	Players.PlayerAdded:Connect(watch)

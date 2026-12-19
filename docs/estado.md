@@ -5,6 +5,14 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 
 ## En curso (para cambiar de agente a mitad de tarea)
 - [Automotive Studio, PR 147](sistemas/coches.md#automotive-studio--pr-147-en-curso). Rama codex/automotive-studio. Pendientes Urus autorizado, Roblox y Safari.
+- LaCity IA · Guía de centros de giro con piezas compatibles, selección en el visor y avance al siguiente centro. Pendiente de probar el KN5 del Gallardo en iPhone.
+- `codex/avatar-r15` · Unificación de piezas y escalas al cargar cada apariencia. Probar dos jugadores con paquetes distintos al reaparecer.
+- `codex/agua-mando-radio` · Playa en ciudad, gatillos, cámara del copiloto y recuperación de la misma canción sin sustituciones. Audio 138173920368950 pendiente de autorización de Roblox. Pendiente probar en PlayStation con dos jugadores.
+- `codex/mar-playa` · Aspecto de Playa en ciudad, Water Lab en segunda fila y Open-Tire fijo en calle y marcha atrás hasta 54 studs/s sin autocentrado de cámara, giro con ambos gatillos y mayor impulso R15 en golpes fuertes. Verificar la vista en consola y móvil.
+- Water Lab · calidad Alta y estela local en codex/water-sync, acceso SkyDev. [Alcance y pruebas pendientes](physics/WATER.md).
+- El Guest · Ondas finas y brillo del mar (Claude, rama `claude/project-thread-owg33m`). Comprobar en Studio y iPhone que el mar conserva color y espuma y que brilla con el sol. [Ondas finas](sistemas/terreno-vegetacion.md#ondas-finas-capa-2).
+- El Guest · Oleaje visible desde la playa en `codex/oleaje-visible`. Comprobar aviso de malla y aspecto en Mac y iPhone. [Agua](sistemas/terreno-vegetacion.md#oleaje-de-el-guest).
+- Radio y cielo al entrar (rama `codex/radio-cielo-al-entrar`): precarga de la pista en emisión y del skybox, con validación final pendiente en iPhone.
 - Físicas · sobre #144, Open-Tire al entrar, ajuste de saltos, giros y vuelcos, inundación del coche y mayor impulso R15 al atropellar. [Estado](physics/STATUS.md) y [pruebas](physics/NEXT.md).
 - Radio · Ajuste de LATE NIGHT FM, RAGE y EL UNDER del 16 de diciembre. Old Nav vuelve a emisión como excepción individual de Young Caleb.
 - Taller (`codex/taller-r15-restaurar`), selección y grupos, pintura, categoría y cabina R15. Pendiente validación en Roblox y móvil.

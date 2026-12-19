@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5,paintMaterial} from './kn5.js?v=studio4'
+import {readKN5,paintMaterial} from './kn5.js?v=studio147'
 import {checkSize} from './large.js'
 
 export const profiles=[[9.6,8,4.55,1.24,1,.79],[10.5,8.5,4.52,1.32,.67,.79],[10.6,8,4.98,1.31,1.94,.79],[10,8.25,4.66,1.26,.86,.79],[10.6,7.85,5.42,1.22,-.5,1.16],[10.85,7.9,5.58,1.28,-.5,1.16],[11.2,8.4,6.35,1.56,-.5,1.78],[13.1,8.55,6.52,1.61,-1.5,1.78]]
@@ -114,6 +114,8 @@ export function findWind(rows){
  return candidates.sort((a,b)=>a.score-b.score)[0]?.r
 }
 
+const pivotRoles=['FL','FR','RL','RR','Steering']
+const canBeCenter=row=>row.tri<=10000&&(!Array.isArray(row.o.material)||row.o.geometry.groups.length<=1)
 export function audit(rows,index){
  let errors=[],warnings=[],live=rows.filter(r=>r.role!=='Off'),groups={}
  for(let r of live)(groups[r.role]??=[]).push(r)
@@ -144,12 +146,20 @@ export function audit(rows,index){
  if(tris>120000)warnings.push('Malla pesada para móvil. Utiliza una variante LOD más ligera.')
  if(tris>550000)errors.push('Supera el presupuesto del exportador móvil de 550 000 triángulos.')
  if(live.some(r=>r.tri>10000))warnings.push('Se dividirán las mallas de más de 10 000 triángulos.')
- for(let key of ['FL','FR','RL','RR','Steering']){
- const pivot=groups[key]?.[0]
- if(pivot&&(pivot.tri>10000||Array.isArray(pivot.o.material)&&pivot.o.geometry.groups.length>1))errors.push(roles[key]+' requiere una malla central de un material y hasta 10 000 triángulos. Elige otra con «Usar de centro».')
+ const pivotIssues=[]
+ for(const role of pivotRoles){
+  const parts=groups[role]
+  if(!parts||canBeCenter(parts[0]))continue
+  const center=parts[0].box.getCenter(new T.Vector3())
+  const tire=row=>/tyre|tire|neum[aá]tico/i.test(row.name)
+  const candidates=parts.filter(canBeCenter).sort((a,b)=>
+   Number(tire(b))-Number(tire(a))||
+   a.box.getCenter(new T.Vector3()).distanceToSquared(center)-b.box.getCenter(new T.Vector3()).distanceToSquared(center))
+  pivotIssues.push({role,candidates})
+  errors.push(roles[role]+' requiere una malla central de un material y hasta 10 000 triángulos. Elige otra con «Usar de centro».')
  }
  if(!groups.Body)warnings.push('Falta la carrocería exterior.')
- return {errors,warnings,live,size,scale,transform,tris,groups}
+ return {errors,warnings,live,size,scale,transform,tris,groups,pivotIssues}
 }
 export function output(check,index){
  if(check.errors.length)throw Error(check.errors.join(' · '))

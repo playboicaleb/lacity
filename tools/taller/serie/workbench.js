@@ -1,14 +1,14 @@
 import {anchors,cameraAt,fitSeat} from './cabin.js'
 import {coat,operations,candidates,finishes} from './components.js'
 import {checkSize,openZip} from './large.js'
-import {studio,variant} from './design.js?v=studio4'
+import {studio,variant} from './design.js?v=studio147'
 import * as T from './lib/three.js'
 import {OrbitControls} from './lib/OrbitControls.js'
 import {RoomEnvironment} from './lib/RoomEnvironment.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=studio4'
+import {findWind,loadCar,inspect,roles,profiles,audit,output} from './adapt.js?v=studio147'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {init as garage} from './garaje.js?v=studio4'
+import {init as garage} from './garaje.js?v=studio147'
 const $=id=>document.getElementById(id),C=document.querySelector('canvas'),tabs=[...document.querySelectorAll('nav button')]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,500)
 const renderer=new T.WebGLRenderer({canvas:C,antialias:true})
@@ -183,6 +183,7 @@ function pane(i){
  document.querySelector('aside').scrollTop=0
  if(i!==1&&solo){solo=false;visibility();fit()}
  design.leave();api.onpane?.(i)
+ if(i===1)showCenterGuide()
  if(i===5)design.enter()
  box.visible=!!picked&&i===1;render()
 }
@@ -233,6 +234,7 @@ function review(){
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
  $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
+ if(tab===1)showCenterGuide()
 }
 $('profile').onchange=()=>{review();fitCabin();remember()}
 $('query').oninput=()=>list()
@@ -269,11 +271,19 @@ function recipe(){
  return {v:1,modelSHA256:model?.userData.modelSHA256,reviewedParts:true,cabin:[...cabin],finishes:[...new Map(historyOps.map(({path,finish,color,rect})=>[path,{path,finish,color,rect}])).values()],source,skin:skinName,profile:code(),paint:$('paint').value,parts}
 }
 function remember(){try{if(storageKey){
- localStorage.setItem(storageKey,JSON.stringify({...recipe(),historyOps,draft:api.getDraft?.()}))
+ localStorage.setItem(storageKey,JSON.stringify({...recipe(),centers:chosenCenters,historyOps,draft:api.getDraft?.()}))
  $('saved').textContent='Borrador local · '+source+' · vuelve a abrir el mismo archivo para recuperar'
  }}catch{$('saved').textContent='Sin guardar · comprueba el espacio disponible'}}
+let chosenCenters={}
 function restore(){
- let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}
+ let saved
+ try{
+  saved=JSON.parse(localStorage.getItem(storageKey)||'null')
+  if(!saved){
+   const legacy=JSON.parse(localStorage.getItem('receta:'+source)||'null')
+   if(legacy?.parts&&legacy.skin===skinName&&Object.keys(legacy.parts).length===rows.length&&rows.every(r=>Object.hasOwn(legacy.parts,r.path)))saved=legacy
+  }
+ }catch{}
  if(!saved)return false
  for(const r of rows){const role=saved.parts?.[r.path];if(role&&Object.hasOwn(roles,role)){if(role==='Off'&&r.role!=='Off')r.prev=r.role;r.role=role}}
  if(saved.profile)$('profile').value=Number(saved.profile.slice(-1))-1
@@ -282,6 +292,12 @@ function restore(){
  catch{$('saved').textContent='Revisa los acabados recuperados'}
  api.restored=saved.draft
  if(saved.paint){$('paint').value=saved.paint;paint(saved.paint,false)}
+ for(const [role,path] of Object.entries(saved.centers||{})){
+  if(!['FL','FR','RL','RR','Steering'].includes(role))continue
+  const i=rows.findIndex(row=>row.role===role&&row.path===path)
+  if(i<0)continue
+  rows.unshift(...rows.splice(i,1));chosenCenters[role]=path
+ }
  return true
 }
 $('send').onclick=async()=>{
@@ -306,7 +322,48 @@ $('undo').onclick=()=>{
  delete r.prev
  update()
 }
-$('pivot').onclick=()=>{rows.splice(rows.indexOf(picked),1);rows.unshift(picked);update();$('picked').textContent+=' · Centro seleccionado'}
+function setCenter(row){
+ rows.splice(rows.indexOf(row),1);rows.unshift(row)
+ chosenCenters[row.role]=row.path
+ update()
+}
+$('pivot').onclick=()=>{
+ if(!picked)return
+ setCenter(picked);$('picked').textContent+=' · Centro seleccionado'
+}
+let centerGuide=false
+function showCenterGuide(){
+ const issues=check?.pivotIssues||[]
+ const issue=issues.find(item=>item.candidates.length)||issues[0]
+ $('centerGuide').hidden=!centerGuide&&!issue
+ if($('centerGuide').hidden)return
+ const options=issue?.candidates||[]
+ $('centerCandidates').hidden=!options.length
+ $('centerApply').hidden=!options.length
+ $('centerBack').hidden=!!issue
+ $('centerOptions').replaceChildren(...options.map((row,i)=>new Option(
+  (i===0?'Sugerida · ':'')+row.name+' · '+row.tri.toLocaleString('es')+' triángulos',
+  String(row.id))))
+ $('centerGuideTitle').textContent=issue?roles[issue.role]:'Centros revisados'
+ $('centerGuideStatus').textContent=!issue?'Puedes volver a LaCity IA.':
+  issues.length+' por corregir. '+(options.length?'Comprueba en el visor que la pieza corresponde a esta rueda.':
+  'No encontramos una pieza válida para este centro. Prueba una variante más ligera (LOD) del mismo coche. Si solo tienes este archivo, la pieza central necesita simplificarse antes de importarla.')
+ if(centerGuide&&options.length)select(options[0])
+}
+function openCenterGuide(){
+ centerGuide=true;pane(1);$('centerGuide').scrollIntoView({block:'nearest'})
+}
+function centerCandidate(){
+ const id=$('centerOptions').value
+ return check.pivotIssues.flatMap(issue=>issue.candidates).find(row=>String(row.id)===id)
+}
+$('centerOptions').onchange=()=>select(centerCandidate()||null)
+$('centerApply').onclick=()=>{
+ const row=centerCandidate()
+ if(!row)return
+ centerGuide=true;setCenter(row)
+}
+$('centerBack').onclick=()=>pane(5)
 let start
 C.addEventListener('pointerdown',e=>start=e)
 C.addEventListener('pointerup',e=>{
@@ -351,6 +408,7 @@ async function load(name,read,profile){
  for(const r of next)r.base=r.o.material
  historyOps=[];cabin=[0,0,0,0];api.restored=null;showHistory();$('saved').textContent=''
  model=root;scene.add(root);rows=next;source=name.split('/').pop();solo=false
+ centerGuide=false;chosenCenters={}
  if(profile!=null)$('profile').value=profile
  $('query').value='';$('sourceInfo').textContent=root.userData.notice||'Vista estática. Revisa funciones, escala y materiales antes de exportar.'
  skinName=root.userData.skinName||''
@@ -431,7 +489,7 @@ $('save').onclick=async()=>{
 }
 $('spec').onclick=()=>download(JSON.stringify({source,profile:code(),scale:check.scale,size:check.size,errors:check.errors,warnings:check.warnings,parts:rows.map(({id,path,role,tri})=>({id,path,role,tri}))},null,2),code()+'.json','application/json')
 // lo que necesitan el garaje, el taller de pruebas y la publicación (garaje.js)
-const api={remember,get cabin(){return cabin},renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
+const api={openCenterGuide,remember,get cabin(){return cabin},renderer,scene,camera,orbit,render,fit,message,pane,recipe,code,
  get rows(){return rows},get model(){return model},get check(){return check},get source(){return source},get index(){return index()}}
 const design=studio(api,download,dispose)
 garage(api)

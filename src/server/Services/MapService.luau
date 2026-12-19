@@ -1730,11 +1730,13 @@ local function terrainLook()
 		-- pasto nativo apagado por ahora (Config/Vegetation: GRASS)
 		terrain.Decoration = require(game:GetService("ReplicatedStorage").Shared.Config.Vegetation).Grass
 	end)
-	terrain.WaterReflectance = 1
-	terrain.WaterTransparency = 0.7
-	terrain.WaterWaveSize = 0.2
+	local beach = require(game:GetService("ReplicatedStorage").Shared.Physics.BeachLook)
+	terrain.WaterReflectance = beach.reflectance
+	terrain.WaterTransparency = beach.transparency
+	-- Mantener algo de movimiento en el horizonte y en dispositivos sin EditableMesh.
+	terrain.WaterWaveSize = 0.08
 	terrain.WaterWaveSpeed = 8
-	terrain.WaterColor = Color3.fromRGB(20, 95, 120)
+	terrain.WaterColor = beach.color
 	-- el césped y la tierra usan texturas fotográficas (MaterialVariant "LaCity ..."): el color
 	-- del terreno las tiñe, así que va casi neutro, con un toque cálido de clima seco (California)
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(214, 208, 180))

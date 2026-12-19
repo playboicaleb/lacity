@@ -7,6 +7,8 @@
 - En Roblox el sol sale a las 6, cenit 79.5° a mediodía, se pone a las 18.
 - Skybox del HDRI Poly Haven `kloofendal_43d_clear_puresky` (`tools/sky/`, workflow sky.yml).
   Sol: disco liso 6196665106.
+  El cliente conserva el cielo inicial mientras descarga las imágenes del skybox y cambia el
+  fondo al completar la carga. La hora sincronizada se aplica desde el arranque.
 - Ajustes de look (PR 30/31): bloom de día 0.12 umbral 2, Haze 1.6 (2.2 en horas doradas),
   saturación -0.1. Sin Blur ni DepthOfField.
 - `Surfaces.luau`: texturas CC0 propias "LaCity ..." (default.project.json, Poly Haven/ambientCG,

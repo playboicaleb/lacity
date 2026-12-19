@@ -12,7 +12,7 @@ local mobile = input.TouchEnabled and not input.KeyboardEnabled
 local pov, style = 1, 1
 local locked, returning, reset = false, false, true
 local yaw, pitch, radius, last = 0, 0, 13, 0
-local seat: VehicleSeat? = nil
+local seat: BasePart? = nil
 local owner: Humanoid? = nil
 local camera: Camera? = nil
 local originalMin, originalMax, originalFov = 0, 0, 0
@@ -33,6 +33,7 @@ target.Size = Vector3.one * 0.1
 local center = Vector3.zero
 local groundOffset = 0
 local followY: number? = nil
+local reversing = false
 
 local function zoom(low: number, high: number)
 	if player.CameraMaxZoomDistance < low then
@@ -152,9 +153,10 @@ local function backAction(_: string, state: Enum.UserInputState, inputObject: In
 	return Enum.ContextActionResult.Sink
 end
 
-local function enter(h: Humanoid, c: Camera, driver: VehicleSeat?)
+local function enter(h: Humanoid, c: Camera, driver: BasePart?)
 	release(false)
 	seat = driver
+	reversing = false
 	pan, tilt = 0, 0
 	lookBack = false
 	followY = nil
@@ -216,10 +218,10 @@ end
 
 -- Roblox lee CameraSubject en prioridad Camera. Preparar el foco antes y
 -- reutilizar la misma pose al aplicar la órbita después de la cámara nativa.
-local sampled: VehicleSeat? = nil
+local sampled: BasePart? = nil
 local carBase = Vector3.zero
 local front = Vector3.zero
-local function sample(driver: VehicleSeat, dt: number)
+local function sample(driver: BasePart, dt: number)
 	local pose = driver.CFrame
 	local pos = pose * center
 	-- Referencia fija al chasis incluso al perder el suelo en una rampa.
@@ -244,7 +246,7 @@ local function sample(driver: VehicleSeat, dt: number)
 	sampled = driver
 end
 
-local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number, manual: boolean)
+local function drive(c: Camera, driver: BasePart, root: BasePart, dt: number, manual: boolean)
 	if sampled ~= driver then
 		sample(driver, dt)
 	end
@@ -253,19 +255,31 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	end
 	local p = target.Position
 	local view = views[pov]
+	-- Conservar la orientación elegida al maniobrar, incluso en paradas breves.
+	-- La velocidad lateral y los baches no indican avance.
+	local forwardSpeed = driver.AssemblyLinearVelocity:Dot(front)
+	if forwardSpeed < -0.1 then
+		reversing = true
+	elseif forwardSpeed > 1 then
+		reversing = false
+	end
+	if reversing then
+		last = os.clock()
+	end
 	local marker = driver:FindFirstChild("DriverEye")
 	if pov == 4 and marker and marker:IsA("Attachment") then
 		if axis.Magnitude > 0.14 then
 			aim(axis.X * dt * 3.4, -axis.Y * dt * 2.2)
 		end
-		if style == 1 and not manual and not lookBack and os.clock() - last > 1.25 then
+		if style == 1 and not reversing and not manual and not lookBack and os.clock() - last > 1.25 then
 			local decay = math.exp(-5 * dt)
 			pan *= decay
 			tilt *= decay
 		end
 		local angle = if lookBack then math.pi else pan
 		local shoulder = math.clamp((math.abs(angle) - 1.1) / 1.8, 0, 1)
-		local eye = marker.WorldPosition + driver.CFrame.RightVector * shoulder * 1.08
+		local eye = marker.WorldPosition
+			+ driver.CFrame.RightVector * shoulder * (if driver.Name == "Passenger" then -1.08 else 1.08)
 		c.CameraType = Enum.CameraType.Scriptable
 		c.FieldOfView = view.fov + (if mobile then 5 else 0)
 		cabin(player.Character, eye)
@@ -332,7 +346,7 @@ local function drive(c: Camera, driver: VehicleSeat, root: BasePart, dt: number,
 	if manual then
 		last = os.clock()
 	end
-	if style == 1 and driver.AssemblyLinearVelocity.Magnitude > 0.1 and os.clock() - last > 0.85 then
+	if style == 1 and forwardSpeed > 1 and os.clock() - last > 0.85 then
 		local rot = c.CFrame.Rotation:Lerp(desired.Rotation, 1 - math.exp(-7 * dt))
 		place(c, p, rot, (c.CFrame.Position - c.Focus.Position).Magnitude)
 	end
@@ -452,8 +466,7 @@ function DrivingView.start()
 		local root = h.RootPart
 		local part = h.SeatPart
 		local driver = if part
-				and part:IsA("VehicleSeat")
-				and part.Name == "DriveSeat"
+				and ((part:IsA("VehicleSeat") and part.Name == "DriveSeat") or (part:IsA("Seat") and part.Name == "Passenger"))
 				and part.Parent
 				and part.Parent:GetAttribute("ArcadeCar")
 			then part

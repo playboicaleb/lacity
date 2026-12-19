@@ -64,11 +64,9 @@ Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres
 tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
 uno de otro artista entre cada par de temas de Tobu. Una emisora con un solo tema lo repite.
 
-RadioService prueba los audios al arrancar cada servidor y cada 30 minutos. Tras tres fallos
-marca Unavailable_ID en ReplicatedStorage.Shared.RadioDial. Los clientes recalculan la lista.
-Reintenta cada cinco minutos y restaura la pista al cargar. Buscar [Radio] en Salida de Studio
-durante una prueba o en los registros del servidor. El estado es local a cada servidor y puede
-variar temporalmente entre servidores. Si no queda ninguna pista la emisora indica Sin señal.
+La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. Si el reloj avanza con PlaybackLoudness a cero durante seis segundos, reinicia el mismo audio en su posición actual, como máximo una vez cada 30 segundos por silencio. Si la descarga se bloquea vuelve a solicitar el mismo ID cada diez segundos.
+
+El servidor solo mide pistas sin duración conocida. Reintenta con intervalos crecientes hasta cinco minutos. Los fallos de red no retiran temas ya programados. En la prueba del PR 161 Roblox rechazó el audio 138173920368950 de RAGE por falta de autorización. Sigue en catálogo, pendiente de obtener duración y permiso.
 
 ### Perspectiva
 Paseo usa altura 9, distancia 25 y campo de visión 59° antes del ajuste móvil. El foco
@@ -150,7 +148,7 @@ ZIP estándar hasta 1 GiB, modelo hasta 384 MiB, pintura y metadatos hasta 128 M
 
 ### Crear versión LaCity
 
-Abre el modelo y pulsa Crear versión LaCity con IA. Desde Mis coches, el taller pide la fuente si solo tiene una miniatura. En ChatGPT o Claude copia la solicitud, elige el modelo en el chat y pega la respuesta en el taller. El taller no tiene acceso a las cuentas y no llama a una API de pago. La alternativa local usa fórmulas geométricas. El original se conserva. El botón Usar esta versión como coche nuevo reserva un código libre en el formulario, antes del pedido habitual. Mantén el ZIP original en Drive.
+Abre el modelo y pulsa Crear versión LaCity con IA. Si el montaje bloquea el diseño, el panel enlaza a la revisión correspondiente. Corregir centros de giro muestra una rueda a la vez y propone mallas compatibles. Elige una, comprueba su posición en el visor y confirma para pasar a la siguiente. Si no hay una malla válida, prueba un LOD más ligero del mismo coche. Desde Mis coches, el taller pide la fuente si solo tiene una miniatura. En ChatGPT o Claude copia la solicitud, elige el modelo en el chat y pega la respuesta en el taller. El taller no tiene acceso a las cuentas y no llama a una API de pago. La alternativa local usa fórmulas geométricas. El original se conserva. El botón Usar esta versión como coche nuevo reserva un código libre en el formulario, antes del pedido habitual. Mantén el ZIP original en Drive.
 
 Cada línea LC1 describe una propuesta ligada al montaje. Se validan el identificador, el número de propuestas y 16 enteros acotados. Los ocho primeros modifican el frente y los otros ocho la trasera. La receta lacity-forma-v1 contiene las intensidades finales. El navegador y Blender usan la batalla como unidad. La cabina, motor, dirección, frenos y ruedas mantienen sus mallas. Revisar en 3D antes de publicar. Esta función no reconstruye piezas ausentes.
 
@@ -182,10 +180,13 @@ El modo directo usa un token de acceso preciso de corta duración limitado al re
 - Siguiente paso. Obtener el enlace y permiso del Urus (el enlace LC04 es Gallardo). Crear un ID nuevo. Comparar con el Chiron en Studio y Safari real. El margen estimado del Chiron es solo 0,02 studs sin pelo. Quedan pendientes logos integrados, calidad del frente, mapa de normales, uniformidad del exportado, ajustes independientes por pasajero y prueba de publicación con autorización.
 
 ## Física intercambiable
-Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. VehicleService decide el modo del conductor, VehicleEngines valida el cambio sobre el mismo chasis. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
+Vehiculos.json fija Open-Tire como motor inicial de ciudad y laboratorio. Los coches urbanos usan el motor del catálogo sin selector. Solo Physics Lab permite comparar modos. PhysicsEngine distingue neumático Raycer u Open-Tire. ArcadeCar es solo la etiqueta histórica que usan cámara, radio y taller. Ver [prueba urbana](../physics/STATUS.md).
 
 Ambos modos usan Physics/Curb y comparten altura de bordillo con MapService. VehicleRecovery supervisa la salida del propietario y comprueba los requisitos del botón **Voltear coche**. Ver [pruebas](../physics/NEXT.md).
 
-Desde #144 cualquier propietario accede a StreetEngine. Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension. Se recortan los giros extremos y el chasis pierde velocidad al raspar suelo de costado o de techo. Al despegar de una rampa se reduce brevemente la gravedad efectiva. Open-Tire sincroniza el giro del neumático con su velocidad de rodadura al retomar contacto.
+Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el coche al bajarse y dejan de colisionar al conducir. Ambos motores comparten Physics/Suspension. Se recortan los giros extremos y el chasis pierde velocidad al raspar suelo de costado o de techo. Al despegar de una rampa se reduce brevemente la gravedad efectiva. Open-Tire sincroniza el giro del neumático con su velocidad de rodadura al retomar contacto.
 
-Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll y añaden un impulso acotado hacia arriba y lejos del coche.
+Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll. El impulso adicional aumenta con el cambio de velocidad entre 20 y 60 studs/s. Se limita a 52 studs/s extra hacia delante y una velocidad vertical objetivo máxima de 60 studs/s.
+
+## Mando y cabina
+R2 regula aceleración y velocidad máxima hacia delante. L2 frena y luego da marcha atrás progresiva hasta 54 studs/s a fondo, antes 36. El stick izquierdo dirige. Con R2 y L2 a la vez (W y S en teclado), el eje delantero frena y la trasera desliza al girar. La asistencia disminuye entre 25 y 65 studs/s y solo actúa sobre ruedas apoyadas. En Seguimiento, retroceder y detenerse conserva la orientación manual en cabina y exterior. El autocentrado se reanuda al avanzar a más de 1 stud/s. El copiloto delantero del taller cambia de vista con cruceta derecha, V o el botón táctil hasta primera persona. Cruceta izquierda sigue asignada a radio.

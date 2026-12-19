@@ -50,3 +50,45 @@ por la trayectoria del coche con una petición a la vez. El cliente precarga map
 Sand 1 y asfalto. El nivel de detalle final depende del dispositivo y de Roblox.
 La vegetación revisa tanto la posición actual como la prevista (hasta 85 % del radio).
 La densidad nueva se aplica al cargar zonas sin vaciar las plantas visibles.
+
+## Oleaje de El Guest
+
+La superficie nativa de Westside sigue en Y=0 y conserva la natación y la detección de inundación. Usa el tono verde azulado, los reflejos y la transparencia de Playa también en el horizonte y en dispositivos sin malla. La ola nativa mide 0,08 para mantener movimiento de fondo. La malla usa Gerstner de Water Lab y comparte el sombreado de sol y cielo de `Physics/BeachLook`. La proximidad a la costa se calcula con la ocupación del Terrain.
+
+`Physics/SeaSurface.height(x, z, t)` devuelve la altura teórica en studs o nil
+en seco o sin Terrain cargado. Para el futuro casco, tomar una sola muestra de
+`workspace:GetServerTimeNow()` por paso y usarla en proa, popa y ambos costados.
+La consulta corrige el desplazamiento lateral. La exposición a las olas se
+estima con las celdas de agua vecinas, también en la marina. La consulta simple
+lee Terrain en cada punto. Reutilizar una región al implementar la flotación.
+
+`OceanController` muestra las crestas sobre el agua nativa. Busca agua cargada hasta
+480 studs frente a la cámara y adelanta el centro de la malla 48 studs desde el
+primer contacto. SkyDev recibe «Malla de oleaje activa» al dibujar por primera vez
+o un aviso si la malla falla. El aviso confirma la ejecución, no la calidad visual.
+La malla sigue las celdas del mundo, reduce su extensión en táctil y se funde
+en los bordes. La espuma avanza por las franjas de agua próximas a la costa y aparece en crestas altas. Faltan estelas y fuerzas
+sobre el casco. El oleaje visual carece de colisión y no afecta a Open-Tire.
+
+### Ondas finas (capa 2)
+`Physics/Ripples` calcula un normal map de 128×128 que se repite cada 36 studs:
+diez ondas con vectores enteros y dispersión de aguas profundas redondeada a ciclos
+enteros, 64 fotogramas en un bucle exacto de 4 s. El fotograma sale del reloj del
+servidor, igual en todos los clientes. `OceanController.ripples` lo genera repartido
+entre fotogramas, crea las imágenes con `CreateEditableImage` y una SurfaceAppearance
+con `CreateSurfaceAppearanceAsync` (rugosidad 22/255, sin metal). Con SurfaceAppearance
+Roblox ignora los colores por vértice, salvo con AlphaMode Overlay y ColorMap
+transparente: así se conservan el color y la espuma de la malla. Las UV van en
+coordenadas del mundo. Sin mipmaps: si brilla de lejos, subir TILE o bajar SLOPE.
+Medido en servidor real: 23 ms tablas + 1.er fotograma, 10 ms cada fotograma más.
+Prueba local `luau tools/ocean/ripples.luau`. Si falla, queda el plástico y un aviso.
+Referencias: Sea of Thieves (SIGGRAPH 2018), Uncharted (GDC 2012). Falta: espuma
+con textura, rompientes, estela del barco y una ola artística para la llegada.
+
+Para probar, revisar **Security → Allow Mesh / Image APIs** en la experiencia
+privada. Si Roblox no permite crear la malla o agota su memoria, queda el mar
+nativo y un aviso de El Guest en Output. No se necesitan assets de la tienda.
+En Studio y iPhone, acercarse a la playa, mirar hacia el horizonte, caminar
+por la orilla, nadar, sumergirse y salir. Comprobar el paso a la marina,
+los bordes al girar la cámara y que las crestas coincidan entre clientes.
+Verificar que un coche sigue inundándose al entrar el chasis en el agua.

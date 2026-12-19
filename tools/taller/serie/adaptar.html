@@ -44,6 +44,13 @@
 <select id="place" aria-label="Vista"><option>Conductor</option><option>Copiloto</option><option>Atrás izquierda</option><option>Atrás derecha</option></select>
 <button class="full" id="autoSeat">Recalcular asiento y cámara</button><div id="offsets"></div><p id="clearance"></p>
 <div class="line"><button id="eyes">Primera persona</button><button id="pose">Maniquí conductor</button></div></details>
+<div id="centerGuide" class="selected" hidden>
+<h2 id="centerGuideTitle">Centros de giro</h2>
+<p id="centerGuideStatus" role="status"></p>
+<label id="centerCandidates">Pieza para el centro<select id="centerOptions"></select></label>
+<button id="centerApply" type="button" class="action full">Usar esta pieza y continuar</button>
+<button id="centerBack" type="button" class="action full" hidden>Volver a LaCity IA</button>
+</div>
 <label>Pintura</label><div class="swatches" id="swatches"><input id="paint" type="color" value="#b01218" aria-label="Color de pintura"></div>
 <label>Grupos de piezas (tachado = quitado)</label><div id="groups"></div><details id="advParts" class="adv"><summary>Ajustes avanzados de quitar piezas (pieza por pieza)</summary><p class="how">Toca una pieza del coche (o búscala por nombre) y elige qué es. «Excluir» la quita. El recuadro verde marca la pieza elegida.</p>
 <input id="query" type="search" placeholder="Nombre, grupo o función" aria-label="Filtrar piezas">
@@ -85,6 +92,11 @@
 <div id="pane5" hidden>
 <small id="dsSource"></small>
 <h1>Crear versión LaCity</h1>
+<div id="dsBlocked" hidden>
+<p id="dsBlockReason" class="warn" role="status"></p>
+<button id="dsFix" type="button" class="action full">Revisar piezas</button>
+<button id="dsBlockedBuild" type="button" class="full" disabled>Aplicar diseño</button>
+</div>
 <div id="dsControls">
 <p>El taller local genera y aplica la forma sin consumir IA. En el modo asistido, el chat propone la forma y los detalles desde las fotos. El taller ejecuta la geometría. Para cambiar piezas concretas usa Interiores y marcas.</p><label>Diseñador<select id="dsProvider"><option>ChatGPT</option><option>Claude</option><option value="local">Taller local · inmediato y sin tokens</option></select></label>
 <div class="line"><label>Propuestas<select id="dsCount"><option value="1">1</option><option value="3">3</option></select></label><label>Transformación<select id="dsLevel"><option>Conservador</option><option>Equilibrado</option><option>Experimental</option></select></label></div>
@@ -150,4 +162,4 @@
 <button id="dsRun">Procesar lote</button><button id="dsStop" disabled>Parar tras este carro</button>
 <div id="dsLog" role="status"></div></details>
 </div>
-</aside></main><script type="module" src="workbench.js?v=studio4"></script></body></html>
+</aside></main><script type="module" src="workbench.js?v=studio147"></script></body></html>

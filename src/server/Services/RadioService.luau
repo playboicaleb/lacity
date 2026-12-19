@@ -46,33 +46,28 @@ function RadioService.start()
 	Net.get("CarRadio").OnServerEvent:Connect(carRadio)
 	for _, station in ipairs(Dial.stations) do
 		for _, song in ipairs(station.songs) do
+			-- Un fallo de red no debe sacar una pista del reloj de toda la emisora.
+			if song.duration > 0 then
+				continue
+			end
 			task.spawn(function()
-				local key = Dial.statusKey(song.audio)
+				local delaySeconds = 5
 				while true do
 					local ok, duration = available(song.audio)
-					for attempt = 1, 2 do
-						if ok then
-							break
-						end
-						task.wait(5 * attempt)
-						ok, duration = available(song.audio)
-					end
-					if ok and song.duration == 0 then
+					if ok then
 						Shared.RadioDial:SetAttribute(Dial.durationKey(song.audio), duration)
+						return
 					end
-					if (Shared.RadioDial:GetAttribute(key) == true) ~= not ok then
-						Shared.RadioDial:SetAttribute(key, if ok then nil else true)
+					if delaySeconds == 5 then
 						warn(
-							("[Radio] %s | %s | %s - %s | %s"):format(
-								if ok then "Restaurada" else "Fuera de emisión tras 3 fallos",
-								station.name,
-								song.artist,
+							("[Radio] Sin duración para %s (%s). Revisar permisos."):format(
 								song.track,
 								song.audio
 							)
 						)
 					end
-					task.wait(if ok then 1800 else 300)
+					task.wait(delaySeconds)
+					delaySeconds = math.min(delaySeconds * 2, 300)
 				end
 			end)
 		end
