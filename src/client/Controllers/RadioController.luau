@@ -16,6 +16,40 @@ function Radio.start()
 	local lastPosition, lastProgress = -1, 0
 	local silentSince: number? = nil
 	local silenceRetryAt = 0
+	local direct: AudioPlayer? = nil
+	local meter: AudioAnalyzer? = nil
+	local directSince = 0
+
+	local function disconnect()
+		if direct then
+			direct:Destroy()
+			direct = nil
+			meter = nil
+		end
+	end
+
+	-- Ruta local independiente del Sound que quedó mudo. Solo se conecta a este jugador.
+	local function reconnect(sound: Sound)
+		local source = Instance.new("AudioPlayer")
+		direct = source
+		directSince = os.clock()
+		source.Volume = sound.Volume
+		source.Asset = sound.SoundId
+		local output = Instance.new("AudioDeviceOutput")
+		output.Player = player
+		output.Parent = source
+		local analyzer = Instance.new("AudioAnalyzer")
+		analyzer.SpectrumEnabled = false
+		analyzer.Parent = source
+		meter = analyzer
+		for _, target in { output, analyzer } do
+			local wire = Instance.new("Wire")
+			wire.SourceInstance = source
+			wire.TargetInstance = target
+			wire.Parent = source
+		end
+		source.Parent = game:GetService("SoundService")
+	end
 
 	local function preload(sound: Sound)
 		local now = os.clock()
@@ -38,6 +72,7 @@ function Radio.start()
 	end
 
 	local function stop()
+		disconnect()
 		if current then
 			current:Stop()
 			current = nil
@@ -183,7 +218,7 @@ function Radio.start()
 			timeoutAt = nil
 		end
 		local clock = os.clock()
-		if not sound.IsLoaded or sound.TimeLength <= target then
+		if not direct and (not sound.IsLoaded or sound.TimeLength <= target) then
 			local deadline = timeoutAt or (clock + 6)
 			timeoutAt = deadline
 			track.Text = if clock < deadline then "Sintonizando…" else "Reconectando · " .. song.track
@@ -209,37 +244,56 @@ function Radio.start()
 			end
 		end
 		track.Text = caption
+		local source = direct
+		if source then
+			if source.IsReady and source.TimeLength > target then
+				if not source.IsPlaying then
+					source.TimePosition = target
+					source:Play()
+				elseif math.abs(source.TimePosition - target) > 1.5 then
+					source.TimePosition = target
+				end
+				if meter and meter.RmsLevel > 0 then
+					directSince = clock
+				end
+			else
+				track.Text = "Reconectando · " .. song.track
+			end
+			if clock - directSince < 10 then
+				return
+			end
+			disconnect()
+			silenceRetryAt = clock + 10
+		end
 		local position = sound.TimePosition
 		if position ~= lastPosition then
 			lastProgress = clock
 		end
-		-- El reloj de Roblox puede avanzar incluso sin salida del decodificador.
-		-- Evitar reinicios en intros, finales y pausas musicales breves.
-		if sound.IsPlaying and sound.PlaybackLoudness == 0 and sound.Volume > 0 then
+		if sound.PlaybackLoudness == 0 and sound.Volume > 0 then
 			silentSince = silentSince or clock
 		else
 			silentSince = nil
 		end
-		local silent = silentSince ~= nil
-			and clock - silentSince >= 6
-			and clock >= silenceRetryAt
-			and nextChange - now > 3
-		if silent then
-			silenceRetryAt = clock + 30
-			warn(
-				("[Radio] Sin señal de audio en %s a %.1f s. Reiniciando la misma pista."):format(
-					song.track,
-					target
-				)
-			)
-		end
-		if not sound.IsPlaying or clock - lastProgress >= 2 or silent then
+		local stalled = sound.IsPlaying and clock - lastProgress >= 2
+		local silent = silentSince ~= nil and clock - silentSince >= 4
+		if (stalled or silent) and clock >= silenceRetryAt and nextChange - now > 2 then
+			sound:Stop()
 			silentSince = nil
+			silenceRetryAt = clock + 15
+			local ok, err = pcall(reconnect, sound)
+			if ok then
+				track.Text = "Reconectando · " .. song.track
+				return
+			end
+			disconnect()
+			warn("[Radio] Falló la salida directa", err)
+		end
+		if not sound.IsPlaying or stalled then
 			sound:Stop()
 			sound:Play()
 			sound.TimePosition = target
 			lastProgress = clock
-		elseif math.abs(sound.TimePosition - target) > 0.35 then
+		elseif math.abs(position - target) > 1.5 then
 			sound.TimePosition = target
 		end
 		lastPosition = sound.TimePosition
@@ -472,7 +526,8 @@ function Radio.start()
 			local deadline = timeoutAt
 
 			if selected > 0 and (workspace:GetServerTimeNow() >= nextChange or clock >= checkAt) then
-				checkAt = clock + (if deadline then 0.5 else 1)
+				checkAt = clock
+					+ (if direct and not direct.IsPlaying then 0.15 elseif deadline then 0.5 else 1)
 				refresh()
 			end
 		end

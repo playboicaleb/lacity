@@ -64,7 +64,7 @@ Se intercalan dos canciones entre las del mismo artista cuando hay al menos tres
 tantos temas como los del artista más frecuente. Con siete temas y tres de Tobu se intercala al menos
 uno de otro artista entre cada par de temas de Tobu. Una emisora con un solo tema lo repite.
 
-La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. Si el reloj avanza con PlaybackLoudness a cero durante seis segundos, reinicia el mismo audio en su posición actual, como máximo una vez cada 30 segundos por silencio. Si la descarga se bloquea vuelve a solicitar el mismo ID cada diez segundos.
+La radio nunca sustituye una canción por un fallo de carga. El cliente precarga la siguiente pista durante los últimos 20 segundos. Si se corta la reproducción, recupera la misma pista en el segundo que marca la emisora. Tras cuatro segundos sin señal o dos de reloj bloqueado, el cliente detiene Sound y conecta AudioPlayer a la salida local con el mismo ID y posición de emisión. Si el analizador no detecta señal en diez segundos vuelve a Sound. Al silenciar, cambiar o salir se destruye la conexión. Si la descarga se bloquea vuelve a solicitar el mismo ID cada diez segundos.
 
 El servidor solo mide pistas sin duración conocida. Reintenta con intervalos crecientes hasta cinco minutos. Los fallos de red no retiran temas ya programados. En la prueba del PR 161 Roblox rechazó el audio 138173920368950 de RAGE por falta de autorización. Sigue en catálogo, pendiente de obtener duración y permiso.
 
@@ -180,4 +180,4 @@ Las ruedas se montan respecto al centro del eje. ParkingFL/FR/RL/RR sostienen el
 Las ruedas ignoran Terrain.Water. VehicleWater detecta cuándo el agua alcanza el chasis, apaga la tracción y hunde el coche con arrastre. El conductor puede salir. El coche inundado se reemplaza al generar otro. Los atropellos R15 conservan el ragdoll y añaden un impulso acotado hacia arriba y lejos del coche.
 
 ## Mando y cabina
-R2 regula aceleración y velocidad máxima hacia delante. L2 frena y luego da marcha atrás. El stick izquierdo dirige. El copiloto delantero del taller cambia de vista con cruceta derecha, V o el botón táctil hasta primera persona. Cruceta izquierda sigue asignada a radio.
+R2 regula aceleración y velocidad máxima hacia delante. L2 frena y luego da marcha atrás progresiva hasta 54 studs/s a fondo, antes 36. El stick izquierdo dirige. El copiloto delantero del taller cambia de vista con cruceta derecha, V o el botón táctil hasta primera persona. Cruceta izquierda sigue asignada a radio.

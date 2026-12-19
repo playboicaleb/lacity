@@ -4,6 +4,7 @@ local Materials = require(script.Parent.Materials)
 local Curb = require(script.Parent.Curb)
 local Core = require(script.Parent.Core)
 local Suspension = require(script.Parent.Suspension)
+local reverseSpeed = 54
 local function getDriveAcceleration(config, throttle: number, speed: number, dt: number): number
 	if throttle > 0 then
 		if speed < -1 then
@@ -32,7 +33,7 @@ local function new(chassis, spec, character)
 		MAX_SPEED = spec.top,
 		ACCELERATION = spec.acc,
 		BRAKE_DECELERATION = 138,
-		REVERSE_SPEED = 36,
+		REVERSE_SPEED = reverseSpeed,
 		COAST_DECELERATION = 10,
 	}
 	local wheels = {}
@@ -112,7 +113,9 @@ local function new(chassis, spec, character)
 		end
 		steer += math.clamp(input - steer, -3 * dt, 3 * dt)
 		local angle = -steer * math.rad(math.clamp(13 * spec.turn, 23, 36)) / (1 + (speed / 63) ^ 2)
-		config.MAX_SPEED = math.max(1, spec.top * limit * (if pedals then math.abs(throttle) else 1))
+		local pressure = if pedals then math.abs(throttle) else 1
+		config.MAX_SPEED = math.max(1, spec.top * limit * pressure)
+		config.REVERSE_SPEED = math.max(1, reverseSpeed * limit * pressure)
 		config.ACCELERATION = spec.acc * power
 		local drive = Core.force(wheelMass, getDriveAcceleration(config, throttle, speed, dt))
 		local count = 0

@@ -4,7 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
-- `codex/mar-playa` · Aspecto de Playa en ciudad, Water Lab en segunda fila y Open-Tire fijo en calle. Verificar la vista en consola y móvil.
+- `codex/mar-playa` · Aspecto de Playa en ciudad, Water Lab en segunda fila y Open-Tire fijo en calle, marcha atrás hasta 54 studs/s y recuperación de audio con AudioPlayer. Verificar la vista en consola y móvil.
 - `codex/agua-mando-radio` · Playa en ciudad, gatillos, cámara del copiloto y recuperación de la misma canción sin sustituciones. Audio 138173920368950 pendiente de autorización de Roblox. Pendiente probar en PlayStation con dos jugadores.
 - Water Lab · calidad Alta y estela local en codex/water-sync, acceso SkyDev. [Alcance y pruebas pendientes](physics/WATER.md).
 - El Guest · Ondas finas y brillo del mar (Claude, rama `claude/project-thread-owg33m`). Comprobar en Studio y iPhone que el mar conserva color y espuma y que brilla con el sol. [Ondas finas](sistemas/terreno-vegetacion.md#ondas-finas-capa-2).
