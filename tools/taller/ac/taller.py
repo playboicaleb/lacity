@@ -681,7 +681,12 @@ def fit_budget(objs, budget: int, far: bool = False):
         for o in [o for o in inner if o is not keep]:
             objs.remove(o)
             bpy.data.objects.remove(o)
-    big = [o for o in objs if tris(o) >= (120 if far else 400)]
+    def painted(o):
+        return any(m and m.get("paint") for m in o.data.materials)
+
+    # de cerca la pintura no se reduce nunca: reducirla deja reflejos ondulados aunque se le devuelvan
+    # las normales (probado con el Urus)
+    big = [o for o in objs if tris(o) >= (120 if far else 400) and (far or not painted(o))]
     small = sum(tris(o) for o in objs) - sum(tris(o) for o in big)
     w = {o.name: weight(o) for o in big}
 
@@ -901,8 +906,21 @@ def run(args):
         elif badge and body and o.type == "MESH" and max(o.dimensions) < 0.35:
             # insignia pegada a la carrocería: borrarla deja su hueco con la forma del escudo.
             # Se pinta del color de la carrocería y queda lisa.
+            plain = bpy.data.materials.get("LC_insignia_lisa")
+            if not plain:
+                # copia de la pintura SIN texturas: muchas pinturas llevan el logo dentro de su atlas
+                plain = body.copy()
+                plain.name = "LC_insignia_lisa"
+                for n in plain.node_tree.nodes:
+                    if n.type == "BSDF_PRINCIPLED":
+                        for link in list(n.inputs["Base Color"].links):
+                            plain.node_tree.links.remove(link)
+                        n.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
+                for tag in ("ac_detail", "ac_maps"):
+                    if tag in plain:
+                        del plain[tag]
             o.data.materials.clear()
-            o.data.materials.append(body)
+            o.data.materials.append(plain)
             log(f"  - insignia lisa: {o.name} ({hit})")
         elif hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
@@ -1065,7 +1083,7 @@ if __name__ == "__main__":
     ap.add_argument("entrada")
     ap.add_argument("--perfil", default="LC02", help="LC01..LC08 de WorkshopBody (Gallardo ≈ LC04, Aventador ≈ LC02)")
     ap.add_argument("--salida", default="out")
-    ap.add_argument("--tris", type=int, default=80000, help="presupuesto del GLB detallado")
+    ap.add_argument("--tris", type=int, default=100000, help="presupuesto del GLB detallado")
     ap.add_argument("--tris-ligero", type=int, default=18000, help="presupuesto del GLB ligero")
     ap.add_argument("--marca", default=None, help="marca real a quitar (logos y nombres)")
     ap.add_argument("--sin-capturas", action="store_true")

@@ -7,7 +7,7 @@ import {zipSync,unzipSync,strToU8,strFromU8} from './lib/fflate.module.js'
 import {zoneOf,small,PRESETS,PATTERNS,ACTIONS} from './ops.js'
 import {candidates} from './components.js'
 import {anchors} from './cabin.js'
-import {roles} from './adapt.js?v=studio147'
+import {roles,wheelbase} from './adapt.js?v=studio147'
 
 const $=id=>document.getElementById(id)
 const r2=x=>Math.round(x*100)/100
@@ -110,7 +110,7 @@ function viewList(api,zone,inv){
 }
 
 // ------------------------------------------------------------------ instrucciones para el chat
-function instructions(api,key,zone,inv,name){
+function instructions(api,key,zone,inv,name,opts={}){
  const presets=Object.keys(PRESETS).join(', ')
  return `# Encargo de diseño · LaCity (${ZONE_LIST[zone]})
 
@@ -130,59 +130,117 @@ proporciones y arquetipo, pero con identidad ficticia, como hacen los coches inv
 ${zone==='todo'?'':`\nSolo trabaja en la zona «${ZONE_LIST[zone]}». No toques nada fuera de ella.\n`}
 ## Qué tienes que hacer
 1. Mira todas las vistas y entiende el diseño (frente, faros, pilotos, rejillas, defensas, capó, interior).
-2. Busca TODA marca real: emblemas, letras, logos en volante, tablero, reposacabezas, pantallas, llantas,
-   pinzas de freno, motor y texturas. En texturas, da el rectángulo exacto del logo dentro de la imagen.
-3. Propón cambios concretos por pieza que den identidad propia y se vean limpios y profesionales:
-   frente y rejillas, firma de luces, materiales de molduras, llantas, pinzas, interior coherente con el exterior.
-   Prioriza calidad: si un cambio empeora una pieza buena, no lo hagas.
+2. Busca TODA marca real: emblemas, letras (también las MODELADAS en la carrocería, p. ej. en el alerón),
+   logos del volante, tablero, reposacabezas, pantallas, llantas, pinzas, motor y logos impresos en texturas.
+3. Dale identidad propia manteniendo ~90 % de la esencia: colores y bitono, firma de luces, molduras,
+   llantas, pinzas, interior coherente con el exterior. Estilo LIMPIO tipo Jailbreak/GTA: pintura lisa y
+   brillante, sin parches. Si un cambio puede empeorar una pieza buena, no lo hagas.
 4. Pon un nombre y marca ficticios (que no se parezcan a marcas reales) y la categoría.
+
+## Fibra de carbono
+${opts.carbono?'**El dueño PIDE fibra de carbono**: úsala en 1–3 zonas que la luzcan (capó, techo, alerón, espejos, difusor). Pon "carbono": true.':'**Prohibida.** No uses el acabado «carbono». Pon "carbono": false. Las piezas que hoy son de carbono pásalas a "tono": "secundario" con acabado "brillo".'}
 
 ## Lo que devuelves
 Crea y entrégame para descargar un archivo llamado **respuesta-lacity.json** (no lo escribas en el chat).
-Formato exacto:
+Blender lo ejecutará en la nube sobre el modelo original; cada orden pasa una revisión automática y si no queda
+perfecta se descarta (el coche conserva su pieza original). Formato exacto:
 
 \`\`\`json
 {
- "formato": "lacity-diseno-2",
+ "formato": "lacity-modelado-1",
  "coche": "${key}",
- "zona": "${zone}",
- "marca": "Nombre de marca ficticia",
- "nombre": "Nombre del modelo",
+ "marca": "Marca ficticia",
+ "nombre": "Modelo",
  "categoria": "Super | Sports | Sports Classics | Muscle | Sedans | Coupes | Compacts | SUVs | Off-Road | Vans ...",
- "resumen": "2-3 frases sencillas: qué identidad le diste y qué cambiaste",
- "operaciones": [
-  {"pieza": "p12", "accion": "material", "preset": "cromo_oscuro", "motivo": "molduras oscuras para la nueva identidad"},
-  {"pieza": "p40", "accion": "rejilla", "patron": "panal", "celdas": 24, "color": "#1c1d1f", "motivo": "parrilla propia"},
-  {"pieza": "p55", "accion": "luz", "color": "#ff2a1e", "intensidad": 0.9, "motivo": "firma de pilotos"},
-  {"pieza": "p71", "accion": "tapar", "rect": [0.41, 0.38, 0.59, 0.52], "modo": "emblema", "motivo": "logo del volante"},
-  {"pieza": "p80", "accion": "ocultar", "motivo": "insignia trasera con letras de la marca"}
+ "pintura": "#1d58c4",
+ "tono2": "#13214f",
+ "carbono": ${opts.carbono?'true':'false'},
+ "resumen": "2-3 frases sencillas: identidad y qué cambiaste",
+ "ordenes": [
+  {"orden": "pintar", "piezas": ["p11", "p24"], "tono": "principal", "acabado": "metalizado", "motivo": "carrocería lisa sin logos impresos"},
+  {"orden": "pintar", "piezas": ["p49", "p48"], "tono": "secundario", "acabado": "brillo", "motivo": "bitono en la línea lateral"},
+  {"orden": "recolorear_zona", "pieza": "p24", "caja": [-6, 2.9, 7.2, 6, 6, 12], "tono": "secundario", "acabado": "brillo", "motivo": "letras modeladas en el alerón"},
+  {"orden": "quitar", "piezas": ["p129"], "motivo": "insignia del frente"},
+  {"orden": "tira_led", "caja": [-4.2, 1.38, -12, -2.4, 1.45, -8], "color": "#eaf3ff", "motivo": "firma LED sobre el faro izquierdo"},
+  {"orden": "luz", "piezas": ["p55"], "color": "#ff2a1e", "motivo": "pilotos"},
+  {"orden": "deformar", "zona": "morro_bajo", "cantidad": 4, "motivo": "frente más bajo y agresivo"},
+  {"orden": "deformar", "zona": "aletas_delanteras", "cantidad": 4, "motivo": "aletas más anchas"},
+  {"orden": "deformar", "zona": "aletas_traseras", "cantidad": 5, "motivo": "caderas más anchas"},
+  {"orden": "deformar", "zona": "difusor", "cantidad": 4, "motivo": "difusor más largo"},
+  {"orden": "deformar", "zona": "aleron", "cantidad": 4, "motivo": "alerón más grande"}
  ]
 }
 \`\`\`
 
-## Acciones (solo estas; el taller las ejecuta con geometría y texturas)
-- \`material\`: preset = ${presets}. \`color\` opcional "#rrggbb". «pintura» = se pinta con el color del coche.
-  No sirve en cristales ni en piezas con varios materiales.
-- \`rejilla\`: patron = ${PATTERNS.join(', ')}; celdas 4–80; color de las barras.
-- \`luz\`: firma de luz (neón) en el reflector o la tira LED, NO en el cristal transparente. color, intensidad 0–1.
-- \`tapar\`: borra un logo impreso en la textura de esa pieza. rect = [izquierda, arriba, derecha, abajo] de 0 a 1
-  medidos sobre la imagen texturas/tN.jpg de esa pieza. modo "color" (rellena con lo de alrededor) o "emblema"
-  (pone el emblema LaCity; usa color claro).
-- \`ocultar\`: quita una pieza PEQUEÑA que sea solo un emblema o letras. Nunca piezas grandes: usa tapar.
+## Órdenes (solo estas)
+- \`pintar\`: piezas + tono ("principal" = color del coche, "secundario" = tono2, o "#rrggbb") + acabado
+  (${'brillo, metalizado, mate, satinado, cromo, cromo_oscuro, metal, plastico, plastico_brillo, goma, cuero, alcantara'}${opts.carbono?', carbono':''}).
+  Deja la pieza LISA: borra cualquier logo impreso en su textura. Úsalo también para volante, llantas y tablero con logos.
+- \`recolorear_zona\`: pieza + caja [x0, y0, z0, x1, y1, z1] en studs (mismos ejes que piezas.json) → solo las caras
+  dentro de la caja cambian de tono. Para letras o logos MODELADOS dentro de una pieza grande y para bitonos
+  (capó, techo). Nunca borra caras.
+- \`quitar\`: solo piezas PEQUEÑAS que sean un emblema o letras sueltas.
+- \`tira_led\`: caja fina (alto ≤ 0,3 studs) delante (Z negativa) o detrás (Z positiva) → tira de luz que sigue la
+  superficie. Si la superficie tiene bordes se recorta o se descarta sola.
+- \`luz\`: piezas que deben brillar (reflectores, tiras ya existentes), con su color.
+- \`deformar\`: zona + cantidad en cm (1–10) → cambia la FORMA de esa zona de manera suave. La nube ya ha
+  medido las zonas en este coche; tú solo eliges zona y cantidad. Zonas:
+  morro_bajo (baja y adelanta el parachoques delantero), labio_delantero (alarga el labio inferior),
+  capo (sube el centro del capó), aletas_delanteras y aletas_traseras (ensanchan las aletas; las ruedas se
+  mueven con ellas), faldones (bajan los faldones laterales), difusor (alarga y baja la trasera inferior),
+  aleron (agranda y levanta el alerón o el borde del techo).
 
-Reglas: usa solo ids que existan en piezas.json; una pieza puede tener varias operaciones (p. ej. material y luego
-tapar); explica cada una en «motivo» con pocas palabras; máximo 150 operaciones. Si no estás seguro de un logo, dilo
-en el resumen en vez de inventar el rectángulo.
+## Cambios de forma: OBLIGATORIOS y sutiles, como GTA
+GTA cambia poco pero se nota: el coche se reconoce al instante y aun así es otro. Haz SIEMPRE al menos:
+- 1 cambio en el frente (morro_bajo o labio_delantero, 3–6 cm),
+- 1 en los laterales (aletas_delanteras, aletas_traseras o faldones, 3–6 cm),
+- 1 en la trasera (difusor o aleron, 3–6 cm).
+Un deportivo o un SUV agresivo admite 5–7 cm en aletas; un sedán o un clásico, 2–3 cm. No pases de 8 cm salvo
+que el resumen explique por qué. Si te falta alguno, la nube pone uno por defecto.
+
+## Comprobación antes de entregar
+- ¿Quitaste o alisaste TODOS los logos y letras, también los del volante y las llantas?
+- ¿Hay al menos un cambio de forma en el frente, en los laterales y en la trasera?
+- ¿La pintura es lisa${opts.carbono?'':' y no hay ningún acabado «carbono»'}?
+- ¿Cada id existe en piezas.json?
+
+Reglas: ids solo de piezas.json; nada de piezas nuevas pegadas; la forma solo se cambia con \`deformar\`;
+máximo 150 órdenes; explica cada una en «motivo». Si no estás seguro de dónde está un logo, dilo en el resumen.
 `
 }
 
-export async function makePackage(api,zone,name){
+// lacity-modelado-1 → órdenes para la nube (ids → rutas) + vista previa inmediata con las operaciones del visor
+const FIN2PRESET={brillo:'lacado',metalizado:'lacado',mate:'plastico',satinado:'satinado',cromo:'cromo',cromo_oscuro:'cromo_oscuro',
+ metal:'metal',plastico:'plastico',plastico_brillo:'plastico_brillo',goma:'goma',cuero:'cuero',alcantara:'alcantara',carbono:'carbono'}
+export function fromModelado(j,ids,batalla){
+ const path=id=>ids[id]||id,hex=/^#[0-9a-f]{6}$/i,preview=[],later=[]
+ const ordenes=j.ordenes.slice(0,200).map(o=>{
+  const c={...o}
+  if(Array.isArray(o.piezas))c.piezas=o.piezas.map(path)
+  if(o.pieza)c.pieza=path(o.pieza)
+  return c
+ })
+ for(const o of j.ordenes.slice(0,200)){
+  if(o.orden==='pintar'&&Array.isArray(o.piezas)){
+   let acabado=o.acabado||'brillo',tono=o.tono||'principal'
+   if(acabado==='carbono'&&j.carbono!==true){acabado='brillo';if(tono==='principal')tono='secundario'}
+   const preset=tono==='principal'?'pintura':FIN2PRESET[acabado]||'lacado'
+   const color=tono==='principal'?undefined:tono==='secundario'?(hex.test(j.tono2)?j.tono2:'#1a1c22'):tono
+   for(const p of o.piezas)preview.push({pieza:p,accion:'material',preset,color,motivo:o.motivo})
+  }else if(o.orden==='luz'&&Array.isArray(o.piezas))for(const p of o.piezas)preview.push({pieza:p,accion:'luz',color:o.color,intensidad:.9,motivo:o.motivo})
+  else if(o.orden==='quitar'&&Array.isArray(o.piezas))for(const p of o.piezas)preview.push({pieza:p,accion:'ocultar',motivo:o.motivo})
+  else later.push(o)
+ }
+ return {modelado:{formato:j.formato,coche:j.coche,pintura:j.pintura,tono2:j.tono2,carbono:j.carbono===true,batalla_studs:batalla,ordenes},preview,later}
+}
+
+export async function makePackage(api,zone,name,opts={}){
  if(!api.model||!api.check?.transform)throw Error('Abre y revisa un coche antes de preparar el archivo.')
  const key=carKey(api),inv=inventory(api,zone)
  if(!inv.piezas.length)throw Error('No hay piezas en esa zona.')
  const files={}
- files['INSTRUCCIONES.md']=strToU8(instructions(api,key,zone,inv,name))
- files['piezas.json']=strToU8(JSON.stringify({coche:key,zona:zone,ejes:'studs · X derecha, Y arriba, Z atrás',medidas:api.check.size.toArray().map(r2),piezas:inv.piezas},null,1))
+ files['INSTRUCCIONES.md']=strToU8(instructions(api,key,zone,inv,name,opts))
+ files['piezas.json']=strToU8(JSON.stringify({coche:key,zona:zone,ejes:'studs · X derecha, Y arriba, Z atrás',medidas:api.check.size.toArray().map(r2),batalla_studs:r2(wheelbase(api.index)),piezas:inv.piezas},null,1))
  for(const [file,blob] of await shoot(api,viewList(api,zone,inv)))files[file]=new Uint8Array(await blob.arrayBuffer())
  // texturas que pueden llevar logos, máx. 32: primero piezas marcadas, luego carrocería pintada
  // (los rótulos de alerones y costados suelen ir en su textura) y luego interior, ruedas y motor
@@ -227,7 +285,8 @@ export async function readAnswer(file){
  const start=text.indexOf('{'),end=text.lastIndexOf('}')
  if(start<0)throw Error('El archivo no contiene la respuesta en JSON')
  const j=JSON.parse(text.slice(start,end+1))
- if(j.formato!=='lacity-diseno-2'||!Array.isArray(j.operaciones))throw Error('No es una respuesta del taller (formato lacity-diseno-2)')
+ if(j.formato==='lacity-modelado-1'){if(!Array.isArray(j.ordenes))throw Error('La respuesta no trae «ordenes»');return j}
+ if(j.formato!=='lacity-diseno-2'||!Array.isArray(j.operaciones))throw Error('No es una respuesta del taller (lacity-modelado-1)')
  return j
 }
 
