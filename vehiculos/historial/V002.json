@@ -1,23 +1,29 @@
 {
-	"versions": [
-		{
-			"v": 1,
-			"asset": 99542307508813,
-			"date": "2026-12-16 11:05",
-			"source": "https://drive.usercontent.google.com/download?id=1pmDo51LQji3PzpV0m_QgGJgyscmGklmg&export=download&confirm=t",
-			"source_sha": "ebb26659841c7169",
-			"receta_sha": "e325f147ea8171d2",
-			"receta": "vehiculos/recetas/V002/v1.json",
-			"madeForLaCity": true,
-			"issue": null
-		}
-	],
-	"events": [
-		{
-			"date": "2026-12-16 11:05",
-			"action": "publicar",
-			"issue": null,
-			"detail": "versión 1, Model 99542307508813"
-		}
-	]
+ "versions": [
+  {
+   "v": 1,
+   "asset": 99542307508813,
+   "date": "2026-12-16 11:05",
+   "source": "https://drive.usercontent.google.com/download?id=1pmDo51LQji3PzpV0m_QgGJgyscmGklmg&export=download&confirm=t",
+   "source_sha": "ebb26659841c7169",
+   "receta_sha": "e325f147ea8171d2",
+   "receta": "vehiculos/recetas/V002/v1.json",
+   "madeForLaCity": true,
+   "issue": null
+  }
+ ],
+ "events": [
+  {
+   "date": "2026-12-16 11:05",
+   "action": "publicar",
+   "issue": null,
+   "detail": "versión 1, Model 99542307508813"
+  },
+  {
+   "date": "2026-12-19 17:05",
+   "action": "ocultar",
+   "issue": null,
+   "detail": "oculto por Caleb: en el juego solo quedan los coches base"
+  }
+ ]
 }
