@@ -65,7 +65,7 @@ function City.hit(player, chassis, driver, previous, top)
 	then
 		return
 	end
-	body(state).impact(chassis, previous - state.root.AssemblyLinearVelocity)
+	return body(state).impact(chassis, previous - state.root.AssemblyLinearVelocity)
 end
 
 function City.step(player)

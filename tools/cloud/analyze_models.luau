@@ -368,15 +368,21 @@ do
 		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
 		assert(not rig:GetAttribute("R15Fallen"))
 		collision:PivotTo(CFrame.new(root.Position + Vector3.zAxis * (bumper.Size.Z / 2 + 0.3)))
-		city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
-		assert(rig:GetAttribute("R15Fallen"), "atropello urbano")
-		local launched = root.AssemblyLinearVelocity
-		print("[Atropello] velocidad inicial", launched)
-		assert(launched.Y > 0 and launched.Z < 0, "impulso R15")
+		local hit, launch, applied = city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200)
+		assert(hit and rig:GetAttribute("R15Fallen"), "atropello urbano")
+		local run = game:GetService("RunService")
+		print("[Atropello] impulso por masa, conjuntos y simulación", launch, applied, run:IsRunning())
+		assert(applied > 0 and launch.Y > 32 and launch.Z < -20, "impulso R15")
+		assert(not city.hit(own, bumper, driver, Vector3.new(0, 0, -80), 200), "doble impulso")
+		if run:IsRunning() then
+			task.wait()
+			local launched = root.AssemblyLinearVelocity
+			print("[Atropello] velocidad tras integrar", launched)
+			assert(launched.Y > 0 and launched.Z < 0, "trayectoria R15")
+		end
 		city.release(rig)
 		collision:Destroy()
 		print("[Ciudad] impacto validado y recuperación OK")
-		local run = game:GetService("RunService")
 		local water = require(services.VehicleWater)
 		local pool = CFrame.new(128, -20, 732)
 		local poolSize = Vector3.new(32, 40, 32)

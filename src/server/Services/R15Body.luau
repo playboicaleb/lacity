@@ -189,11 +189,14 @@ local function new(character, dummy)
 			for limb in limbs do
 				assemblies[limb.AssemblyRootPart or limb] = true
 			end
+			local applied = 0
 			for assembly in assemblies do
 				if not assembly.Anchored then
 					assembly:ApplyImpulse(launch * assembly.AssemblyMass)
+					applied += 1
 				end
 			end
+			return true, launch, applied
 		end
 		return true
 	end
