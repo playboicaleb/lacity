@@ -146,7 +146,7 @@ export function build(r,ops,paint='#888888'){
   else if(op.accion==='material'){
    const [rough,metal,def]=PRESETS[op.preset]
    if(/^pintura/.test(op.preset)){m.userData={...m.userData,paint:true};m.color.set(op.color||paint)}
-   else{m.userData={...m.userData,paint:false};m.color.set(op.color||def||'#'+m.color.getHexString());m.map=null}
+   else{m.userData={...m.userData,paint:false};m.color.set(op.color||def||'#'+m.color.getHexString());m.map=m.normalMap=m.aoMap=m.emissiveMap=null}
    m.roughness=rough;m.metalness=metal;m.roughnessMap=m.metalnessMap=null
    if(op.preset==='carbono'){m.map=new T.CanvasTexture(patternCanvas('diamante',40,'#2a2b2e'));m.map.colorSpace=T.SRGBColorSpace;m.color.set('#ffffff');geo??=planarUV(r.o.geometry)}
   }else if(op.accion==='tapar'){
