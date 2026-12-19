@@ -83,6 +83,34 @@ do
 				head.Position.Y + 0.15 - hip
 			)
 		)
+		local avatar = require(game:GetService("ServerScriptService").Server.Services.AvatarService)
+		local custom = Instance.new("HumanoidDescription")
+		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg = 1, 2, 3, 4, 5, 6
+		custom.Face, custom.Shirt, custom.Pants = 7, 8, 9
+		assert(avatar.standardize(custom))
+		assert(custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg == 0)
+		assert(custom.Face == 7 and custom.Shirt == 8 and custom.Pants == 9)
+		assert(not avatar.standardize(custom))
+		custom:Destroy()
+		desc.HeightScale, desc.WidthScale, desc.HeadScale = 0.9, 0.8, 0.95
+		local small = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		small.Parent = workspace
+		local h = small:FindFirstChildOfClass("Humanoid")
+		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
+		-- La descripción nueva también puede traer proporciones distintas de las de LaCity.
+		avatar.normalize(rig.Humanoid)
+		avatar.normalize(h)
+		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
+		task.wait(0.5)
+		print("[Avatar R15] escalas", h.BodyWidthScale.Value, h.BodyHeightScale.Value, h.HipHeight, rig.Humanoid.HipHeight)
+		for _, part in rig:GetChildren() do
+			if part:IsA("BasePart") then
+				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size))
+			end
+		end
+		assert(math.abs(h.HipHeight - rig.Humanoid.HipHeight) < 0.001)
+		small:Destroy()
+		print("[Avatar R15] Medidas uniformes y vestuario conservado OK")
 		rig:Destroy()
 	else
 		print("[Avatar R15] no se pudo crear", rig)
