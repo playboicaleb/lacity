@@ -83,8 +83,9 @@ try {
 
     function base(){
       const s = new T.Scene();
-      s.background = env; s.environment = env;
-      s.add(skyScene());
+      s.background = new T.Color(0xd6e3ea).lerp(sky,0.3); s.environment = env;
+      // El cielo va centrado en la cámara (las coordenadas del mapa están lejos del origen).
+      const dome = skyScene(); s.add(dome); s.userData.dome = dome;
       s.fog = new T.Fog(new T.Color(0xd6e3ea).lerp(sky,0.3), 160, 900);
       const sun = new T.DirectionalLight(0xfff1d6, 2.6*Math.max(0.3,L.brightness/2));
       sun.position.copy(sunDir.clone().multiplyScalar(100));
@@ -181,7 +182,9 @@ try {
     const ctx = both.getContext('2d');
     for(const view of ['jugador','orilla','aerea']){
       for(const [i,which] of ['city','lab'].entries()){
-        renderer.render(which==='lab'?lab.s:city.s, camera(which,view));
+        const sc = which==='lab'?lab.s:city.s, cam = camera(which,view);
+        sc.userData.dome.position.copy(cam.position);
+        renderer.render(sc, cam);
         ctx.drawImage(renderer.domElement, i*W, 0);
         out[(which==='lab'?'lab-':'ciudad-')+view] = renderer.domElement.toDataURL().split(',')[1];
       }

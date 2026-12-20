@@ -207,6 +207,48 @@ cityFoam.draw(
 	true
 )
 local cm, cp = cityFoam.handles()
+-- Diagnóstico: perfil de la orilla (mar adentro positivo) con lo que dibuja cada malla.
+do
+	local function nearest(mesh: EditableMesh, cf: CFrame, x: number, z: number)
+		local best, by, ba = math.huge, nil, nil
+		for _, v in mesh:GetVertices() do
+			local p = cf:PointToWorldSpace(mesh:GetPosition(v))
+			local dd = (p.X - x) ^ 2 + (p.Z - z) ^ 2
+			if dd < best then
+				local cs = mesh:GetVertexColors(v)
+				best, by, ba = dd, p.Y, if cs[1] then mesh:GetColorAlpha(cs[1]) else -1
+			end
+		end
+		return by, ba, math.sqrt(best)
+	end
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Include
+	ray.FilterDescendantsInstances = { workspace.Terrain }
+	ray.IgnoreWater = true
+	for d = -14, 18, 2 do
+		local x, z = sx + nx * d, sz + nz * d
+		local hit = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -400, 0), ray)
+		local edge, spread, strength = Coast.front(x, z, t)
+		local oy, oa = nearest(oceanMesh, oceanPart.CFrame, x, z)
+		local fy, fa, fd = nearest(coast.mesh, coast.part.CFrame, x, z)
+		print(
+			string.format(
+				"[Perfil] d=%3d arena=%6.2f sup=%s frente=%5.1f anch=%4.1f fuerza=%.2f mar y=%.2f a=%.2f espuma y=%.2f a=%.2f (%.1f)",
+				d,
+				if hit then hit.Position.Y else -99,
+				tostring(Surface.height(x, z, t)),
+				edge,
+				spread,
+				strength,
+				oy or -99,
+				oa or -1,
+				fy or -99,
+				fa or -1,
+				fd or -1
+			)
+		)
+	end
+end
 local city = {
 	shore = { sx, sz },
 	normal = { nx, nz },
