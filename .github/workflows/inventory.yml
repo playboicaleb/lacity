@@ -18,7 +18,7 @@ jobs:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
           rojo build -o build.rbxl
-          # Roblox a veces responde "Server is busy": reintentar antes de analizar la versión publicada
+          # Roblox responde "Server is busy" (p. ej. con el lugar abierto en Studio): reintentar
           for i in 1 2 3 4 5; do
             curl -sS -X POST "https://apis.roblox.com/universes/v1/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE/versions?versionType=Saved" \
               -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" --data-binary @build.rbxl > saved.json
