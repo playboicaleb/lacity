@@ -989,8 +989,32 @@ do
 	for cross = 0, 1500, 48 do
 		local cx = math.floor((-3800 + 2200 * 0.63 - cross * 0.7766) / 4) * 4 + 2
 		local cz = math.floor((-2800 + 2200 * 0.7766 + cross * 0.63) / 4) * 4 + 2
-		local field = surface.read(cx - radius, cz - radius, size)
+		local c0 = os.clock()
+		local field, far = surface.read(cx - radius, cz - radius, size, 35)
+		local readMs = (os.clock() - c0) * 1000
 		if field[(size + 1) / 2][(size + 1) / 2] == 1 then
+			-- Costa continua: fuerza y distancia sin saltos grandes entre vecinos de agua.
+			local jump, farJump, shallow = 0, 0, 0
+			for i = 1, size - 1 do
+				for j = 1, size do
+					if field[i][j] >= 0 and field[i + 1][j] >= 0 then
+						jump = math.max(jump, math.abs(field[i][j] - field[i + 1][j]))
+						farJump = math.max(farJump, math.abs(far[i][j] - far[i + 1][j]))
+					end
+					if field[i][j] >= 0 and far[i][j] < 140 then
+						shallow += 1
+					end
+				end
+			end
+			print(
+				("[Olas] costa continua: lectura %.1f ms, salto fuerza %.2f, salto distancia %.1f studs, %d celdas someras"):format(
+					readMs,
+					jump,
+					farJump,
+					shallow
+				)
+			)
+			assert(jump <= 0.34 and farJump <= 6, "Escalones en la costa")
 			local look = Vector3.new(-0.7766, 0, 0.63).Unit
 			local view = Vector3.new(cx, 6, cz) - look * 100
 			local focus = ocean.focus(view, look)
@@ -998,7 +1022,7 @@ do
 			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
 			local high, opaque, foam = 0, 0, 0
 			for i = 1, 5 do
-				draw(cx, cz, field, 1797616000 + i)
+				draw(cx, cz, field, far, 1797616000 + i)
 				for _, id in mesh:GetVertices() do
 					high = math.max(high, mesh:GetPosition(id).Y)
 				end

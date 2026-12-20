@@ -49,3 +49,14 @@ Alta predeterminada al iniciar y restaurar. Alta y Ultra recuperan la reflectanc
 
 ## Playa en la ciudad
 SeaSurface comparte el preset Playa de Water Lab y su oleaje Gerstner para la malla y la consulta de altura. La ocupación de Terrain sustituye la playa fija del laboratorio. Comprobar la transición junto a muelles y orillas y el coste de los fotogramas intermedios de ondas finas en equipos sin pantalla táctil.
+
+### Costa continua (Claude, 2026-12-20)
+Caleb vio el mar de la ciudad en escalones frente al del laboratorio. Causa: la fuerza del oleaje
+y el color salían de anillos de 4 studs (0, 1/3, 2/3, 1) y formaban franjas con la forma de los
+vóxeles. Ahora `SeaSurface.read(x, z, count, reach)` devuelve la fuerza por distancia euclídea a la
+arena (4 celdas) y la distancia a la orilla (chaflán, hasta 140 studs). El color aclara en esos
+140 studs como el banco de Water Lab y las rompientes avanzan paralelas a la costa con espuma en
+la orilla. La flotación usa la misma fuerza. Prueba local `luau tools/ocean/coast.luau`; en
+servidor real «Analizar modelos» mide 6 ms por lectura. Falta: las bandas de espuma de WaterFoam
+y la subida del agua por la arena siguen siendo exclusivas del laboratorio (costa recta).
+
