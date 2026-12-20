@@ -7,7 +7,9 @@ local texture = require(storage.Shared.Physics.SeaFoam)
 local pixels = nil
 local baking = false
 local V = Vector3.new
-local function new()
+-- `city` (opcional): { level, height(x, z, t) } para estelas y coronas en la playa de la ciudad.
+-- La franja de orilla y el arrecife son del laboratorio; en la ciudad la orilla es CoastFoam.
+local function new(city)
 	local mesh, part, shore, wakes, rings, reef
 	local token, count, image = 0, 0, nil
 	local function clear()
@@ -133,7 +135,8 @@ local function new()
 			part.Parent = nil
 			return
 		end
-		local center = V(root.Position.X, water.level, root.Position.Z)
+		local level = if city then city.level else water.level
+		local center = V(root.Position.X, level, root.Position.Z)
 		local function put(v, x, y, z, opacity)
 			mesh:SetPosition(v.id, V(x, y, z) - center)
 			mesh:SetColorAlpha(v.color, math.clamp(opacity, 0, 1))
@@ -150,10 +153,13 @@ local function new()
 			strip.visible = false
 		end
 		local function height(x, z)
+			if city then
+				return level + city.height(x, z, t) + 0.11
+			end
 			local _, h = water.sample(s, x, z, t)
 			return water.level + h + 0.11
 		end
-		if s.Engine == 2 and math.abs(center.Z - 200) < 156 then
+		if not city and s.Engine == 2 and math.abs(center.Z - 200) < 156 then
 			shore.visible = true
 			local clock = t * s.Speed / 3
 			local cx = math.round(center.X / 3) * 3
@@ -173,7 +179,7 @@ local function new()
 		else
 			hide(shore)
 		end
-		if s.Engine == 2 and center.X < -235 and math.abs(center.Z - 90) < 160 then
+		if not city and s.Engine == 2 and center.X < -235 and math.abs(center.Z - 90) < 160 then
 			reef.visible = true
 			local cx = math.clamp(math.round(center.X / 4) * 4, -600, -480)
 			for i = 0, reef.n do
@@ -254,6 +260,10 @@ local function new()
 		clear = clear,
 		count = function()
 			return count
+		end,
+		-- Para las fotos de la nube (tools/eyes/agua).
+		handles = function()
+			return mesh, part
 		end,
 	}
 end

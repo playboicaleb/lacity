@@ -1022,7 +1022,7 @@ do
 			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
 			local high, opaque, foam = 0, 0, 0
 			for i = 1, 5 do
-				draw(cx, cz, field, far, 1797616000 + i)
+				draw(cx, cz, field, far, land, 1797616000 + i)
 				for _, id in mesh:GetVertices() do
 					high = math.max(high, mesh:GetPosition(id).Y)
 				end
@@ -1048,11 +1048,10 @@ do
 				end
 			end
 			assert(sx, "Sin orilla en la muestra")
-			local f2, far2, land2 = surface.read(sx - half * 4, sz - half * 4, size, 35)
 			local strip = Coast.new(40)
 			local lit, c1 = 0, os.clock()
 			for k = 0, 39 do
-				strip.draw(sx, sz, far2, land2, half, 1797616000 + k * 0.25)
+				strip.draw(sx, sz, 1797616000 + k * 0.25)
 				if workspace:FindFirstChild("CoastFoam") then
 					lit += 1
 				end
@@ -1065,7 +1064,7 @@ do
 					(os.clock() - c1) * 25
 				)
 			)
-			assert(lit > 20 and f2, "La espuma de orilla no aparece")
+			assert(lit > 20, "La espuma de orilla no aparece")
 			strip.destroy()
 			assert(part.Parent == workspace and high > 0.5 and opaque > 0 and foam > 0)
 			found = true

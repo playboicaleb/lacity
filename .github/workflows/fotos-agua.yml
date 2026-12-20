@@ -1,0 +1,51 @@
+name: Fotos del agua
+# Exporta la playa de la ciudad y la de Water Lab desde una versión GUARDADA (no publicada)
+# y las dibuja con three.js. Resultados en la rama fotos-agua (fotos/<commit>/).
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/eyes/agua/**", ".github/workflows/fotos-agua.yml", "src/client/Controllers/OceanController.luau", "src/client/Controllers/CoastFoam.luau"]
+  workflow_dispatch:
+    inputs:
+      t: {description: "Instante (segundos del reloj del servidor)", default: "1797616003"}
+permissions:
+  contents: write
+concurrency: fotos-agua
+jobs:
+  fotos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Juego de destino (juego.env)
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
+      - uses: CompeyDev/setup-rokit@v0.1.2
+      - run: |
+          rojo build -o build.rbxl
+          pip install -q requests zstandard
+      - name: Exportar la playa (versión guardada)
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          T: ${{ inputs.t }}
+        run: python tools/eyes/agua/capture.py
+      - name: Dibujar
+        run: |
+          npm install --no-save three@0.179.1 playwright@1.55.1
+          npx playwright install chromium
+          node tools/eyes/agua/render.mjs
+      - name: Guardar las fotos en la rama fotos-agua
+        run: |
+          DEST="fotos/${GITHUB_SHA::7}"
+          if git ls-remote --exit-code origin refs/heads/fotos-agua; then
+            git fetch --depth 1 origin fotos-agua
+            git worktree add --detach data FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout data HEAD
+            git -C data switch --orphan fotos-agua
+          fi
+          mkdir -p "data/$DEST"
+          cp out/fotos/*.png "data/$DEST/"
+          cd data
+          git add fotos
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Fotos del agua de $GITHUB_SHA"
+          git push origin HEAD:refs/heads/fotos-agua

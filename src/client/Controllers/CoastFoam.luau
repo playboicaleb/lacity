@@ -8,6 +8,7 @@ local Assets = game:GetService("AssetService")
 local Run = game:GetService("RunService")
 local Physics = game:GetService("ReplicatedStorage").Shared.Physics
 local Texture = require(Physics.SeaFoam)
+local Surface = require(Physics.SeaSurface)
 local Foam = {}
 
 local STEP = 2 -- studs entre vértices de la franja
@@ -67,6 +68,26 @@ local sandParams = RaycastParams.new()
 sandParams.FilterType = Enum.RaycastFilterType.Include
 sandParams.FilterDescendantsInstances = { workspace.Terrain }
 sandParams.IgnoreWater = true
+
+-- Altura de la arena por rayo, guardada en caché (la arena no cambia).
+local sandCache: { [number]: number } = {}
+local cached = 0
+function Foam.sand(x: number, z: number): number
+	local key = x * 65536 + z
+	local h = sandCache[key]
+	if h then
+		return h
+	end
+	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), sandParams)
+	h = if hit then hit.Position.Y else 0
+	if cached > 40000 then
+		table.clear(sandCache)
+		cached = 0
+	end
+	sandCache[key] = h
+	cached += 1
+	return h
+end
 
 function Foam.new(radius: number)
 	local count = 2 * radius + 1
@@ -134,30 +155,11 @@ function Foam.new(radius: number)
 		end
 	end)
 
-	local sand: { [number]: number } = {}
-	local cached = 0
-	local function sandAt(x: number, z: number): number
-		local key = x * 65536 + z
-		local h = sand[key]
-		if h then
-			return h
-		end
-		local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), sandParams)
-		h = if hit then hit.Position.Y else 0
-		if cached > 30000 then
-			table.clear(sand)
-			cached = 0
-		end
-		sand[key] = h
-		cached += 1
-		return h
-	end
-
-	-- `far` y `land` son los campos de SeaSurface.read centrados en (cx, cz) con radio `oceanRadius` celdas.
-	-- La distancia con signo solo cambia al recentrar o releer la costa (una vez por segundo).
+	-- Centrada en el jugador, como la franja de Water Lab. Lee su propia costa una vez por segundo.
+	local cells = math.ceil(radius * STEP / OCEAN) + 1
+	local oceanCount = 2 * cells + 1
 	local band: { any } = {}
-	local lastFar: { { number } }? = nil
-	local lastX, lastZ = math.huge, math.huge
+	local lastX, lastZ, nextRead = math.huge, math.huge, 0
 	local function locate(
 		cx: number,
 		cz: number,
@@ -177,7 +179,7 @@ function Foam.new(radius: number)
 				p.signed = signed
 				local wx, wz = cx + p.x, cz + p.z
 				-- Los vértices ocultos de la franja siguen la arena para que los triángulos no se doblen.
-				p.ground = if signed < 2 then math.max(0, sandAt(wx, wz)) else 0
+				p.ground = if signed < 2 then math.max(0, Foam.sand(wx, wz)) else 0
 				mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + 0.08, p.z))
 				table.insert(band, p)
 			else
@@ -185,18 +187,14 @@ function Foam.new(radius: number)
 			end
 		end
 	end
-	local function draw(
-		cx: number,
-		cz: number,
-		far: { { number } },
-		land: { { number } },
-		oceanRadius: number,
-		now: number
-	)
-		if far ~= lastFar or cx ~= lastX or cz ~= lastZ then
-			lastFar, lastX, lastZ = far, cx, cz
-			locate(cx, cz, far, land, oceanRadius)
+	local function draw(x: number, z: number, now: number)
+		local cx, cz = math.floor(x / OCEAN) * OCEAN + 2, math.floor(z / OCEAN) * OCEAN + 2
+		if math.abs(cx - lastX) >= 8 or math.abs(cz - lastZ) >= 8 or now >= nextRead then
+			lastX, lastZ, nextRead = cx, cz, now + 1
+			local _, far, land = Surface.read(cx - cells * OCEAN, cz - cells * OCEAN, oceanCount, 5)
+			locate(cx, cz, far, land, cells)
 		end
+		cx, cz = lastX, lastZ
 		local any = false
 		for _, p in band do
 			local wx, wz = cx + p.x, cz + p.z
@@ -210,7 +208,7 @@ function Foam.new(radius: number)
 			any = true
 			-- Película de agua sobre la arena, como Breakers.runup.
 			local film = 0.08 + math.min(0.42, (p.signed - edge) * 0.065)
-			mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + film + 0.045, p.z))
+			mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + film + 0.12, p.z))
 			mesh:SetColorAlpha(p.color, math.clamp(alpha, 0, 1))
 		end
 		if any then
@@ -229,7 +227,8 @@ function Foam.new(radius: number)
 		part:Destroy()
 		mesh:Destroy()
 	end
-	return { draw = draw, hide = hide, destroy = destroy }
+	-- `mesh` y `part` se exponen para las fotos de la nube (tools/eyes/agua).
+	return { draw = draw, hide = hide, destroy = destroy, mesh = mesh, part = part }
 end
 
 return Foam

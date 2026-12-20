@@ -143,13 +143,7 @@ function Surface.displace(x: number, z: number, t: number, strength: number)
 	return Water.sample(beach, x, z, t, nil, 1, strength)
 end
 
--- Para flotación: nil en seco. Pasar el mismo instante a todos los puntos.
-function Surface.height(x: number, z: number, t: number): number?
-	local cx, cz = math.floor(x / step) * step + 2, math.floor(z / step) * step + 2
-	local strength = Surface.read(cx, cz, 1)[1][1]
-	if strength < 0 then
-		return nil
-	end
+local function solve(x: number, z: number, t: number, strength: number): number
 	local u, v = x, z
 	for _ = 1, 3 do
 		local dx, _, dz = Surface.displace(u, v, t, strength)
@@ -157,5 +151,34 @@ function Surface.height(x: number, z: number, t: number): number?
 	end
 	local _, y = Surface.displace(u, v, t, strength)
 	return y
+end
+
+local function strengthAt(x: number, z: number): number
+	local cx, cz = math.floor(x / step) * step + 2, math.floor(z / step) * step + 2
+	return Surface.read(cx, cz, 1)[1][1]
+end
+
+-- Para flotación: nil en seco. Pasar el mismo instante a todos los puntos.
+function Surface.height(x: number, z: number, t: number): number?
+	local strength = strengthAt(x, z)
+	if strength < 0 then
+		return nil
+	end
+	return solve(x, z, t, strength)
+end
+
+-- Contacto del nadador en la ciudad, con las mismas cuentas que Swimmer.flow en Water Lab.
+-- Devuelve altura (≥ 0) y velocidad horizontal del agua.
+function Surface.flow(x: number, z: number, t: number): (number, number, number)
+	local strength = strengthAt(x, z)
+	if strength < 0 then
+		return 0, 0, 0
+	end
+	local h = math.max(0, solve(x, z, t, strength))
+	local ax, _, az = Surface.displace(x, z, t - 0.05, strength)
+	local bx, _, bz = Surface.displace(x, z, t + 0.05, strength)
+	local gain = math.min(1, h * 1.6) * 16
+	local current = beach.Wind * 0.24
+	return h, math.clamp((bx - ax) * gain + current, -12, 12), math.clamp((bz - az) * gain, -12, 12)
 end
 return Surface
