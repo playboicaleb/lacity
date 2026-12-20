@@ -186,6 +186,59 @@
 				}
 			},
 			"madeForLaCity": false
+		},
+		"V004": {
+			"name": "Costa 004",
+			"brand": "Taller",
+			"category": "Super",
+			"tags": [
+				"Hypercar"
+			],
+			"status": "publicado",
+			"license": "privado",
+			"modules": {
+				"materials": {
+					"v": 2,
+					"paint": "#e86b21",
+					"finish": "Metálico",
+					"set": null
+				},
+				"physics": {
+					"v": 1,
+					"tune": {}
+				},
+				"sound": {
+					"v": 1,
+					"preset": "stock"
+				},
+				"modkit": {
+					"v": 1
+				},
+				"chassis": {
+					"v": 1,
+					"profile": "LC01"
+				},
+				"geometry": {
+					"v": 1,
+					"asset": 92566568788113,
+					"scale": 4.8,
+					"version": 1,
+					"wheelbase_m": 2.657,
+					"track_m": 1.644,
+					"wheelbase": 12.75,
+					"seat": [
+						1.24,
+						0.76
+					],
+					"cabin": [
+						0,
+						0,
+						0,
+						0
+					]
+				}
+			},
+			"madeForLaCity": false
 		}
 	}
 }
