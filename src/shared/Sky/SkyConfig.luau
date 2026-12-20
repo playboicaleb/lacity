@@ -493,9 +493,9 @@ return {
 		-- fondo del cielo hecho con tools/sky/make_skybox.py (HDRI de Poly Haven, CC0): imágenes
 		-- "rbxassetid://..." de la cara lateral (las 4 son iguales), la de arriba y la de abajo.
 		-- Vacío = se queda el fondo del cielo que haya.
-		SkyboxSide = "rbxassetid://85974598922652",
-		SkyboxUp = "rbxassetid://122002511360007",
-		SkyboxDown = "rbxassetid://119268165218058",
+		SkyboxSide = "rbxassetid://134677198576638",
+		SkyboxUp = "rbxassetid://82807551422548",
+		SkyboxDown = "rbxassetid://87136571995345",
 	},
 
 	-- Rotación lenta del fondo del cielo en grados por minuto real (deriva de nubes altas
