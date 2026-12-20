@@ -4,6 +4,7 @@
 -- (SkyController). También atiende el panel de pruebas, solo para desarrolladores.
 
 local Lighting = game:GetService("Lighting")
+local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -81,6 +82,33 @@ local function scheduleWeather()
 	nextWeatherAt = os.clock() + 60 * (m[1] + math.random() * (m[2] - m[1]))
 end
 
+local cachedRank: number? = nil
+-- Rango mínimo de admin en el grupo dueño: el de Config.DeveloperRankOf (o 255 = dueño si falla).
+local function developerRank(): number
+	if cachedRank then
+		return cachedRank
+	end
+	local rank, found = 255, false
+	local name = Config.DeveloperRankOf
+	if name then
+		local ok, userId = pcall(Players.GetUserIdFromNameAsync, Players, name)
+		if ok then
+			local ok2, groups = pcall(GroupService.GetGroupsAsync, GroupService, userId)
+			if ok2 then
+				for _, g in groups do
+					if g.Id == game.CreatorId then
+						rank, found = g.Rank, true
+					end
+				end
+			end
+		end
+	end
+	if found then
+		cachedRank = rank -- si falla la consulta se reintenta con el siguiente jugador
+	end
+	return rank
+end
+
 local function isDeveloper(player: Player): boolean
 	if RunService:IsStudio() then
 		return true
@@ -90,7 +118,7 @@ local function isDeveloper(player: Player): boolean
 	end
 	if game.CreatorType == Enum.CreatorType.Group then
 		local ok, rank = pcall(player.GetRankInGroup, player, game.CreatorId)
-		if ok and rank >= 255 then
+		if ok and rank > 0 and rank >= developerRank() then
 			return true
 		end
 	end
