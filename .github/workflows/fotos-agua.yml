@@ -4,7 +4,7 @@ name: Fotos del agua
 on:
   push:
     branches: ["claude/**", "codex/**"]
-    paths: ["tools/eyes/agua/**", ".github/workflows/fotos-agua.yml", "src/client/Controllers/OceanController.luau", "src/client/Controllers/CoastFoam.luau"]
+    paths: ["tools/eyes/agua/**", ".github/workflows/fotos-agua.yml", "src/client/Controllers/OceanController.luau", "src/client/Controllers/CoastFoam.luau", "src/shared/Physics/SeaSurface.luau", "src/shared/Physics/Breakers.luau", "src/shared/Physics/BeachLook.luau", "src/client/Controllers/WaterFoam.luau"]
   workflow_dispatch:
     inputs:
       t: {description: "Instante (segundos del reloj del servidor)", default: "1797616003"}

@@ -9,6 +9,7 @@ local Surface = {}
 local step = 4
 local near = 4 -- celdas revisadas para la fuerza del oleaje
 local channels = { "LiquidOccupancy" }
+local WET = 0.08 -- ocupación de agua mínima para contar la celda como mar
 
 -- Funciones puras sobre una rejilla `wet[a][b]` (true = agua), probadas en tools/ocean/coast.luau.
 -- Fuerza 0..1 según la distancia euclídea a la arena más cercana; -1 en seco.
@@ -106,7 +107,10 @@ function Surface.read(
 	for a = 1, size do
 		local row = {}
 		for b = 1, size do
-			row[b] = data[a][1][b] > 0.5
+			-- Celda de 4 studs entre Y=-4 y 0: con agua desde ~0,3 studs de fondo ya es mar.
+			-- Con > 0,5 la orilla quedaba donde la arena está a -2 (unos 9 studs mar adentro
+			-- de la línea real de la arena) y la espuma caía bajo el agua.
+			row[b] = data[a][1][b] > WET
 		end
 		wet[a] = row
 	end
