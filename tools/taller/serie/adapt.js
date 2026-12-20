@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5,paintMaterial} from './kn5.js?v=studio147'
+import {readKN5,paintMaterial} from './kn5.js?v=studio185'
 import {checkSize} from './large.js'
 
 // batalla (studs) con la que se escaló el último coche revisado
@@ -150,8 +150,9 @@ export function audit(rows,index){
  if(Math.abs(fl.distanceTo(rl)-fr.distanceTo(rr))*scale>.45)errors.push('Los centros de rueda no están alineados.')
  }
  }
- if(tris>120000)warnings.push('Malla pesada para móvil. Utiliza una variante LOD más ligera.')
- if(tris>550000)errors.push('Supera el presupuesto del exportador móvil de 550 000 triángulos.')
+ // al publicar, la nube lo reduce sola (100 000 triángulos de cerca, 18 000 de lejos): no se bloquea.
+ // Solo la exportación local en el navegador se desactiva por encima de 550 000 (el móvil se queda sin memoria).
+ if(tris>120000)warnings.push('Malla pesada ('+Math.round(tris/1000)+' mil triángulos): al publicar, la nube la reduce sola a 100 000 sin tocar la pintura.')
  if(live.some(r=>r.tri>10000))warnings.push('Se dividirán las mallas de más de 10 000 triángulos.')
  const pivotIssues=[]
  for(const role of pivotRoles){

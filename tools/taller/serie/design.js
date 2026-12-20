@@ -7,7 +7,7 @@ import {checkSize,openZip} from './large.js'
 import {setupModels} from './models.js'
 import * as T from './lib/three.js'
 import {GLTFExporter} from './lib/GLTFExporter.js'
-import {roles as labels,output,profiles,wheelbase,loadCar,inspect,audit} from './adapt.js?v=studio147'
+import {roles as labels,output,profiles,wheelbase,loadCar,inspect,audit} from './adapt.js?v=studio185'
 
 const $=key=>document.getElementById('ds'+key)
 const role=o=>o.name.replace(/_\d+$/,'')
