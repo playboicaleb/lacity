@@ -41,7 +41,7 @@ try {
       g.setAttribute('color', new T.Float32BufferAttribute(c,3));
       const m = new T.MeshBasicMaterial({vertexColors:true, side:T.BackSide, fog:false});
       s.add(new T.Mesh(g,m));
-      const sunBall = new T.Mesh(new T.SphereGeometry(18,16,8), new T.MeshBasicMaterial({color:0xfff6dc, fog:false}));
+      const sunBall = new T.Mesh(new T.SphereGeometry(9,16,8), new T.MeshBasicMaterial({color:0xfff6dc, fog:false}));
       sunBall.position.copy(sunDir.clone().multiplyScalar(470));
       s.add(sunBall);
       return s;

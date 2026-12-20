@@ -26,14 +26,9 @@ def call(method, path, **kwargs):
         return response.json()
 
 
-def main():
-    http.headers["x-api-key"] = os.environ["KEY"]
-    t = float(os.environ.get("T") or 1797616003.0)
-    version = call("POST", f"/universes/v1/{universe}/places/{place_id}/versions?versionType=Saved",
-                   data=Path("build.rbxl").read_bytes(),
-                   headers={"Content-Type": "application/octet-stream"})["versionNumber"]
-    print("Versión guardada", version, flush=True)
-    script = Path("tools/eyes/agua/export.luau").read_text().replace("__CONFIG__", "{t=%r}" % t)
+def run(place, version, t, part, blocks):
+    script = Path("tools/eyes/agua/export.luau").read_text().replace(
+        "__CONFIG__", "{t=%r, part=%r}" % (t, part))
     task = call("POST", f"/cloud/v2/{place}/versions/{version}/luau-execution-session-tasks",
                 json={"script": script, "timeout": "290s"})
     path = "/cloud/v2/" + task["path"]
@@ -42,7 +37,7 @@ def main():
         state = call("GET", path)
         if state["state"] in ("COMPLETE", "FAILED", "CANCELLED"):
             break
-    blocks, token = {}, ""
+    token = ""
     while True:
         page = call("GET", path + "/logs?maxPageSize=10000&pageToken=" + quote(token, safe=""))
         for entry in page.get("luauExecutionSessionTaskLogs", []):
@@ -57,7 +52,20 @@ def main():
         token = page.get("nextPageToken")
         if not token:
             break
-    print("Estado", state["state"], state.get("error"), flush=True)
+    print("Ejecución", part, state["state"], state.get("error"), flush=True)
+    return state
+
+
+def main():
+    http.headers["x-api-key"] = os.environ["KEY"]
+    t = float(os.environ.get("T") or 1797616003.0)
+    version = call("POST", f"/universes/v1/{universe}/places/{place_id}/versions?versionType=Saved",
+                   data=Path("build.rbxl").read_bytes(),
+                   headers={"Content-Type": "application/octet-stream"})["versionNumber"]
+    print("Versión guardada", version, flush=True)
+    blocks = {}
+    for part in ("city", "rest"):
+        state = run(place, version, t, part, blocks)
     result = {"version": version, "t": t, "commit": os.environ.get("GITHUB_SHA", "")}
     for key, chunks in blocks.items():
         if all(chunks):

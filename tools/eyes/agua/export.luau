@@ -21,18 +21,18 @@ local function emit(key, value)
 	local raw = buffer.fromstring(http:JSONEncode(value))
 	local packed = codec:CompressBuffer(raw, Enum.CompressionAlgorithm.Zstd, 6)
 	local data = buffer.tostring(codec:Base64Encode(packed))
+	-- Roblox guarda solo los últimos ~500 mensajes de una ejecución: capture.py pide la
+	-- ciudad y el resto en dos ejecuciones (cfg.part) y aquí se pausa cada 15 líneas.
+	if cfg.part and cfg.part ~= (if key == "city" then "city" else "rest") then
+		return
+	end
 	local size = 900
 	local count = math.ceil(#data / size)
-	-- Roblox descarta líneas sueltas si se imprimen muchas seguidas: pausas y dos pasadas
-	-- (capture.py rellena con la segunda los trozos que falten en la primera).
-	for _ = 1, 2 do
-		for k = 0, count - 1 do
-			if k % 15 == 14 then
-				task.wait()
-			end
-			print(string.format("EYE:%s:%d:%d:%s", key, k, count, data:sub(k * size + 1, (k + 1) * size)))
+	for k = 0, count - 1 do
+		if k % 15 == 14 then
+			task.wait()
 		end
-		task.wait(0.2)
+		print(string.format("EYE:%s:%d:%d:%s", key, k, count, data:sub(k * size + 1, (k + 1) * size)))
 	end
 end
 local function r2(x)
