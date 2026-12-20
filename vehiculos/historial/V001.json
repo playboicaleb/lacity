@@ -10,6 +10,19 @@
 			"receta": "vehiculos/recetas/V001/v1.json",
 			"issue": 107,
 			"thumb": "https://tr.rbxcdn.com/180DAY-8543f4ffd3d257dc36f041cef3a34668/420/420/Model/Png/noFilter"
+		},
+		{
+			"v": 2,
+			"asset": 80648989603131,
+			"date": "2026-12-20 04:53",
+			"source": "https://drive.usercontent.google.com/download?id=1pmDo51LQji3PzpV0m_QgGJgyscmGklmg&export=download&confirm=t",
+			"source_sha": "ebb26659841c7169",
+			"receta_sha": "55508b0d05133051",
+			"receta": "vehiculos/recetas/V001/v2.json",
+			"madeForLaCity": false,
+			"issue": 173,
+			"thumb": "https://tr.rbxcdn.com/180DAY-4592e1047333372070e96114aa2c7cd2/420/420/Model/Png/noFilter",
+			"cabin": null
 		}
 	],
 	"events": [
@@ -18,6 +31,12 @@
 			"action": "publicar",
 			"issue": 107,
 			"detail": "versión 1, Model 100504395083322"
+		},
+		{
+			"date": "2026-12-20 04:53",
+			"action": "actualizar",
+			"issue": 173,
+			"detail": "versión 2, Model 80648989603131"
 		}
 	]
 }
