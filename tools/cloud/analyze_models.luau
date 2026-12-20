@@ -9,6 +9,14 @@ plate.Position = base
 plate.Material = Enum.Material.Concrete
 plate.Parent = workspace
 task.wait(0.5)
+do
+	local probe = Instance.new("Part")
+	probe.Position = base + Vector3.new(0, 50, 150)
+	probe.Parent = workspace
+	local y = probe.Position.Y
+	task.wait(1)
+	print("[Física] caída libre en 1 s:", y - probe.Position.Y, "studs")
+end
 
 do
 	local VehicleService = require(services.VehicleService)
@@ -45,6 +53,21 @@ do
 		local conn
 		if run.drive then
 			step, cleanup = Raycer.new(chassis, spec, nil)
+			conn = game:GetService("RunService").PreSimulation:Connect(function(dt)
+				step(dt, 1, 0, 1, 1, false, 0)
+			end)
+		end
+		if run.drive then
+			conn:Disconnect()
+			for _ = 1, 30 do
+				step(1 / 60, 1, 0, 1, 1, false, 0)
+			end
+			print(
+				"[Coche] tras 30 pasos de Raycer: giro",
+				chassis.AssemblyAngularVelocity,
+				"vel",
+				chassis.AssemblyLinearVelocity
+			)
 			conn = game:GetService("RunService").PreSimulation:Connect(function(dt)
 				step(dt, 1, 0, 1, 1, false, 0)
 			end)
@@ -97,6 +120,8 @@ do
 		local body = R15Body.new(dummy, true)
 		print("[Ragdoll] fall", body.fall(1))
 		root:ApplyImpulse(Vector3.new(0, 0, -25) * root.AssemblyMass)
+		-- sin física en esta sesión: tumbarlo boca abajo a mano
+		dummy:PivotTo(CFrame.new(base + Vector3.new(0, 1.6, 80)) * CFrame.Angles(math.rad(-90), 0, 0))
 		local seen = {}
 		for i = 1, 30 do
 			task.wait(0.2)
