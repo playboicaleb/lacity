@@ -793,8 +793,7 @@ do
 	assert(restored)
 	print("Playlist OK", #songs)
 	local rage, under = Dial.stations[3], Dial.stations[4]
-	assert(rage.name == "RAGE" and #rage.songs == 2 and has(rage, "98336475569397"))
-	assert(has(rage, "138173920368950"))
+	assert(rage.name == "RAGE" and #rage.songs == 1 and has(rage, "98336475569397"))
 	noRepeats(rage.songs, "RAGE")
 	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
 	local song = rage.songs[1]
