@@ -60,3 +60,12 @@ la orilla. La flotación usa la misma fuerza. Prueba local `luau tools/ocean/coa
 servidor real «Analizar modelos» mide 6 ms por lectura. Falta: las bandas de espuma de WaterFoam
 y la subida del agua por la arena siguen siendo exclusivas del laboratorio (costa recta).
 
+### Espuma de orilla en la ciudad (Claude, 2026-12-20)
+Tras v40, Caleb pidió la costa de la ciudad como Water Lab, con espuma y splash. `CoastFoam` dibuja una
+franja de 2 studs centrada en el mar visible (40 celdas, 28 en táctil) con la textura SeaFoam y el
+perfil de opacidad de WaterFoam. La posición usa la distancia con signo a la orilla
+(`SeaSurface.read` devuelve también la distancia tierra adentro). El frente imita Breakers.front con la
+altura de Playa: sube hasta unos 9 studs por la arena y vuelve. Película de agua sobre la arena como
+Breakers.runup, con alturas de arena por rayos que se guardan en caché. En servidor real, 1,1 ms por
+fotograma. Falta verlo en el iPhone.
+

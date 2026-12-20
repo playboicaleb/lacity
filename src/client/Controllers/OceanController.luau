@@ -9,6 +9,7 @@ local Beach = require(Physics.BeachLook)
 local lighting = game:GetService("Lighting")
 local Surface = require(Physics.SeaSurface)
 local Ripples = require(Physics.Ripples)
+local CoastFoam = require(script.Parent.CoastFoam)
 local Controller = {}
 local radius = if touch then 24 else 32
 local count = 2 * radius + 1
@@ -257,6 +258,9 @@ local function run()
 	local nextRead = 0
 	local mask: { { number } }? = nil
 	local far: { { number } }? = nil
+	local land: { { number } }? = nil
+	local foam: any = nil
+	local foamFailed = false
 	local visible = false
 	local announced = false
 	local nextFocus = 0
@@ -267,6 +271,9 @@ local function run()
 			if part then
 				part.Parent = nil
 			end
+			if foam then
+				foam.hide()
+			end
 			visible = false
 			return
 		end
@@ -276,6 +283,9 @@ local function run()
 			nextRead = 0
 			if part then
 				part.Parent = nil
+			end
+			if foam then
+				foam.hide()
 			end
 			return
 		end
@@ -290,8 +300,8 @@ local function run()
 			cx, cz = x, z
 			nextRead = now + 1
 			-- 35 celdas de margen: distancia a la orilla hasta 140 studs.
-			local field, distance = Surface.read(cx - radius * step, cz - radius * step, count, 35)
-			mask, far = field, distance
+			local field, distance, inland = Surface.read(cx - radius * step, cz - radius * step, count, 35)
+			mask, far, land = field, distance, inland
 			visible = false
 			for _, row in field do
 				for _, v in row do
@@ -309,6 +319,9 @@ local function run()
 			if part then
 				part.Parent = nil
 			end
+			if foam then
+				foam.hide()
+			end
 			return
 		end
 		if not draw then
@@ -322,6 +335,18 @@ local function run()
 		end
 		if mask and far then
 			draw(cx, cz, mask, far, now)
+			-- Espuma de orilla de Water Lab. Si falla, el mar sigue sin ella.
+			if not foam and not foamFailed then
+				local ok, result = pcall(CoastFoam.new, if touch then 28 else 40)
+				if ok then
+					foam = result
+				else
+					foamFailed = true
+					warn("[Costa] Sin espuma de orilla: " .. tostring(result))
+				end
+			elseif foam and land then
+				foam.draw(cx, cz, far, land, radius, now)
+			end
 			if not announced then
 				announced = true
 				report("Malla de oleaje activa")
@@ -344,6 +369,9 @@ local function run()
 		end
 		if mesh then
 			mesh:Destroy()
+		end
+		if foam then
+			foam.destroy()
 		end
 		report("Solo agua nativa. Falló la malla.")
 		warn("[El Guest] Se conserva el agua nativa: " .. tostring(err))

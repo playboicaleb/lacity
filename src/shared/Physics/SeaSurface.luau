@@ -89,8 +89,14 @@ function Surface.distances(wet: { { boolean } }, size: number, cap: number): { {
 end
 
 -- `reach` celdas de margen para medir la distancia a la orilla (color y rompientes).
--- Devuelve la fuerza (−1 en seco) y la distancia en studs, ambas count×count.
-function Surface.read(x: number, z: number, count: number, reach: number?): ({ { number } }, { { number } })
+-- Devuelve la fuerza (−1 en seco), la distancia a la orilla en el agua (studs) y, en tierra,
+-- la distancia a la orilla (hasta 32 studs). Todas count×count.
+function Surface.read(
+	x: number,
+	z: number,
+	count: number,
+	reach: number?
+): ({ { number } }, { { number } }, { { number } })
 	local margin = math.max(near, reach or near)
 	local size = count + 2 * margin
 	local start = Vector3.new(x - 2 - margin * step, -4, z - 2 - margin * step)
@@ -105,18 +111,32 @@ function Surface.read(x: number, z: number, count: number, reach: number?): ({ {
 		wet[a] = row
 	end
 	local far = if reach then Surface.distances(wet, size, reach) else nil
-	local strength, distance = {}, {}
+	-- Distancia hacia tierra adentro para la espuma que sube por la arena.
+	local inland = nil
+	if reach then
+		local dry = {}
+		for a = 1, size do
+			local row = {}
+			for b = 1, size do
+				row[b] = not wet[a][b]
+			end
+			dry[a] = row
+		end
+		inland = Surface.distances(dry, size, 8)
+	end
+	local strength, distance, land = {}, {}, {}
 	for i = 1, count do
-		local row, drow = {}, {}
+		local row, drow, lrow = {}, {}, {}
 		for j = 1, count do
 			local d = if far then far[i + margin][j + margin] else 0
 			-- La distancia octil supera a la euclídea como mucho un 8,3 %: lejos de la arena no hace falta buscar.
 			row[j] = if d >= near * step * 1.0824 then 1 else Surface.strength(wet, i + margin, j + margin)
 			drow[j] = d
+			lrow[j] = if inland then inland[i + margin][j + margin] else 0
 		end
-		strength[i], distance[i] = row, drow
+		strength[i], distance[i], land[i] = row, drow, lrow
 	end
-	return strength, distance
+	return strength, distance, land
 end
 
 function Surface.displace(x: number, z: number, t: number, strength: number)
