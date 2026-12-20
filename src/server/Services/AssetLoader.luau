@@ -1,6 +1,7 @@
 --!strict
--- Carga un asset por id. Primero lo busca en los paquetes del dueño del juego
--- (Config/AssetBundle) y, si no está, lo pide a InsertService como siempre.
+-- Carga un asset por id. Primero lo busca dentro del lugar (ServerStorage.AssetsLocales,
+-- un Model por id: así van los coches subidos desde Studio), luego en los paquetes del dueño
+-- del juego (Config/AssetBundle) y, si no está, lo pide a InsertService como siempre.
 -- Devuelve lo mismo que pcall(InsertService.LoadAsset, ...): (ok, Model | mensaje).
 
 local InsertService = game:GetService("InsertService")
@@ -13,6 +14,12 @@ local building = false
 
 local function buildIndex(): { [string]: Instance }
 	local found: { [string]: Instance } = {}
+	local localFolder = game:GetService("ServerStorage"):FindFirstChild("AssetsLocales")
+	if localFolder then
+		for _, child in localFolder:GetChildren() do
+			found[child.Name] = child
+		end
+	end
 	for _, bundleId in Bundles do
 		local ok, result = pcall(InsertService.LoadAsset, InsertService, bundleId)
 		if not ok then

@@ -94,3 +94,10 @@ rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
 - Un grupo no puede "obtener" modelos gratis: `tools/assets/crear-paquete.lua` (barra de comandos de
   Studio) los mete en un Model `AssetBundle`, que se guarda a nombre del grupo. Su id va en
   `Config/AssetBundle.luau`; `AssetLoader` busca ahí antes de llamar a InsertService.
+- Juego del grupo (2026-12-20): experiencia "La City Test", universe 10791107789, lugar
+  92105548457971, grupo Iverion Studios 13904439. Cosas que hoy viven SOLO dentro del lugar
+  (publicado desde Studio, versión 11): materiales del terreno LaCity Grass/Leafy/Dry en
+  MaterialService (texturas del grupo, Poly Haven), coches V001 y V003 en
+  `ServerStorage.AssetsLocales/<id>` (AssetLoader los mira primero) y el cielo del grupo.
+  OJO: publicar con `publish.yml` (build de Rojo) los borraría. Antes de cambiar publish.yml al
+  universe nuevo hay que pasarlos a assets del grupo (clave de Open Cloud del grupo).
