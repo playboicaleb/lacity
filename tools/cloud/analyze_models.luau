@@ -31,9 +31,7 @@ do
 							"SA",
 							sa ~= nil,
 							sa and sa.Color,
-							sa and sa.ColorMap,
-							sa and tostring(sa.ColorMapContent),
-							d.TextureID
+							sa and sa.AlphaMode
 						)
 					end
 				end
