@@ -1,0 +1,188 @@
+{
+	"v": 1,
+	"paint": "#1d58c4",
+	"parts": {
+		"FBX: 1.FBX / g_Plate / g_Plate": "Off"
+	},
+	"modelado": {
+		"formato": "lacity-modelado-1",
+		"coche": "1ba4b1ef1de9",
+		"marca": "Solari",
+		"nombre": "Monarca",
+		"categoria": "Super",
+		"pintura": "#1d58c4",
+		"tono2": "#13214f",
+		"carbono": false,
+		"resumen": "Bitono azul y azul marino, tira LED y sin ninguna marca.",
+		"ordenes": [
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / Paint / Paint_SUB0.1337 / Paint_SUB0.1337"
+				],
+				"tono": "principal",
+				"acabado": "metalizado",
+				"motivo": "carrocería lisa"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / Coloured.002 / Coloured.002"
+				],
+				"tono": "principal",
+				"acabado": "metalizado",
+				"motivo": "panel del alerón sin el nombre impreso"
+			},
+			{
+				"orden": "recolorear_zona",
+				"pieza": "FBX: 1.FBX / Coloured.002 / Coloured.002",
+				"caja": [
+					-6,
+					2.88,
+					7.2,
+					6,
+					6,
+					12
+				],
+				"tono": "secundario",
+				"acabado": "brillo",
+				"motivo": "letras modeladas en el alerón"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / Paint_SUB0.838 / Paint_SUB0.838_SUB0 / Paint_SUB0.838_SUB0",
+					"FBX: 1.FBX / Paint_SUB0.838 / Paint_SUB0.838_SUB1 / Paint_SUB0.838_SUB1",
+					"FBX: 1.FBX / Paint.002 / Paint_SUB0.002 / Paint_SUB0.002",
+					"FBX: 1.FBX / Textured2.003 / Textured2.003",
+					"FBX: 1.FBX / Textured2.004 / Textured2.004"
+				],
+				"tono": "secundario",
+				"acabado": "carbono",
+				"motivo": "línea en C, espejos y alerón en segundo tono"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER / GEO_Silverpaint_STEER",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER.002 / GEO_Silverpaint_STEER.002",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Leather_Blue_STEER.001 / GEO_Leather_Blue_STEER.001",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Plastic_STEER / GEO_Plastic_STEER"
+				],
+				"tono": "#2a2c30",
+				"acabado": "cuero",
+				"motivo": "centro del volante sin emblema"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / WHEEL_LF / BUG_CHIRON_WHEEL_LF_LODA.003 / BUG_CHIRON_WHEEL_LF_LODA.003",
+					"FBX: 1.FBX / WHEEL_RF / WHEEL_LF.001 / BUG_CHIRON_WHEEL_LF_LODA.004 / BUG_CHIRON_WHEEL_LF_LODA.004",
+					"FBX: 1.FBX / WHEEL_LR / BUG_CHIRON_WHEEL_LR_LODA.003 / BUG_CHIRON_WHEEL_LR_LODA.003",
+					"FBX: 1.FBX / WHEEL_RR / WHEEL_LR.001 / BUG_CHIRON_WHEEL_LR_LODA.004 / BUG_CHIRON_WHEEL_LR_LODA.004"
+				],
+				"tono": "#1c1d20",
+				"acabado": "metal",
+				"motivo": "centros de llanta sin logo"
+			},
+			{
+				"orden": "tira_led",
+				"caja": [
+					-4.22,
+					1.38,
+					-12,
+					-2.4,
+					1.45,
+					-8
+				],
+				"color": "#eaf3ff",
+				"motivo": "firma LED izquierda"
+			},
+			{
+				"orden": "tira_led",
+				"caja": [
+					2.4,
+					1.38,
+					-12,
+					4.22,
+					1.45,
+					-8
+				],
+				"color": "#eaf3ff",
+				"motivo": "firma LED derecha"
+			},
+			{
+				"orden": "tira_led",
+				"caja": [
+					-3,
+					0.2,
+					-12,
+					3,
+					0.4,
+					-8
+				],
+				"color": "#eaf3ff",
+				"motivo": "PRUEBA: debe descartarse (cruza la herradura)"
+			},
+			{
+				"orden": "deformar",
+				"zona": "morro_bajo",
+				"cantidad": 4
+			},
+			{
+				"orden": "deformar",
+				"zona": "labio_delantero",
+				"cantidad": 3
+			},
+			{
+				"orden": "deformar",
+				"zona": "aletas_delanteras",
+				"cantidad": 3
+			},
+			{
+				"orden": "deformar",
+				"zona": "aletas_traseras",
+				"cantidad": 4
+			},
+			{
+				"orden": "deformar",
+				"zona": "faldones",
+				"cantidad": 3
+			},
+			{
+				"orden": "deformar",
+				"zona": "difusor",
+				"cantidad": 4
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Plastic_STEER / GEO_Plastic_STEER",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER / GEO_Silverpaint_STEER",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Interior_AT_STEER / GEO_Interior_AT_STEER",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / PAD_R / GEO_Interior_AT_STEER_R / GEO_Interior_AT_STEER_R",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / PAD_L / GEO_Interior_AT_STEER_L / GEO_Interior_AT_STEER_L",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Leather_Blue_STEER.001 / GEO_Leather_Blue_STEER.001",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Stitches_STEER.001 / GEO_Stitches_STEER.001",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Interior_AT_STEER.002 / GEO_Interior_AT_STEER.002",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER.002 / GEO_Silverpaint_STEER.002"
+				],
+				"tono": "#2a2c30",
+				"acabado": "cuero",
+				"motivo": "volante liso sin emblema"
+			},
+			{
+				"orden": "quitar",
+				"piezas": [
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER / GEO_Silverpaint_STEER",
+					"FBX: 1.FBX / COCKPIT_HR / STEER_HR / GEO_Silverpaint_STEER.002 / GEO_Silverpaint_STEER.002"
+				],
+				"motivo": "emblema del volante"
+			}
+		],
+		"batalla_studs": 12.98
+	},
+	"skin": "Agile Blue",
+	"profile": "LC01",
+	"source": "pursport.kn5"
+}

@@ -61,7 +61,7 @@
 			"license": "privado",
 			"modules": {
 				"materials": {
-					"v": 2,
+					"v": 3,
 					"paint": "#1d4e89",
 					"finish": "Metálico",
 					"set": null
@@ -82,15 +82,17 @@
 					"profile": "LC01"
 				},
 				"geometry": {
-					"v": 1,
-					"asset": 78431431005856,
+					"v": 2,
+					"asset": 80648989603131,
 					"scale": 4.8,
-					"version": 1,
+					"version": 2,
 					"wheelbase": 12.98,
 					"wheelbase_m": 2.705,
-					"track_m": 1.737
+					"track_m": 1.737,
+					"cabin": null
 				}
-			}
+			},
+			"madeForLaCity": false
 		},
 		"V002": {
 			"name": "Vértice",
