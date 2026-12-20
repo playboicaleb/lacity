@@ -1,6 +1,7 @@
 -- Auditoría en un servidor real del juego publicado: qué assets NO cargan.
 local InsertService = game:GetService("InsertService")
 local LogService = game:GetService("LogService")
+local AssetLoader = require(game:GetService("ServerScriptService"):FindFirstChild("AssetLoader", true))
 task.wait(60) -- deja arrancar los servicios del juego
 local models = string.split("__MODELS__", ",")
 local sounds = string.split("__SOUNDS__", ",")
@@ -8,7 +9,7 @@ local bad = {}
 for _, id in models do
 	local n = tonumber(id)
 	if n then
-		local ok, err = pcall(InsertService.LoadAsset, InsertService, n)
+		local ok, err = AssetLoader.load(n)
 		if not ok then
 			table.insert(bad, "MODEL " .. id .. " " .. tostring(err):sub(1, 90))
 		end
