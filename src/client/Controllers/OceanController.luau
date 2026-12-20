@@ -101,12 +101,12 @@ function Controller.build(mesh: EditableMesh)
 			local color, opacity = Beach.shade(deep, sun, view, wx, wz, y, now, shoal, 1)
 			local patch = math.noise(wx / 8, wz / 8, now % 1024 * 0.24)
 			local white = math.clamp((y - 0.72) * 0.8, 0, 0.58) * math.clamp(0.36 + patch * 1.6, 0, 1) * 0.54
-			if shore < 64 then
+			if shore < 80 then
 				-- Rompientes paralelas a la costa que avanzan hacia la arena, como Breakers.front.
 				local bank = math.noise(wx / 46, wz / 46, 7.3) + 0.42 * math.noise(wx / 13, wz / 13, 5.1)
 				local phase = now * 1.23 + shore * 0.11 + bank * 2.1
-				local line = (0.5 + 0.5 * math.sin(phase)) ^ 10
-				local reach = math.clamp(1 - shore / 64, 0, 1) ^ 1.5
+				local line = (0.5 + 0.5 * math.sin(phase)) ^ 6
+				local reach = math.clamp(1 - shore / 80, 0, 1) ^ 1.5
 				local wash = math.clamp(1 - shore / 10, 0, 1) * (0.45 + 0.35 * math.sin(phase * 0.5))
 				local froth = math.clamp(0.62 + patch * 0.92, 0, 1)
 				white = math.max(white, math.clamp((line * reach * 1.4 + wash) * froth, 0, 0.92))
