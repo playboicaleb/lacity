@@ -1,0 +1,12 @@
+name: Auditar assets
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/assets/**", ".github/workflows/assets.yml"]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/assets/audit.sh | tee assets.tsv
