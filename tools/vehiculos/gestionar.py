@@ -339,10 +339,22 @@ def fetch(p: dict, folder: str):
         raise Error("El archivo original cambió. Revisa la fuente antes de publicar.")
     recipe = sha(json.dumps(p["receta"], sort_keys=True).encode())
     last = (history(p["id"])["versions"] or [{}])[-1]
-    dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe
+    # una mejora del convertidor (cabina, logos, luces...) también cuenta como cambio: se vuelve a generar
+    dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe and last.get("taller_sha") == taller_sha()
     with open(os.path.join(folder, "receta.json"), "w", encoding="utf-8") as f:
         json.dump(p["receta"], f, ensure_ascii=False)
     return digest, dup
+
+
+def taller_sha() -> str:
+    """Huella del convertidor (tools/taller/ac/*.py)."""
+    h = hashlib.sha256()
+    folder = os.path.join(ROOT, "tools", "taller", "ac")
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".py"):
+            with open(os.path.join(folder, name), "rb") as f:
+                h.update(name.encode() + f.read())
+    return h.hexdigest()[:16]
 
 
 def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None) -> str:
@@ -371,6 +383,12 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 },
             }
         v["license"] = p["license"]
+        # color de fábrica = el de la receta (la pintura del modelo va blanca y el juego la tiñe)
+        main = (p["receta"].get("modelado") or {}).get("pintura") or p["receta"].get("paint")
+        if isinstance(main, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", main):
+            mat = module(v, "materials")
+            if mat.get("paint") != main.lower():
+                bump(v, "materials", paint=main.lower())
         v["madeForLaCity"] = p["receta"].get("design") == "lacity-pur-v1" or p["receta"].get("madeForLaCity") is True
         if module(v, "chassis").get("profile") != p["profile"]:
             bump(v, "chassis", profile=p["profile"])
@@ -386,6 +404,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             "source": p["source"],
             "source_sha": digest,
             "receta_sha": sha(json.dumps(p["receta"], sort_keys=True).encode()),
+            "taller_sha": taller_sha(),
             "receta": rec,
             "madeForLaCity": v["madeForLaCity"],
             "issue": issue,
@@ -407,6 +426,14 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 # batalla en studs a la escala realista del avatar R15 (4,8 studs/m): sin ella el coche
                 # se escala a la batalla del perfil LC0x y queda pequeño (cabeza y pelo atraviesan el techo)
                 geo["wheelbase"] = round(rep["batalla_m"] * geo["scale"], 2)
+            cab = rep.get("cabina")
+            if cab and cab.get("cojin_m") is not None:
+                # cojín del conductor y suelo de la cabina medidos en la malla, en studs sobre el suelo:
+                # el juego sienta al R15 ahí y no deja que los pies bajen del suelo
+                geo["seat"] = entry["seat"] = [round(cab["cojin_m"] * geo["scale"], 2), round(cab["suelo_m"] * geo["scale"], 2)]
+            if rep.get("logos"):
+                # sitios donde había logos (en metros, marco del coche): para poner los de LaCity más adelante
+                entry["logos"] = rep["logos"]
             bump(v, "materials", set=entry.get("materiales"))
         entry["cabin"] = geo["cabin"] = p["receta"].get("cabin")
         bump(v, "geometry", **geo)
@@ -427,7 +454,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
         v["madeForLaCity"] = old.get("madeForLaCity", False)
-        bump(v, "geometry", asset=old["asset"], version=old["v"], cabin=old.get("cabin"))
+        bump(v, "geometry", asset=old["asset"], version=old["v"], cabin=old.get("cabin"), seat=old.get("seat"))
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":
         k = kits()

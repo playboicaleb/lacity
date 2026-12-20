@@ -37,7 +37,7 @@ PIVOT_LIMIT = 10000  # contrato de WorkshopBody para ruedas y volante
 TEX_MAX = 1024  # Roblox no usa más
 REQUIRED = ["FL", "FR", "RL", "RR", "Steering", "Interior", "Roof"]
 # palabras que suelen ser marcas, logos o matrículas: la pieza se quita y se apunta en el informe
-BRAND_WORDS = ["logo", "badge", "emblem", "plate", "license", "licence", "targa", "decal", "sticker", "brand"]
+BRAND_WORDS = ["logo", "loh", "lgo", "badge", "emblem", "insignia", "crest", "monogram", "plate", "license", "licence", "targa", "decal", "sticker", "brand"]
 # piezas que nunca se exportan (colisión, sombras, LOD, ruedas borrosas, daños, piloto)
 OFF = re.compile(
     r"COLLIDER|SHADOW|/LOD_?[B-D]|_LOD_?[B-D]|BLUR|DAMAGE|DRIVER|COCKPIT_LR|STEER_LR|MOTION|PROXY", re.I
@@ -389,6 +389,158 @@ def guess_role(ob, mat_name: str) -> str:
     return "Body"
 
 
+LIGHT_MAT = re.compile(
+    r"(head|tail|brake|fog|signal|indicator|blink|drl|mid|ext)[ _.-]*(l(i)?g?h?t|lamp|led)|lights?\b|lamp|\bled\b|tailghts|tailights|^light",
+    re.I,
+)
+NOT_LIGHT = re.compile(r"pipe|disk|disc|inside|interior|warning|dash|cluster|gauge|int_", re.I)
+
+
+def convex_hull(points):
+    pts = sorted(set((round(x, 5), round(y, 5)) for x, y in points))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def clear_badges(pieces):
+    """Quita las insignias (marcadas en debrand). Si detrás no hay carrocería, tapa el hueco con una
+    placa plana del color de la carrocería, a ras del fondo de la insignia (pieza «Logo»)."""
+    from mathutils.bvhtree import BVHTree
+
+    badges = [p for p in pieces if p.get("badge")]
+    if not badges:
+        return pieces
+    keep = [p for p in pieces if not p.get("badge")]
+    rings = [sum((p.matrix_world @ Vector(c) for c in p.bound_box), Vector()) / 8 for p in pieces if p["role"] == "Steering"]
+    rest = [p for p in pieces if not p.get("badge") and p["role"] not in ("FL", "FR", "RL", "RR")]
+    verts, polys, owner = [], [], []
+    for o in rest:
+        base = len(verts)
+        verts += [o.matrix_world @ v.co for v in o.data.vertices]
+        polys += [[base + i for i in poly.vertices] for poly in o.data.polygons]
+        owner += [o.get("mat", "")] * len(o.data.polygons)
+    tree = BVHTree.FromPolygons(verts, polys) if polys else None
+
+    def mat_at(origin, direction, dist):
+        hit = tree.ray_cast(origin, direction, dist) if tree else (None,)
+        return owner[hit[2]] if hit[0] is not None else None
+    paints = [m for m in bpy.data.materials if m.get("paint")]
+    body = next((m for m in paints if m.get("lc_color")), paints[0] if paints else None)
+    plain = None
+    plates = []
+    for o in badges:
+        mw = o.matrix_world
+        normal, area = Vector(), 0.0
+        for poly in o.data.polygons:
+            n = (mw.to_3x3() @ poly.normal) * poly.area
+            normal += n
+            area += poly.area
+        pts = [mw @ v.co for v in o.data.vertices]
+        centre = sum(pts, Vector()) / max(1, len(pts))
+        if normal.length < 1e-6:
+            # sin dirección clara: hacia fuera del coche
+            normal = Vector((centre.x, centre.y, 0))
+        n = normal.normalized()
+        depth = [(q - centre).dot(n) for q in pts]
+        back = centre + n * min(depth)
+        # ¿hay superficie justo detrás del fondo de la insignia? (tres rayos: centro y dos lados)
+        # placa recta: un lado horizontal (no un rombo girado)
+        up = Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))
+        u = n.cross(up).normalized()
+        v = n.cross(u)
+        half = max(abs((q - centre).dot(u)) for q in pts), max(abs((q - centre).dot(v)) for q in pts)
+        # ¿qué hay debajo y alrededor? Si debajo queda un hueco o una base con la forma del escudo
+        # de otro material que lo que la rodea (base negra en un capó pintado), se tapa; si debajo
+        # está lo mismo que alrededor, basta con quitarla
+        under = [mat_at(back + off + n * 0.01, -n, 0.03) for off in (Vector(), u * half[0] * 0.5, -v * half[1] * 0.5, v * half[1] * 0.5)]
+        around = [mat_at(back + d * 1.4 + n * 0.05, -n, 0.12) for d in (u * half[0], -u * half[0], v * half[1], -v * half[1])]
+        around = [m for m in around if m]
+        main = max(set(around), key=around.count) if around else None
+        covered = sum(1 for m in under if m is not None and (main is None or m == main))
+        name = o.name
+        bpy.data.objects.remove(o)
+        # dentro de la cabina (cuadro, volante) basta con quitarla: una placa ahí se ve pegada
+        inside = any((centre - r).length < 0.6 for r in rings)
+        if covered >= 3 or inside:
+            log(f"  - insignia quitada (hay carrocería detrás): {name}")
+            continue
+        if plain is None:
+            plain = bpy.data.materials.get("LC_logo_liso")
+            if plain is None and body:
+                # copia de la pintura SIN texturas: muchas pinturas llevan el logo dentro de su atlas
+                plain = body.copy()
+                plain.name = "LC_logo_liso"
+                for node in plain.node_tree.nodes:
+                    if node.type == "BSDF_PRINCIPLED":
+                        for link in list(node.inputs["Base Color"].links):
+                            plain.node_tree.links.remove(link)
+                        node.inputs["Base Color"].default_value = (1, 1, 1, 1)  # blanca: el juego la tiñe
+                for tag in ("ac_detail", "ac_maps"):
+                    if tag in plain:
+                        del plain[tag]
+        me = bpy.data.meshes.new("LogoPlaca")
+        # tapa plana con el contorno de la insignia (envolvente convexa), a ras de su fondo
+        flat = [((q - centre).dot(u), (q - centre).dot(v)) for q in pts]
+        hull = convex_hull(flat)
+        if len(hull) < 3:
+            continue
+        c = back + n * 0.002
+        me.from_pydata([c + u * x + v * y for x, y in hull], [], [list(range(len(hull)))])
+        if me.polygons[0].normal.dot(n) < 0:
+            me.flip_normals()
+        if plain:
+            me.materials.append(plain)
+        plate = bpy.data.objects.new("LogoPlaca", me)
+        bpy.context.scene.collection.objects.link(plate)
+        plate["role"], plate["mat"] = "Logo", plain.name if plain else ""
+        plates.append(plate)
+        log(f"  - insignia quitada y hueco tapado con placa lisa: {name}")
+    return keep + plates
+
+
+def mark_lights(pieces, wheelbase: float) -> list[dict]:
+    """Faros y pilotos como piezas propias (LampF_N delante, LampR_N detrás), para poder encenderlos
+    en el juego más adelante. Se reconocen por el nombre de su material o por ser luz del diseño."""
+    out = []
+    for p in pieces:
+        if p["role"] in ("FL", "FR", "RL", "RR", "Steering", "Interior", "Engine", "Off"):
+            continue
+        mat = bpy.data.materials.get(p.get("mat", ""))
+        name = p.get("mat", "")
+        lit = (mat is not None and mat.get("light")) or (LIGHT_MAT.search(name) and not NOT_LIGHT.search(name))
+        if not lit and p["role"] not in ("LampF", "LampR"):
+            continue
+        pts = [p.matrix_world @ Vector(c) for c in p.bound_box]
+        c = sum(pts, Vector()) / 8
+        p["role"] = "LampF" if c.y < 0 else "LampR"
+        out.append({"rol": p["role"], "material": name, "pos_m": [round(v, 3) for v in c],
+                    "tam_m": round(max((q - c).length for q in pts) * 2, 3)})
+    if out:
+        log(f"Luces: {sum(1 for x in out if x['rol'] == 'LampF')} piezas delante, {sum(1 for x in out if x['rol'] == 'LampR')} detrás")
+    return out
+
+
+def logo_spot(o, kind: str):
+    """Centro y tamaño (mundo) de una insignia, antes de orientar el coche."""
+    pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    centre = sum(pts, Vector()) / 8
+    return centre, max((p - centre).length for p in pts) * 2, kind
+
+
 def car_frame(objs):
     """Matriz que deja el coche con el centro entre ejes en el origen, frente hacia -Y,
     izquierda hacia +X y techo hacia +Z (en Roblox: frente -Z, izquierda -X). Corrige espejos."""
@@ -586,6 +738,8 @@ def flatten(objs, frame: Matrix):
         n = bpy.data.objects.new(o.name, me)
         bpy.context.scene.collection.objects.link(n)
         n["role"] = o["role"]
+        if o.get("badge"):
+            n["badge"] = True
         out.append(n)
     for o in objs:
         bpy.data.objects.remove(o)
@@ -786,6 +940,91 @@ def center_origins(objs):
         o.location = c
 
 
+# ---------------------------------------------------------------- cabina
+
+
+# Del volante al centro del asiento en el juego (WorkshopBody.REACH, studs) y escala (studs/m).
+GAME_REACH = 2.05
+GAME_SCALE = 4.8
+
+
+def measure_cabin(pieces, wheelbase: float) -> dict | None:
+    """Mide en la malla real dónde está el cojín del conductor y el suelo de la cabina, en metros
+    sobre el suelo, en el sitio donde el juego sienta al R15. Sin esto el asiento iba a una altura
+    fija (0,1 batallas): en coches altos como el Urus el cuerpo quedaba hundido y los pies salían
+    por debajo del coche."""
+    from mathutils.bvhtree import BVHTree
+
+    wheels = [p for p in pieces if p["role"] in ("FL", "FR", "RL", "RR")]
+    steer = [p for p in pieces if p["role"] == "Steering"]
+    if not wheels or not steer:
+        return None
+    zs = [(o.matrix_world @ Vector(c)).z for o in wheels for c in o.bound_box]
+    ground = min(zs)
+    ring = max(steer, key=lambda o: max(o.dimensions))
+    wc = ring.matrix_world @ (0.125 * sum((Vector(c) for c in ring.bound_box), Vector()))
+    verts, polys = [], []
+    for o in pieces:
+        if o["role"] in ("FL", "FR", "RL", "RR", "Steering") or o["role"] == "Off":
+            continue
+        mw = o.matrix_world
+        base = len(verts)
+        verts += [mw @ v.co for v in o.data.vertices]
+        polys += [[base + i for i in poly.vertices] for poly in o.data.polygons]
+    if not polys:
+        return None
+    tree = BVHTree.FromPolygons(verts, polys)
+    down = Vector((0, 0, -1))
+
+    def column(x, y):
+        """Alturas (m sobre el suelo) de todas las superficies que cruza una vertical, de arriba abajo."""
+        hits, z = [], wc.z + 0.6
+        for _ in range(24):
+            hit = tree.ray_cast(Vector((x, y, z)), down, z - ground + 0.2)
+            if hit[0] is None:
+                break
+            hits.append(hit[0].z - ground)
+            z = hit[0].z - 0.003
+        return hits
+
+    top = wc.z - ground - 0.1  # nada por encima del volante cuenta como asiento o suelo
+
+    def floor_of(hits):
+        # la última superficie es la panza del coche; el suelo de la cabina es la más alta que queda
+        # a menos de 35 cm de ella (si la panza es la única capa, es el suelo)
+        if not hits:
+            return None
+        belly = hits[-1]
+        return max(h for h in hits if h <= belly + 0.35)
+
+    seat_y = wc.y + GAME_REACH / GAME_SCALE
+    floors, cushions = [], []
+    for dx in (-0.1, 0.0, 0.1):
+        for dy in (-0.45, -0.35, -0.25, -0.15):  # hueco de los pies, delante del volante
+            f = floor_of(column(wc.x + dx, wc.y + dy))
+            if f is not None and f < top - 0.25:
+                floors.append(f)
+    if not floors:
+        return None
+    fl = max(floors)
+    for dy in (-0.05, 0.0, 0.05):
+        hits = [h for h in column(wc.x, seat_y + dy) if fl + 0.06 < h < top]
+        if hits:
+            cushions.append(hits[0])
+    # el cojín es la superficie más alta bajo el volante; nos quedamos con la más baja de las
+    # columnas para no medir el borde o los laterales del asiento
+    seat = min(cushions) if cushions else fl + 0.2
+    seat = min(max(seat, fl + 0.1), top - 0.1)
+    out = {
+        "cojin_m": round(seat, 3),
+        "suelo_m": round(fl, 3),
+        "volante_m": round(wc.z - ground, 3),
+        "medidas": {"cojin": len(cushions), "suelo": len(floors)},
+    }
+    log(f"Cabina: cojín {out['cojin_m']} m, suelo {out['suelo_m']} m, volante {out['volante_m']} m sobre el suelo")
+    return out
+
+
 # ---------------------------------------------------------------- capturas
 
 
@@ -881,6 +1120,7 @@ def run(args):
     if CONTRACT_MODE:
         log("GLB con el contrato de WorkshopBody: se conservan sus roles")
     removed = []
+    spots = []  # sitios de logos (quitados o pintados lisos) para poner los de LaCity más adelante
     for o in meshes:
         mats = " ".join(m.name for m in o.data.materials if m)
         role = guess_role(o, mats)
@@ -900,30 +1140,23 @@ def run(args):
         hit = hit or next((w for w in words if w in o.name.lower()), None)
         wheel_logo = re.search(r"logo|emblem|badge", text, re.I)
         body = next((m for m in bpy.data.materials if m.get("paint")), None)
-        badge = hit in ("logo", "badge", "emblem") and role not in ("FL", "FR", "RL", "RR", "Interior", "Steering")
+        badge = hit in ("logo", "loh", "lgo", "badge", "emblem", "insignia", "crest", "monogram") and role not in ("FL", "FR", "RL", "RR", "Interior", "Steering")
         if hit and RECIPE.get("reviewedParts"):
             log(f"Revisar marca: {o.name} ({hit})")
-        elif badge and body and o.type == "MESH" and max(o.dimensions) < 0.35:
-            # insignia pegada a la carrocería: borrarla deja su hueco con la forma del escudo.
-            # Se pinta del color de la carrocería y queda lisa.
-            plain = bpy.data.materials.get("LC_insignia_lisa")
-            if not plain:
-                # copia de la pintura SIN texturas: muchas pinturas llevan el logo dentro de su atlas
-                plain = body.copy()
-                plain.name = "LC_insignia_lisa"
-                for n in plain.node_tree.nodes:
-                    if n.type == "BSDF_PRINCIPLED":
-                        for link in list(n.inputs["Base Color"].links):
-                            plain.node_tree.links.remove(link)
-                        n.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
-                for tag in ("ac_detail", "ac_maps"):
-                    if tag in plain:
-                        del plain[tag]
-            o.data.materials.clear()
-            o.data.materials.append(plain)
-            log(f"  - insignia lisa: {o.name} ({hit})")
+        elif badge and o.type == "MESH" and max(o.dimensions) < 0.35:
+            # insignia: el relieve sigue dibujando la marca aunque se pinte liso (pasó con el EB del
+            # Chiron), así que se quita la malla. Después, ya orientado el coche, se mira si detrás
+            # queda carrocería; si queda un hueco se tapa con una placa lisa «Logo_N» (sitio del logo
+            # de LaCity en el futuro).
+            o["badge"] = True
+            spots.append(logo_spot(o, "insignia"))
+            log(f"  - insignia: {o.name} ({hit})")
         elif hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
+            # solo insignias de verdad (pequeñas, por fuera); no matrículas ni piezas grandes de la cabina
+            if hit not in ("plate", "license", "licence", "targa") and o.type == "MESH" and max(o.dimensions) < 0.4:
+                if role not in ("Interior", "Steering"):
+                    spots.append(logo_spot(o, "quitada"))
             role = "Off"
         o["role"] = role
     live = [o for o in meshes if o["role"] != "Off"]
@@ -946,7 +1179,15 @@ def run(args):
         for o in gone:
             bpy.data.objects.remove(o)
         log(f"Operaciones de diseño: {len(RECIPE['ops'])} ({len(gone)} emblemas quitados)")
-    frame, mirrored, wheelbase, track, _ = car_frame(live)
+    frame, mirrored, wheelbase, track, hubs = car_frame(live)
+    logos = []
+    rings = [frame @ logo_spot(o, "")[0] for o in live if o["role"] == "Steering"]
+    for centre, size, kind in spots:
+        c = frame @ centre
+        near = min((frame @ h - c).length for h in hubs.values())
+        wheel = min(((r - c).length for r in rings), default=9)
+        zone = "rueda" if near < 0.3 else "volante" if wheel < 0.35 else "delante" if c.y < -wheelbase / 2 else "detras" if c.y > wheelbase / 2 else "lado"
+        logos.append({"zona": zone, "tipo": kind, "pos_m": [round(v, 3) for v in c], "tam_m": round(size, 3)})
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
     if RECIPE.get("modelado"):
@@ -966,6 +1207,8 @@ def run(args):
     if RECIPE.get("design") == "lacity-pur-v1":
         import vertice
         pieces = vertice.build(pieces, wheelbase)
+    pieces = clear_badges(pieces)
+    lights = mark_lights(pieces, wheelbase)
     pieces = merge_groups(pieces)
 
     # parabrisas obligatorio: si el nombre no lo dice, el cristal más adelantado y alto
@@ -981,6 +1224,7 @@ def run(args):
     for m in bpy.data.materials:
         roblox_material(m)
     shrink_images()
+    cabin = measure_cabin(pieces, wheelbase)
 
     roles = {p["role"] for p in pieces}
     missing = [r for r in REQUIRED if r not in roles]
@@ -1053,6 +1297,14 @@ def run(args):
         xs = [(o.matrix_world @ Vector(c)) for o in keep_a for c in o.bound_box]
         size = (max(v.x for v in xs) - min(v.x for v in xs), max(v.y for v in xs) - min(v.y for v in xs), -min(v.z for v in xs))
         wheel = next((o.location.copy() for o in keep_a if o.name.startswith("Steering_1")), Vector((0, -0.9, 0.5)))
+        # fotos con el color real: la pintura va blanca en el GLB y el juego la tiñe
+        main = (RECIPE.get("modelado") or {}).get("pintura") or RECIPE.get("paint")
+        for m in bpy.data.materials:
+            col = m.get("lc_color") or (main if m.get("paint") and isinstance(main, str) and main.startswith("#") else None)
+            if col and m.use_nodes and "Principled BSDF" in m.node_tree.nodes:
+                b = m.node_tree.nodes["Principled BSDF"]
+                if not b.inputs["Base Color"].links:
+                    b.inputs["Base Color"].default_value = [((int(col[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)] + [1]
         renders = render_views(args.salida, args.perfil, size, wheel)
 
     report = {
@@ -1062,6 +1314,9 @@ def run(args):
         "triangulos_originales": before,
         "batalla_m": round(wheelbase, 3),
         "via_m": round(track, 3),
+        "cabina": cabin,
+        "logos": logos,
+        "luces": lights,
         "espejo_corregido": mirrored,
         "faltan": missing,
         "pintura": RECIPE.get("paint"),

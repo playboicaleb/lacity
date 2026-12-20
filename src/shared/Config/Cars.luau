@@ -204,6 +204,7 @@ for id, v in Cars.CATALOG.vehicles do
 		local g = m.geometry or {}
 		local configured: any = spec
 		configured.cabin = g.cabin
+		configured.seat = g.seat
 		if g.wheelbase then
 			spec.wheelbase = g.wheelbase
 		end

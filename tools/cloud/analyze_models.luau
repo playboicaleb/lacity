@@ -1,3 +1,53 @@
+-- Cabina medida y pintura de los coches del catálogo (Chiron V001, Urus V003).
+do
+	local services = game:GetService("ServerScriptService").Server.Services
+	local CarSkins = require(services.CarSkins)
+	local VehicleService = require(services.VehicleService)
+	CarSkins.load()
+	for _, key in { "V001", "V003" } do
+		local skin = CarSkins.wait(key, 40)
+		print("[Cabina]", key, "skin", skin ~= nil)
+		if skin then
+			print("  rueda", skin.wheelRadius, "asiento", skin.seat.Position, "suelo", skin.floor)
+			local ok, car = pcall(VehicleService.makeCar, key, CFrame.new(0, 500, 0))
+			print("  makeCar", ok, if ok then "" else car)
+			if ok and car then
+				local seat = car:FindFirstChild("DriveSeat", true)
+				print(
+					"  CabinFloor",
+					seat and seat:GetAttribute("CabinFloor"),
+					"GripCenter",
+					seat and seat:GetAttribute("GripCenter")
+				)
+				for _, d in car:GetDescendants() do
+					if d:IsA("MeshPart") and (d:GetAttribute("Finish") == "p" or d.Name:match("^Logo")) then
+						local sa = d:FindFirstChildWhichIsA("SurfaceAppearance")
+						print(
+							"  pintura",
+							d.Name,
+							d:GetAttribute("Finish"),
+							"Color",
+							d.Color,
+							"SA",
+							sa ~= nil,
+							sa and sa.Color,
+							sa and sa.AlphaMode
+						)
+					end
+				end
+				local count = { LampF = 0, LampR = 0, Logo = 0 }
+				for _, d in car:GetDescendants() do
+					local role = d:IsA("MeshPart") and d.Name:match("^(%a+)_%d+$")
+					if role and count[role] then
+						count[role] += 1
+					end
+				end
+				print("  faros", count.LampF, "pilotos", count.LampR, "sitios de logo", count.Logo)
+				car:Destroy()
+			end
+		end
+	end
+end
 -- El Guest: probar en el servidor guardado sin depender de un cliente ni de la cámara.
 do
 	local ocean = require(game:GetService("ReplicatedStorage").Shared.Physics.Ocean)
@@ -85,15 +135,20 @@ do
 		)
 		local avatar = require(game:GetService("ServerScriptService").Server.Services.AvatarService)
 		local custom = Instance.new("HumanoidDescription")
-		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg = 1, 2, 3, 4, 5, 6
+		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg =
+			1, 2, 3, 4, 5, 6
 		custom.Face, custom.Shirt, custom.Pants = 7, 8, 9
 		assert(avatar.standardize(custom))
-		assert(custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg == 0)
+		assert(
+			custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg
+				== 0
+		)
 		assert(custom.Face == 7 and custom.Shirt == 8 and custom.Pants == 9)
 		assert(not avatar.standardize(custom))
 		custom:Destroy()
 		desc.HeightScale, desc.WidthScale, desc.HeadScale = 0.9, 0.8, 0.95
-		local small = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		local small = game:GetService("Players")
+			:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		small.Parent = workspace
 		local h = small:FindFirstChildOfClass("Humanoid")
 		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
@@ -102,10 +157,19 @@ do
 		avatar.normalize(h)
 		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
 		task.wait(0.5)
-		print("[Avatar R15] escalas", h.BodyWidthScale.Value, h.BodyHeightScale.Value, h.HipHeight, rig.Humanoid.HipHeight)
+		print(
+			"[Avatar R15] escalas",
+			h.BodyWidthScale.Value,
+			h.BodyHeightScale.Value,
+			h.HipHeight,
+			rig.Humanoid.HipHeight
+		)
 		for _, part in rig:GetChildren() do
 			if part:IsA("BasePart") then
-				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size))
+				assert(
+					(small[part.Name].Size - part.Size).Magnitude < 0.001,
+					part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size)
+				)
 			end
 		end
 		assert(math.abs(h.HipHeight - rig.Humanoid.HipHeight) < 0.001)
@@ -647,15 +711,24 @@ do
 	assert(damage.loss(47, 47) == 0 and damage.loss(48, 48) == 10)
 	assert(damage.loss(85, 90) == 24 and damage.loss(135, 135) == 40)
 	for _, row in
-		{ { 100, 1, 1 }, { 70, 1, 1 }, { 69, 0.9, 1 }, { 40, 0.9, 1 }, { 39, 0.6, 0.75 }, { 16, 0.6, 0.75 }, {
-			15,
-			0.3,
-			0.35,
-		}, {
-			0,
-			0.3,
-			0.35,
-		} }
+		{
+			{ 100, 1, 1 },
+			{ 70, 1, 1 },
+			{ 69, 0.9, 1 },
+			{ 40, 0.9, 1 },
+			{ 39, 0.6, 0.75 },
+			{ 16, 0.6, 0.75 },
+			{
+				15,
+				0.3,
+				0.35,
+			},
+			{
+				0,
+				0.3,
+				0.35,
+			},
+		}
 	do
 		local p, v = damage.performance(row[1])
 		assert(p == row[2] and v == row[3])
@@ -817,11 +890,11 @@ do
 	Dial.rebuild()
 	local live, offset = Dial.nowPlaying(3, 213)
 	assert(live.audio == song.audio and math.abs(offset - 213 % song.duration) < 0.001)
-    module:SetAttribute(durationRed, nil)
-    Dial.rebuild()
-    local again, sameOffset = Dial.nowPlaying(3, 213)
-    assert(again.audio == live.audio and sameOffset == offset)
-    print("[Radio] Reloj estable sin medición del servidor")
+	module:SetAttribute(durationRed, nil)
+	Dial.rebuild()
+	local again, sameOffset = Dial.nowPlaying(3, 213)
+	assert(again.audio == live.audio and sameOffset == offset)
+	print("[Radio] Reloj estable sin medición del servidor")
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
 	local counts = table.create(#Dial.stations, 0)
 	for i = 1, 100 do
@@ -898,7 +971,9 @@ require(SSS.MapService).build()
 assert(workspace:GetAttribute("MapBuilt"))
 require(SSS.MapService).start()
 local terrain = workspace.Terrain
-assert(math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001)
+assert(
+	math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001
+)
 assert(terrain.WaterColor == Color3.fromRGB(23, 101, 99))
 print("[Olas] Playa en Terrain OK")
 print(("BUILD %.1f s"):format(os.clock() - t0))

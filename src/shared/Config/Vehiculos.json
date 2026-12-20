@@ -61,8 +61,8 @@
 			"license": "privado",
 			"modules": {
 				"materials": {
-					"v": 3,
-					"paint": "#1d4e89",
+					"v": 5,
+					"paint": "#1d58c4",
 					"finish": "Metálico",
 					"set": null
 				},
@@ -82,14 +82,18 @@
 					"profile": "LC01"
 				},
 				"geometry": {
-					"v": 2,
-					"asset": 80648989603131,
+					"v": 3,
+					"asset": 138820042822128,
 					"scale": 4.8,
-					"version": 2,
+					"version": 3,
 					"wheelbase": 12.98,
 					"wheelbase_m": 2.705,
 					"track_m": 1.737,
-					"cabin": null
+					"cabin": null,
+					"seat": [
+						1.6,
+						1.0
+					]
 				}
 			},
 			"madeForLaCity": false
@@ -146,8 +150,8 @@
 			"license": "privado",
 			"modules": {
 				"materials": {
-					"v": 3,
-					"paint": "#ffffff",
+					"v": 5,
+					"paint": "#2f5d3a",
 					"finish": "Metálico",
 					"set": null
 				},
@@ -167,14 +171,18 @@
 					"profile": "LC01"
 				},
 				"geometry": {
-					"v": 2,
-					"asset": 77845183242938,
+					"v": 3,
+					"asset": 71645413015026,
 					"scale": 4.8,
-					"version": 2,
+					"version": 3,
 					"wheelbase": 14.41,
 					"wheelbase_m": 3.003,
 					"track_m": 1.715,
-					"cabin": null
+					"cabin": null,
+					"seat": [
+						2.81,
+						2.16
+					]
 				}
 			},
 			"madeForLaCity": false

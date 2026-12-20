@@ -23,6 +23,165 @@
 			"issue": 173,
 			"thumb": "https://tr.rbxcdn.com/180DAY-4592e1047333372070e96114aa2c7cd2/420/420/Model/Png/noFilter",
 			"cabin": null
+		},
+		{
+			"v": 3,
+			"asset": 138820042822128,
+			"date": "2026-12-20 18:04",
+			"source": "https://drive.usercontent.google.com/download?id=1pmDo51LQji3PzpV0m_QgGJgyscmGklmg&export=download&confirm=t",
+			"source_sha": "ebb26659841c7169",
+			"receta_sha": "55508b0d05133051",
+			"taller_sha": "77c9a40cf3f5ce5e",
+			"receta": "vehiculos/recetas/V001/v3.json",
+			"madeForLaCity": false,
+			"issue": 173,
+			"seat": [
+				1.6,
+				1.0
+			],
+			"logos": [
+				{
+					"zona": "delante",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.0,
+						-2.209,
+						0.118
+					],
+					"tam_m": 0.116
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.39,
+						-0.83,
+						0.394
+					],
+					"tam_m": 0.042
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.287,
+						-0.839,
+						0.419
+					],
+					"tam_m": 0.126
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.493,
+						-0.839,
+						0.419
+					],
+					"tam_m": 0.126
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.407,
+						-0.827,
+						0.42
+					],
+					"tam_m": 0.045
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.407,
+						-0.826,
+						0.42
+					],
+					"tam_m": 0.045
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						0.952,
+						-1.175,
+						0.003
+					],
+					"tam_m": 0.135
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.952,
+						-1.175,
+						0.003
+					],
+					"tam_m": 0.135
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.934,
+						1.214,
+						0.109
+					],
+					"tam_m": 0.138
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						0.934,
+						1.214,
+						0.109
+					],
+					"tam_m": 0.138
+				},
+				{
+					"zona": "detras",
+					"tipo": "insignia",
+					"pos_m": [
+						0.001,
+						2.214,
+						0.388
+					],
+					"tam_m": 0.069
+				},
+				{
+					"zona": "lado",
+					"tipo": "insignia",
+					"pos_m": [
+						0.0,
+						-0.763,
+						0.035
+					],
+					"tam_m": 0.347
+				},
+				{
+					"zona": "volante",
+					"tipo": "insignia",
+					"pos_m": [
+						0.386,
+						-0.537,
+						0.388
+					],
+					"tam_m": 0.067
+				},
+				{
+					"zona": "volante",
+					"tipo": "insignia",
+					"pos_m": [
+						0.39,
+						-0.847,
+						0.46
+					],
+					"tam_m": 0.016
+				}
+			],
+			"cabin": null
 		}
 	],
 	"events": [
@@ -37,6 +196,12 @@
 			"action": "actualizar",
 			"issue": 173,
 			"detail": "versión 2, Model 80648989603131"
+		},
+		{
+			"date": "2026-12-20 18:04",
+			"action": "actualizar",
+			"issue": 173,
+			"detail": "versión 3, Model 138820042822128"
 		}
 	]
 }

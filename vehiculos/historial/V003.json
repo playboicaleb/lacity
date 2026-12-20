@@ -24,6 +24,75 @@
 			"issue": 174,
 			"thumb": "https://tr.rbxcdn.com/180DAY-18ac33c9f39eddfca970c887c9c7e564/420/420/Model/Png/noFilter",
 			"cabin": null
+		},
+		{
+			"v": 3,
+			"asset": 71645413015026,
+			"date": "2026-12-20 18:04",
+			"source": "https://drive.usercontent.google.com/download?id=1oJnwBdYdZov70O9YMb4xJ9vV5e4o1uzw&export=download&confirm=t",
+			"source_sha": "c6b5c65a751c4e9f",
+			"receta_sha": "de31bf8a8db5ef52",
+			"taller_sha": "77c9a40cf3f5ce5e",
+			"receta": "vehiculos/recetas/V003/v3.json",
+			"madeForLaCity": false,
+			"issue": 174,
+			"seat": [
+				2.81,
+				2.16
+			],
+			"logos": [
+				{
+					"zona": "delante",
+					"tipo": "insignia",
+					"pos_m": [
+						0.004,
+						-2.496,
+						0.456
+					],
+					"tam_m": 0.109
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.955,
+						1.502,
+						0.004
+					],
+					"tam_m": 0.09
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.955,
+						1.502,
+						0.004
+					],
+					"tam_m": 0.09
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.938,
+						-1.502,
+						0.001
+					],
+					"tam_m": 0.09
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.938,
+						-1.502,
+						0.001
+					],
+					"tam_m": 0.09
+				}
+			],
+			"cabin": null
 		}
 	],
 	"events": [
@@ -38,6 +107,12 @@
 			"action": "actualizar",
 			"issue": 174,
 			"detail": "versión 2, Model 77845183242938"
+		},
+		{
+			"date": "2026-12-20 18:04",
+			"action": "actualizar",
+			"issue": 174,
+			"detail": "versión 3, Model 71645413015026"
 		}
 	]
 }
