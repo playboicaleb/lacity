@@ -8,6 +8,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Juego de destino (juego.env)
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - name: Bajar, simplificar y subir
@@ -23,7 +25,7 @@ jobs:
           sleep 20
           PAIRS=$(awk '{printf "{\"%s\",%s},", $1, $2}' out/ids.txt)
           SCRIPT=$(sed "s/__PAIRS__/$PAIRS/" check.luau)
-          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          BASE=https://apis.roblox.com/cloud/v2/universes/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE
           R=$(jq -n --arg s "$SCRIPT" '{script:$s, timeout:"120s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
           P=$(echo "$R" | jq -r '.path')
           for i in $(seq 1 40); do

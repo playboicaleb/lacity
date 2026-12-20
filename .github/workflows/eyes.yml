@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Juego de destino (juego.env)
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
       - uses: CompeyDev/setup-rokit@v0.1.2
       - run: |
           rojo build -o build.rbxl

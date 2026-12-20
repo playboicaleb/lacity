@@ -1,15 +1,13 @@
 name: Publicar en Roblox
 # Construye el juego con Rojo y lo publica con Open Cloud.
 # Necesita el secreto ROBLOX_API_KEY (permiso universe-places: Write)
-# La experiencia (universe) va fija abajo; el lugar inicial se busca solo.
+# El juego de destino (universe y lugar) está en juego.env (hoy: La City Test, juego de prueba).
 on:
   push:
     branches: [main]
     # un cambio solo de documentación no publica el juego
     paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
-env:
-  UNIVERSE: "8161362986"
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -27,6 +25,9 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.ready == 'true'
+      - name: Juego de destino (juego.env)
+        if: steps.cfg.outputs.ready == 'true'
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
       - uses: CompeyDev/setup-rokit@v0.1.2
         if: steps.cfg.outputs.ready == 'true'
       - name: Construir
@@ -37,10 +38,9 @@ jobs:
         env:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
-          INFO=$(curl -sS "https://develop.roblox.com/v1/universes/$UNIVERSE"); echo "$INFO"
-          PLACE=$(echo "$INFO" | jq -r '.rootPlaceId // empty')
-          echo "Lugar inicial: $PLACE"
-          test -n "$PLACE" && test "$PLACE" != 0
+          UNIVERSE=$ROBLOX_UNIVERSE; PLACE=$ROBLOX_PLACE
+          echo "Publicando en universe $UNIVERSE, lugar $PLACE"
+          test -n "$UNIVERSE" && test -n "$PLACE"
           code=$(curl -sS -o resp.json -w '%{http_code}' -X POST \
             "https://apis.roblox.com/universes/v1/$UNIVERSE/places/$PLACE/versions?versionType=Published" \
             -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" \
