@@ -116,6 +116,24 @@ do
 		dummy.Parent = workspace
 		dummy:PivotTo(CFrame.new(base + Vector3.new(0, 5, 80)))
 		task.wait(1)
+		local kinds = {}
+		for _, j in dummy:GetDescendants() do
+			if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+				kinds[j.ClassName] = (kinds[j.ClassName] or 0) + 1
+				if j.Name == "Root" or j.Name == "LeftHip" then
+					print("[Ragdoll] articulación", j.Name, j.ClassName, j.Parent.Name)
+				end
+			end
+		end
+		for k, n in kinds do
+			print("[Ragdoll] tipo de articulaciones", k, n)
+		end
+		print(
+			"[Ragdoll] AvatarJointUpgrade",
+			pcall(function()
+				return (workspace :: any).AvatarJointUpgrade
+			end)
+		)
 		local root = dummy.HumanoidRootPart
 		local body = R15Body.new(dummy, true)
 		print("[Ragdoll] fall", body.fall(1))
@@ -126,9 +144,10 @@ do
 		for i = 1, 30 do
 			task.wait(0.2)
 			local s = string.format(
-				"fallen=%s getup=%s tag=%s anchored=%s torsoUpY=%.2f rootUpY=%.2f",
+				"fallen=%s getup=%s cf=%s tag=%s anchored=%s torsoUpY=%.2f rootUpY=%.2f",
 				tostring(dummy:GetAttribute("R15Fallen")),
 				tostring(dummy:GetAttribute("R15GetUp")),
+				typeof(dummy:GetAttribute("R15GetUpCF")),
 				tostring(dummy:HasTag("LaCityGetUp")),
 				tostring(root.Anchored),
 				dummy.UpperTorso.CFrame.UpVector.Y,

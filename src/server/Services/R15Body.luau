@@ -4,6 +4,7 @@ local limits = require(script.Parent.LabLimits)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
 local GetUp = require(game:GetService("ReplicatedStorage").Shared.Physics.GetUp)
 local GetUpTag = "LaCityGetUp"
+local Players = game:GetService("Players")
 local function new(character, dummy)
 	local h = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -74,7 +75,7 @@ local function new(character, dummy)
 			return
 		end
 		rising = nil
-		if root.Parent then
+		if dummy and root.Parent then
 			root.Anchored = state.anchored
 		end
 		h.RequiresNeck = state.neck
@@ -83,6 +84,7 @@ local function new(character, dummy)
 		character:RemoveTag(GetUpTag)
 		character:SetAttribute("R15GetUp", nil)
 		character:SetAttribute("R15GetUpAt", nil)
+		character:SetAttribute("R15GetUpCF", nil)
 		character:SetAttribute("R15Fallen", nil)
 		if h.Health > 0 and character.Parent then
 			h:ChangeState(Enum.HumanoidStateType.GettingUp)
@@ -122,6 +124,17 @@ local function new(character, dummy)
 		return CFrame.lookAt(at, at + look), if down then "down" else "up"
 	end
 
+	local function grounded()
+		local lower = character:FindFirstChild("LowerTorso")
+		if not lower then
+			return true
+		end
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character }
+		params.RespectCanCollide = true
+		return workspace:Raycast(lower.Position, -Vector3.yAxis * 3, params) ~= nil
+	end
+
 	local function recover(instant)
 		if rising and instant then
 			finish(rising)
@@ -139,9 +152,15 @@ local function new(character, dummy)
 			-- Marcar antes de mover: los clientes empiezan tumbados y no ven un fotograma de pie.
 			character:SetAttribute("R15GetUp", face)
 			character:SetAttribute("R15GetUpAt", workspace:GetServerTimeNow())
+			character:SetAttribute("R15GetUpCF", target)
 			character:AddTag(GetUpTag)
+			-- Nunca anclar a un jugador: el ancla pasa su física al servidor y, al soltarla,
+			-- el cliente se queda unos segundos sin poder moverse (flotando). Su propio
+			-- cliente sujeta la raíz y mueve las articulaciones (GetUpController).
 			state.anchored = root.Anchored
-			root.Anchored = true
+			if dummy then
+				root.Anchored = true
+			end
 		end
 		for joint in state.joints do
 			if joint.Parent then
@@ -165,6 +184,10 @@ local function new(character, dummy)
 		else
 			state.anchored = root.Anchored
 			finish(state)
+		end
+		local player = Players:GetPlayerFromCharacter(character)
+		if player and root.Parent and root:CanSetNetworkOwnership() then
+			root:SetNetworkOwner(player)
 		end
 	end
 
@@ -209,15 +232,16 @@ local function new(character, dummy)
 		end
 		character:SetAttribute("R15Fallen", true)
 		untilTime = os.clock() + duration + 0.8
+		local deadline = os.clock() + duration + 4
 		local function settle()
 			if active ~= state or not root.Parent then
 				return
 			end
-			-- Evita enderezar al muñeco mientras sigue volando o arrastrado.
-			if
-				dummy
-				and (root.AssemblyLinearVelocity.Magnitude > 8 or root.AssemblyAngularVelocity.Magnitude > 5)
-			then
+			-- Esperar a que el cuerpo esté quieto y en el suelo: si el ragdoll acaba en el aire,
+			-- el jugador queda de pie sin haber caído.
+			local moving = root.AssemblyLinearVelocity.Magnitude > 8
+				or root.AssemblyAngularVelocity.Magnitude > 5
+			if (moving or not grounded()) and os.clock() < deadline then
 				task.delay(0.12, settle)
 				return
 			end
