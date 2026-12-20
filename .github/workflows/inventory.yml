@@ -3,6 +3,7 @@ on:
   push:
     branches: ["claude/**", "codex/**"]
     paths: ["tools/cloud/**", ".github/workflows/inventory.yml"]
+  workflow_dispatch:
 jobs:
   analyze:
     runs-on: ubuntu-latest

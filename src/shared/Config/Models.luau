@@ -40,12 +40,15 @@ local Models: { Entry } = {
 			Cobblestone = "LaCity Pavers Cobble",
 			WoodPlanks = "LaCity Boardwalk",
 			Slate = "LaCity Roof Tiles",
-			-- césped y tierra CC0 (Poly Haven) re-subidos al grupo: viven en default.project.json.
-			-- El terreno solo los dibuja con el TexturePack que genera Studio al publicar.
-			Grass = "LaCity Grass",
-			LeafyGrass = "LaCity Leafy",
-			Ground = "LaCity Dry",
 		},
+	},
+	-- Césped y tierra: texturas CC0 de Poly Haven re-subidas al grupo Iverion Studios. El terreno
+	-- solo las dibuja con el TexturePack que genera Studio, por eso van en un modelo guardado desde
+	-- Studio (Save to Roblox, creador: el grupo) y no en default.project.json. Va después del pack.
+	{
+		id = 103096179721775,
+		kind = "materials",
+		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
 	-- 11 edificios completos con mallas y texturas PBR (City building kit)
 	{ id = 15823512019, kind = "shop,midrise,tower", path = "Folder", chance = 1 },

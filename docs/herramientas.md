@@ -103,3 +103,12 @@ rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
   universe nuevo hay que pasarlos a assets del grupo (clave de Open Cloud del grupo).
 
 - 2026-12-20: los scripts de subida (`tools/textures`, `asphalt`, `terrain`, `sky`, `taller/ac/subir.sh`, `import`) suben a nombre del grupo Iverion Studios (`ROBLOX_GROUP_ID`, por defecto 13904439; vacío = usuario Calepi19). Necesitan la clave de Open Cloud del grupo en `ROBLOX_API_KEY`.
+
+- 2026-12-20: **juego.env** guarda el universe y el lugar donde publican y prueban los workflows
+  (hoy La City Test 10791107789 / 92105548457971, juego de PRUEBA del grupo). Para el juego de
+  verdad: duplicarlo en Roblox y cambiar esos dos números. La clave `ROBLOX_API_KEY` es del grupo.
+  Si alguien tiene el lugar abierto en Studio (Team Create), Roblox responde "Server is busy" al
+  guardar versiones por Open Cloud: cerrar el lugar antes de publicar o analizar.
+  Coches V001/V003 y materiales del terreno (103096179721775, con TexturePack) son Models del grupo
+  guardados desde Studio con "Save to Roblox". En la experiencia está activado "Allow Mesh / Image
+  APIs" (lo necesita el océano).
