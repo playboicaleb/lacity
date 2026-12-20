@@ -25,7 +25,7 @@ grep -v '^#' models.txt | while read -r SLUG RATIO; do
 	fi
 	echo "== $SLUG"; npx -y @gltf-transform/cli@4 inspect "$D/out.glb" --format csv 2>/dev/null | head -20
 	ls -l "$D/out.glb"
-	REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity test $SLUG" '{assetType:"Model",displayName:$n,description:"CC0 Poly Haven",creationContext:{creator:{userId:$u}}}')
+	REQ=$(jq -nc --arg g "${ROBLOX_GROUP_ID-13904439}" --arg u "$OWNER" --arg n "LaCity test $SLUG" '{assetType:"Model",displayName:$n,description:"CC0 Poly Haven",creationContext:{creator:(if $g != "" then {groupId:$g} else {userId:$u} end)}}')
 	R=$(curl -s -X POST https://apis.roblox.com/assets/v1/assets -H "x-api-key: $KEY" --form-string "request=$REQ" -F "fileContent=@$D/out.glb;type=model/gltf-binary")
 	echo "SUBIDA $R"
 	OP=$(echo "$R" | jq -r '.path // empty'); ID=""

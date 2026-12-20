@@ -13,7 +13,7 @@
 			"tags": [
 				"Hypercar"
 			],
-			"status": "publicado",
+			"status": "oculto",
 			"license": "privado",
 			"modules": {
 				"geometry": {
@@ -83,7 +83,7 @@
 				},
 				"geometry": {
 					"v": 1,
-					"asset": 100504395083322,
+					"asset": 78431431005856,
 					"scale": 4.8,
 					"version": 1,
 					"wheelbase": 12.98,
@@ -166,7 +166,7 @@
 				},
 				"geometry": {
 					"v": 1,
-					"asset": 74590192521815,
+					"asset": 125643698319083,
 					"scale": 4.8,
 					"version": 1,
 					"wheelbase": 14.41,

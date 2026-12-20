@@ -5,7 +5,7 @@
 -- fuera logos, matrículas y piezas con nombre de marca. Lo que queda es solo lo que se ve.
 -- Orientación: se calcula con las cuatro ruedas (FL, FR, RL, RR), que todos los A-Chassis traen.
 
-local InsertService = game:GetService("InsertService")
+local AssetLoader = require(script.Parent.AssetLoader)
 
 local Cars = require(game:GetService("ReplicatedStorage").Shared.Config.Cars)
 
@@ -123,7 +123,7 @@ local function wheel(car: Model, name: string): BasePart?
 end
 
 local function prepare(key: string, assetId: number): Skin?
-	local ok, result = pcall(InsertService.LoadAsset, InsertService, assetId)
+	local ok, result = AssetLoader.load(assetId)
 	if not ok then
 		warn(("[CarSkins] No se pudo cargar %s (%d): %s"):format(key, assetId, tostring(result)))
 		return nil
@@ -223,7 +223,7 @@ function CarSkins.load()
 	local folder = game:GetService("ServerStorage"):FindFirstChild("Workshop")
 	-- coches del taller AC subidos como Model: se cargan y se dejan en ServerStorage/Workshop
 	for key, id in Cars.WORKSHOP_ASSETS do
-		local ok, asset = pcall(InsertService.LoadAsset, InsertService, id)
+		local ok, asset = AssetLoader.load(id)
 		if ok and asset then
 			if not folder then
 				folder = Instance.new("Folder")

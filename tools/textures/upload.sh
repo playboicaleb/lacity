@@ -8,7 +8,7 @@ OWNER=$(curl -s -X POST https://users.roblox.com/v1/usernames/users -H "Content-
 echo '{}' > out/textures.json
 upload() { # nombre archivo -> assetId
 	local REQ R OP S ID=""
-	REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity $1" '{assetType:"Image",displayName:$n,description:"Textura LaCity (CC0)",creationContext:{creator:{userId:$u}}}')
+	REQ=$(jq -nc --arg g "${ROBLOX_GROUP_ID-13904439}" --arg u "$OWNER" --arg n "LaCity $1" '{assetType:"Image",displayName:$n,description:"Textura LaCity (CC0)",creationContext:{creator:(if $g != "" then {groupId:$g} else {userId:$u} end)}}')
 	R=$(curl -s -X POST https://apis.roblox.com/assets/v1/assets -H "x-api-key: $KEY" --form-string "request=$REQ" -F "fileContent=@$2;type=image/png")
 	OP=$(echo "$R" | jq -r '.path // empty')
 	if [ -z "$OP" ]; then echo "ERROR subida $1: $R" >&2; return; fi
@@ -21,7 +21,8 @@ upload() { # nombre archivo -> assetId
 	echo "$ID"
 }
 png() { python3 -c 'import sys;from PIL import Image;Image.open(sys.argv[1]).convert("RGB").resize((1024,1024)).save(sys.argv[2])' "$1" "$2"; }
-grep -v '^#' chosen.txt | while IFS='|' read -r NAME C; do
+LIST=chosen.txt; [ -f solo.txt ] && LIST=solo.txt
+grep -v '^#' "$LIST" | while IFS='|' read -r NAME C; do
 	[ -z "$NAME" ] && continue
 	src=${C%%:*}; id=${C#*:}
 	if [ "$src" = ph ]; then
@@ -31,9 +32,10 @@ grep -v '^#' chosen.txt | while IFS='|' read -r NAME C; do
 		curl -sL -A "$UA" -o "dl/${NAME}_r.jpg" "$(echo "$J" | jq -r '.Rough["1k"].jpg.url')"
 	else
 		curl -sL -o "dl/$id.zip" "https://ambientcg.com/get?file=${id}_1K-JPG.zip" && unzip -qo "dl/$id.zip" -d "dl/$id"
-		cp "dl/$id/${id}_1K-JPG_Color.jpg" "dl/${NAME}_c.jpg"
-		cp "dl/$id/${id}_1K-JPG_NormalGL.jpg" "dl/${NAME}_n.jpg"
-		cp "dl/$id/${id}_1K-JPG_Roughness.jpg" "dl/${NAME}_r.jpg"
+		ls -R "dl/$id" | head -20
+		cp "$(find "dl/$id" -iname '*Color*.jpg' | head -1)" "dl/${NAME}_c.jpg"
+		cp "$(find "dl/$id" -iname '*NormalGL*.jpg' | head -1)" "dl/${NAME}_n.jpg"
+		cp "$(find "dl/$id" -iname '*Roughness*.jpg' | head -1)" "dl/${NAME}_r.jpg"
 	fi
 	for k in c n r; do png "dl/${NAME}_$k.jpg" "dl/${NAME}_$k.png" || { echo "FALTA $NAME $k"; continue 2; }; done
 	c=$(upload "$NAME color" "dl/${NAME}_c.png"); n=$(upload "$NAME normal" "dl/${NAME}_n.png"); r=$(upload "$NAME rough" "dl/${NAME}_r.png")

@@ -35,7 +35,6 @@ local Models: { Entry } = {
 			-- texturas CC0 propias (default.project.json, "LaCity ..."): elegidas por Caleb 2026-12-12
 			Pavement = "LaCity Sidewalk Pavement",
 			Brick = "LaCity Brick",
-			Ground = "Ground 1",
 			Mud = "Mud 1",
 			Pebble = "LaCity Gravel",
 			Cobblestone = "LaCity Pavers Cobble",
@@ -43,13 +42,11 @@ local Models: { Entry } = {
 			Slate = "LaCity Roof Tiles",
 		},
 	},
-	-- Césped y tierra: texturas fotográficas CC0 (Poly Haven / ambientCG) subidas por Open Cloud.
-	-- El terreno solo las dibuja si llevan el TexturePack que genera Roblox Studio (sin él salen
-	-- blancas en el terreno aunque en piezas se vean): por eso el modelo se guardó desde Studio
-	-- (tools/terrain/variants.project.json → Save to Roblox). Va después del pack: estas mandan.
-	-- La arena sigue siendo "Sand 1" del pack: las de Poly Haven son oscuras (arena mojada).
+	-- Césped y tierra: texturas CC0 de Poly Haven re-subidas al grupo Iverion Studios. El terreno
+	-- solo las dibuja con el TexturePack que genera Studio, por eso van en un modelo guardado desde
+	-- Studio (Save to Roblox, creador: el grupo) y no en default.project.json. Va después del pack.
 	{
-		id = 103581471748300,
+		id = 103096179721775,
 		kind = "materials",
 		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
@@ -82,7 +79,6 @@ local Models: { Entry } = {
 	{ id = 4586726395, kind = "palm", whole = true },
 	-- Yates amarrados en la marina (decorativos)
 	{ id = 5644807063, kind = "yacht", whole = true },
-	{ id = 74919957547128, kind = "yacht", whole = true },
 }
 
 return Models

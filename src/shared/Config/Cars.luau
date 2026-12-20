@@ -113,27 +113,15 @@ Cars.MODELS = {
 		color = Color3.fromRGB(30, 30, 34),
 		asset = 14421783553,
 	},
-	monarca = {
-		name = "Monarca",
-		brand = "Solari",
-		class = "Hiperdeportivo",
-		rarity = 5,
-		top = 215,
-		acc = 85,
-		turn = 2.3,
-		price = 900000,
-		size = Vector3.new(8.5, 4, 17),
-		color = Color3.fromRGB(30, 90, 200),
-		asset = 84178602199680,
-	},
 } :: { [string]: CarModel }
 
 -- Orden del menú "Generar coche"
 -- 2026-12-15: Caleb pidió dejar solo el Gallardo del taller AC (LC04, se añade al cargar).
--- Los de la tienda (tormenta, furia, monarca) siguen definidos pero fuera del menú.
+-- Los de la tienda (tormenta, furia) siguen definidos pero fuera del menú. 2026-12-20: Monarca
+-- quitado (el modelo ya no está a la venta y no carga en el juego del grupo).
 Cars.MENU = {}
 -- Coche que aparece solo al entrar
-Cars.FIRST = "LC04"
+Cars.FIRST = "V001" -- 2026-12-20: el Gallardo LC04 no tiene modelo en el grupo
 
 Cars.STARTER = "brisa"
 

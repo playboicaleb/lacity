@@ -10,7 +10,7 @@ import requests
 import zstandard
 
 root = "https://apis.roblox.com"
-place = "universes/8161362986/places/122314625297538"
+place = "universes/%s/places/%s" % (os.environ.get("ROBLOX_UNIVERSE", "10791107789"), os.environ.get("ROBLOX_PLACE", "92105548457971"))
 http = requests.Session()
 
 

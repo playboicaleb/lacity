@@ -73,12 +73,6 @@ Dial.stations = {
 				audio = "rbxassetid://98336475569397",
 				duration = 123.21523809523809,
 			},
-			{
-				track = "feels like summer time",
-				artist = "Foe$antana",
-				audio = "rbxassetid://138173920368950",
-				duration = 0,
-			},
 		},
 	},
 	{

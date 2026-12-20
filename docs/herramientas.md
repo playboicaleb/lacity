@@ -84,3 +84,31 @@ rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
   MeshParts y uniones se representan por sus cajas. No reproducen los
   materiales, el renderizado ni la iluminación de Studio. No usar para juzgar
   el color del asfalto o el rendimiento del cliente.
+
+## Mudar el juego a otro dueño (assets)
+- `assets.yml` "Auditar assets" (push que toque `tools/assets/**`): lista cada id del código con su
+  dueño y si es gratis (API pública, sin clave). Resultado de 2026-12-20 en
+  `/mnt/project-files/assets/assets-cuenta-nueva.md`.
+- En una experiencia de otro dueño solo cargan sus propios assets o los compartidos con ella
+  (Creator Hub > Asset Manager > Permisos > Experiencias). Audio igual.
+- Un grupo no puede "obtener" modelos gratis: `tools/assets/crear-paquete.lua` (barra de comandos de
+  Studio) los mete en un Model `AssetBundle`, que se guarda a nombre del grupo. Su id va en
+  `Config/AssetBundle.luau`; `AssetLoader` busca ahí antes de llamar a InsertService.
+- Juego del grupo (2026-12-20): experiencia "La City Test", universe 10791107789, lugar
+  92105548457971, grupo Iverion Studios 13904439. Cosas que hoy viven SOLO dentro del lugar
+  (publicado desde Studio, versión 11): materiales del terreno LaCity Grass/Leafy/Dry en
+  MaterialService (texturas del grupo, Poly Haven), coches V001 y V003 en
+  `ServerStorage.AssetsLocales/<id>` (AssetLoader los mira primero) y el cielo del grupo.
+  OJO: publicar con `publish.yml` (build de Rojo) los borraría. Antes de cambiar publish.yml al
+  universe nuevo hay que pasarlos a assets del grupo (clave de Open Cloud del grupo).
+
+- 2026-12-20: los scripts de subida (`tools/textures`, `asphalt`, `terrain`, `sky`, `taller/ac/subir.sh`, `import`) suben a nombre del grupo Iverion Studios (`ROBLOX_GROUP_ID`, por defecto 13904439; vacío = usuario Calepi19). Necesitan la clave de Open Cloud del grupo en `ROBLOX_API_KEY`.
+
+- 2026-12-20: **juego.env** guarda el universe y el lugar donde publican y prueban los workflows
+  (hoy La City Test 10791107789 / 92105548457971, juego de PRUEBA del grupo). Para el juego de
+  verdad: duplicarlo en Roblox y cambiar esos dos números. La clave `ROBLOX_API_KEY` es del grupo.
+  Si alguien tiene el lugar abierto en Studio (Team Create), Roblox responde "Server is busy" al
+  guardar versiones por Open Cloud: cerrar el lugar antes de publicar o analizar.
+  Coches V001/V003 y materiales del terreno (103096179721775, con TexturePack) son Models del grupo
+  guardados desde Studio con "Save to Roblox". En la experiencia está activado "Allow Mesh / Image
+  APIs" (lo necesita el océano).

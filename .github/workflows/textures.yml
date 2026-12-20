@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Juego de destino (juego.env)
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
       - run: pip install -q pillow
       - name: Subir las elegidas
         if: ${{ hashFiles('tools/textures/subir') != '' }}
@@ -25,11 +27,11 @@ jobs:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
           rojo build -o build.rbxl
-          curl -sS -X POST "https://apis.roblox.com/universes/v1/8161362986/places/122314625297538/versions?versionType=Saved" \
+          curl -sS -X POST "https://apis.roblox.com/universes/v1/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE/versions?versionType=Saved" \
             -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" --data-binary @build.rbxl > saved.json
           cat saved.json; echo
           V=$(jq -r '.versionNumber' saved.json)
-          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538/versions/$V
+          BASE=https://apis.roblox.com/cloud/v2/universes/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE/versions/$V
           R=$(jq -n --rawfile s tools/textures/check.luau '{script:$s, timeout:"290s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
           P=$(echo "$R" | jq -r '.path')
           for i in $(seq 1 60); do
@@ -47,7 +49,7 @@ jobs:
           KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
           mkdir -p out/cur
-          BASE=https://apis.roblox.com/cloud/v2/universes/8161362986/places/122314625297538
+          BASE=https://apis.roblox.com/cloud/v2/universes/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE
           R=$(jq -n --rawfile s current.luau '{script:$s, timeout:"120s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
           P=$(echo "$R" | jq -r '.path')
           for i in $(seq 1 40); do

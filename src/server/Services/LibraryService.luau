@@ -5,7 +5,7 @@
 -- junto al punto de aparición para ir, y el de "VOLVER" para regresar.
 
 local CollectionService = game:GetService("CollectionService")
-local InsertService = game:GetService("InsertService")
+local AssetLoader = require(script.Parent.AssetLoader)
 local Models = require(game:GetService("ReplicatedStorage").Shared.Config.Models)
 
 local LibraryService = {}
@@ -87,7 +87,7 @@ function LibraryService.load()
 	end
 	loaded = true
 	for i, entry in Models do
-		local ok, result = pcall(InsertService.LoadAsset, InsertService, entry.id)
+		local ok, result = AssetLoader.load(entry.id)
 		if not ok then
 			warn(("[Library] #%d (%d) no se pudo cargar: %s"):format(i, entry.id, tostring(result)))
 			continue

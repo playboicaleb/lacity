@@ -793,14 +793,18 @@ do
 	assert(restored)
 	print("Playlist OK", #songs)
 	local rage, under = Dial.stations[3], Dial.stations[4]
-	assert(rage.name == "RAGE" and #rage.songs == 2 and has(rage, "98336475569397"))
-	assert(has(rage, "138173920368950"))
-	noRepeats(rage.songs, "RAGE")
+	assert(rage.name == "RAGE" and #rage.songs == 1 and has(rage, "98336475569397"))
+	if #rage.songs > 1 then
+		noRepeats(rage.songs, "RAGE")
+	end
 	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
 	local song = rage.songs[1]
-	local otherKey = Dial.statusKey(rage.songs[2].audio)
-	local otherStatus = module:GetAttribute(otherKey)
-	module:SetAttribute(otherKey, true)
+	-- RAGE puede quedarse con una sola canción (2026-12-20: se quitó una bloqueada)
+	local otherKey = rage.songs[2] and Dial.statusKey(rage.songs[2].audio)
+	local otherStatus = otherKey and module:GetAttribute(otherKey)
+	if otherKey then
+		module:SetAttribute(otherKey, true)
+	end
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
 	module:SetAttribute(keyRed, true)
@@ -827,7 +831,9 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
-	module:SetAttribute(otherKey, otherStatus)
+	if otherKey then
+		module:SetAttribute(otherKey, otherStatus)
+	end
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()

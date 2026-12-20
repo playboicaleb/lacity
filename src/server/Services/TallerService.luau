@@ -3,7 +3,7 @@
 -- alerones de la tienda (Config/Addons), los mueves, escalas y giras, quitas o pones grupos de
 -- piezas (Hood, BumperFront, Wing...) y cambias la pintura. El montaje vive en atributos del
 -- coche; el panel lo copia como texto para pasarlo a la configuración del juego.
-local InsertService = game:GetService("InsertService")
+local AssetLoader = require(script.Parent.AssetLoader)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -66,7 +66,7 @@ local function loadAddons()
 	for _, a in Addons do
 		task.spawn(function()
 			-- si Caleb aún no lo consiguió en la tienda, se reintenta cada 2 minutos
-			local ok, asset = pcall(InsertService.LoadAsset, InsertService, a.id)
+			local ok, asset = AssetLoader.load(a.id)
 			if not ok then
 				status:SetAttribute(a.key, false)
 				warn("[Taller] alerón", a.key, a.id, "no disponible todavía:", asset)
@@ -76,7 +76,7 @@ local function loadAddons()
 					break
 				end
 				task.wait(120)
-				ok, asset = pcall(InsertService.LoadAsset, InsertService, a.id)
+				ok, asset = AssetLoader.load(a.id)
 			end
 			local model = ok and prepare(asset) or nil
 			if ok then
