@@ -144,6 +144,9 @@ function Controller.build(mesh: EditableMesh)
 					* math.clamp(0.36 + patch * 1.6, 0, 1)
 					* 0.54
 			end
+			-- Base blanca de las rompientes; CoastFoam pone encima la textura de espuma.
+			local cell = far[p.i][p.j] - land[p.i][p.j]
+			white = math.max(white, CoastFoam.breakers(wx, wz, cell + 8, now) * 0.8)
 			mesh:SetColor(p.color, color:Lerp(white3, white))
 			mesh:SetColorAlpha(p.color, p.fade * opacity)
 		end
