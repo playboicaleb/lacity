@@ -137,7 +137,10 @@ end
 -- Medidas reales del modelo (coches del taller AC): tamaño por su caja, radio por la rueda y
 -- asiento del conductor detrás del volante, en vez de los valores fijos del perfil.
 -- Proporciones de una persona sentada, en batallas (≈2,56 m en un deportivo):
-local REACH = 0.24 -- del volante al centro del asiento (≈0,62 m)
+-- Del volante al centro del asiento, en studs del AVATAR (R15 estándar de 5,5 studs ≈ 3,1 studs/m).
+-- Los coches van a 4,8 studs/m, así que medirlo en batallas dejaba el volante a ~3 studs y los
+-- brazos del R15 (≈2 studs) no llegaban: el personaje no parecía conducir.
+local REACH = 2.05
 local CUSHION = 0.1 -- altura del cojín sobre el suelo (≈0,25 m)
 function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase: number)
 	local origin = body.WorldPivot
@@ -151,7 +154,7 @@ function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase
 		size = Vector3.new(size.X, box.Position.Y + size.Y / 2 + radius, size.Z),
 		bottom = radius,
 		wheelRadius = radius,
-		seat = CFrame.new(wheel.X, -radius + CUSHION * wheelbase, wheel.Z + REACH * wheelbase),
+		seat = CFrame.new(wheel.X, -radius + CUSHION * wheelbase, wheel.Z + REACH),
 	}
 end
 
