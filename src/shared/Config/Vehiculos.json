@@ -144,7 +144,7 @@
 			"license": "privado",
 			"modules": {
 				"materials": {
-					"v": 2,
+					"v": 3,
 					"paint": "#ffffff",
 					"finish": "Metálico",
 					"set": null
@@ -165,13 +165,14 @@
 					"profile": "LC01"
 				},
 				"geometry": {
-					"v": 1,
-					"asset": 125643698319083,
+					"v": 2,
+					"asset": 77845183242938,
 					"scale": 4.8,
-					"version": 1,
+					"version": 2,
 					"wheelbase": 14.41,
 					"wheelbase_m": 3.003,
-					"track_m": 1.714
+					"track_m": 1.715,
+					"cabin": null
 				}
 			},
 			"madeForLaCity": false
