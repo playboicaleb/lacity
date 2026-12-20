@@ -291,7 +291,7 @@ function review(){
  $('result').textContent=errors.length?'Revisa el montaje':'Listo para exportar'
  $('result').className=errors.length?'warn':'good'
  $('report').textContent=[...errors,...warnings,...(errors.length?[]:['Escala × '+scale.toFixed(3),'Ancho × alto × largo en studs',size.toArray().map(v=>v.toFixed(2)).join(' × '),'Comprueba la posición de los asientos en Studio.'])].join('\n')
- $('save').disabled=!!errors.length;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
+ $('save').disabled=!!errors.length||tris>550000;$('send').disabled=!!errors.length;$('spec').disabled=!rows.length
  if(tab===1)showCenterGuide()
 }
 $('profile').onchange=()=>{review();fitCabin();remember()}
