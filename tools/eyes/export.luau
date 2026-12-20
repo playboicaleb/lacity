@@ -47,8 +47,7 @@ if cfg.parts then
 		local p = c.Position
 		local extent = (c.XVector:Abs() * s.X + c.YVector:Abs() * s.Y + c.ZVector:Abs() * s.Z) * 0.5
 		if
-			math.abs(p.X - cfg.x) > cfg.size / 2 + extent.X
-			or math.abs(p.Z - cfg.z) > cfg.size / 2 + extent.Z
+			math.abs(p.X - cfg.x) > cfg.size / 2 + extent.X or math.abs(p.Z - cfg.z) > cfg.size / 2 + extent.Z
 		then
 			continue
 		end
@@ -57,17 +56,20 @@ if cfg.parts then
 			-- Las rotaciones requieren más precisión para que encajen las cuñas.
 			cf[i] = if i <= 3 then round(n) else math.round(n * 100000) / 100000
 		end
-		table.insert(parts, {
-			v.Name,
-			v.ClassName,
-			if v:IsA("Part") then v.Shape.Name else v.ClassName,
-			cf,
-			{ s.X, s.Y, s.Z },
-			v.Color:ToHex(),
-			v.Material.Name,
-			v.MaterialVariant,
-			v.Transparency,
-		})
+		table.insert(
+			parts,
+			{
+				v.Name,
+				v.ClassName,
+				if v:IsA("Part") then v.Shape.Name else v.ClassName,
+				cf,
+				{ s.X, s.Y, s.Z },
+				v.Color:ToHex(),
+				v.Material.Name,
+				v.MaterialVariant,
+				v.Transparency,
+			}
+		)
 	end
 	local junctions, issues = {}, {}
 	local mesh = assert(map.lastMesh)

@@ -23,16 +23,12 @@ for _, pair in { __PAIRS__ } do
 			table.insert(missing, k)
 		end
 	end
-	print(
-		("MeshParts %d · SurfaceAppearance %d · faltan: %s"):format(parts, sa, table.concat(missing, ", "))
-	)
+	print(("MeshParts %d · SurfaceAppearance %d · faltan: %s"):format(parts, sa, table.concat(missing, ", ")))
 	local model = m:FindFirstChildWhichIsA("Model") or m
 	local cf, size = model:GetBoundingBox()
 	print("Caja " .. tostring(size) .. " en " .. tostring(cf.Position))
 	for _, k in REQUIRED do
-		local p = m:FindFirstChild(k, true)
-			or m:FindFirstChild(k .. "g", true)
-			or m:FindFirstChild(k .. "p", true)
+		local p = m:FindFirstChild(k, true) or m:FindFirstChild(k .. "g", true) or m:FindFirstChild(k .. "p", true)
 		if p then
 			print(("  %s pos=%s size=%s"):format(k, tostring(p.Position), tostring(p.Size)))
 		end
