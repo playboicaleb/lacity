@@ -48,7 +48,6 @@ ambientcg() { # id
 	add "$1" "../dl/$1/$1_1K-JPG_Color.jpg" "../dl/$1/$1_1K-JPG_NormalGL.jpg" "../dl/$1/$1_1K-JPG_Roughness.jpg"
 }
 
-for id in sparse_grass withered_grass dry_ground_01 sand_02 sand_03; do polyhaven "$id"; done
-for id in Ground030 Ground102 Ground003; do ambientcg "$id"; done
+# 2026-12-20: solo las 3 que usa el terreno (Grass, Leafy, Dry), re-subidas a nombre del grupo
+for id in sparse_grass withered_grass dry_ground_01; do polyhaven "$id"; done
 cat textures.json
-# reintento 15:11
