@@ -85,15 +85,20 @@ do
 		)
 		local avatar = require(game:GetService("ServerScriptService").Server.Services.AvatarService)
 		local custom = Instance.new("HumanoidDescription")
-		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg = 1, 2, 3, 4, 5, 6
+		custom.Head, custom.Torso, custom.LeftArm, custom.RightArm, custom.LeftLeg, custom.RightLeg =
+			1, 2, 3, 4, 5, 6
 		custom.Face, custom.Shirt, custom.Pants = 7, 8, 9
 		assert(avatar.standardize(custom))
-		assert(custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg == 0)
+		assert(
+			custom.Head + custom.Torso + custom.LeftArm + custom.RightArm + custom.LeftLeg + custom.RightLeg
+				== 0
+		)
 		assert(custom.Face == 7 and custom.Shirt == 8 and custom.Pants == 9)
 		assert(not avatar.standardize(custom))
 		custom:Destroy()
 		desc.HeightScale, desc.WidthScale, desc.HeadScale = 0.9, 0.8, 0.95
-		local small = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		local small = game:GetService("Players")
+			:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		small.Parent = workspace
 		local h = small:FindFirstChildOfClass("Humanoid")
 		assert(small.UpperTorso.Size ~= rig.UpperTorso.Size)
@@ -102,10 +107,19 @@ do
 		avatar.normalize(h)
 		-- Roblox actualiza las dimensiones físicas después de aplicar la descripción.
 		task.wait(0.5)
-		print("[Avatar R15] escalas", h.BodyWidthScale.Value, h.BodyHeightScale.Value, h.HipHeight, rig.Humanoid.HipHeight)
+		print(
+			"[Avatar R15] escalas",
+			h.BodyWidthScale.Value,
+			h.BodyHeightScale.Value,
+			h.HipHeight,
+			rig.Humanoid.HipHeight
+		)
 		for _, part in rig:GetChildren() do
 			if part:IsA("BasePart") then
-				assert((small[part.Name].Size - part.Size).Magnitude < 0.001, part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size))
+				assert(
+					(small[part.Name].Size - part.Size).Magnitude < 0.001,
+					part.Name .. " " .. tostring(small[part.Name].Size) .. " vs " .. tostring(part.Size)
+				)
 			end
 		end
 		assert(math.abs(h.HipHeight - rig.Humanoid.HipHeight) < 0.001)
@@ -647,15 +661,24 @@ do
 	assert(damage.loss(47, 47) == 0 and damage.loss(48, 48) == 10)
 	assert(damage.loss(85, 90) == 24 and damage.loss(135, 135) == 40)
 	for _, row in
-		{ { 100, 1, 1 }, { 70, 1, 1 }, { 69, 0.9, 1 }, { 40, 0.9, 1 }, { 39, 0.6, 0.75 }, { 16, 0.6, 0.75 }, {
-			15,
-			0.3,
-			0.35,
-		}, {
-			0,
-			0.3,
-			0.35,
-		} }
+		{
+			{ 100, 1, 1 },
+			{ 70, 1, 1 },
+			{ 69, 0.9, 1 },
+			{ 40, 0.9, 1 },
+			{ 39, 0.6, 0.75 },
+			{ 16, 0.6, 0.75 },
+			{
+				15,
+				0.3,
+				0.35,
+			},
+			{
+				0,
+				0.3,
+				0.35,
+			},
+		}
 	do
 		local p, v = damage.performance(row[1])
 		assert(p == row[2] and v == row[3])
@@ -817,11 +840,11 @@ do
 	Dial.rebuild()
 	local live, offset = Dial.nowPlaying(3, 213)
 	assert(live.audio == song.audio and math.abs(offset - 213 % song.duration) < 0.001)
-    module:SetAttribute(durationRed, nil)
-    Dial.rebuild()
-    local again, sameOffset = Dial.nowPlaying(3, 213)
-    assert(again.audio == live.audio and sameOffset == offset)
-    print("[Radio] Reloj estable sin medición del servidor")
+	module:SetAttribute(durationRed, nil)
+	Dial.rebuild()
+	local again, sameOffset = Dial.nowPlaying(3, 213)
+	assert(again.audio == live.audio and sameOffset == offset)
+	print("[Radio] Reloj estable sin medición del servidor")
 	assert(dial.tune(3) == 3 and dial.enter(a) == 3)
 	local counts = table.create(#Dial.stations, 0)
 	for i = 1, 100 do
@@ -898,7 +921,9 @@ require(SSS.MapService).build()
 assert(workspace:GetAttribute("MapBuilt"))
 require(SSS.MapService).start()
 local terrain = workspace.Terrain
-assert(math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001)
+assert(
+	math.abs(terrain.WaterReflectance - 0.48) < 0.001 and math.abs(terrain.WaterTransparency - 0.62) < 0.001
+)
 assert(terrain.WaterColor == Color3.fromRGB(23, 101, 99))
 print("[Olas] Playa en Terrain OK")
 print(("BUILD %.1f s"):format(os.clock() - t0))
@@ -914,8 +939,32 @@ do
 	for cross = 0, 1500, 48 do
 		local cx = math.floor((-3800 + 2200 * 0.63 - cross * 0.7766) / 4) * 4 + 2
 		local cz = math.floor((-2800 + 2200 * 0.7766 + cross * 0.63) / 4) * 4 + 2
-		local field = surface.read(cx - radius, cz - radius, size)
+		local c0 = os.clock()
+		local field, far = surface.read(cx - radius, cz - radius, size, 35)
+		local readMs = (os.clock() - c0) * 1000
 		if field[(size + 1) / 2][(size + 1) / 2] == 1 then
+			-- Costa continua: fuerza y distancia sin saltos grandes entre vecinos de agua.
+			local jump, farJump, shallow = 0, 0, 0
+			for i = 1, size - 1 do
+				for j = 1, size do
+					if field[i][j] >= 0 and field[i + 1][j] >= 0 then
+						jump = math.max(jump, math.abs(field[i][j] - field[i + 1][j]))
+						farJump = math.max(farJump, math.abs(far[i][j] - far[i + 1][j]))
+					end
+					if field[i][j] >= 0 and far[i][j] < 140 then
+						shallow += 1
+					end
+				end
+			end
+			print(
+				("[Olas] costa continua: lectura %.1f ms, salto fuerza %.2f, salto distancia %.1f studs, %d celdas someras"):format(
+					readMs,
+					jump,
+					farJump,
+					shallow
+				)
+			)
+			assert(jump <= 0.34 and farJump <= 6, "Escalones en la costa")
 			local look = Vector3.new(-0.7766, 0, 0.63).Unit
 			local view = Vector3.new(cx, 6, cz) - look * 100
 			local focus = ocean.focus(view, look)
@@ -923,7 +972,7 @@ do
 			assert((focus - view).Magnitude > 32, "La cámara no encuentra el mar")
 			local high, opaque, foam = 0, 0, 0
 			for i = 1, 5 do
-				draw(cx, cz, field, 1797616000 + i)
+				draw(cx, cz, field, far, 1797616000 + i)
 				for _, id in mesh:GetVertices() do
 					high = math.max(high, mesh:GetPosition(id).Y)
 				end

@@ -66,7 +66,7 @@ function Controller.build(mesh: EditableMesh)
 	part.Transparency = 0.2
 	local ripple = Controller.ripples(part, nil, not touch)
 	local uvX, uvZ = math.huge, math.huge
-	local function draw(cx: number, cz: number, mask: { { number } }, now: number)
+	local function draw(cx: number, cz: number, mask: { { number } }, far: { { number } }, now: number)
 		-- UV en coordenadas del mundo: las ondas finas no se deslizan al mover la malla.
 		if cx ~= uvX or cz ~= uvZ then
 			uvX, uvZ = cx, cz
@@ -94,19 +94,27 @@ function Controller.build(mesh: EditableMesh)
 			local dx, y, dz = Surface.displace(cx + p.x, cz + p.z, now, strength)
 			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
 			local wx, wz = cx + p.x, cz + p.z
-			local shoal = 1 - strength
+			-- Igual que el banco de arena de Water Lab: aclara en 140 studs hasta la orilla.
+			local shore = far[p.i][p.j]
+			local shoal = math.clamp(1 - shore / 140, 0, 1)
 			local view = eye - Vector3.new(p.x, y, p.z)
 			local color, opacity = Beach.shade(deep, sun, view, wx, wz, y, now, shoal, 1)
 			local patch = math.noise(wx / 8, wz / 8, now % 1024 * 0.24)
-			local white = math.clamp((y - 0.72) * 0.8, 0, 0.58) * math.clamp(0.36 + patch * 1.6, 0, 1)
-			if shoal > 0 then
-				-- El frente recorre las franjas de profundidad hacia la orilla real.
-				local phase = now * 1.23 + strength * 5 + math.noise(wx / 38, wz / 38) * 3
-				local surge = (0.5 + 0.5 * math.sin(phase)) ^ 3
-				white = math.max(white, math.clamp((surge + patch * 0.6) * (0.55 + shoal), 0, 0.95))
+			local white = math.clamp((y - 0.72) * 0.8, 0, 0.58) * math.clamp(0.36 + patch * 1.6, 0, 1) * 0.54
+			if shore < 64 then
+				-- Rompientes paralelas a la costa que avanzan hacia la arena, como Breakers.front.
+				local bank = math.noise(wx / 46, wz / 46, 7.3) + 0.42 * math.noise(wx / 13, wz / 13, 5.1)
+				local phase = now * 1.23 + shore * 0.11 + bank * 2.1
+				local line = (0.5 + 0.5 * math.sin(phase)) ^ 10
+				local reach = math.clamp(1 - shore / 64, 0, 1) ^ 1.5
+				local wash = math.clamp(1 - shore / 10, 0, 1) * (0.45 + 0.35 * math.sin(phase * 0.5))
+				local froth = math.clamp(0.62 + patch * 0.92, 0, 1)
+				white = math.max(white, math.clamp((line * reach * 1.4 + wash) * froth, 0, 0.92))
 			end
+			-- Junto a la arena la malla se funde con el agua nativa, salvo la espuma.
+			local edge = math.clamp((shore - 4) / 12, 0, 1)
 			mesh:SetColor(p.color, color:Lerp(foam, white))
-			mesh:SetColorAlpha(p.color, p.fade * math.max(opacity, white))
+			mesh:SetColorAlpha(p.color, p.fade * math.max(opacity * edge, white))
 		end
 		part.CFrame = CFrame.new(cx, 0, cz)
 		if part.Parent ~= workspace then
@@ -244,10 +252,11 @@ end
 local function run()
 	local mesh: EditableMesh? = nil
 	local part: MeshPart? = nil
-	local draw: ((number, number, { { number } }, number) -> ())? = nil
+	local draw: ((number, number, { { number } }, { { number } }, number) -> ())? = nil
 	local cx, cz = math.huge, math.huge
 	local nextRead = 0
 	local mask: { { number } }? = nil
+	local far: { { number } }? = nil
 	local visible = false
 	local announced = false
 	local nextFocus = 0
@@ -280,12 +289,18 @@ local function run()
 		if math.abs(x - cx) >= 16 or math.abs(z - cz) >= 16 or now >= nextRead then
 			cx, cz = x, z
 			nextRead = now + 1
-			local field = Surface.read(cx - radius * step, cz - radius * step, count)
-			mask = field
+			-- 35 celdas de margen: distancia a la orilla hasta 140 studs.
+			local field, distance = Surface.read(cx - radius * step, cz - radius * step, count, 35)
+			mask, far = field, distance
 			visible = false
 			for _, row in field do
-				if table.find(row, 1) or table.find(row, 1 / 3) then
-					visible = true
+				for _, v in row do
+					if v > 0 then
+						visible = true
+						break
+					end
+				end
+				if visible then
 					break
 				end
 			end
@@ -305,8 +320,8 @@ local function run()
 			part, draw = Controller.build(editable)
 			return
 		end
-		if mask then
-			draw(cx, cz, mask, now)
+		if mask and far then
+			draw(cx, cz, mask, far, now)
 			if not announced then
 				announced = true
 				report("Malla de oleaje activa")
