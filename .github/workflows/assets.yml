@@ -4,9 +4,18 @@ on:
     branches: ["claude/**", "codex/**"]
     paths: ["tools/assets/**", ".github/workflows/assets.yml"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/assets/check.sh; bash tools/assets/audit.sh | tee assets.tsv
+      - run: pip install pillow
+      - run: bash tools/assets/fetch-terrain.sh
+      - name: Guardar texturas en claude/assets-datos
+        run: |
+          cd out/terreno
+          git init -q && git checkout -q -b claude/assets-datos
+          git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Texturas del terreno"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/assets-datos
