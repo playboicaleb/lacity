@@ -1,0 +1,15 @@
+name: Auditar juego publicado
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/cloud/audit*", ".github/workflows/audit-runtime.yml"]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -v '^#' juego.env >> "$GITHUB_ENV"
+      - run: bash tools/cloud/audit.sh
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
