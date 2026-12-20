@@ -51,7 +51,9 @@ def main():
                     print(line[:300], flush=True)
                     continue
                 _, key, i, n, chunk = line.split(":", 4)
-                blocks.setdefault(key, [None] * int(n))[int(i)] = chunk
+                block = blocks.setdefault(key, [None] * int(n))
+                if block[int(i)] is None:
+                    block[int(i)] = chunk
         token = page.get("nextPageToken")
         if not token:
             break

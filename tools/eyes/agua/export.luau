@@ -22,20 +22,17 @@ local function emit(key, value)
 	local packed = codec:CompressBuffer(raw, Enum.CompressionAlgorithm.Zstd, 6)
 	local data = buffer.tostring(codec:Base64Encode(packed))
 	local size = 900
-	for i = 1, #data, size do
-		-- Roblox descarta líneas si se imprimen demasiadas de golpe: pausa cada 40.
-		if ((i - 1) // size) % 40 == 39 then
-			task.wait()
+	local count = math.ceil(#data / size)
+	-- Roblox descarta líneas sueltas si se imprimen muchas seguidas: pausas y dos pasadas
+	-- (capture.py rellena con la segunda los trozos que falten en la primera).
+	for _ = 1, 2 do
+		for k = 0, count - 1 do
+			if k % 15 == 14 then
+				task.wait()
+			end
+			print(string.format("EYE:%s:%d:%d:%s", key, k, count, data:sub(k * size + 1, (k + 1) * size)))
 		end
-		print(
-			string.format(
-				"EYE:%s:%d:%d:%s",
-				key,
-				(i - 1) // size,
-				math.ceil(#data / size),
-				data:sub(i, i + size - 1)
-			)
-		)
+		task.wait(0.2)
 	end
 end
 local function r2(x)
