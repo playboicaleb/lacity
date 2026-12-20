@@ -84,3 +84,13 @@ rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
   MeshParts y uniones se representan por sus cajas. No reproducen los
   materiales, el renderizado ni la iluminación de Studio. No usar para juzgar
   el color del asfalto o el rendimiento del cliente.
+
+## Mudar el juego a otro dueño (assets)
+- `assets.yml` "Auditar assets" (push que toque `tools/assets/**`): lista cada id del código con su
+  dueño y si es gratis (API pública, sin clave). Resultado de 2026-12-20 en
+  `/mnt/project-files/assets/assets-cuenta-nueva.md`.
+- En una experiencia de otro dueño solo cargan sus propios assets o los compartidos con ella
+  (Creator Hub > Asset Manager > Permisos > Experiencias). Audio igual.
+- Un grupo no puede "obtener" modelos gratis: `tools/assets/crear-paquete.lua` (barra de comandos de
+  Studio) los mete en un Model `AssetBundle`, que se guarda a nombre del grupo. Su id va en
+  `Config/AssetBundle.luau`; `AssetLoader` busca ahí antes de llamar a InsertService.

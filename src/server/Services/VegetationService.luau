@@ -6,7 +6,7 @@
 -- También prepara la malla de hierba interactiva de SkinnedGrass (de xander22, rigged con
 -- huesos: se dobla al pasar), que el cliente usa solo cerca del jugador.
 
-local InsertService = game:GetService("InsertService")
+local AssetLoader = require(script.Parent.AssetLoader)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config.Vegetation)
@@ -19,7 +19,7 @@ local packs: { [number]: Instance | false } = {}
 
 local function pack(id: number): Instance?
 	if packs[id] == nil then
-		local ok, result = pcall(InsertService.LoadAsset, InsertService, id)
+		local ok, result = AssetLoader.load(id)
 		if ok then
 			packs[id] = result
 		else
