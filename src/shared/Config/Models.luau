@@ -46,7 +46,7 @@ local Models: { Entry } = {
 	-- solo las dibuja con el TexturePack que genera Studio, por eso van en un modelo guardado desde
 	-- Studio (Save to Roblox, creador: el grupo) y no en default.project.json. Va después del pack.
 	{
-		id = 103096179721775,
+		id = 138553491045047,
 		kind = "materials",
 		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
