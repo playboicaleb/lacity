@@ -1,0 +1,131 @@
+{
+	"v": 1,
+	"paint": "#2f5d3a",
+	"parts": {
+		"FBX: tgnlamborghiniurus.fbx / GEO_Plate / GEO_Plate": "Off"
+	},
+	"modelado": {
+		"formato": "lacity-modelado-1",
+		"pintura": "#2f5d3a",
+		"tono2": "#1a1c1e",
+		"carbono": false,
+		"batalla_studs": 14.41,
+		"ordenes": [
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: tgnlamborghiniurus.fbx / trunk_a / trunk_a",
+					"FBX: tgnlamborghiniurus.fbx / wing_a / wing_a",
+					"FBX: tgnlamborghiniurus.fbx / bumperf_a / bumperf_a",
+					"FBX: tgnlamborghiniurus.fbx / hood_a / hood_a",
+					"FBX: tgnlamborghiniurus.fbx / L_Doors / L_Doors",
+					"FBX: tgnlamborghiniurus.fbx / L_R_Fender / L_R_Fender",
+					"FBX: tgnlamborghiniurus.fbx / R_Bumper / R_Bumper",
+					"FBX: tgnlamborghiniurus.fbx / R_R_Fender / R_R_Fender",
+					"FBX: tgnlamborghiniurus.fbx / R_R_Fender1 / R_R_Fender1",
+					"FBX: tgnlamborghiniurus.fbx / R_Door / R_Door",
+					"FBX: tgnlamborghiniurus.fbx / Ext_Roof / Ext_Roof",
+					"FBX: tgnlamborghiniurus.fbx / R_F_Fender / R_F_Fender",
+					"FBX: tgnlamborghiniurus.fbx / L_F_Fender / L_F_Fender",
+					"FBX: tgnlamborghiniurus.fbx / F_BumperBody / F_BumperBody",
+					"FBX: tgnlamborghiniurus.fbx / R_B_Lamborghini / R_B_Lamborghini",
+					"FBX: tgnlamborghiniurus.fbx / L_Mirror_Top / L_Mirror_Top",
+					"FBX: tgnlamborghiniurus.fbx / R_Mirror / R_Mirror"
+				],
+				"tono": "principal",
+				"acabado": "metalizado",
+				"motivo": "carrocería"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: tgnlamborghiniurus.fbx / STEER_HR / GEO_DETAIL_STEER_SUB1 / GEO_DETAIL_STEER_SUB1"
+				],
+				"tono": "secundario",
+				"acabado": "plastico_brillo",
+				"motivo": "escudo del volante liso"
+			},
+			{
+				"orden": "deformar",
+				"zona": "morro_bajo",
+				"cantidad": 5
+			},
+			{
+				"orden": "deformar",
+				"zona": "labio_delantero",
+				"cantidad": 4
+			},
+			{
+				"orden": "deformar",
+				"zona": "aletas_delanteras",
+				"cantidad": 5
+			},
+			{
+				"orden": "deformar",
+				"zona": "aletas_traseras",
+				"cantidad": 6
+			},
+			{
+				"orden": "deformar",
+				"zona": "faldones",
+				"cantidad": 3
+			},
+			{
+				"orden": "deformar",
+				"zona": "difusor",
+				"cantidad": 5
+			},
+			{
+				"orden": "deformar",
+				"zona": "aleron",
+				"cantidad": 5
+			},
+			{
+				"orden": "deformar",
+				"zona": "capo",
+				"cantidad": 2
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: tgnlamborghiniurus.fbx / wing_a / wing_a",
+					"FBX: tgnlamborghiniurus.fbx / Ext_Roof / Ext_Roof",
+					"FBX: tgnlamborghiniurus.fbx / L_Mirror_Top / L_Mirror_Top",
+					"FBX: tgnlamborghiniurus.fbx / R_Mirror / R_Mirror"
+				],
+				"tono": "secundario",
+				"acabado": "brillo",
+				"motivo": "techo, espejos y alerón en negro brillo"
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: tgnlamborghiniurus.fbx / R_B_Alu / R_B_Alu",
+					"FBX: tgnlamborghiniurus.fbx / Alu / Alu",
+					"FBX: tgnlamborghiniurus.fbx / Object001 / Object001",
+					"FBX: tgnlamborghiniurus.fbx / L_AluTrim / L_AluTrim",
+					"FBX: tgnlamborghiniurus.fbx / R_AluTrim / R_AluTrim",
+					"FBX: tgnlamborghiniurus.fbx / ExtPlasticChrome / ExtPlasticChrome"
+				],
+				"tono": "#2a2c30",
+				"acabado": "cromo_oscuro",
+				"motivo": "cromados en oscuro"
+			},
+			{
+				"orden": "tira_led",
+				"caja": [
+					-2.9,
+					-0.62,
+					-14.5,
+					2.9,
+					-0.5,
+					-9.5
+				],
+				"color": "#eaf3ff",
+				"motivo": "tira LED en el labio"
+			}
+		]
+	},
+	"profile": "LC01",
+	"source": "urus.kn5"
+}
