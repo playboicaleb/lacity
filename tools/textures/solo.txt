@@ -1,2 +1,0 @@
-Pavers|acg:PavingStones070
-Gravel|acg:Gravel022
