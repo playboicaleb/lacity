@@ -117,8 +117,12 @@ function Workshop.prepare(source: Model)
 	-- antes se ignoraba cuando el coche traía Wheelbase y el maniquí aprobado no llegaba al juego
 	local offset = source:GetAttribute("SeatOffset")
 	if typeof(wheelbase) == "number" or typeof(offset) == "Vector3" then
-		local fitted =
-			Workshop.measured(body, nodes, if typeof(wheelbase) == "number" then wheelbase else spec[4])
+		local fitted = Workshop.measured(
+			body,
+			nodes,
+			if typeof(wheelbase) == "number" then wheelbase else spec[4],
+			source
+		)
 		if typeof(offset) == "Vector3" then
 			fitted.seat += offset
 			body:SetAttribute("EyeOffset", source:GetAttribute("EyeOffset"))
@@ -141,20 +145,29 @@ end
 -- Los coches van a 4,8 studs/m, así que medirlo en batallas dejaba el volante a ~3 studs y los
 -- brazos del R15 (≈2 studs) no llegaban: el personaje no parecía conducir.
 local REACH = 2.05
-local CUSHION = 0.1 -- altura del cojín sobre el suelo (≈0,25 m)
-function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase: number)
+local CUSHION = 0.1 -- altura del cojín sobre el suelo (≈0,25 m) si el taller no la midió
+local SEAT_HALF = 0.2 -- medio grosor del VehicleSeat: su cara de arriba queda en el cojín medido
+function Workshop.measured(body: Model, nodes: { [string]: BasePart }, wheelbase: number, source: Instance?)
 	local origin = body.WorldPivot
 	local radius = nodes.FL_1.Size.Y / 2
 	local cf, size = body:GetBoundingBox()
 	local box = origin:ToObjectSpace(cf)
 	local wheel = origin:PointToObjectSpace(nodes.Steering_1.Position)
 	body:SetAttribute("Measured", true)
+	-- el taller mide en la malla el cojín del conductor y el suelo de la cabina: con una altura fija
+	-- el R15 quedaba hundido en los coches altos (Urus) y los pies salían por debajo del coche
+	local cushion = source and source:GetAttribute("SeatHeight")
+	local floor = source and source:GetAttribute("FloorHeight")
+	local seatY = if typeof(cushion) == "number"
+		then -radius + cushion - SEAT_HALF
+		else -radius + CUSHION * wheelbase
 	return {
 		model = body,
 		size = Vector3.new(size.X, box.Position.Y + size.Y / 2 + radius, size.Z),
 		bottom = radius,
 		wheelRadius = radius,
-		seat = CFrame.new(wheel.X, -radius + CUSHION * wheelbase, wheel.Z + REACH),
+		seat = CFrame.new(wheel.X, seatY, wheel.Z + REACH),
+		floor = if typeof(floor) == "number" then -radius + floor else nil,
 	}
 end
 

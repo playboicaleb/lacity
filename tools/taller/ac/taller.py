@@ -389,6 +389,13 @@ def guess_role(ob, mat_name: str) -> str:
     return "Body"
 
 
+def logo_spot(o, kind: str):
+    """Centro y tamaño (mundo) de una insignia, antes de orientar el coche."""
+    pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    centre = sum(pts, Vector()) / 8
+    return centre, max((p - centre).length for p in pts) * 2, kind
+
+
 def car_frame(objs):
     """Matriz que deja el coche con el centro entre ejes en el origen, frente hacia -Y,
     izquierda hacia +X y techo hacia +Z (en Roblox: frente -Z, izquierda -X). Corrige espejos."""
@@ -786,6 +793,91 @@ def center_origins(objs):
         o.location = c
 
 
+# ---------------------------------------------------------------- cabina
+
+
+# Del volante al centro del asiento en el juego (WorkshopBody.REACH, studs) y escala (studs/m).
+GAME_REACH = 2.05
+GAME_SCALE = 4.8
+
+
+def measure_cabin(pieces, wheelbase: float) -> dict | None:
+    """Mide en la malla real dónde está el cojín del conductor y el suelo de la cabina, en metros
+    sobre el suelo, en el sitio donde el juego sienta al R15. Sin esto el asiento iba a una altura
+    fija (0,1 batallas): en coches altos como el Urus el cuerpo quedaba hundido y los pies salían
+    por debajo del coche."""
+    from mathutils.bvhtree import BVHTree
+
+    wheels = [p for p in pieces if p["role"] in ("FL", "FR", "RL", "RR")]
+    steer = [p for p in pieces if p["role"] == "Steering"]
+    if not wheels or not steer:
+        return None
+    zs = [(o.matrix_world @ Vector(c)).z for o in wheels for c in o.bound_box]
+    ground = min(zs)
+    ring = max(steer, key=lambda o: max(o.dimensions))
+    wc = ring.matrix_world @ (0.125 * sum((Vector(c) for c in ring.bound_box), Vector()))
+    verts, polys = [], []
+    for o in pieces:
+        if o["role"] in ("FL", "FR", "RL", "RR", "Steering") or o["role"] == "Off":
+            continue
+        mw = o.matrix_world
+        base = len(verts)
+        verts += [mw @ v.co for v in o.data.vertices]
+        polys += [[base + i for i in poly.vertices] for poly in o.data.polygons]
+    if not polys:
+        return None
+    tree = BVHTree.FromPolygons(verts, polys)
+    down = Vector((0, 0, -1))
+
+    def column(x, y):
+        """Alturas (m sobre el suelo) de todas las superficies que cruza una vertical, de arriba abajo."""
+        hits, z = [], wc.z + 0.6
+        for _ in range(24):
+            hit = tree.ray_cast(Vector((x, y, z)), down, z - ground + 0.2)
+            if hit[0] is None:
+                break
+            hits.append(hit[0].z - ground)
+            z = hit[0].z - 0.003
+        return hits
+
+    top = wc.z - ground - 0.1  # nada por encima del volante cuenta como asiento o suelo
+
+    def floor_of(hits):
+        # la última superficie es la panza del coche; el suelo de la cabina es la más alta que queda
+        # a menos de 35 cm de ella (si la panza es la única capa, es el suelo)
+        if not hits:
+            return None
+        belly = hits[-1]
+        return max(h for h in hits if h <= belly + 0.35)
+
+    seat_y = wc.y + GAME_REACH / GAME_SCALE
+    floors, cushions = [], []
+    for dx in (-0.1, 0.0, 0.1):
+        for dy in (-0.45, -0.35, -0.25, -0.15):  # hueco de los pies, delante del volante
+            f = floor_of(column(wc.x + dx, wc.y + dy))
+            if f is not None and f < top - 0.25:
+                floors.append(f)
+    if not floors:
+        return None
+    fl = max(floors)
+    for dy in (-0.05, 0.0, 0.05):
+        hits = [h for h in column(wc.x, seat_y + dy) if fl + 0.06 < h < top]
+        if hits:
+            cushions.append(hits[0])
+    # el cojín es la superficie más alta bajo el volante; nos quedamos con la más baja de las
+    # columnas para no medir el borde o los laterales del asiento
+    seat = min(cushions) if cushions else fl + 0.2
+    seat = min(max(seat, fl + 0.1), top - 0.1)
+    out = {
+        "cojin_m": round(seat, 3),
+        "suelo_m": round(fl, 3),
+        "volante_m": round(wc.z - ground, 3),
+        "medidas": {"cojin": len(cushions), "suelo": len(floors)},
+    }
+    log(f"Cabina: cojín {out['cojin_m']} m, suelo {out['suelo_m']} m, volante {out['volante_m']} m sobre el suelo")
+    return out
+
+
 # ---------------------------------------------------------------- capturas
 
 
@@ -881,6 +973,7 @@ def run(args):
     if CONTRACT_MODE:
         log("GLB con el contrato de WorkshopBody: se conservan sus roles")
     removed = []
+    spots = []  # sitios de logos (quitados o pintados lisos) para poner los de LaCity más adelante
     for o in meshes:
         mats = " ".join(m.name for m in o.data.materials if m)
         role = guess_role(o, mats)
@@ -921,9 +1014,16 @@ def run(args):
                         del plain[tag]
             o.data.materials.clear()
             o.data.materials.append(plain)
+            # pieza propia «Logo_N»: queda lisa y en su sitio, lista para recibir un logo de LaCity
+            role = "Logo"
+            spots.append(logo_spot(o, "lisa"))
             log(f"  - insignia lisa: {o.name} ({hit})")
         elif hit and (wheel_logo or role not in ("FL", "FR", "RL", "RR")):
             removed.append(f"{o.name} ({hit})")
+            # solo insignias de verdad (pequeñas, por fuera); no matrículas ni piezas grandes de la cabina
+            if hit not in ("plate", "license", "licence", "targa") and o.type == "MESH" and max(o.dimensions) < 0.4:
+                if role not in ("Interior", "Steering"):
+                    spots.append(logo_spot(o, "quitada"))
             role = "Off"
         o["role"] = role
     live = [o for o in meshes if o["role"] != "Off"]
@@ -946,7 +1046,15 @@ def run(args):
         for o in gone:
             bpy.data.objects.remove(o)
         log(f"Operaciones de diseño: {len(RECIPE['ops'])} ({len(gone)} emblemas quitados)")
-    frame, mirrored, wheelbase, track, _ = car_frame(live)
+    frame, mirrored, wheelbase, track, hubs = car_frame(live)
+    logos = []
+    rings = [frame @ logo_spot(o, "")[0] for o in live if o["role"] == "Steering"]
+    for centre, size, kind in spots:
+        c = frame @ centre
+        near = min((frame @ h - c).length for h in hubs.values())
+        wheel = min(((r - c).length for r in rings), default=9)
+        zone = "rueda" if near < 0.3 else "volante" if wheel < 0.35 else "delante" if c.y < -wheelbase / 2 else "detras" if c.y > wheelbase / 2 else "lado"
+        logos.append({"zona": zone, "tipo": kind, "pos_m": [round(v, 3) for v in c], "tam_m": round(size, 3)})
     log(f"Batalla {wheelbase:.2f} m, vía {track:.2f} m{' · venía en espejo (corregido)' if mirrored else ''}")
     before = sum(tris(o) for o in live)
     if RECIPE.get("modelado"):
@@ -981,6 +1089,7 @@ def run(args):
     for m in bpy.data.materials:
         roblox_material(m)
     shrink_images()
+    cabin = measure_cabin(pieces, wheelbase)
 
     roles = {p["role"] for p in pieces}
     missing = [r for r in REQUIRED if r not in roles]
@@ -1062,6 +1171,8 @@ def run(args):
         "triangulos_originales": before,
         "batalla_m": round(wheelbase, 3),
         "via_m": round(track, 3),
+        "cabina": cabin,
+        "logos": logos,
         "espejo_corregido": mirrored,
         "faltan": missing,
         "pintura": RECIPE.get("paint"),

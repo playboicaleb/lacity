@@ -89,7 +89,11 @@
 					"wheelbase": 12.98,
 					"wheelbase_m": 2.705,
 					"track_m": 1.737,
-					"cabin": null
+					"cabin": null,
+					"seat": [
+						1.6,
+						1.0
+					]
 				}
 			},
 			"madeForLaCity": false
@@ -174,7 +178,11 @@
 					"wheelbase": 14.41,
 					"wheelbase_m": 3.003,
 					"track_m": 1.715,
-					"cabin": null
+					"cabin": null,
+					"seat": [
+						2.81,
+						2.16
+					]
 				}
 			},
 			"madeForLaCity": false

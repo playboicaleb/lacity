@@ -407,6 +407,14 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 # batalla en studs a la escala realista del avatar R15 (4,8 studs/m): sin ella el coche
                 # se escala a la batalla del perfil LC0x y queda pequeño (cabeza y pelo atraviesan el techo)
                 geo["wheelbase"] = round(rep["batalla_m"] * geo["scale"], 2)
+            cab = rep.get("cabina")
+            if cab and cab.get("cojin_m") is not None:
+                # cojín del conductor y suelo de la cabina medidos en la malla, en studs sobre el suelo:
+                # el juego sienta al R15 ahí y no deja que los pies bajen del suelo
+                geo["seat"] = entry["seat"] = [round(cab["cojin_m"] * geo["scale"], 2), round(cab["suelo_m"] * geo["scale"], 2)]
+            if rep.get("logos"):
+                # sitios donde había logos (en metros, marco del coche): para poner los de LaCity más adelante
+                entry["logos"] = rep["logos"]
             bump(v, "materials", set=entry.get("materiales"))
         entry["cabin"] = geo["cabin"] = p["receta"].get("cabin")
         bump(v, "geometry", **geo)
@@ -427,7 +435,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
     elif action == "revertir":
         old = next(x for x in hist["versions"] if x["v"] == p["version"])
         v["madeForLaCity"] = old.get("madeForLaCity", False)
-        bump(v, "geometry", asset=old["asset"], version=old["v"], cabin=old.get("cabin"))
+        bump(v, "geometry", asset=old["asset"], version=old["v"], cabin=old.get("cabin"), seat=old.get("seat"))
         note = f"vuelve a la versión {old['v']} (Model {old['asset']})"
     elif action == "modkit":
         k = kits()

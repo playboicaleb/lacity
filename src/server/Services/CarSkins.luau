@@ -15,6 +15,7 @@ export type Skin = {
 	wheelRadius: number,
 	bottom: number, -- distancia del centro de las ruedas al suelo
 	seat: CFrame, -- asiento del conductor original, respecto al centro de las ruedas
+	floor: number?, -- suelo de la cabina medido por el taller, respecto al centro de las ruedas
 }
 
 local CarSkins = {}
@@ -243,6 +244,11 @@ function CarSkins.load()
 				local c = spec.cabin
 				asset:SetAttribute("SeatOffset", Vector3.new(c[1], c[2], c[3]))
 				asset:SetAttribute("EyeOffset", c[4])
+			end
+			-- cojín y suelo de la cabina medidos por el taller en la malla (studs sobre el suelo)
+			if spec and spec.seat then
+				asset:SetAttribute("SeatHeight", spec.seat[1])
+				asset:SetAttribute("FloorHeight", spec.seat[2])
 			end
 			if spec and spec.paint then
 				asset:SetAttribute("Paint", spec.paint)
