@@ -72,7 +72,10 @@ end
 local BAIL_SPEED = 35 -- studs/s (~25 km/h)
 local function bail(state, velocity)
 	local character = state.character
-	if character:GetAttribute("R15Fallen") or not body(state).fall(math.clamp(velocity.Magnitude / 45, 1.2, 2.5)) then
+	if
+		character:GetAttribute("R15Fallen")
+		or not body(state).fall(math.clamp(velocity.Magnitude / 45, 1.2, 2.5))
+	then
 		return
 	end
 	local assemblies = {}
