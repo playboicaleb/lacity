@@ -82,7 +82,6 @@ local Models: { Entry } = {
 	{ id = 4586726395, kind = "palm", whole = true },
 	-- Yates amarrados en la marina (decorativos)
 	{ id = 5644807063, kind = "yacht", whole = true },
-	{ id = 74919957547128, kind = "yacht", whole = true },
 }
 
 return Models
