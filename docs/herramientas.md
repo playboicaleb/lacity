@@ -101,3 +101,5 @@ rama predeterminada también admite ejecución manual. Por defecto toma T1, lado
   `ServerStorage.AssetsLocales/<id>` (AssetLoader los mira primero) y el cielo del grupo.
   OJO: publicar con `publish.yml` (build de Rojo) los borraría. Antes de cambiar publish.yml al
   universe nuevo hay que pasarlos a assets del grupo (clave de Open Cloud del grupo).
+
+- 2026-12-20: los scripts de subida (`tools/textures`, `asphalt`, `terrain`, `sky`, `taller/ac/subir.sh`, `import`) suben a nombre del grupo Iverion Studios (`ROBLOX_GROUP_ID`, por defecto 13904439; vacío = usuario Calepi19). Necesitan la clave de Open Cloud del grupo en `ROBLOX_API_KEY`.

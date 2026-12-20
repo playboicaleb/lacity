@@ -8,7 +8,7 @@ echo "Calepi19 = $OWNER; dueño de la clave = 402034317"
 OWNER=402034317
 : > ids.txt
 for f in side up down; do
-  REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity sky $f" '{assetType:"Image",displayName:$n,description:"Cielo LaCity (Poly Haven CC0)",creationContext:{creator:{userId:$u}}}')
+  REQ=$(jq -nc --arg g "${ROBLOX_GROUP_ID-13904439}" --arg u "$OWNER" --arg n "LaCity sky $f" '{assetType:"Image",displayName:$n,description:"Cielo LaCity (Poly Haven CC0)",creationContext:{creator:(if $g != "" then {groupId:$g} else {userId:$u} end)}}')
   R=$(curl -s -X POST https://apis.roblox.com/assets/v1/assets -H "x-api-key: $KEY" --form-string "request=$REQ" -F "fileContent=@$f.png;type=image/png")
   echo "SUBIDA $f: $R"
   OP=$(echo "$R" | jq -r '.path // empty')

@@ -9,7 +9,7 @@ echo '{}' > textures.json
 
 upload() { # nombre archivo -> imprime assetId
 	local REQ R OP S ID=""
-	REQ=$(jq -nc --arg u "$OWNER" --arg n "LaCity $1" '{assetType:"Image",displayName:$n,description:"Terreno LaCity (CC0)",creationContext:{creator:{userId:$u}}}')
+	REQ=$(jq -nc --arg g "${ROBLOX_GROUP_ID-13904439}" --arg u "$OWNER" --arg n "LaCity $1" '{assetType:"Image",displayName:$n,description:"Terreno LaCity (CC0)",creationContext:{creator:(if $g != "" then {groupId:$g} else {userId:$u} end)}}')
 	R=$(curl -s -X POST https://apis.roblox.com/assets/v1/assets -H "x-api-key: $KEY" --form-string "request=$REQ" -F "fileContent=@$2;type=image/png")
 	OP=$(echo "$R" | jq -r '.path // empty')
 	if [ -z "$OP" ]; then echo "ERROR subida $1: $R" >&2; return; fi
