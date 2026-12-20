@@ -6,7 +6,9 @@ local RunService = game:GetService("RunService")
 local GetUp = require(game:GetService("ReplicatedStorage").Shared.Physics.GetUp)
 
 local TAG = "LaCityGetUp"
-local active: { [Model]: { [string]: Motor6D } } = {}
+local player = game:GetService("Players").LocalPlayer
+-- Motor6D clásicos o AnimationConstraint (Avatar Joint Upgrade): los dos tienen Transform.
+local active: { [Model]: { [string]: any } } = {}
 
 local function track(character: Instance)
 	if not character:IsA("Model") then
@@ -14,7 +16,9 @@ local function track(character: Instance)
 	end
 	local motors = {}
 	for _, item in character:GetDescendants() do
-		if item:IsA("Motor6D") and table.find(GetUp.JOINTS, item.Name) then
+		if
+			(item:IsA("Motor6D") or item:IsA("AnimationConstraint")) and table.find(GetUp.JOINTS, item.Name)
+		then
 			motors[item.Name] = item
 		end
 	end
@@ -42,6 +46,20 @@ local function start()
 			if not pose then
 				active[character] = nil
 				continue
+			end
+			-- El dueño de la física es el propio jugador: aquí se sujeta la raíz de pie
+			-- (sin anclarla) y desde aquí se replica a los demás.
+			local target = character:GetAttribute("R15GetUpCF")
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if
+				character == player.Character
+				and typeof(target) == "CFrame"
+				and root
+				and root:IsA("BasePart")
+			then
+				root.CFrame = target
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
 			end
 			for name, motor in motors do
 				local transform = pose[name]
