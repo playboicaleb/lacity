@@ -2,6 +2,8 @@
 -- adaptamos límites y exclusiones de RagdollService (ver LabLimits).
 local limits = require(script.Parent.LabLimits)
 local Core = require(game:GetService("ReplicatedStorage").Shared.Physics.Core)
+local GetUp = require(game:GetService("ReplicatedStorage").Shared.Physics.GetUp)
+local GetUpTag = "LaCityGetUp"
 local function new(character, dummy)
 	local h = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -65,13 +67,82 @@ local function new(character, dummy)
 	end
 
 	local active
+	local rising
 	local untilTime = 0
-	local function recover()
+	local function finish(state)
+		if rising ~= state then
+			return
+		end
+		rising = nil
+		if root.Parent then
+			root.Anchored = state.anchored
+		end
+		h.RequiresNeck = state.neck
+		h.AutoRotate = state.rotate
+		h.PlatformStand = state.platform
+		character:RemoveTag(GetUpTag)
+		character:SetAttribute("R15GetUp", nil)
+		character:SetAttribute("R15GetUpAt", nil)
+		character:SetAttribute("R15Fallen", nil)
+		if h.Health > 0 and character.Parent then
+			h:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end
+
+	-- De pie en el sitio donde quedó el cuerpo, mirando hacia donde quedó la cabeza
+	-- (boca abajo) o hacia los pies (boca arriba), para que la animación parta de la caída.
+	local function standing()
+		local torso = character:FindFirstChild("UpperTorso")
+		local lower = character:FindFirstChild("LowerTorso")
+		if not torso or not lower or not root.Parent or h.Health <= 0 or not character.Parent then
+			return nil
+		end
+		local frame = torso.CFrame
+		if frame.UpVector.Y > 0.6 then
+			return nil
+		end
+		local down = frame.LookVector.Y < 0
+		local look = frame.UpVector * Vector3.new(1, 0, 1)
+		if look.Magnitude < 0.2 then
+			look = frame.LookVector * Vector3.new(1, 0, 1) * (if down then -1 else 1)
+		end
+		if look.Magnitude < 0.05 then
+			return nil
+		end
+		look = look.Unit * (if down then 1 else -1)
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character }
+		params.RespectCanCollide = true
+		local ground = workspace:Raycast(lower.Position + Vector3.yAxis * 2, -Vector3.yAxis * 8, params)
+		if not ground or ground.Normal.Y < 0.6 or ground.Material == Enum.Material.Water then
+			return nil
+		end
+		local at =
+			Vector3.new(lower.Position.X, ground.Position.Y + h.HipHeight + root.Size.Y / 2, lower.Position.Z)
+		return CFrame.lookAt(at, at + look), if down then "down" else "up"
+	end
+
+	local function recover(instant)
+		if rising and instant then
+			finish(rising)
+		end
 		if not active then
 			return
 		end
 		local state = active
 		active = nil
+		local target, face
+		if not instant then
+			target, face = standing()
+		end
+		if target then
+			-- Marcar antes de mover: los clientes empiezan tumbados y no ven un fotograma de pie.
+			character:SetAttribute("R15GetUp", face)
+			character:SetAttribute("R15GetUpAt", workspace:GetServerTimeNow())
+			character:AddTag(GetUpTag)
+			state.anchored = root.Anchored
+			root.Anchored = true
+		end
 		for joint in state.joints do
 			if joint.Parent then
 				joint.Enabled = true
@@ -85,18 +156,22 @@ local function new(character, dummy)
 				part.CanCollide = value
 			end
 		end
-		h.RequiresNeck = state.neck
-		h.AutoRotate = state.rotate
-		h.PlatformStand = state.platform
-		character:SetAttribute("R15Fallen", nil)
-		if h.Health > 0 and character.Parent then
-			h:ChangeState(Enum.HumanoidStateType.GettingUp)
+		rising = state
+		if target then
+			root.CFrame = target
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			task.delay(GetUp.DURATION, finish, state)
+		else
+			state.anchored = root.Anchored
+			finish(state)
 		end
 	end
 
 	local function fall(duration)
 		if
 			active
+			or rising
 			or os.clock() < untilTime
 			or not character.Parent
 			or h.Health <= 0
@@ -153,7 +228,7 @@ local function new(character, dummy)
 	end
 
 	local function impact(other, previous)
-		if active or h.SeatPart or not other:IsDescendantOf(workspace) or other.Anchored then
+		if active or rising or h.SeatPart or not other:IsDescendantOf(workspace) or other.Anchored then
 			return
 		end
 		-- La velocidad vertical corresponde al aterrizaje, no a un golpe lateral.
@@ -201,7 +276,7 @@ local function new(character, dummy)
 		return true
 	end
 	local function destroy()
-		recover()
+		recover(true)
 		for _, item in created do
 			item:Destroy()
 		end

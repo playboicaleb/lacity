@@ -58,7 +58,7 @@ local function resetTargets(current)
 		current.box:Destroy()
 	end
 	if current.dummy then
-		current.target.recover()
+		current.target.recover(true)
 		move(current.dummy, origin * CFrame.new(0, 4, 640))
 	end
 	local box = Instance.new("Part")
@@ -293,17 +293,17 @@ local function makeHandler(remote, last)
 			close(player, true)
 			return
 		elseif action == "Personaje" then
-			session.body.recover()
+			session.body.recover(true)
 			session.motion = not session.motion
 			player:SetAttribute("LabMotion", session.motion)
 			return
 		elseif action == "Caída" then
-			session.body.recover()
+			session.body.recover(true)
 			session.high = not session.high
 			move(character, origin * CFrame.new(15, if session.high then 15 else 32, 730))
 			return
 		elseif action == "Impacto" then
-			session.body.recover()
+			session.body.recover(true)
 			move(character, origin * CFrame.new(23, 4, 730))
 			local box = session.box
 			box.CFrame = origin * CFrame.new(23, 1.55, 714)
@@ -325,7 +325,7 @@ local function makeHandler(remote, last)
 			session.car:Destroy()
 			session.car = nil
 		end
-		session.body.recover()
+		session.body.recover(true)
 		resetTargets(session)
 		player:SetAttribute("LabEngine", session.engine)
 		move(character, origin * CFrame.new(10, 5, 730))
