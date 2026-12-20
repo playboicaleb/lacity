@@ -51,6 +51,26 @@ function Foam.profile(u: number): number
 	return 0.25 * (1 - u) / 0.25
 end
 
+-- Rompientes: líneas blancas paralelas a la orilla que avanzan hacia la arena, como en la
+-- referencia de GTA 6. Cada línea nace a ~34 studs, rompe entre 26 y 8 y se funde con la
+-- espuma de la orilla. Se cortan a trozos a lo largo de la costa para que no sean reglas.
+local SET = 15 -- studs entre líneas
+local SPEED = 5.5 -- studs por segundo hacia la orilla
+function Foam.breakers(x: number, z: number, signed: number, t: number): number
+	if signed < 3 or signed > 38 then
+		return 0
+	end
+	local travel = (signed + t * SPEED) / SET
+	local line = math.floor(travel)
+	local u = travel - line
+	-- Frente nítido del lado de la orilla y estela de espuma detrás.
+	local crest = if u < 0.1 then u / 0.1 else math.exp(-(u - 0.1) * 5.5)
+	local zone = math.clamp((38 - signed) / 12, 0, 1) * math.clamp((signed - 3) / 5, 0, 1)
+	local patch = math.noise(x / 22, z / 22, (line % 97) * 0.61) + 0.45 * math.noise(x / 7, z / 7, line % 53)
+	local broken = math.clamp(0.55 + patch * 1.5, 0, 1)
+	return crest * zone * broken * 0.9
+end
+
 -- Bilineal sobre la rejilla de 4 studs (índices 1..n, reales).
 local function bilinear(grid: { { number } }, a: number, b: number): number
 	local n = #grid
@@ -180,6 +200,7 @@ function Foam.new(radius: number)
 	local function locate(
 		cx: number,
 		cz: number,
+		field: { { number } },
 		far: { { number } },
 		land: { { number } },
 		oceanRadius: number
@@ -194,8 +215,9 @@ function Foam.new(radius: number)
 			local wx, wz = cx + p.x, cz + p.z
 			local cell = bilinear(far, a, b) - bilinear(land, a, b)
 			local signed = if cell < 30 and cell > -30 then Foam.shore(cell, wx, wz) else cell
-			if signed < 16 and signed > -18 and p.fade > 0 then
+			if signed < 40 and signed > -18 and p.fade > 0 then
 				p.signed = signed
+				p.strength = math.max(0, bilinear(field, a, b))
 				-- Los vértices ocultos de la franja siguen la arena para que los triángulos no se doblen.
 				p.ground = math.max(0, Foam.sand(wx, wz))
 				mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + 0.08, p.z))
@@ -209,15 +231,16 @@ function Foam.new(radius: number)
 		local cx, cz = math.floor(x / OCEAN) * OCEAN + 2, math.floor(z / OCEAN) * OCEAN + 2
 		if math.abs(cx - lastX) >= 8 or math.abs(cz - lastZ) >= 8 or now >= nextRead then
 			lastX, lastZ, nextRead = cx, cz, now + 1
-			local _, far, land = Surface.read(cx - cells * OCEAN, cz - cells * OCEAN, oceanCount, 5)
-			locate(cx, cz, far, land, cells)
+			local field, far, land = Surface.read(cx - cells * OCEAN, cz - cells * OCEAN, oceanCount, 5)
+			locate(cx, cz, field, far, land, cells)
 		end
 		cx, cz = lastX, lastZ
 		local any = false
 		for _, p in band do
 			local wx, wz = cx + p.x, cz + p.z
 			local edge, spread, strength = Foam.front(wx, wz, now)
-			local alpha = Foam.profile((p.signed - edge) / spread) * strength * p.fade
+			local shore = Foam.profile((p.signed - edge) / spread) * math.min(1, strength * 1.25)
+			local alpha = math.max(shore, Foam.breakers(wx, wz, p.signed, now)) * p.fade
 			mesh:SetUV(p.uv, Vector2.new(Texture.uv(wx, wz, now)))
 			if alpha <= 0.01 then
 				mesh:SetColorAlpha(p.color, 0)
@@ -226,7 +249,15 @@ function Foam.new(radius: number)
 			any = true
 			-- Película de agua sobre la arena, como Breakers.runup.
 			local film = 0.08 + math.min(0.42, (p.signed - edge) * 0.065)
-			mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + film + 0.12, p.z))
+			local y, dx, dz = p.ground + film, 0, 0
+			if p.signed > 0 and p.strength > 0 then
+				-- Sobre el agua: la misma superficie que dibuja OceanController.
+				local sx, sy, sz = Surface.displace(wx, wz, now, p.strength)
+				local mix = math.clamp((45 - p.signed) / 39, 0, 1)
+				y = math.max(y, sy * (1 - mix) + film * mix)
+				dx, dz = sx * (1 - mix), sz * (1 - mix)
+			end
+			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y + 0.12, p.z + dz))
 			mesh:SetColorAlpha(p.color, math.clamp(alpha, 0, 1))
 		end
 		if any then
