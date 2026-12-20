@@ -7,7 +7,7 @@ import {zipSync,unzipSync,strToU8,strFromU8} from './lib/fflate.module.js'
 import {zoneOf,small,PRESETS,PATTERNS,ACTIONS} from './ops.js'
 import {candidates} from './components.js'
 import {anchors} from './cabin.js'
-import {roles,wheelbase} from './adapt.js?v=studio147'
+import {roles,wheelbase} from './adapt.js?v=studio185'
 
 const $=id=>document.getElementById(id)
 const r2=x=>Math.round(x*100)/100

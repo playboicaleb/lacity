@@ -1,11 +1,11 @@
 // Administrador central de vehículos de LaCity: garaje (catálogo), clasificación, publicación,
 // taller de pruebas (PreviewConfig) y mod kits. Nada se publica desde aquí: cada acción prepara un
 // pedido que se abre como issue en GitHub; el workflow "Vehículos" lo ejecuta con Open Cloud.
-import {install,direct} from './publicar.js?v=studio147'
+import {install,direct} from './publicar.js?v=studio185'
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {deflateSync,strToU8} from './lib/fflate.module.js'
-import {roles} from './adapt.js?v=studio147'
+import {roles} from './adapt.js?v=studio185'
 const $=id=>document.getElementById(id)
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
 let A,data={vehicles:{},modkits:null,accessories:[]},current=null, selected=null, linkedModel=null // selección del catálogo y modelo cargado para editar

@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {GLTFLoader} from './lib/GLTFLoader.js'
 import {OBJLoader} from './lib/OBJLoader.js'
-import {readKN5,paintMaterial} from './kn5.js?v=studio147'
+import {readKN5,paintMaterial} from './kn5.js?v=studio185'
 import {checkSize} from './large.js'
 
 // batalla (studs) con la que se escaló el último coche revisado
