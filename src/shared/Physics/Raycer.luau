@@ -232,7 +232,20 @@ local function new(chassis, spec, character)
 		local capped = 4.5
 		local scraping = up.Y <= 0.35
 			and workspace:Blockcast(frame + Vector3.yAxis, chassis.Size * 0.95, -Vector3.yAxis * 1.8, params)
-		if scraping and scraping.Normal.Y > 0.35 then
+		-- La caja del chasis tiene el morro plano: de punta se sostiene sola, cosa que un coche
+		-- real no hace. Si queda de morro o de cola contra el suelo, dejar de frenar el giro,
+		-- empujarlo hacia las ruedas y frenar el deslizamiento.
+		local onEnd = math.abs(frame.LookVector.Y) > 0.7
+		if scraping and scraping.Normal.Y > 0.35 and onEnd then
+			local velocity = chassis.AssemblyLinearVelocity
+			local tangent = velocity - scraping.Normal * velocity:Dot(scraping.Normal)
+			chassis.AssemblyLinearVelocity = velocity - tangent * (1 - math.exp(-6 * dt))
+			local axis = up:Cross(Vector3.yAxis)
+			axis = if axis.Magnitude > 0.05 then axis.Unit else frame.RightVector
+			if spin:Dot(axis) < 2.5 then
+				chassis.AssemblyAngularVelocity = spin + axis * (7 * dt)
+			end
+		elseif scraping and scraping.Normal.Y > 0.35 then
 			local velocity = chassis.AssemblyLinearVelocity
 			local tangent = velocity - scraping.Normal * velocity:Dot(scraping.Normal)
 			chassis.AssemblyLinearVelocity = velocity - tangent * (1 - math.exp(-2.8 * dt))
