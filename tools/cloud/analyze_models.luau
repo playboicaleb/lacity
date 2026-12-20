@@ -144,12 +144,13 @@ do
 		for i = 1, 30 do
 			task.wait(0.2)
 			local s = string.format(
-				"fallen=%s getup=%s cf=%s tag=%s anchored=%s torsoUpY=%.2f rootUpY=%.2f",
+				"fallen=%s getup=%s cf=%s tag=%s anchored=%s rootKin=%s torsoUpY=%.2f rootUpY=%.2f",
 				tostring(dummy:GetAttribute("R15Fallen")),
 				tostring(dummy:GetAttribute("R15GetUp")),
 				typeof(dummy:GetAttribute("R15GetUpCF")),
 				tostring(dummy:HasTag("LaCityGetUp")),
 				tostring(root.Anchored),
+				tostring(dummy.LowerTorso:FindFirstChild("Root") and dummy.LowerTorso.Root.IsKinematic),
 				dummy.UpperTorso.CFrame.UpVector.Y,
 				root.CFrame.UpVector.Y
 			)

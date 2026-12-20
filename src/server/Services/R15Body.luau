@@ -75,6 +75,13 @@ local function new(character, dummy)
 			return
 		end
 		rising = nil
+		for joint, value in state.kinematic or {} do
+			if joint.Parent then
+				pcall(function()
+					joint.IsKinematic = value
+				end)
+			end
+		end
 		if dummy and root.Parent then
 			root.Anchored = state.anchored
 		end
@@ -160,6 +167,17 @@ local function new(character, dummy)
 			state.anchored = root.Anchored
 			if dummy then
 				root.Anchored = true
+			end
+			-- Rig con AnimationConstraint (Avatar Joint Upgrade): articulaciones cinemáticas
+			-- para que el cuerpo siga la pose exacta sin combarse por el peso.
+			state.kinematic = {}
+			for _, joint in character:GetDescendants() do
+				if joint:IsA("AnimationConstraint") and table.find(GetUp.JOINTS, joint.Name) then
+					pcall(function()
+						state.kinematic[joint] = joint.IsKinematic
+						joint.IsKinematic = true
+					end)
+				end
 			end
 		end
 		for joint in state.joints do
