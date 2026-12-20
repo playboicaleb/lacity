@@ -71,7 +71,12 @@ def _material(name, color, finish, light=None, paint=False, carbon=False):
     m.use_nodes = True
     b = components._bsdf(m)
     rough, metal = FINISH[finish]
-    components._plain(m, b, color, rough, metal)
+    # la pintura principal se exporta BLANCA: el juego la tiñe (SurfaceAppearance.Color) con el color
+    # del catálogo. Con el color metido en el material, teñirla lo multiplicaba (verde × rojo = casi
+    # negro) y no se podía pintar el coche en el juego. El color elegido se guarda para las fotos.
+    components._plain(m, b, "#ffffff" if paint else color, rough, metal)
+    if paint:
+        m["lc_color"] = color
     if carbon:
         hole = components.pattern("diamante", 60)[::-1]
         base = np.array([components.srgb(h) for h in ("24", "25", "28")] + [1], np.float32)

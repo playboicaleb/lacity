@@ -12,7 +12,7 @@ import {roles,wheelbase} from './adapt.js?v=studio147'
 const $=id=>document.getElementById(id)
 const r2=x=>Math.round(x*100)/100
 const BRAND=/bugatti|lamborghini|ferrari|porsche|mercedes|bmw|audi|chevrolet|corvette|ford|toyota|nissan|honda|mclaren|bentley|rolls|aston|jaguar|maserati|dodge|tesla|chiron|urus|logo|badge|emblem|insign|brand|crest|monogram|script/i
-const EMBLEM=/logo|badge|emblem|insign|crest|monogram|lettering|script|marque/i
+const EMBLEM=/logo|loh\b|lgo|badge|emblem|insign|crest|monogram|lettering|script|marque/i
 export const ZONE_LIST={todo:'Todo el coche',frente:'Frente',trasera:'Parte trasera',lateral:'Laterales',interior:'Interior',ruedas:'Ruedas y frenos',techo:'Techo'}
 const drawable=i=>i&&(i instanceof ImageBitmap||i instanceof HTMLImageElement||i instanceof HTMLCanvasElement||(self.OffscreenCanvas&&i instanceof OffscreenCanvas))
 
@@ -132,6 +132,10 @@ ${zone==='todo'?'':`\nSolo trabaja en la zona «${ZONE_LIST[zone]}». No toques 
 1. Mira todas las vistas y entiende el diseño (frente, faros, pilotos, rejillas, defensas, capó, interior).
 2. Busca TODA marca real: emblemas, letras (también las MODELADAS en la carrocería, p. ej. en el alerón),
    logos del volante, tablero, reposacabezas, pantallas, llantas, pinzas, motor y logos impresos en texturas.
+   Revisa también el CUADRO DE INSTRUMENTOS (detrás del volante) y la TRASERA (escudo pequeño entre los pilotos):
+   ahí se escapan muchos. Una pieza pequeña con forma de letras o escudo NO se pinta: se QUITA (el relieve
+   seguiría dibujando la marca). El taller tapa solo el hueco si queda uno y deja ese sitio para el logo de LaCity.
+   Un solo logo real que quede invalida el coche entero.
 3. Dale identidad propia manteniendo ~90 % de la esencia: colores y bitono, firma de luces, molduras,
    llantas, pinzas, interior coherente con el exterior. Estilo LIMPIO tipo Jailbreak/GTA: pintura lisa y
    brillante, sin parches. Si un cambio puede empeorar una pieza buena, no lo hagas.

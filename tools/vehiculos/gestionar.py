@@ -339,10 +339,22 @@ def fetch(p: dict, folder: str):
         raise Error("El archivo original cambió. Revisa la fuente antes de publicar.")
     recipe = sha(json.dumps(p["receta"], sort_keys=True).encode())
     last = (history(p["id"])["versions"] or [{}])[-1]
-    dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe
+    # una mejora del convertidor (cabina, logos, luces...) también cuenta como cambio: se vuelve a generar
+    dup = last.get("source_sha") == digest and last.get("receta_sha") == recipe and last.get("taller_sha") == taller_sha()
     with open(os.path.join(folder, "receta.json"), "w", encoding="utf-8") as f:
         json.dump(p["receta"], f, ensure_ascii=False)
     return digest, dup
+
+
+def taller_sha() -> str:
+    """Huella del convertidor (tools/taller/ac/*.py)."""
+    h = hashlib.sha256()
+    folder = os.path.join(ROOT, "tools", "taller", "ac")
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".py"):
+            with open(os.path.join(folder, name), "rb") as f:
+                h.update(name.encode() + f.read())
+    return h.hexdigest()[:16]
 
 
 def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None) -> str:
@@ -371,6 +383,12 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
                 },
             }
         v["license"] = p["license"]
+        # color de fábrica = el de la receta (la pintura del modelo va blanca y el juego la tiñe)
+        main = (p["receta"].get("modelado") or {}).get("pintura") or p["receta"].get("paint")
+        if isinstance(main, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", main):
+            mat = module(v, "materials")
+            if mat.get("paint") != main.lower():
+                bump(v, "materials", paint=main.lower())
         v["madeForLaCity"] = p["receta"].get("design") == "lacity-pur-v1" or p["receta"].get("madeForLaCity") is True
         if module(v, "chassis").get("profile") != p["profile"]:
             bump(v, "chassis", profile=p["profile"])
@@ -386,6 +404,7 @@ def apply(p: dict, asset=None, digest=None, informe=None, issue=None, thumb=None
             "source": p["source"],
             "source_sha": digest,
             "receta_sha": sha(json.dumps(p["receta"], sort_keys=True).encode()),
+            "taller_sha": taller_sha(),
             "receta": rec,
             "madeForLaCity": v["madeForLaCity"],
             "issue": issue,
