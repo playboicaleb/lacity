@@ -21,3 +21,5 @@ Formato: fecha · decisión · motivo. Añade al final; si una se revoca, muéve
 - 2026-12-15 · Coches propios por piezas y arquetipos. La antigua prioridad de tienda deja de aplicar a coches completos. Se permiten componentes con licencia compatible, trazabilidad y revisión. Conservar proporciones del avatar.
 - 2026-12-15 · Avatar único R15 estándar (Caleb): todos los jugadores entran al 100 % de altura, anchura, profundidad y cabeza, sin proporciones Rthro; usan las seis piezas base de HumanoidDescription, incluida la cabeza. Conservan ropa, pelo, accesorios y cara clásica. La geometría de cabezas dinámicas se sustituye. Sombreros y calzado pueden modificar la silueta visible. Motivo: que quepan todos en los coches sin agrandarlos de más. Los coches se calibran para ese avatar.
 - 2026-12-15 · Caleb: los datos importantes se registran como normas (AGENTS.md) para que ningún agente tenga que preguntarlos otra vez.
+
+- 2026-12-20 (Caleb): en el juego del grupo, es admin (SkyDev: paneles ☀, 🔧, laboratorios) todo el que tenga en el grupo el mismo rango que corocotiki19 o uno mayor (`SkyConfig.DeveloperRankOf`).

@@ -505,4 +505,7 @@ return {
 	-- Panel de pruebas: el dueño del juego siempre puede abrirlo (y cualquiera en Studio).
 	-- Para dar acceso a alguien más, añade su UserId de Roblox aquí.
 	Developers = {} :: { number },
+	-- Juego de un grupo: es admin (atributo SkyDev) todo el que tenga en el grupo el mismo rango
+	-- que esta cuenta, o uno mayor (Caleb, 2026-12-20: "todos los que tienen el mismo rol que yo").
+	DeveloperRankOf = "corocotiki19",
 }
