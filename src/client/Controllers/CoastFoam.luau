@@ -54,7 +54,7 @@ end
 -- Rompientes: líneas blancas paralelas a la orilla que avanzan hacia la arena, como en la
 -- referencia de GTA 6. Cada línea nace a ~34 studs, rompe entre 26 y 8 y se funde con la
 -- espuma de la orilla. Se cortan a trozos a lo largo de la costa para que no sean reglas.
-local SET = 15 -- studs entre líneas
+local SET = 18 -- studs entre líneas
 local SPEED = 5.5 -- studs por segundo hacia la orilla
 function Foam.breakers(x: number, z: number, signed: number, t: number): number
 	if signed < 3 or signed > 38 then
@@ -64,11 +64,12 @@ function Foam.breakers(x: number, z: number, signed: number, t: number): number
 	local line = math.floor(travel)
 	local u = travel - line
 	-- Frente nítido del lado de la orilla y estela de espuma detrás.
-	local crest = if u < 0.1 then u / 0.1 else math.exp(-(u - 0.1) * 5.5)
+	-- (más ancho que la rejilla de 2 studs, si no la línea se pierde entre vértices)
+	local crest = if u < 0.2 then u / 0.2 else math.exp(-(u - 0.2) * 3.2)
 	local zone = math.clamp((38 - signed) / 12, 0, 1) * math.clamp((signed - 3) / 5, 0, 1)
 	local patch = math.noise(x / 22, z / 22, (line % 97) * 0.61) + 0.45 * math.noise(x / 7, z / 7, line % 53)
 	local broken = math.clamp(0.55 + patch * 1.5, 0, 1)
-	return crest * zone * broken * 0.9
+	return math.min(1, crest * zone * broken * 1.5)
 end
 
 -- Bilineal sobre la rejilla de 4 studs (índices 1..n, reales).
