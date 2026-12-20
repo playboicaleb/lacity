@@ -68,9 +68,45 @@ function City.hit(player, chassis, driver, previous, top)
 	return body(state).impact(chassis, previous - state.root.AssemblyLinearVelocity)
 end
 
+-- Salir del coche en marcha: el cuerpo sale con la velocidad del coche y cae como ragdoll.
+local BAIL_SPEED = 35 -- studs/s (~25 km/h)
+local function bail(state, velocity)
+	local character = state.character
+	if
+		character:GetAttribute("R15Fallen")
+		or not body(state).fall(math.clamp(velocity.Magnitude / 45, 1.2, 2.5))
+	then
+		return
+	end
+	local assemblies = {}
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") and not part.Anchored then
+			assemblies[part.AssemblyRootPart or part] = true
+		end
+	end
+	for assembly in assemblies do
+		local change = velocity * 0.85 - assembly.AssemblyLinearVelocity
+		assembly:ApplyImpulse(change * assembly.AssemblyMass)
+	end
+end
+
 function City.step(player)
 	local state = track(player)
-	if state and state.landed(true) then
+	if not state then
+		return
+	end
+	local seat = state.h.SeatPart
+	if seat then
+		state.seatVelocity = seat.AssemblyLinearVelocity
+		return
+	end
+	local velocity = state.seatVelocity
+	state.seatVelocity = nil
+	if velocity and velocity.Magnitude > BAIL_SPEED then
+		bail(state, velocity)
+		return
+	end
+	if state.landed(true) then
 		body(state).fall(1.35)
 	end
 end
