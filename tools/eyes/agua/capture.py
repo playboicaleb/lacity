@@ -61,6 +61,9 @@ def main():
         if all(chunks):
             raw = base64.b64decode("".join(chunks), validate=True)
             result[key] = json.loads(zstandard.ZstdDecompressor().decompress(raw, max_output_size=256000000))
+    for key, chunks in blocks.items():
+        lost = sum(1 for c in chunks if c is None)
+        print(f"Bloque {key}: {len(chunks)} trozos, {lost} perdidos", flush=True)
     missing = [k for k in ("city", "lab", "textures", "lighting") if k not in result]
     if missing:
         raise RuntimeError(f"Faltan bloques: {missing}")

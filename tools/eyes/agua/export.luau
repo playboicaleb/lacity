@@ -23,6 +23,10 @@ local function emit(key, value)
 	local data = buffer.tostring(codec:Base64Encode(packed))
 	local size = 900
 	for i = 1, #data, size do
+		-- Roblox descarta líneas si se imprimen demasiadas de golpe: pausa cada 40.
+		if ((i - 1) // size) % 40 == 39 then
+			task.wait()
+		end
 		print(
 			string.format(
 				"EYE:%s:%d:%d:%s",
