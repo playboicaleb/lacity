@@ -35,7 +35,6 @@ local Models: { Entry } = {
 			-- texturas CC0 propias (default.project.json, "LaCity ..."): elegidas por Caleb 2026-12-12
 			Pavement = "LaCity Sidewalk Pavement",
 			Brick = "LaCity Brick",
-			Ground = "Ground 1",
 			Mud = "Mud 1",
 			Pebble = "LaCity Gravel",
 			Cobblestone = "LaCity Pavers Cobble",
