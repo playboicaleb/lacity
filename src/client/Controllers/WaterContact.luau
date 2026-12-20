@@ -4,7 +4,12 @@ local Swim = require(physics.Swimmer)
 local jumping = Enum.HumanoidStateType.Jumping
 local swimming = Enum.HumanoidStateType.Swimming
 
-local function new(emit)
+-- `surface` permite usar el mismo contacto en la playa de la ciudad (nivel 0, SeaSurface).
+-- Sin él, se comporta como en Water Lab.
+local function new(emit, surface)
+	local level = if surface then surface.level else W.level
+	local height = if surface then surface.height else W.height
+	local flow = if surface then surface.flow else Swim.flow
 	local locked, oldJump
 	local previousSpeed = 0
 	local prevHead, prevY, cooldown, stroke = nil, nil, 0, 0
@@ -24,7 +29,7 @@ local function new(emit)
 			return false
 		end
 		local p = root.Position
-		local y = p.Y - W.level
+		local y = p.Y - level
 		local afloat = hum:GetState() == swimming
 		local grounded = hum.FloorMaterial ~= Enum.Material.Air and not afloat
 		local waterline = if config.Engine == 4 then 1.5 else 0
@@ -40,9 +45,9 @@ local function new(emit)
 		end
 		hum.Jump = false
 		local t = workspace:GetServerTimeNow()
-		local h, dx, dz = Swim.flow(config, p.X, p.Z, t)
+		local h, dx, dz = flow(config, p.X, p.Z, t)
 		local v = root.AssemblyLinearVelocity
-		local depth = W.level + W.height(config, head.Position.X, head.Position.Z, t) - head.Position.Y
+		local depth = level + height(config, head.Position.X, head.Position.Z, t) - head.Position.Y
 		local entry = not prevY and math.max(previousSpeed, -v.Y) > 4
 		local hit = depth >= -0.55 and (prevHead or -1) < -0.55
 		local crest = h > 0.45
@@ -53,9 +58,14 @@ local function new(emit)
 			and cooldown <= 0
 		cooldown -= dt
 		stroke -= dt
-		local surface = Vector3.new(p.X, W.level + h, p.Z)
+		local surfacePoint = Vector3.new(p.X, level + h, p.Z)
 		if entry then
-			emit(surface, root.AssemblyMass, Vector3.new(v.X, -math.max(previousSpeed, -v.Y), v.Z), "entry")
+			emit(
+				surfacePoint,
+				root.AssemblyMass,
+				Vector3.new(v.X, -math.max(previousSpeed, -v.Y), v.Z),
+				"entry"
+			)
 		end
 		previousSpeed = 0
 		if cooldown <= 0 and (hit or crest) then
@@ -68,13 +78,13 @@ local function new(emit)
 				"face"
 			)
 			-- Impulso horizontal acotado de la cresta, sin lanzar al nadador.
-			local flow = Vector3.new(dx, 0, dz)
-			if h > 0.3 and flow.Magnitude > 0.1 then
-				v += flow.Unit * math.min(4, speed * 0.22, flow.Magnitude)
+			local push = Vector3.new(dx, 0, dz)
+			if h > 0.3 and push.Magnitude > 0.1 then
+				v += push.Unit * math.min(4, speed * 0.22, push.Magnitude)
 			end
 			cooldown = 1.15
 		elseif not entry and stroke <= 0 and math.abs(y - h) < 1.85 and (v.Magnitude > 2 or h > 0.35) then
-			emit(surface, root.AssemblyMass, v, "stroke")
+			emit(surfacePoint, root.AssemblyMass, v, "stroke")
 			stroke = 0.19
 		end
 		prevHead, prevY = depth, y

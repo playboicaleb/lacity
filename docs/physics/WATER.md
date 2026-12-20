@@ -69,3 +69,15 @@ altura de Playa: sube hasta unos 9 studs por la arena y vuelve. Película de agu
 Breakers.runup, con alturas de arena por rayos que se guardan en caché. En servidor real, 1,1 ms por
 fotograma. Falta verlo en el iPhone.
 
+
+## Playa de la ciudad con el sistema de Water Lab (2026-12-20)
+- La orilla se mide por la ALTURA de la arena (`CoastFoam.shore`, pendiente 0,1 como `Breakers.sand`):
+  las celdas de agua de Terrain empiezan donde la arena está a ~-2, unos 9 studs mar adentro de la
+  línea real, y por eso la espuma caía bajo el agua.
+- `OceanController`: lámina que sube por la arena, arena mojada y base blanca de las rompientes.
+- `CoastFoam`: franja de espuma del lab + rompientes (`Foam.breakers`, líneas cada 18 studs que
+  avanzan a 5,5 studs/s y rompen entre 26 y 8 studs de la orilla, medidas por distancia horizontal).
+- `WaterContact` y `WaterFoam` aceptan una superficie de ciudad: salpicaduras, gotas y mojarse.
+- Fotos sin Studio: workflow "Fotos del agua" (`tools/eyes/agua`), resultado en la rama `fotos-agua`
+  bajo `fotos/<sha7>/` (ciudad y lab desde el mismo ángulo). Roblox guarda ~500 líneas de log por
+  ejecución: la captura va en dos ejecuciones.

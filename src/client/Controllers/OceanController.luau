@@ -9,6 +9,7 @@ local Beach = require(Physics.BeachLook)
 local lighting = game:GetService("Lighting")
 local Surface = require(Physics.SeaSurface)
 local Ripples = require(Physics.Ripples)
+local Water = require(Physics.WaterLab)
 local CoastFoam = require(script.Parent.CoastFoam)
 local Controller = {}
 local radius = if touch then 24 else 32
@@ -22,7 +23,7 @@ function Controller.build(mesh: EditableMesh)
 	local colors = {}
 	local uvs = {}
 	local deep = Beach.color
-	local foam = Color3.fromRGB(236, 252, 248)
+	local wetSand = Color3.fromRGB(146, 126, 98)
 	for i = 1, count do
 		for j = 1, count do
 			local u, v = i - radius - 1, j - radius - 1
@@ -67,7 +68,14 @@ function Controller.build(mesh: EditableMesh)
 	part.Transparency = 0.2
 	local ripple = Controller.ripples(part, nil, not touch)
 	local uvX, uvZ = math.huge, math.huge
-	local function draw(cx: number, cz: number, mask: { { number } }, far: { { number } }, now: number)
+	local function draw(
+		cx: number,
+		cz: number,
+		mask: { { number } },
+		far: { { number } },
+		land: { { number } },
+		now: number
+	)
 		-- UV en coordenadas del mundo: las ondas finas no se deslizan al mover la malla.
 		if cx ~= uvX or cz ~= uvZ then
 			uvX, uvZ = cx, cz
@@ -85,37 +93,62 @@ function Controller.build(mesh: EditableMesh)
 		local camera = workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position - Vector3.new(cx, 0, cz) else Vector3.new(0, 6, 0)
 		local sun = lighting:GetSunDirection()
+		local white3 = Color3.fromRGB(216, 236, 235)
 		for _, p in points do
 			local strength = mask[p.i][p.j]
-			if strength <= 0 or p.fade == 0 then
+			local wx, wz = cx + p.x, cz + p.z
+			-- Distancia con signo a la orilla: positiva en el mar, negativa sobre la arena.
+			-- Cerca de la costa se mide por la altura de la arena (CoastFoam.shore).
+			local signed = CoastFoam.shore(far[p.i][p.j] - land[p.i][p.j], wx, wz)
+			if p.fade == 0 or (strength < 0 and signed <= -18) then
 				mesh:SetPosition(p.id, Vector3.new(p.x, -0.35, p.z))
 				mesh:SetColorAlpha(p.color, 0)
 				continue
 			end
-			local dx, y, dz = Surface.displace(cx + p.x, cz + p.z, now, strength)
+			-- Frente de la ola sobre la arena, el mismo que dibuja la espuma de orilla.
+			local edge = if signed < 48 then CoastFoam.front(wx, wz, now) else -math.huge
+			if strength < 0 then
+				local ground = math.max(0, CoastFoam.sand(wx, wz))
+				if signed >= edge then
+					-- Lámina de agua que sube por la arena (Breakers.runup).
+					local y = ground + 0.08 + math.min(0.42, (signed - edge) * 0.065)
+					mesh:SetPosition(p.id, Vector3.new(p.x, y, p.z))
+					local color, opacity =
+						Beach.shade(deep, sun, eye - Vector3.new(p.x, y, p.z), wx, wz, y, now, 1, 1)
+					mesh:SetColor(p.color, color)
+					mesh:SetColorAlpha(p.color, p.fade * opacity)
+				else
+					-- Arena mojada que deja la ola al bajar (franja húmeda de Water Lab).
+					mesh:SetPosition(p.id, Vector3.new(p.x, ground + 0.035, p.z))
+					mesh:SetColor(p.color, wetSand)
+					mesh:SetColorAlpha(p.color, p.fade * 0.77 * math.clamp(1 + signed / 18, 0, 1))
+				end
+				continue
+			end
+			local dx, y, dz = Surface.displace(wx, wz, now, strength)
+			if signed < 45 then
+				-- Como Breakers.surface: el oleaje se convierte en la lámina de la orilla.
+				local mix = math.clamp((45 - signed) / 39, 0, 1)
+				y = y * (1 - mix) + (0.08 + math.min(0.42, (signed - edge) * 0.065)) * mix
+			end
 			mesh:SetPosition(p.id, Vector3.new(p.x + dx, y, p.z + dz))
-			local wx, wz = cx + p.x, cz + p.z
 			-- Igual que el banco de arena de Water Lab: aclara en 140 studs hasta la orilla.
-			local shore = far[p.i][p.j]
-			local shoal = math.clamp(1 - shore / 140, 0, 1)
+			local shoal = math.clamp(1 - far[p.i][p.j] / 140, 0, 1)
 			local view = eye - Vector3.new(p.x, y, p.z)
 			local color, opacity = Beach.shade(deep, sun, view, wx, wz, y, now, shoal, 1)
-			local patch = math.noise(wx / 8, wz / 8, now % 1024 * 0.24)
-			local white = math.clamp((y - 0.72) * 0.8, 0, 0.58) * math.clamp(0.36 + patch * 1.6, 0, 1) * 0.54
-			if shore < 80 then
-				-- Rompientes paralelas a la costa que avanzan hacia la arena, como Breakers.front.
-				local bank = math.noise(wx / 46, wz / 46, 7.3) + 0.42 * math.noise(wx / 13, wz / 13, 5.1)
-				local phase = now * 1.23 + shore * 0.11 + bank * 2.1
-				local line = (0.5 + 0.5 * math.sin(phase)) ^ 6
-				local reach = math.clamp(1 - shore / 80, 0, 1) ^ 1.5
-				local wash = math.clamp(1 - shore / 10, 0, 1) * (0.45 + 0.35 * math.sin(phase * 0.5))
-				local froth = math.clamp(0.62 + patch * 0.92, 0, 1)
-				white = math.max(white, math.clamp((line * reach * 1.4 + wash) * froth, 0, 0.92))
+			-- Espuma de crestas con las mismas cuentas que Water Lab (altura de Playa = 3).
+			local white = 0
+			if y > 3 * 0.24 then
+				local patch = math.noise(wx / 8, wz / 8, now % 1024 * 0.24)
+				white = math.clamp((y / 3 - 0.24) * 2.4, 0, 0.58)
+					* math.clamp(0.36 + patch * 1.6, 0, 1)
+					* 0.54
 			end
-			-- Junto a la arena la malla se funde con el agua nativa, salvo la espuma.
-			local edge = math.clamp((shore - 4) / 12, 0, 1)
-			mesh:SetColor(p.color, color:Lerp(foam, white))
-			mesh:SetColorAlpha(p.color, p.fade * math.max(opacity * edge, white))
+			-- Base blanca de las rompientes; CoastFoam pone encima la textura de espuma.
+			local cell = far[p.i][p.j] - land[p.i][p.j]
+			white = math.max(white, CoastFoam.breakers(wx, wz, cell + 8, now) * 0.8)
+			mesh:SetColor(p.color, color:Lerp(white3, white))
+			mesh:SetColorAlpha(p.color, p.fade * opacity)
 		end
 		part.CFrame = CFrame.new(cx, 0, cz)
 		if part.Parent ~= workspace then
@@ -253,7 +286,7 @@ end
 local function run()
 	local mesh: EditableMesh? = nil
 	local part: MeshPart? = nil
-	local draw: ((number, number, { { number } }, { { number } }, number) -> ())? = nil
+	local draw: ((number, number, { { number } }, { { number } }, { { number } }, number) -> ())? = nil
 	local cx, cz = math.huge, math.huge
 	local nextRead = 0
 	local mask: { { number } }? = nil
@@ -333,8 +366,8 @@ local function run()
 			part, draw = Controller.build(editable)
 			return
 		end
-		if mask and far then
-			draw(cx, cz, mask, far, now)
+		if mask and far and land then
+			draw(cx, cz, mask, far, land, now)
 			-- Espuma de orilla de Water Lab. Si falla, el mar sigue sin ella.
 			if not foam and not foamFailed then
 				local ok, result = pcall(CoastFoam.new, if touch then 28 else 40)
@@ -344,8 +377,12 @@ local function run()
 					foamFailed = true
 					warn("[Costa] Sin espuma de orilla: " .. tostring(result))
 				end
-			elseif foam and land then
-				foam.draw(cx, cz, far, land, radius, now)
+			else
+				-- La franja sigue al jugador (o a la cámara), como en Water Lab.
+				local character = game:GetService("Players").LocalPlayer.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local at = if root and (root.Position - pos).Magnitude < 120 then root.Position else focus
+				foam.draw(at.X, at.Z, now)
 			end
 			if not announced then
 				announced = true
@@ -378,7 +415,106 @@ local function run()
 	end
 end
 
+-- Salpicaduras, gotas, estelas y coronas de Water Lab en la playa de la ciudad.
+-- Mismos módulos (WaterContact, WaterSpray, WaterFoam) sobre el mar de SeaSurface (nivel 0).
+local function splashes()
+	local Players = game:GetService("Players")
+	local player = Players.LocalPlayer
+	local config = Water.preset(2)
+	local quality = if touch then 2 else 3
+	local spray = require(script.Parent.WaterSpray).new()
+	local function emit(origin: Vector3, mass: number, velocity: Vector3, kind: string)
+		spray.emit(origin, mass, velocity, kind, quality)
+	end
+	local function height(x: number, z: number, t: number): number
+		return math.max(0, Surface.height(x, z, t) or 0)
+	end
+	local contact = require(script.Parent.WaterContact).new(emit, {
+		level = 0,
+		height = function(_, x, z, t)
+			return height(x, z, t)
+		end,
+		flow = function(_, x, z, t)
+			return Surface.flow(x, z, t)
+		end,
+	})
+	local sheets = require(script.Parent.WaterFoam).new({ level = 0, height = height })
+	sheets.start(quality)
+	local function root(): BasePart?
+		local character = player.Character
+		return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+	-- Fuera de la costa (calles, colinas, Water Lab a Y 2200) no se consulta el agua.
+	local function near(r: BasePart): boolean
+		return r.Position.Y < 40 and r.Position.Y > -60 and workspace:GetAttribute("MapBuilt") == true
+	end
+	Run.PreSimulation:Connect(function(dt)
+		local r = root()
+		if r and near(r) then
+			contact.update(player.Character, config, dt, 0)
+		else
+			contact.clear()
+		end
+	end)
+	player.CharacterRemoving:Connect(function()
+		contact.clear()
+	end)
+	-- Coches que caen al mar: la misma corona que el coche del laboratorio.
+	task.spawn(function()
+		local folder = workspace:WaitForChild("Vehicles", 60)
+		if not folder then
+			return
+		end
+		local function watch(model: Instance)
+			model:GetAttributeChangedSignal("Flooded"):Connect(function()
+				local chassis = model:FindFirstChild("Chassis") :: BasePart?
+				local camera = workspace.CurrentCamera
+				if model:GetAttribute("Flooded") and chassis and camera then
+					local at = chassis.Position
+					if (camera.CFrame.Position - at).Magnitude < 200 then
+						local t = workspace:GetServerTimeNow()
+						emit(
+							Vector3.new(at.X, height(at.X, at.Z, t), at.Z),
+							chassis.AssemblyMass,
+							chassis.AssemblyLinearVelocity,
+							"Car"
+						)
+					end
+				end
+			end)
+		end
+		for _, model in folder:GetChildren() do
+			watch(model)
+		end
+		folder.ChildAdded:Connect(watch)
+	end)
+	local timer = 0
+	local shown = false
+	Run.Heartbeat:Connect(function(dt)
+		spray.step()
+		timer += dt
+		if timer < interval then
+			return
+		end
+		timer = 0
+		local r = root()
+		if r and near(r) and (#spray.trail > 0 or #spray.events > 0) then
+			shown = true
+			sheets.draw(r, config, workspace:GetServerTimeNow(), spray.trail, spray.events, true)
+		elseif shown and r then
+			shown = false
+			sheets.draw(r, config, workspace:GetServerTimeNow(), spray.trail, spray.events, false)
+		end
+	end)
+end
+
 function Controller.start()
 	task.spawn(run)
+	task.spawn(function()
+		local ok, err = pcall(splashes)
+		if not ok then
+			warn("[Costa] Sin salpicaduras en la playa: " .. tostring(err))
+		end
+	end)
 end
 return Controller
