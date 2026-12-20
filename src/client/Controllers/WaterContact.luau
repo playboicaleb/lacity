@@ -78,9 +78,9 @@ local function new(emit, surface)
 				"face"
 			)
 			-- Impulso horizontal acotado de la cresta, sin lanzar al nadador.
-			local flow = Vector3.new(dx, 0, dz)
-			if h > 0.3 and flow.Magnitude > 0.1 then
-				v += flow.Unit * math.min(4, speed * 0.22, flow.Magnitude)
+			local push = Vector3.new(dx, 0, dz)
+			if h > 0.3 and push.Magnitude > 0.1 then
+				v += push.Unit * math.min(4, speed * 0.22, push.Magnitude)
 			end
 			cooldown = 1.15
 		elseif not entry and stroke <= 0 and math.abs(y - h) < 1.85 and (v.Magnitude > 2 or h > 0.35) then
