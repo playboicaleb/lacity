@@ -215,8 +215,13 @@ function Foam.new(radius: number)
 			local wx, wz = cx + p.x, cz + p.z
 			local cell = bilinear(far, a, b) - bilinear(land, a, b)
 			local signed = if cell < 30 and cell > -30 then Foam.shore(cell, wx, wz) else cell
-			if signed < 40 and signed > -18 and p.fade > 0 then
+			-- Las rompientes van por distancia horizontal: la arena bajo el agua cae tan rápido
+			-- que, medida por altura, la zona de olas quedaría en 2 studs. Las celdas de agua
+			-- empiezan ~8 studs mar adentro de la línea de la arena.
+			local surf = if signed > 0 then cell + 8 else signed
+			if (signed < 40 or surf < 40) and signed > -18 and p.fade > 0 then
 				p.signed = signed
+				p.surf = surf
 				p.strength = math.max(0, bilinear(field, a, b))
 				-- Los vértices ocultos de la franja siguen la arena para que los triángulos no se doblen.
 				p.ground = math.max(0, Foam.sand(wx, wz))
@@ -240,7 +245,7 @@ function Foam.new(radius: number)
 			local wx, wz = cx + p.x, cz + p.z
 			local edge, spread, strength = Foam.front(wx, wz, now)
 			local shore = Foam.profile((p.signed - edge) / spread) * math.min(1, strength * 1.25)
-			local alpha = math.max(shore, Foam.breakers(wx, wz, p.signed, now)) * p.fade
+			local alpha = math.max(shore, Foam.breakers(wx, wz, p.surf, now)) * p.fade
 			mesh:SetUV(p.uv, Vector2.new(Texture.uv(wx, wz, now)))
 			if alpha <= 0.01 then
 				mesh:SetColorAlpha(p.color, 0)
