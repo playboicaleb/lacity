@@ -783,14 +783,40 @@ def merge_groups(pieces):
     return merged
 
 
-def decimate(o, ratio: float):
-    if ratio >= 0.999:
-        return
-    # copia de la malla original para devolverle sus normales: sin eso, los paneles grandes
-    # reducidos salen arrugados en cuanto la pintura tiene brillo
-    src = o.copy()
-    src.data = o.data.copy()
-    bpy.context.scene.collection.objects.link(src)
+def shape_error(src, o, samples: int = 1500):
+    """Cuánto se aleja la malla reducida de la original: distancia (percentil 95, en metros) de las
+    caras originales a la superficie reducida y fracción de caras que cambian de orientación >40°.
+    Es la revisión automática que impide que una rejilla o un panel salgan arrugados."""
+    from mathutils.bvhtree import BVHTree
+
+    me = o.data
+    if not me.polygons:
+        return 1.0, 1.0
+    bvh = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices for p in me.polygons])
+    polys = src.data.polygons
+    # muestras repartidas por área: lo que se ve son las caras grandes, no los miles de caras diminutas
+    # de un tornillo o una costura
+    area = np.zeros(len(polys))
+    polys.foreach_get("area", area)
+    if area.sum() <= 0:
+        return 0.0, 0.0
+    pick = np.random.default_rng(1).choice(len(polys), size=min(samples, len(polys)), p=area / area.sum())
+    dists, bad, n = [], 0, 0
+    for i in pick:
+        p = polys[int(i)]
+        loc, nor, _, d = bvh.find_nearest(p.center)
+        if loc is None:
+            continue
+        dists.append(d)
+        n += 1
+        if abs(nor.dot(p.normal)) < 0.766:
+            bad += 1
+    if not n:
+        return 0.0, 0.0
+    return float(np.percentile(dists, 95)), bad / n
+
+
+def _reduce(o, src, ratio: float):
     mod = o.modifiers.new("reducir", "DECIMATE")
     mod.ratio = max(ratio, 0.02)
     mod.use_collapse_triangulate = True
@@ -808,9 +834,42 @@ def decimate(o, ratio: float):
     except RuntimeError as e:
         o.modifiers.remove(dt)
         log(f"  normales no transferidas en {o.name}: {e}")
+
+
+def decimate(o, ratio: float, tol: float | None = None) -> float:
+    """Reduce la pieza. Con tol, revisa el resultado (shape_error): si se aleja más de tol metros o
+    gira caras, lo deshace y lo intenta con el doble de triángulos; si ni así pasa, se queda la
+    pieza original. Devuelve la proporción que se quedó."""
+    if ratio >= 0.999:
+        return 1.0
+    # copia de la malla original para devolverle sus normales: sin eso, los paneles grandes
+    # reducidos salen arrugados en cuanto la pintura tiene brillo
+    src = o.copy()
+    src.data = o.data.copy()
+    bpy.context.scene.collection.objects.link(src)
+    while True:
+        _reduce(o, src, ratio)
+        if tol is None:
+            break
+        dist, turned = shape_error(src, o)
+        if os.environ.get("LC_REVISION"):
+            log(f"  [rev] {o.name} r={ratio:.3f} tri={tris(o)} d={dist * 1000:.2f}mm giro={turned:.2f}")
+        if dist <= tol and turned <= 0.15:
+            break
+        worse = ratio
+        old = o.data
+        o.data = src.data.copy()
+        bpy.data.meshes.remove(old)
+        ratio = min(1.0, ratio * 2)
+        log(f"  revisión: {o.name} arrugada al {worse:.2f} (desvío {dist * 1000:.1f} mm, caras giradas {turned:.0%}); "
+            + ("se queda la original" if ratio >= 1.0 else f"pruebo al {ratio:.2f}"))
+        if ratio >= 0.999:
+            ratio = 1.0
+            break
     me = src.data
     bpy.data.objects.remove(src)
     bpy.data.meshes.remove(me)
+    return ratio
 
 
 def fit_budget(objs, budget: int, far: bool = False):
@@ -856,8 +915,15 @@ def fit_budget(objs, budget: int, far: bool = False):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if kept(mid) <= budget else (lo, mid)
     log(f"Reducción {'lejos' if far else 'cerca'}: base {lo:.3f}, pintura {min(1, 3 * lo):.3f}, fijas {small} tri")
+    # revisión automática de cada pieza: de cerca casi nada se puede mover (4 mm)
+    # de lejos no se revisa: a esa distancia no se aprecia y el LOD B tiene que ser ligero
+    tol = None if far else 0.004
     for o in big:
-        decimate(o, min(1.0, max(0.03, w[o.name] * lo)))
+        decimate(o, min(1.0, max(0.03, w[o.name] * lo)), tol)
+    total = sum(tris(o) for o in objs)
+    if tol and total > budget * 1.02:
+        log(f"Reducción {'lejos' if far else 'cerca'}: {total} triángulos (presupuesto {budget}); "
+            "las piezas que se arrugaban se quedaron con más detalle")
 
 
 def split_limits(objs):
@@ -1143,6 +1209,10 @@ def run(args):
         # insignias: la marca y el modelo solo cuentan en el nombre de la pieza.
         hit = next((w for w in BRAND_WORDS if w in text or w in imgs.lower()), None)
         hit = hit or next((w for w in words if w in o.name.lower()), None)
+        # rótulos por fuera (motor visto por la rejilla, cristales): suelen ser el nombre de la marca
+        # en relieve o impreso («McLaren», «SENNA» en el Senna)
+        if not hit and "label" in text and role not in ("Interior", "Steering", "FL", "FR", "RL", "RR"):
+            hit = "decal"
         wheel_logo = re.search(r"logo|emblem|badge", text, re.I)
         body = next((m for m in bpy.data.materials if m.get("paint")), None)
         badge = hit in ("logo", "loh", "lgo", "badge", "emblem", "insignia", "crest", "monogram") and role not in ("FL", "FR", "RL", "RR", "Interior", "Steering")
