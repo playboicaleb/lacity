@@ -79,7 +79,7 @@ function Foam.sand(x: number, z: number): number
 		return h
 	end
 	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), sandParams)
-	h = if hit then hit.Position.Y else 0
+	h = if hit then hit.Position.Y else -40
 	if cached > 40000 then
 		table.clear(sandCache)
 		cached = 0
@@ -87,6 +87,23 @@ function Foam.sand(x: number, z: number): number
 	sandCache[key] = h
 	cached += 1
 	return h
+end
+
+-- Distancia a la orilla medida por la altura de la arena, como en Water Lab, donde la playa
+-- sube un 10 % (Breakers.sand): -altura / 0,1. Las celdas de agua de Terrain terminan donde
+-- la arena está a ~2 studs bajo el mar, unos 9 studs antes de la línea real de la arena;
+-- con la altura, la franja cae justo donde la arena corta el agua.
+-- `cell` es la distancia con signo por celdas (SeaSurface): solo se corrige cerca de la costa.
+local SLOPE = 0.1
+function Foam.shore(cell: number, x: number, z: number): number
+	if cell < -30 or cell > 40 then
+		return cell
+	end
+	local byHeight = -Foam.sand(x, z) / SLOPE
+	if cell > 0 then
+		return math.max(byHeight, cell)
+	end
+	return byHeight
 end
 
 function Foam.new(radius: number)
@@ -174,12 +191,13 @@ function Foam.new(radius: number)
 		for _, p in points do
 			local a, b = p.x / OCEAN + oceanRadius + 1, p.z / OCEAN + oceanRadius + 1
 			-- La orilla queda entre la última celda de agua y la primera de arena.
-			local signed = bilinear(far, a, b) - bilinear(land, a, b)
-			if signed < 16 and signed > -12 and p.fade > 0 then
+			local wx, wz = cx + p.x, cz + p.z
+			local cell = bilinear(far, a, b) - bilinear(land, a, b)
+			local signed = if cell < 30 and cell > -30 then Foam.shore(cell, wx, wz) else cell
+			if signed < 16 and signed > -18 and p.fade > 0 then
 				p.signed = signed
-				local wx, wz = cx + p.x, cz + p.z
 				-- Los vértices ocultos de la franja siguen la arena para que los triángulos no se doblen.
-				p.ground = if signed < 2 then math.max(0, Foam.sand(wx, wz)) else 0
+				p.ground = math.max(0, Foam.sand(wx, wz))
 				mesh:SetPosition(p.id, Vector3.new(p.x, p.ground + 0.08, p.z))
 				table.insert(band, p)
 			else

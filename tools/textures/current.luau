@@ -16,6 +16,13 @@ for _, d in (ok and pack or Instance.new("Folder")):GetDescendants() do
 			local content = get(d, "ColorMapContent")
 			c = content and content.Uri or ""
 		end
-		print(("CUR|%s|%s|%s|%s"):format(d.Name, tostring(get(d, "BaseMaterial")), tostring(get(d, "StudsPerTile")), tostring(c)))
+		print(
+			("CUR|%s|%s|%s|%s"):format(
+				d.Name,
+				tostring(get(d, "BaseMaterial")),
+				tostring(get(d, "StudsPerTile")),
+				tostring(c)
+			)
+		)
 	end
 end

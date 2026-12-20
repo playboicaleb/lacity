@@ -98,7 +98,8 @@ function Controller.build(mesh: EditableMesh)
 			local strength = mask[p.i][p.j]
 			local wx, wz = cx + p.x, cz + p.z
 			-- Distancia con signo a la orilla: positiva en el mar, negativa sobre la arena.
-			local signed = far[p.i][p.j] - land[p.i][p.j]
+			-- Cerca de la costa se mide por la altura de la arena (CoastFoam.shore).
+			local signed = CoastFoam.shore(far[p.i][p.j] - land[p.i][p.j], wx, wz)
 			if p.fade == 0 or (strength < 0 and signed <= -18) then
 				mesh:SetPosition(p.id, Vector3.new(p.x, -0.35, p.z))
 				mesh:SetColorAlpha(p.color, 0)

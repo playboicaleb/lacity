@@ -11,7 +11,13 @@ for _, root in model do
 			end)
 			local base = tostring((d :: any).BaseMaterial):gsub("Enum.Material.", "")
 			if base == "Asphalt" or string.find(d.Name, "sphalt") then
-				print("VARIANT", (d.Name:gsub(" ", "_")), base, if ok then tostring(color) else "?", "spt=" .. tostring((d :: any).StudsPerTile))
+				print(
+					"VARIANT",
+					(d.Name:gsub(" ", "_")),
+					base,
+					if ok then tostring(color) else "?",
+					"spt=" .. tostring((d :: any).StudsPerTile)
+				)
 			else
 				print("OTRA", d.Name, base)
 			end
