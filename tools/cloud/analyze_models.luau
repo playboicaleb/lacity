@@ -990,7 +990,7 @@ do
 		local cx = math.floor((-3800 + 2200 * 0.63 - cross * 0.7766) / 4) * 4 + 2
 		local cz = math.floor((-2800 + 2200 * 0.7766 + cross * 0.63) / 4) * 4 + 2
 		local c0 = os.clock()
-		local field, far = surface.read(cx - radius, cz - radius, size, 35)
+		local field, far, land = surface.read(cx - radius, cz - radius, size, 35)
 		local readMs = (os.clock() - c0) * 1000
 		if field[(size + 1) / 2][(size + 1) / 2] == 1 then
 			-- Costa continua: fuerza y distancia sin saltos grandes entre vecinos de agua.
@@ -1036,6 +1036,37 @@ do
 				end
 			end
 			print("[Olas] muestra", cx, cz, size, high, opaque, foam, part.Size, part.Parent)
+			-- Espuma de orilla (CoastFoam) centrada en una celda de agua junto a la arena.
+			local Coast = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.CoastFoam)
+			local half = (size - 1) / 2
+			local sx, sz
+			for i = 1, size do
+				for j = 1, size do
+					if not sx and far[i][j] > 0 and far[i][j] <= 4 then
+						sx, sz = cx + (i - half - 1) * 4, cz + (j - half - 1) * 4
+					end
+				end
+			end
+			assert(sx, "Sin orilla en la muestra")
+			local f2, far2, land2 = surface.read(sx - half * 4, sz - half * 4, size, 35)
+			local strip = Coast.new(40)
+			local lit, c1 = 0, os.clock()
+			for k = 0, 39 do
+				strip.draw(sx, sz, far2, land2, half, 1797616000 + k * 0.25)
+				if workspace:FindFirstChild("CoastFoam") then
+					lit += 1
+				end
+			end
+			print(
+				("[Costa] orilla %d,%d: espuma visible en %d de 40 fotogramas, %.2f ms por fotograma (incluye la 1.ª lectura de arena)"):format(
+					sx,
+					sz,
+					lit,
+					(os.clock() - c1) * 25
+				)
+			)
+			assert(lit > 20 and f2, "La espuma de orilla no aparece")
+			strip.destroy()
 			assert(part.Parent == workspace and high > 0.5 and opaque > 0 and foam > 0)
 			found = true
 			break
