@@ -42,11 +42,12 @@ local Models: { Entry } = {
 			Slate = "LaCity Roof Tiles",
 		},
 	},
-	-- Césped y tierra: texturas CC0 de Poly Haven re-subidas al grupo Iverion Studios. El terreno
+	-- Césped y tierra (las mismas que el juego viejo): Grass = ambientCG Ground003, Leafy = Poly Haven
+	-- sparse_grass, Dry = ambientCG Ground102, re-subidas al grupo Iverion Studios. El terreno
 	-- solo las dibuja con el TexturePack que genera Studio, por eso van en un modelo guardado desde
 	-- Studio (Save to Roblox, creador: el grupo) y no en default.project.json. Va después del pack.
 	{
-		id = 110218186855591,
+		id = 122957744872877,
 		kind = "materials",
 		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
 	},
