@@ -4,4 +4,4 @@
 -- hijo por asset, llamado con su id, que contiene lo mismo que daría InsertService:LoadAsset.
 -- Se crean con tools/assets/crear-paquete.lua en Studio (Save to Roblox, dueño: el grupo).
 -- Vacío = no hay paquete y todo se carga directo por id, como antes.
-return {} :: { number }
+return { 125158620809803 } :: { number } -- 2026-12-20: 41 modelos, dueño el grupo Iverion Studios
