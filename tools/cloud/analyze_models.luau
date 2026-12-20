@@ -35,6 +35,14 @@ do
 						)
 					end
 				end
+				local count = { LampF = 0, LampR = 0, Logo = 0 }
+				for _, d in car:GetDescendants() do
+					local role = d:IsA("MeshPart") and d.Name:match("^(%a+)_%d+$")
+					if role and count[role] then
+						count[role] += 1
+					end
+				end
+				print("  faros", count.LampF, "pilotos", count.LampR, "sitios de logo", count.Logo)
 				car:Destroy()
 			end
 		end
