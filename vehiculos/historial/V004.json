@@ -1,0 +1,267 @@
+{
+	"versions": [
+		{
+			"v": 1,
+			"asset": 134269327878872,
+			"date": "2026-12-20 22:22",
+			"source": "https://drive.usercontent.google.com/download?id=1O8bT0VVLRKQaETogjWhnjW9MsLPKEGOt&export=download&confirm=t",
+			"source_sha": "f4e9957ed0e089a7",
+			"receta_sha": "400c7d9d8a187c54",
+			"taller_sha": "f1ffba4504519cec",
+			"receta": "vehiculos/recetas/V004/v1.json",
+			"madeForLaCity": false,
+			"issue": 193,
+			"thumb": "https://tr.rbxcdn.com/180DAY-7105d199d5df817625bc381372020833/420/420/Model/Png/noFilter",
+			"seat": [
+				1.24,
+				0.76
+			],
+			"logos": [
+				{
+					"zona": "detras",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.063,
+						1.78,
+						-0.011
+					],
+					"tam_m": 0.256
+				},
+				{
+					"zona": "lado",
+					"tipo": "quitada",
+					"pos_m": [
+						0.777,
+						-0.699,
+						0.054
+					],
+					"tam_m": 0.042
+				},
+				{
+					"zona": "lado",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.778,
+						-0.699,
+						0.055
+					],
+					"tam_m": 0.042
+				},
+				{
+					"zona": "lado",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.0,
+						0.554,
+						0.418
+					],
+					"tam_m": 0.031
+				},
+				{
+					"zona": "volante",
+					"tipo": "insignia",
+					"pos_m": [
+						0.317,
+						-0.565,
+						0.344
+					],
+					"tam_m": 0.066
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.317,
+						-0.56,
+						0.309
+					],
+					"tam_m": 0.023
+				},
+				{
+					"zona": "volante",
+					"tipo": "quitada",
+					"pos_m": [
+						0.317,
+						-0.633,
+						0.404
+					],
+					"tam_m": 0.252
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						0.921,
+						-1.174,
+						-0.036
+					],
+					"tam_m": 0.133
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.877,
+						-1.327,
+						0.002
+					],
+					"tam_m": 0.244
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.937,
+						-1.328,
+						-0.0
+					],
+					"tam_m": 0.06
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						0.9,
+						1.159,
+						0.019
+					],
+					"tam_m": 0.117
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.848,
+						1.457,
+						0.08
+					],
+					"tam_m": 0.037
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.855,
+						1.33,
+						0.002
+					],
+					"tam_m": 0.244
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						0.912,
+						1.328,
+						-0.0
+					],
+					"tam_m": 0.06
+				},
+				{
+					"zona": "delante",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.0,
+						-2.402,
+						0.149
+					],
+					"tam_m": 0.112
+				},
+				{
+					"zona": "delante",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.0,
+						-2.391,
+						0.155
+					],
+					"tam_m": 0.104
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.921,
+						-1.174,
+						-0.036
+					],
+					"tam_m": 0.133
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.877,
+						-1.33,
+						0.002
+					],
+					"tam_m": 0.244
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.937,
+						-1.328,
+						-0.0
+					],
+					"tam_m": 0.06
+				},
+				{
+					"zona": "rueda",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.9,
+						1.159,
+						0.019
+					],
+					"tam_m": 0.117
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.849,
+						1.457,
+						0.08
+					],
+					"tam_m": 0.037
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.855,
+						1.327,
+						0.002
+					],
+					"tam_m": 0.244
+				},
+				{
+					"zona": "rueda",
+					"tipo": "quitada",
+					"pos_m": [
+						-0.912,
+						1.328,
+						-0.0
+					],
+					"tam_m": 0.06
+				}
+			],
+			"cabin": [
+				0,
+				0,
+				0,
+				0
+			]
+		}
+	],
+	"events": [
+		{
+			"date": "2026-12-20 22:22",
+			"action": "publicar",
+			"issue": 193,
+			"detail": "versión 1, Model 134269327878872"
+		}
+	]
+}
