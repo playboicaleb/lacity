@@ -9,4 +9,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/assets/audit.sh | tee assets.tsv
+      - run: bash tools/assets/check.sh; bash tools/assets/audit.sh | tee assets.tsv
