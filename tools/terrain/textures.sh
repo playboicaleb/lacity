@@ -45,9 +45,9 @@ polyhaven() { # id
 ambientcg() { # id
 	curl -sL -o "../dl/$1.zip" "https://ambientcg.com/get?file=$1_1K-JPG.zip"
 	if ! unzip -qo "../dl/$1.zip" -d "../dl/$1"; then echo "NO EXISTE en ambientCG: $1"; return; fi
-	add "$1" "../dl/$1/$1_1K-JPG_Color.jpg" "../dl/$1/$1_1K-JPG_NormalGL.jpg" "../dl/$1/$1_1K-JPG_Roughness.jpg"
+	add "$1" "$(find "../dl/$1" -iname '*Color*.jpg' | head -1)" "$(find "../dl/$1" -iname '*NormalGL*.jpg' | head -1)" "$(find "../dl/$1" -iname '*Roughness*.jpg' | head -1)"
 }
 
 # 2026-12-20: solo las 3 que usa el terreno (Grass, Leafy, Dry), re-subidas a nombre del grupo
-for id in sparse_grass withered_grass dry_ground_01; do polyhaven "$id"; done
+for id in Ground030 Ground102 Ground003; do ambientcg "$id"; done
 cat textures.json
