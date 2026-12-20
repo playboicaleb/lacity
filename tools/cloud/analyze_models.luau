@@ -799,9 +799,12 @@ do
 	end
 	assert(under.name == "EL UNDER" and has(under, "93079809666405"))
 	local song = rage.songs[1]
-	local otherKey = Dial.statusKey(rage.songs[2].audio)
-	local otherStatus = module:GetAttribute(otherKey)
-	module:SetAttribute(otherKey, true)
+	-- RAGE puede quedarse con una sola canción (2026-12-20: se quitó una bloqueada)
+	local otherKey = rage.songs[2] and Dial.statusKey(rage.songs[2].audio)
+	local otherStatus = otherKey and module:GetAttribute(otherKey)
+	if otherKey then
+		module:SetAttribute(otherKey, true)
+	end
 	local keyRed, durationRed = Dial.statusKey(song.audio), Dial.durationKey(song.audio)
 	local oldStatus, oldLength = module:GetAttribute(keyRed), module:GetAttribute(durationRed)
 	module:SetAttribute(keyRed, true)
@@ -828,7 +831,9 @@ do
 	print("Selector OK", table.unpack(counts))
 	module:SetAttribute(keyRed, oldStatus)
 	module:SetAttribute(durationRed, oldLength)
-	module:SetAttribute(otherKey, otherStatus)
+	if otherKey then
+		module:SetAttribute(otherKey, otherStatus)
+	end
 	Dial.rebuild()
 	a:Destroy()
 	b:Destroy()
