@@ -42,13 +42,22 @@ Resultados posibles: ok, corregido, fallo, revertido, pendiente. Nivel de comple
 - Si una prueba falla, repetir solo la que falló.
 - Ningún agente fusiona ni publica sin el permiso explícito del dueño.
 
-## Medir uso y ahorro
-No hay forma exacta de medir "tokens ahorrados" entre dos suscripciones. Método práctico:
-1. Una vez por semana, apuntar en `docs/uso.md` el % usado de cada plan (páginas de uso de
-   Claude y de ChatGPT/Codex) y las tareas cerradas (PR fusionados) esa semana.
-2. Comparar "PR fusionados por semana" y "veces que se agotó la cuota" antes y después.
-3. Si se instalan RTK o Context Mode, sus contadores locales (`rtk gain`, estadísticas de Context
-   Mode) dan el ahorro de salida de comandos; anotarlo también.
+
+## Reparto semanal
+Desde el móvil puedes decir en privado «Codex 40 % restante, renueva en 2 días. Claude 55 % restante, renueva en 6 días. Sigue #N». Usa solo datos actuales de la cuenta para todos los proyectos juntos. Descarta la lectura al renovar o si hubo consumo relevante. Nunca guardes porcentajes ni fechas de renovación en GitHub, registros o relevos.
+
+- Más de 50 % permite trabajo normal. Entre 25 y 50 % inclusive, prioriza entre los candidatos aptos el mayor margen diario, calculado como (porcentaje restante − 10) / días hasta renovar, con un día mínimo. Para emergencias usa todo el saldo en el cálculo. Si ambos superan 50 %, manda el historial. En empate usa el historial.
+- Desde 10 % hasta menos de 25 %, solo decisiones importantes y emergencias. Por debajo de 10 %, solo emergencias explícitas. Con 0 % no asignes trabajo. Si ninguno es apto, deja AB1 y pausa.
+- Una tarea normal tiene un ejecutor. En decisiones importantes, cada agente propone por separado evidencia, riesgos y una prueba que podría refutar su opción. Compara ambas con el mismo criterio, máximo dos rondas y un ejecutor. Si falta una opinión, deja AB1 pendiente. No simules la otra voz.
+- Si faltan datos, no supongas saldo ni cambies de agente por cuota. Para un relevo, abre el otro agente y escribe «Sigue #N» tras sincronizar el avance autorizado. No hay consulta automática, cambio automático ni garantía de duración.
+
+Para calcularlo con Python 3, ejecuta desde la raíz del proyecto
+
+    python3 docs/metricas.py diagnostico 1 --candidatos codex/modelo claude/modelo --semanal
+
+Introduce dos líneas en orden Codex, Claude, por ejemplo `40 2` y `55 6` (días decimales permitidos). Usa `?` para excluir una lectura desconocida. Termina con Ctrl+D si no añades registros AB_RESULT. El ejemplo favorece a Codex por margen diario. Usa `--prioridad importante` o `--prioridad emergencia` según corresponda. Riesgo 3 exige dos opiniones. Sin `--semanal` se conserva el análisis histórico sin estimar cuota. La sugerencia solo indica quién podría ejecutar.
+
+Registra en `docs/uso.md` solo resultados agregados del proyecto.
 
 ## Herramientas externas (evaluar en la máquina del dueño, no instaladas todavía)
 - Plugin oficial `openai/codex-plugin-cc` para Claude Code: `/codex:review`, `/codex:rescue`
