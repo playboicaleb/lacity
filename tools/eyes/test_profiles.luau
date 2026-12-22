@@ -69,3 +69,25 @@ end
 assert(profiles.select("trunk", 60, 0, false) == profiles.playa)
 assert(profiles.select("residential", 65, 0.08, false) == profiles.cuesta)
 assert(profiles.select("residential", 65, 0, false) == profiles.residencial)
+
+-- Cruce con salidas casi paralelas. Una acaba a 13 studs de la boca y la otra sigue en cuesta.
+local fork = {
+	x = { -2200, -2255, -2365, -2040 },
+	z = { -2000, -2000, -2005, -2000 },
+	h = { 60, 58, 74, 62 },
+	plateR = { 0, 0, 0, 0 },
+	nbr = { {}, {}, {}, {} },
+}
+for i = 2, 4 do
+	table.insert(fork.nbr[1], { i, 160, 0, 78, i - 1 })
+	table.insert(fork.nbr[i], { 1, 160, 0, 78, i - 1 })
+end
+local roads = { { k = "trunk" }, { k = "trunk" }, { k = "trunk" } }
+local m = mesh.build({ net = fork }, { roads = roads }, 8, {}, nil, profiles)
+local slopes = {}
+for _, seg in m.segs do
+	if seg.s0 == 0 then
+		slopes[seg.road] = (seg.b[2] - seg.a[2]) / seg.s1
+	end
+end
+assert(math.abs(slopes[1] - slopes[2]) < 0.001, "desnivel en la boca compartida")

@@ -42,15 +42,6 @@ jobs:
           npm install --no-save three@0.179.1 playwright@1.55.1
           npx playwright install chromium
           node tools/eyes/render.mjs
-      - name: Guardar vistas T1 en el borrador
-        if: github.ref_name == 'codex/calles-gta'
-        run: |
-          dest=docs/calles/despues
-          mkdir -p "$dest"
-          cp out/resumen.json out/t1-*.png out/cruce-{0,6,9,10}.png out/planta.png "$dest/"
-          git add "$dest"
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m 'Vistas fijas de T1'
-          git push origin HEAD:refs/heads/codex/calles-gta
       - uses: actions/upload-artifact@v4
         if: github.ref_name == 'codex/calles-gta'
         with:

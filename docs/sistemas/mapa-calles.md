@@ -69,3 +69,11 @@ de la plaza a la calle NE pasa entre los dos solares de viviendas.
 
 Las calles se generan sin tapas de alcantarilla ni rejillas metálicas en los cruces.
 Se conservan las cunetas de hormigón y la distribución del mobiliario.
+
+### Comparación dev en T1 (PR #195)
+
+[Imágenes, referencias y propuesta de conectividad](../calles/README.md). La sección anterior sigue activa al entrar. En Westside el servidor prepara la variante al terminar la carga si hay un único jugador con `SkyDev`. El botón **T1 · Probar calles** cambia los modelos con sus colisiones y conserva la posición del jugador. La variante queda fuera de Workspace al desactivarse. El terreno, el minimapa y la poda del grafo permanecen como estaban.
+
+`StreetProfiles` aporta cinco secciones a `RoadMesh.build` mediante su último argumento opcional. `inside` limita la selección a cintas completas en T1 y la boca contigua del oeste. Las entradas exteriores conservan su sección. El perfil de avenida mantiene 144 studs (6 × 12 de circulación, 10 de mediana, 2 × 9 de reserva y 2 × 22 de acera). La rampa baja el borde interior hasta 0,04. Los radios se inscriben si hay espacio y se mantienen las uniones existentes en ángulos extremos. La rasante se suaviza en una ventana de 40 studs con cambio máximo de 0,25 para respetar el terreno compartido.
+
+Para probar sin Roblox, ejecutar `luau tools/eyes/test_profiles.luau`. En Ojos, la variante comprueba los seis carriles de la avenida, además del asfalto bajo la mediana. Los avisos antiguos del eje incluían la propia mediana. Las vistas no validan el comportamiento del vehículo ni el presupuesto del móvil.
