@@ -15,6 +15,46 @@ function Lab.start()
 		active = false
 		remote:SetAttribute("Active", false)
 	end
+	-- Reforma de calles (Caleb, 2026-12-22): reconstruye TODA la ciudad con el trazado nuevo o
+	-- vuelve al actual. Tarda como la carga inicial; solo dev y en sesión individual.
+	local rebuilding = false
+	local function toggleLayout(player: Player)
+		if rebuilding then
+			remote:FireClient(player, "Reconstruyendo…")
+			return
+		end
+		rebuilding = true
+		reset()
+		remote:SetAttribute("Ready", false)
+		local next = if map.layout == "reforma" then "actual" else "reforma"
+		remote:FireClient(
+			player,
+			if next == "reforma" then "Construyendo reforma…" else "Volviendo a actual…"
+		)
+		task.spawn(function()
+			map.layout = next
+			workspace:SetAttribute("MapBuilt", false)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				root.Anchored = true -- que no caiga mientras se rehace el terreno
+			end
+			local ok, err = pcall(map.build)
+			if not ok then
+				warn("[StreetLab] reforma:", err)
+				workspace:SetAttribute("MapBuilt", true)
+			end
+			remote:SetAttribute("Layout", map.layout)
+			local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+			if character and character.Parent and spawn then
+				character:PivotTo(spawn.CFrame + Vector3.new(0, 5, 0))
+			end
+			if root then
+				root.Anchored = false
+			end
+			rebuilding = false
+		end)
+	end
 	Players.PlayerRemoving:Connect(reset)
 	-- Preparar una sola vez, tras cargar la ciudad y comprobar los permisos.
 	local function warm()
@@ -49,7 +89,8 @@ function Lab.start()
 		watch(player)
 	end
 	workspace:GetAttributeChangedSignal("MapBuilt"):Connect(warm)
-	remote.OnServerEvent:Connect(function(player)
+	remote:SetAttribute("Layout", map.layout)
+	remote.OnServerEvent:Connect(function(player, action)
 		if player:GetAttribute("SkyDev") ~= true or os.clock() - last < 0.8 then
 			return
 		end
@@ -58,6 +99,14 @@ function Lab.start()
 			return
 		end
 		last = os.clock()
+		if action == "reforma" then
+			toggleLayout(player)
+			return
+		end
+		if map.layout == "reforma" then
+			remote:FireClient(player, "T1 solo en el trazado actual")
+			return
+		end
 		if busy then
 			remote:FireClient(player, "Preparando T1…")
 			return

@@ -151,16 +151,29 @@ local function drawRoads(view: ViewportFrame)
 		return
 	end
 	local color = Color3.fromRGB(236, 236, 236)
-	for line in data.Value:gmatch("[^;]+") do
-		local x1, z1, x2, z2, w = line:match("(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),([%d.]+)")
-		if x1 then
-			local a = Vector3.new(tonumber(x1) :: number, 0, tonumber(z1) :: number)
-			local b = Vector3.new(tonumber(x2) :: number, 0, tonumber(z2) :: number)
-			if (b - a).Magnitude > 0.5 then
-				flat(view, a, b, math.max(10, (tonumber(w) :: number) * 1.2), color)
+	local layer: Model? = nil
+	local function draw()
+		-- se redibuja si el servidor cambia de trazado (prueba de la reforma de calles)
+		if layer then
+			layer:Destroy()
+		end
+		local roads = Instance.new("Model")
+		roads.Name = "Roads"
+		for line in data.Value:gmatch("[^;]+") do
+			local x1, z1, x2, z2, w = line:match("(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),([%d.]+)")
+			if x1 then
+				local a = Vector3.new(tonumber(x1) :: number, 0, tonumber(z1) :: number)
+				local b = Vector3.new(tonumber(x2) :: number, 0, tonumber(z2) :: number)
+				if (b - a).Magnitude > 0.5 then
+					flat(roads, a, b, math.max(10, (tonumber(w) :: number) * 1.2), color)
+				end
 			end
 		end
+		roads.Parent = view
+		layer = roads
 	end
+	draw()
+	data:GetPropertyChangedSignal("Value"):Connect(draw)
 end
 
 function HudController.start()

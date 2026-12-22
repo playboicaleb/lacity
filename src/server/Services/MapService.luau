@@ -51,6 +51,10 @@ local DROP_ROADS = { residential = true, tertiary = true }
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
+-- Trazado de la ciudad: "actual" (OpenStreetMap) o "reforma" (prueba de Caleb, 2026-12-22:
+-- calles nuevas del boceto v5e, manzanas vacías con bordillo, todo el asfalto gris y zona nueva
+-- del aeropuerto al este). La reforma solo se activa con el botón dev de StreetLab.
+MapService.layout = "actual"
 MapService.asphaltStats = nil :: any -- estilo y altura media por calle (para tools/cloud)
 
 type Grid = {
@@ -64,9 +68,10 @@ type Grid = {
 
 type Streets = {
 	roads: { { k: string, w: number, p: { number }, b: number? } },
-	buildings: { { number } },
+	buildings: { { any } },
 	water: { { number } }?,
 	pois: { { id: string, label: string, p: { number } } }?,
+	airport: { { number } }?,
 }
 
 local WATER_DEPTH = 6
@@ -174,6 +179,47 @@ local function heightAt(grid: Grid?, x: number, z: number): number
 	local a = h[row] * (1 - u) + h[row + 1] * u
 	local b = h[row + grid.nx] * (1 - u) + h[row + grid.nx + 1] * u
 	return a * (1 - v) + b * v
+end
+
+-- Reforma: añade terreno al este (zona del aeropuerto). Cada fila sigue su última altura y se
+-- funde en pocas celdas con una meseta suave, para que el borde no quede como un acantilado.
+local function extendEast(grid: Grid, studs: number): Grid
+	local extra = math.ceil(studs / grid.cell)
+	local nx = grid.nx + extra
+	local old = grid.heights
+	local edge = {}
+	for k = 0, grid.nz - 1 do
+		edge[k] = math.max(old[k * grid.nx + grid.nx], 4)
+	end
+	-- meseta: media de la columna del borde, suavizada a lo largo de z
+	local heights = table.create(nx * grid.nz)
+	for k = 0, grid.nz - 1 do
+		local sum, n = 0, 0
+		for d = -12, 12 do
+			local e = edge[math.clamp(k + d, 0, grid.nz - 1)]
+			sum += e
+			n += 1
+		end
+		local plateau = sum / n
+		for i = 0, nx - 1 do
+			local h
+			if i < grid.nx then
+				h = old[k * grid.nx + i + 1]
+			else
+				local t = math.clamp((i - grid.nx + 1) / 10, 0, 1)
+				h = edge[k] + (plateau - edge[k]) * t
+			end
+			heights[k * nx + i + 1] = h
+		end
+	end
+	return {
+		originX = grid.originX,
+		originZ = grid.originZ,
+		cell = grid.cell,
+		nx = nx,
+		nz = grid.nz,
+		heights = heights,
+	}
 end
 
 -- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
@@ -878,6 +924,9 @@ local function buildBuildings(city: Model, grid: Grid?, streets: Streets, sites:
 			plot.Name = "Plot"
 			plot:SetAttribute("Size", Vector3.new(sx, h, sz))
 			plot:SetAttribute("Rot", rot)
+			if type(b[7]) == "string" then
+				plot:SetAttribute("Use", b[7])
+			end
 			CollectionService:AddTag(plot, "Plot")
 			-- bordillo en tramos de 8 studs que siguen el suelo (en cuesta no queda un muro)
 			local rotCf = CFrame.Angles(0, math.rad(-rot), 0)
@@ -1069,6 +1118,12 @@ local function buildStreets(
 		local cached = styleOf[r]
 		if cached then
 			return cached
+		end
+		if MapService.layout == "reforma" then
+			-- Caleb (2026-12-22): en la reforma TODAS las calles con el mismo asfalto gris
+			styleOf[r] = "fresh"
+			styleCount.fresh = (styleCount.fresh or 0) + 1
+			return "fresh"
 		end
 		local road = streets.roads[r]
 		local st = AsphaltConfig.ByKind[road and road.k or ""] or "secondary"
@@ -1588,6 +1643,49 @@ end
 
 -- Puntos de interés: un marcador con etiqueta "POI" (para misiones, mapa y HUD) y un letrero
 -- visible de lejos para orientarse. Los nombres son provisionales.
+-- Reforma: explanada del aeropuerto con dos pistas (marcador provisional; el aeropuerto de verdad
+-- se diseña después). Esquinas en unidades de datos, en orden alrededor de la explanada.
+local function buildAirport(city: Model, grid: Grid?, streets: Streets)
+	local corners = streets.airport
+	if not corners then
+		return
+	end
+	local p = {}
+	for i, c in corners do
+		p[i] = Vector3.new(c[1] * MAP_SCALE, 0, c[2] * MAP_SCALE)
+	end
+	local along = p[2] - p[1] -- dirección de las pistas
+	local across = p[4] - p[1]
+	local center = (p[1] + p[3]) / 2
+	local y = heightAt(grid, center.X, center.Z)
+	for _, q in p do
+		y = math.max(y, heightAt(grid, q.X, q.Z))
+	end
+	local frame = CFrame.lookAt(center, center + along.Unit) * CFrame.Angles(0, math.rad(90), 0)
+	local folder = Instance.new("Model")
+	folder.Name = "Aeropuerto"
+	folder.Parent = city
+	makePart({
+		Name = "Explanada",
+		Size = Vector3.new(along.Magnitude, 4, across.Magnitude),
+		CFrame = CFrame.new(center.X, y - 1.5, center.Z) * frame.Rotation,
+		Color = Color3.fromRGB(196, 192, 180),
+		Material = Enum.Material.Concrete,
+		Parent = folder,
+	})
+	for _, offset in { 0.25, 0.65 } do
+		local c = p[1] + along / 2 + across * offset
+		makePart({
+			Name = "Pista",
+			Size = Vector3.new(along.Magnitude * 0.85, 0.3, 120),
+			CFrame = CFrame.new(c.X, y + 0.65, c.Z) * frame.Rotation,
+			Color = Color3.fromRGB(70, 70, 72),
+			Material = Enum.Material.Asphalt,
+			Parent = folder,
+		})
+	end
+end
+
 local function buildPois(city: Model, grid: Grid?, streets: Streets): { [string]: Vector3 }
 	local found = {}
 	local folder = Instance.new("Folder")
@@ -1631,11 +1729,17 @@ local function buildPois(city: Model, grid: Grid?, streets: Streets): { [string]
 end
 
 local function ensureSpawn(grid: Grid?, preferred: Vector3?)
+	-- al reconstruir (cambio de trazado) el punto de aparición propio se recoloca
+	local own = workspace:FindFirstChild("CitySpawn")
+	if own then
+		own:Destroy()
+	end
 	if workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
 		return
 	end
 	if preferred then
 		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "CitySpawn"
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(12, 1, 12)
 		spawn.Position = Vector3.new(preferred.X, heightAt(grid, preferred.X, preferred.Z) + 1, preferred.Z)
@@ -1648,6 +1752,7 @@ local function ensureSpawn(grid: Grid?, preferred: Vector3?)
 		x += 16
 	end
 	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "CitySpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
 	spawn.Position = Vector3.new(x, heightAt(grid, x, 0) + 1, 0)
@@ -1703,7 +1808,24 @@ function MapService.build()
 		local streets = if streetsModule then scaleStreets(decodeJson(streetsModule)) else nil
 		local graded: RoadGraph.Graded? = nil
 		local mesh: RoadMesh.Mesh? = nil
-		if streets then
+		local reformaModule = zone:FindFirstChild("Reforma")
+		local reforma = MapService.layout == "reforma" and streets ~= nil and reformaModule ~= nil
+		if reforma and streets and reformaModule then
+			-- trazado nuevo: fuera todas las calles de OSM; las manzanas pasan a ser las parcelas
+			local data = decodeJson(reformaModule)
+			local scaled = scaleStreets({ roads = data.roads, buildings = data.plots, pois = data.pois })
+			streets.roads = scaled.roads
+			streets.buildings = scaled.buildings
+			streets.pois = scaled.pois
+			streets.airport = data.airport
+			if grid then
+				grid = extendEast(grid, data.extendEast * MAP_SCALE)
+			end
+		end
+		if streets and reforma then
+			RoadGraph.clean(streets)
+			RoadGraph.connectCrossings(streets)
+		elseif streets then
 			-- calles que se cruzan sin punto común: se les da uno, para que compartan altura
 			local removed, snapped = RoadGraph.clean(streets)
 			print(
@@ -1778,7 +1900,7 @@ function MapService.build()
 				t = os.clock()
 			end
 			buildBridges(city, graded, streets)
-			if zone.Name == "Westside" then
+			if zone.Name == "Westside" and not reforma then
 				local original = Instance.new("Model")
 				original.Name = "T1Actual"
 				original.Parent = city
@@ -1811,14 +1933,18 @@ function MapService.build()
 					("%d,%d,%d,%d,%d"):format(sg.a[1], sg.a[3], sg.b[1], sg.b[3], (sg.hwA + sg.hwB))
 				)
 			end
-			local value = Instance.new("StringValue")
+			local storage = game:GetService("ReplicatedStorage")
+			local value = storage:FindFirstChild("MiniMap") or Instance.new("StringValue")
 			value.Name = "MiniMap"
 			value.Value = table.concat(mini, ";")
-			value.Parent = game:GetService("ReplicatedStorage")
+			value.Parent = storage
 			stage("calles")
-			if zone.Name == "Westside" then
+			if zone.Name == "Westside" and not reforma then
 				local variant, color = asphaltLook(AsphaltConfig.Styles.parking)
 				Mirador.build(city, variant, color)
+			end
+			if reforma then
+				buildAirport(city, grid, streets)
 			end
 			progress(0.78)
 			progress(0.78)
