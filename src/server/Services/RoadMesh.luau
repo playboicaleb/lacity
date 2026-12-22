@@ -227,6 +227,39 @@ function RoadMesh.build(
 		end
 	end
 
+	-- Si dos salidas comparten la boca, comparten también la pendiente
+	-- inicial. De lo contrario la acera de una queda elevada sobre la otra.
+	local commonGrade: { [Chain]: { [number]: number } } = {}
+	if profiles then
+		local function grade(a: ArmInfo)
+			local nodes = a.chain.nodes
+			local length = 0
+			for j = 2, #nodes do
+				local x, z = nx[nodes[j]] - nx[nodes[j - 1]], nz[nodes[j]] - nz[nodes[j - 1]]
+				length += math.sqrt(x * x + z * z)
+			end
+			local cuts = cutOf[a.chain]
+			local rise = (h[nodes[#nodes]] - h[nodes[1]]) * (if a.atStart then 1 else -1)
+			return math.clamp(rise / math.max(1, length - cuts[1] - cuts[2]), -0.12, 0.12)
+		end
+		for id, list in armsAt do
+			if not profiles.inside(nx[id], nz[id]) then
+				continue
+			end
+			for i, a in list do
+				for j = i + 1, #list do
+					local b = list[j]
+					if a.u[1] * b.u[1] + a.u[2] * b.u[2] > math.cos(math.rad(5)) then
+						local slope = (grade(a) + grade(b)) / 2
+						for _, arm in { a, b } do
+							commonGrade[arm.chain] = commonGrade[arm.chain] or {}
+							commonGrade[arm.chain][if arm.atStart then 1 else 2] = slope
+						end
+					end
+				end
+			end
+		end
+	end
 	-- 3. geometría de cada cinta
 	local mesh: Mesh = { quads = {}, tris = {}, segs = {}, arms = {}, junctions = {}, stats = {} }
 	-- punto a distancia s de una polilínea {x, z}: devuelve x, z, índice del tramo
@@ -347,6 +380,12 @@ function RoadMesh.build(
 				local v = at(t)
 				local original = height(t)
 				v[3] = original + math.clamp((height(t - d) - 2 * original + height(t + d)) / 4, -0.25, 0.25)
+				local shared = commonGrade[c]
+				if shared and shared[1] and t - s0 <= d + 0.01 then
+					v[3] = hStart + shared[1] * (t - s0)
+				elseif shared and shared[2] and s1 - t <= d + 0.01 then
+					v[3] = hEnd + shared[2] * (s1 - t)
+				end
 				table.insert(smooth, v)
 				prev = t
 			end

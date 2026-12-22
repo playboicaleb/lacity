@@ -3,7 +3,14 @@ local mesh = require("../../src/server/Services/RoadMesh")
 local profiles = require("../../src/server/Services/StreetProfiles")
 local net = { x = {}, z = {}, nbr = {}, plateR = {}, h = {} }
 for i, pt in
-	{ { -2000, -2050 }, { -1600, -2050 }, { -2000, -1700 }, { -2000, -2350 }, { -1600, -1700 }, { -1600, -2350 } }
+	{
+		{ -2000, -2050 },
+		{ -1600, -2050 },
+		{ -2000, -1700 },
+		{ -2000, -2350 },
+		{ -1600, -1700 },
+		{ -1600, -2350 },
+	}
 do
 	net.x[i], net.z[i] = pt[1], pt[2]
 	net.h[i] = 70 + i
@@ -48,3 +55,17 @@ check(alt, 50, 22)
 check(build(nil), 56, 16)
 assert(#alt.tris > #build(nil).tris)
 print("T1: sección, curvas y reversibilidad OK")
+
+-- La siguiente boca del acceso oeste cae fuera de la imagen del inspector.
+-- Excluirla vuelve a superponer calzadas de 78 y 40 sobre la misma acera.
+assert(profiles.inside(-2504.34, -2127.89))
+assert(not profiles.inside(-3000, -1900))
+for _, profile in
+	{ profiles.avenida, profiles.secundaria, profiles.residencial, profiles.playa, profiles.cuesta }
+do
+	assert(profile.lane >= 11 and profile.lane <= 13)
+	assert(profile.radius >= 12 and profile.radius <= 22)
+end
+assert(profiles.select("trunk", 60, 0, false) == profiles.playa)
+assert(profiles.select("residential", 65, 0.08, false) == profiles.cuesta)
+assert(profiles.select("residential", 65, 0, false) == profiles.residencial)
