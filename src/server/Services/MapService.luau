@@ -15,6 +15,7 @@ local Architecture = require(script.Parent.Architecture)
 local AsphaltConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Asphalt)
 local RoadGraph = require(script.Parent.RoadGraph)
 local RoadMesh = require(script.Parent.RoadMesh)
+local Profiles = require(script.Parent.StreetProfiles)
 local Mirador = require(script.Parent.Mirador)
 local LibraryService = require(script.Parent.LibraryService)
 
@@ -1031,8 +1032,24 @@ end
 -- Calles como una sola superficie continua (RoadMesh): cintas de asfalto que se unen en inglete y
 -- polígonos en los cruces que encajan con todas las calles que llegan. Encima: aceras con
 -- bordillo, cunetas, líneas, pasos de peatones, línea de detención, faroles, palmeras y semáforos.
-local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
+local function buildStreets(
+	city: Model,
+	mesh: RoadMesh.Mesh,
+	streets: Streets,
+	zone: Model?,
+	preview: boolean?
+)
 	local terrain = workspace.Terrain
+	local curb = if preview then Profiles.curb else CURB
+	local function target(x: number, z: number): Model?
+		if zone and math.abs(x + 1920) < 680 and math.abs(z + 1892) < 680 then
+			return cellFor(zone, x, z)
+		end
+		if preview then
+			return nil
+		end
+		return cellFor(city, x, z)
+	end
 	local rng = Random.new(77)
 	local function v3(p: { number }, up: number): Vector3
 		return Vector3.new(p[1], p[2] + up, p[3])
@@ -1095,7 +1112,10 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 	-- 1. superficie: calzada, aceras y cruces
 	for k, q in mesh.quads do
 		local p = q.p
-		local c = cellFor(city, (p[1][1] + p[3][1]) / 2, (p[1][3] + p[3][3]) / 2)
+		local c = target((p[1][1] + p[3][1]) / 2, (p[1][3] + p[3][3]) / 2)
+		if not c then
+			continue
+		end
 		if q.kind == "road" then
 			quad(
 				c,
@@ -1106,7 +1126,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		elseif q.road or q.kind == "corner" then
 			-- la acera no se pone si pisa la calzada de otra calle (las esquinas ya encajan en su cruce)
 			local clash = false
-			if q.road then
+			if q.road and not preview then
 				for _, pt in { p[1], p[4], { (p[1][1] + p[3][1]) / 2, 0, (p[1][3] + p[3][3]) / 2 } } do
 					if roadClearance(streets, pt[1], pt[3], q.road) < 0.5 then
 						clash = true
@@ -1116,11 +1136,40 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 			if clash then
 				continue
 			end
-			local top = ROAD_TOP + CURB
+			-- RoadMesh ya corta las bocas. La distancia al eje OSM original descartaba
+			-- paños completos, incluso al cambiar el ancho de la calle.
+			if preview and q.kind == "walk" and q.start and q.finish and q.length then
+				local start, finish, total = q.start, q.finish, q.length
+				local points = { start, finish }
+				for _, d in { 1, 3, 15, 18, total - 18, total - 15, total - 3, total - 1 } do
+					if d > start and d < finish then
+						table.insert(points, d)
+					end
+				end
+				table.sort(points)
+				local function edgeAt(d: number)
+					local f = (d - start) / math.max(0.001, finish - start)
+					local dist = math.min(d, total - d)
+					local drop = math.clamp(math.min((dist - 1) / 2, (18 - dist) / 3), 0, 1) * (curb - 0.04)
+					local outer = v3(p[1], ROAD_TOP + curb):Lerp(v3(p[4], ROAD_TOP + curb), f)
+					local inner = v3(p[2], ROAD_TOP + curb - drop):Lerp(v3(p[3], ROAD_TOP + curb - drop), f)
+					return outer, inner
+				end
+				for i = 2, #points do
+					if points[i] - points[i - 1] < 0.02 then
+						continue
+					end
+					local a, b = edgeAt(points[i - 1])
+					local d, e = edgeAt(points[i])
+					quad(c, { a, b, e, d }, curb + SURFACE_T, walkProps)
+				end
+				continue
+			end
+			local top = ROAD_TOP + curb
 			quad(
 				c,
 				{ v3(p[1], top), v3(p[2], top), v3(p[3], top), v3(p[4], top) },
-				CURB + SURFACE_T,
+				curb + SURFACE_T,
 				walkProps
 			)
 		end
@@ -1130,7 +1179,10 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 	end
 	for k, t in mesh.tris do
 		local p = t.p
-		local c = cellFor(city, p[1][1], p[1][3])
+		local c = target(p[1][1], p[1][3])
+		if not c then
+			continue
+		end
 		local st = if t.node and nodeStyle[t.node] then nodeStyle[t.node] else roadStyle(t.road)
 		triangle(c, v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), SURFACE_T, roadPropsFor(st))
 		if k % 40 == 0 then
@@ -1163,7 +1215,10 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		local hw = (s.hwA + s.hwB) / 2
 		local w = hw * 2
 		local cf = CFrame.lookAt((a + b) / 2, b)
-		local cell = cellFor(city, cf.X, cf.Z)
+		local cell = target(cf.X, cf.Z)
+		if not cell then
+			continue
+		end
 		local dir = (b - a).Unit
 		local right = cf.RightVector
 		local function at(t: number, side: number, up: number): Vector3
@@ -1177,29 +1232,36 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 			)
 		end)
 		-- líneas (fuera de los 14 studs junto a cada extremo de la cinta, donde van los pasos)
-		local l0 = math.max(0, 14 - s.s0)
-		local l1 = math.min(len, s.chainLen - 14 - s.s0)
+		local setback = if preview then 20 else 14
+		local l0 = math.max(0, setback - s.s0)
+		local l1 = math.min(len, s.chainLen - setback - s.s0)
 		if l1 - l0 > 1 then
 			local la, lb = at(l0, 0, 0), at(l1, 0, 0)
 			local lcf = CFrame.lookAt((la + lb) / 2, lb)
 			if s.boulevard then
 				makePart({
 					Name = "Median",
-					Size = Vector3.new(MEDIAN, CURB, l1 - l0 + 0.04),
-					CFrame = lcf * CFrame.new(0, CURB / 2, 0),
+					Size = Vector3.new(MEDIAN, curb, l1 - l0 + 0.04),
+					CFrame = lcf * CFrame.new(0, curb / 2, 0),
 					Color = Color3.fromRGB(134, 144, 99),
 					Material = Enum.Material.Grass,
 					Parent = cell,
 				})
 				for _, side in { -1, 1 } do
-					paint(cell, lcf * CFrame.new(side * PARK_EDGE, 0, 0), 0.4, l1 - l0, WHITE)
+					paint(
+						cell,
+						lcf * CFrame.new(side * (if preview then hw - PARKING else PARK_EDGE), 0, 0),
+						0.4,
+						l1 - l0,
+						WHITE
+					)
 					paint(cell, lcf * CFrame.new(side * (MEDIAN / 2 + 0.3), 0, 0), 0.4, l1 - l0, YELLOW)
 				end
 				local t = math.ceil((s.s0 + l0 - 36) / 54) * 54 + 36 - s.s0
-				while t < l1 and s.s0 + t < s.chainLen - 32 do
+				while not preview and t < l1 and s.s0 + t < s.chainLen - 32 do
 					local palm = LibraryService.prop("palm", 34, medianRng)
 					if palm then
-						palm:PivotTo(CFrame.new(at(t, 0, CURB)))
+						palm:PivotTo(CFrame.new(at(t, 0, curb)))
 						palm.Parent = cell
 					end
 					t += 54
@@ -1208,7 +1270,33 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 				paint(cell, lcf * CFrame.new(-0.7, 0, 0), 0.5, l1 - l0, YELLOW)
 				paint(cell, lcf * CFrame.new(0.7, 0, 0), 0.5, l1 - l0, YELLOW)
 			end
-			if w >= 56 then
+			if preview and (s.boulevard or math.abs(w - 46) < 0.1) then
+				local lane = if s.boulevard then Profiles.avenida.lane else w / 4
+				local d = math.floor((s.s0 + l0) / 30) * 30 - s.s0
+				while d < l1 do
+					local lo, hi = math.max(l0, d), math.min(l1, d + 10)
+					if hi - lo > 0.1 then
+						local mid = at((lo + hi) / 2, 0, 0)
+						for _, side in { -1, 1 } do
+							for n = 1, if s.boulevard then 2 else 1 do
+								paint(
+									cell,
+									CFrame.lookAt(mid, mid + dir)
+										* CFrame.new(
+											side * ((if s.boulevard then MEDIAN / 2 else 0) + lane * n),
+											0,
+											0
+										),
+									0.42,
+									hi - lo,
+									WHITE
+								)
+							end
+						end
+					end
+					d += 30
+				end
+			elseif not preview and w >= 56 then
 				local d = math.ceil((s.s0 + l0) / 30) * 30 - s.s0
 				while d + 10 <= l1 do
 					local mid = at(d + 5, 0, 0)
@@ -1283,7 +1371,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		end
 		-- borde de césped a ras de la acera (o del asfalto) hasta la calle de al lado
 		local edge = if s.walk then hw + s.walkWidth else hw
-		local level = if s.walk then CURB - 0.2 else -0.1
+		local level = if s.walk then curb - 0.2 else -0.1
 		for _, side in { -1, 1 } do
 			local width = VERGE
 			for _, f in { -0.45, 0, 0.45 } do
@@ -1298,6 +1386,18 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		-- árboles y faroles en la acera
 		if s.walk then
 			local treeKind = if LINED[road.k] then "palm" elseif road.k == "residential" then "tree" else nil
+			if preview and (road.k == "trunk" or (a.Y + b.Y) / 2 < AsphaltConfig.COAST_Y) then
+				local t = math.ceil((s.s0 - 110) / Profiles.landmark) * Profiles.landmark + 110 - s.s0
+				while t < len and t + s.s0 < s.chainLen - 25 do
+					local landmark = LibraryService.prop("palm", 44, medianRng)
+					if landmark then
+						local pos = at(t, hw + s.walkWidth - 3, curb)
+						landmark:PivotTo(CFrame.new(pos))
+						Mirador.placeProp(landmark, cell, pos)
+					end
+					t += Profiles.landmark
+				end
+			end
 			if treeKind then
 				local every = if treeKind == "palm" then 48 else 60
 				local t = math.ceil((s.s0 + 1) / every) * every - s.s0
@@ -1306,7 +1406,7 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 						local tree = LibraryService.prop(treeKind, rng:NextNumber(26, 38), rng)
 						if tree then
 							local side = if rng:NextNumber() < 0.5 then -1 else 1
-							local tpos = at(t, side * (hw + s.walkWidth - 2.5), CURB)
+							local tpos = at(t, side * (hw + s.walkWidth - 2.5), curb)
 							tree:PivotTo(
 								CFrame.new(tpos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 							)
@@ -1327,20 +1427,20 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 					if s.s0 + t > 18 and s.s0 + t < s.chainLen - 18 then
 						local lamp = LibraryService.prop("lamp", 22, rng)
 						if lamp then
-							local pos = at(t, lampSide * (hw + 2), CURB)
+							local pos = at(t, lampSide * (hw + 2), curb)
 							local side = right * lampSide
 							lamp:PivotTo(CFrame.fromMatrix(pos, -side, Vector3.yAxis))
 							Mirador.placeProp(lamp, cell, pos)
 							local extra = LibraryService.prop("furniture", rng:NextNumber(4, 7), rng)
 							if extra and rng:NextNumber() < 0.6 and t + 8 < len then
-								local fpos = at(t + 8, lampSide * (hw + 4), CURB)
+								local fpos = at(t + 8, lampSide * (hw + 4), curb)
 								extra:PivotTo(CFrame.lookAt(fpos, fpos - side))
 								Mirador.placeProp(extra, cell, fpos)
 							end
 							if road.k == "primary" and rng:NextNumber() < 0.15 and t + 25 < len then
 								local stop = LibraryService.prop("busstop", 12, rng)
 								if stop then
-									local spos = at(t + 25, lampSide * (hw + 4.5), CURB)
+									local spos = at(t + 25, lampSide * (hw + 4.5), curb)
 									stop:PivotTo(CFrame.lookAt(spos, spos - side))
 									Mirador.placeProp(stop, cell, spos)
 								end
@@ -1388,16 +1488,45 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 		local key = gx * 100000 + gz
 		painted[key] = painted[key] or {}
 		table.insert(painted[key], mid)
-		local cell = cellFor(city, p.X, p.Z)
+		local cell = target(p.X, p.Z)
+		if not cell then
+			continue
+		end
 		local hw = arm.hw
-		for _, d in { 2, 9 } do
-			local c = p + u * d
-			paint(cell, CFrame.lookAt(c, c + u), hw * 2, 1, WHITE)
+		if preview then
+			local midPoint = p + u * 9
+			for x = -hw + 2, hw - 1, 4 do
+				paint(
+					cell,
+					CFrame.lookAt(midPoint, midPoint + u) * CFrame.new(x, 0, 0),
+					1.85,
+					Profiles.crossing,
+					WHITE
+				)
+			end
+		else
+			for _, d in { 2, 9 } do
+				local c = p + u * d
+				paint(cell, CFrame.lookAt(c, c + u), hw * 2, 1, WHITE)
+			end
 		end
 		-- el tráfico que llega al cruce va en -u; su carril es el de su derecha
 		local rightIn = Vector3.new(u.Z, 0, -u.X)
-		local sl = p + u * 13 + rightIn * (if arm.boulevard then DIVIDER else hw / 2)
-		paint(cell, CFrame.lookAt(sl, sl + u), if arm.boulevard then 2 * LANE else hw - 1, 1.2, WHITE)
+		local stopWidth = if preview and arm.boulevard then hw - PARKING - MEDIAN / 2 else hw - 1
+		local sl = p
+			+ u * (if preview then 19 else 13)
+			+ rightIn
+				* (if preview and arm.boulevard
+					then MEDIAN / 2 + stopWidth / 2
+					elseif arm.boulevard then DIVIDER
+					else hw / 2)
+		paint(
+			cell,
+			CFrame.lookAt(sl, sl + u),
+			if preview then stopWidth elseif arm.boulevard then 2 * LANE else hw - 1,
+			1.2,
+			WHITE
+		)
 		-- marcas de frenada sutiles en los carriles que llegan a cruces de avenidas
 		local armStyle = roadStyle(arm.road)
 		if
@@ -1428,13 +1557,16 @@ local function buildStreets(city: Model, mesh: RoadMesh.Mesh, streets: Streets)
 					signals += 1
 					post:SetAttribute("TrafficLight", true)
 				end
-				local ppos = p + u * 4 + rightIn * (hw + 3) + Vector3.new(0, CURB, 0)
+				local ppos = p + u * 4 + rightIn * (hw + 3) + Vector3.new(0, curb, 0)
 				post:PivotTo(CFrame.lookAt(ppos, ppos + u))
 				post.Parent = cell
 			end
 		end
 	end
 
+	if preview then
+		return
+	end
 	-- 4. ninguna loma queda sobre el asfalto o las aceras
 	for k, op in clearOps do
 		op()
@@ -1518,7 +1650,24 @@ local function ensureSpawn(grid: Grid?, preferred: Vector3?)
 	spawn.Parent = workspace
 end
 
+-- Solo el servidor prepara la variante. No se vuelve a esculpir el terreno al alternar.
+local prepare: (() -> ())? = nil
+local swap: ((boolean) -> ())? = nil
+function MapService.prepareStreets()
+	if prepare then
+		prepare()
+	end
+	return swap ~= nil
+end
+function MapService.previewStreets(enabled: boolean)
+	if swap then
+		swap(enabled)
+	end
+end
+
 function MapService.build()
+	prepare = nil
+	swap = nil
 	local mapData = script.Parent.Parent:FindFirstChild("MapData")
 	if not mapData then
 		warn("[MapService] No hay MapData. Ejecuta tools/terrain_to_roblox.py y tools/osm_to_roblox.py.")
@@ -1625,7 +1774,30 @@ function MapService.build()
 				t = os.clock()
 			end
 			buildBridges(city, graded, streets)
-			buildStreets(city, mesh, streets)
+			if zone.Name == "Westside" then
+				local original = Instance.new("Model")
+				original.Name = "T1Actual"
+				original.Parent = city
+				buildStreets(city, mesh, streets, original, false)
+				local base = mesh
+				local graph = graded
+				prepare = function()
+					prepare = nil
+					local variant = Instance.new("Model")
+					variant.Name = "T1Prueba"
+					local alt = RoadMesh.build(graph, streets, SIDEWALK, NO_SIDEWALK, T1, Profiles)
+					buildStreets(city, alt, streets, variant, true)
+					swap = function(enabled)
+						local show, hide =
+							if enabled then variant else original, if enabled then original else variant
+						show.Parent = city
+						hide.Parent = nil
+						MapService.lastMesh = if enabled then alt else base
+					end
+				end
+			else
+				buildStreets(city, mesh, streets, nil, false)
+			end
 			MapService.lastMesh = mesh -- para la medición automática (tools/cloud)
 			-- calles para el minimapa del cliente: "x1,z1,x2,z2,ancho;..."
 			local mini = {}

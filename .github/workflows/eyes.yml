@@ -26,6 +26,7 @@ jobs:
           pip install -q requests zstandard
       - name: Exportar versión guardada
         env:
+          T1_PREVIEW: ${{ github.ref_name == 'codex/calles-gta' && '1' || '0' }}
           KEY: ${{ secrets.ROBLOX_API_KEY }}
           X: ${{ inputs.x }}
           Z: ${{ inputs.z }}
@@ -44,9 +45,9 @@ jobs:
       - name: Guardar vistas T1 en el borrador
         if: github.ref_name == 'codex/calles-gta'
         run: |
-          dest=docs/calles/antes
+          dest=docs/calles/despues
           mkdir -p "$dest"
-          cp out/t1-*.png out/cruce-{0,6,9,10}.png out/planta.png "$dest/"
+          cp out/resumen.json out/t1-*.png out/cruce-{0,6,9,10}.png out/planta.png "$dest/"
           git add "$dest"
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m 'Vistas fijas de T1'
           git push origin HEAD:refs/heads/codex/calles-gta
