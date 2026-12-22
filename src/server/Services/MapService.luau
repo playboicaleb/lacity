@@ -1699,9 +1699,16 @@ local function buildAirport(city: Model, grid: Grid?, streets: Streets)
 	local along = p[2] - p[1] -- dirección de las pistas
 	local across = p[4] - p[1]
 	local center = (p[1] + p[3]) / 2
-	local y = heightAt(grid, center.X, center.Z)
-	for _, q in p do
-		y = math.max(y, heightAt(grid, q.X, q.Z))
+	-- altura real del terreno ya construido (la rejilla puede diferir unos studs del vóxel)
+	task.wait() -- el terreno recién esculpido no responde a rayos hasta el siguiente paso
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local y = -math.huge
+	for _, q in { center, p[1], p[2], p[3], p[4] } do
+		local probe = q + (center - q) * 0.1
+		local hit = workspace:Raycast(Vector3.new(probe.X, 2000, probe.Z), Vector3.new(0, -4000, 0), params)
+		y = math.max(y, if hit then hit.Position.Y else heightAt(grid, probe.X, probe.Z))
 	end
 	local frame = CFrame.lookAt(center, center + along.Unit) * CFrame.Angles(0, math.rad(90), 0)
 	local folder = Instance.new("Model")
