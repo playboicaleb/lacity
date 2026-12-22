@@ -67,7 +67,7 @@ type Grid = {
 }
 
 type Streets = {
-	roads: { { k: string, w: number, p: { number }, b: number? } },
+	roads: { { k: string, w: number, p: { number }, b: number?, e: number?, ramp: string? } },
 	buildings: { { any } },
 	water: { { number } }?,
 	pois: { { id: string, label: string, p: { number } } }?,
@@ -553,37 +553,159 @@ local function deck(city: Model, a: Vector3, b: Vector3, width: number)
 		return
 	end
 	local mid = (a + b) / 2
-	makePart({
+	local props = {
 		Name = "Bridge",
 		Size = Vector3.new(width, 2, length + width * 0.5),
 		CFrame = CFrame.lookAt(mid, b) * CFrame.new(0, -1, 0),
 		Color = COLORS.bridge,
 		Material = Enum.Material.Concrete,
 		Parent = cellFor(city, mid.X, mid.Z),
-	})
+	}
+	if MapService.layout == "reforma" then
+		-- reforma: tableros con el mismo asfalto gris que las calles
+		local style = AsphaltConfig.Styles.fresh
+		props.Material = Enum.Material.Asphalt
+		if game:GetService("MaterialService"):FindFirstChild(style.variant) then
+			props.MaterialVariant = style.variant
+			props.Color = style.color
+		else
+			props.Color = Color3.fromRGB(52, 52, 55)
+		end
+	end
+	makePart(props)
 end
 
 -- Puentes: tablero recto entre sus dos extremos, a la altura de la rasante.
 local VERGE = 12
 local SURFACE_T = 2 -- grosor de la calzada continua
 
-local function buildBridges(city: Model, graded: RoadGraph.Graded, streets: Streets)
-	for i, ends in graded.bridges do
-		local road = streets.roads[i]
+local function buildBridges(city: Model, graded: RoadGraph.Graded, streets: Streets, grid: Grid?)
+	-- Reforma: autopista elevada (road.e = altura sobre el suelo, en datos) y rampas (road.ramp =
+	-- "a" o "b": el extremo que se apoya en el tablero). El resto, puentes normales.
+	local decks: { Vector3 } = {}
+	local function smoothstep(t: number): number
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+	local function ground(x: number, z: number): number
+		local sum = 0
+		for _, o in { { 0, 0 }, { 60, 0 }, { -60, 0 }, { 0, 60 }, { 0, -60 } } do
+			sum += heightAt(grid, x + o[1], z + o[2])
+		end
+		return math.max(sum / 5, SEA_LEVEL)
+	end
+	local function pillarsAndWalls(pts: { Vector3 }, width: number)
+		local since = 0
+		for j = 2, #pts do
+			local a, b = pts[j - 1], pts[j]
+			local len = (b - a).Magnitude
+			if len < 0.1 then
+				continue
+			end
+			local cf = CFrame.lookAt((a + b) / 2, b)
+			for _, side in { -1, 1 } do
+				makePart({
+					Name = "Barrera",
+					Size = Vector3.new(1.4, 3.2, len + 1),
+					CFrame = cf * CFrame.new(side * (width / 2 - 0.7), 1.6, 0),
+					Color = Color3.fromRGB(196, 194, 188),
+					Material = Enum.Material.Concrete,
+					Parent = cellFor(city, cf.Position.X, cf.Position.Z),
+				})
+			end
+			since += len
+			if since >= 140 then
+				since = 0
+				local g = heightAt(grid, b.X, b.Z)
+				local h = b.Y - 2 - g
+				if h > 6 then
+					makePart({
+						Name = "Pilar",
+						Size = Vector3.new(7, h + 4, 7),
+						CFrame = CFrame.new(b.X, g - 2 + (h + 4) / 2, b.Z),
+						Color = Color3.fromRGB(176, 172, 164),
+						Material = Enum.Material.Concrete,
+						Parent = cellFor(city, b.X, b.Z),
+					})
+				end
+			end
+		end
+	end
+	local function run(road: any, ends: { number }, pass: number)
 		local p = road.p
 		local count = #p // 2
-		local total = 0
+		local dist = { 0 }
 		for j = 2, count do
-			total += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
+			dist[j] = dist[j - 1]
+				+ math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
 		end
-		local run = 0
-		local prev = Vector3.new(p[1], ends[1] + ROAD_TOP, p[2])
+		local total = dist[count]
+		local ys = {}
+		if road.e then
+			if pass ~= 1 then
+				return
+			end
+			local lift = road.e * MAP_SCALE
+			for j = 1, count do
+				local t = if total > 0 then dist[j] / total else 0
+				local base = math.max(ground(p[2 * j - 1], p[2 * j]), ends[1] + (ends[2] - ends[1]) * t)
+				local up = smoothstep(math.min(dist[j], total - dist[j]) / 420)
+				ys[j] = base + lift * up
+			end
+			-- suavizado: la rasante del tablero no sigue cada bache del terreno
+			for _ = 1, 4 do
+				local copy = table.clone(ys)
+				for j = 2, count - 1 do
+					ys[j] = (copy[j - 1] + copy[j] * 2 + copy[j + 1]) / 4
+				end
+			end
+		elseif road.ramp then
+			if pass ~= 2 then
+				return
+			end
+			local k = if road.ramp == "a" then 1 else count
+			local at = Vector3.new(p[2 * k - 1], 0, p[2 * k])
+			local deckY, best = nil, math.huge
+			for _, d in decks do
+				local dd = (Vector3.new(d.X, 0, d.Z) - at).Magnitude
+				if dd < best then
+					best, deckY = dd, d.Y
+				end
+			end
+			for j = 1, count do
+				local t = if total > 0 then dist[j] / total else 0
+				local groundY = ends[1] + (ends[2] - ends[1]) * t
+				local w = if road.ramp == "a" then 1 - t else t
+				ys[j] = if deckY
+					then groundY + (deckY - ROAD_TOP - groundY) * smoothstep(w * 1.15)
+					else groundY
+			end
+		else
+			if pass ~= 1 then
+				return
+			end
+			for j = 1, count do
+				local t = if total > 0 then dist[j] / total else 0
+				ys[j] = ends[1] + (ends[2] - ends[1]) * t
+			end
+		end
+		local pts = {}
+		for j = 1, count do
+			pts[j] = Vector3.new(p[2 * j - 1], ys[j] + ROAD_TOP, p[2 * j])
+			if road.e then
+				table.insert(decks, pts[j])
+			end
+		end
 		for j = 2, count do
-			run += math.sqrt((p[2 * j - 1] - p[2 * j - 3]) ^ 2 + (p[2 * j] - p[2 * j - 2]) ^ 2)
-			local t = if total > 0 then run / total else 0
-			local cur = Vector3.new(p[2 * j - 1], ends[1] + (ends[2] - ends[1]) * t + ROAD_TOP, p[2 * j])
-			deck(city, prev, cur, road.w)
-			prev = cur
+			deck(city, pts[j - 1], pts[j], road.w)
+		end
+		if road.e or road.ramp then
+			pillarsAndWalls(pts, road.w)
+		end
+	end
+	for pass = 1, 2 do
+		for i, ends in graded.bridges do
+			run(streets.roads[i], ends, pass)
 		end
 	end
 end
@@ -1951,7 +2073,7 @@ function MapService.build()
 				print(("[MapService] %s %.1f s"):format(name, os.clock() - t))
 				t = os.clock()
 			end
-			buildBridges(city, graded, streets)
+			buildBridges(city, graded, streets, grid)
 			if zone.Name == "Westside" and not reforma then
 				local original = Instance.new("Model")
 				original.Name = "T1Actual"

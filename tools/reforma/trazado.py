@@ -368,7 +368,29 @@ def W2(p):
     w=world(*p); return [round(float(w[0])/2,1), round(float(w[1])/2,1)]
 KIND={'calle':('secondary',22),'avenida':('primary',40),'bulevar':('trunk',45),'colina':('residential',14)}
 roads=[]
-def addroad(k,w,pts,clip=True,b=False):
+RC,RR=(1500,2780),220   # glorieta del centro: las avenidas terminan en el anillo
+def cutring(pts):
+    out=[];cur=[]
+    for p in pts:
+        if math.hypot(p[0]-RC[0],p[1]-RC[1])<RR:
+            if cur:
+                q=cur[-1]; d=math.hypot(q[0]-RC[0],q[1]-RC[1]) or 1
+                cur.append((RC[0]+(q[0]-RC[0])*RR/d,RC[1]+(q[1]-RC[1])*RR/d))
+                if len(cur)>1: out.append(cur)
+            cur=[]
+        else:
+            if not cur and out is not None and len(out)+len(cur)>=0 and p is not pts[0]:
+                d=math.hypot(p[0]-RC[0],p[1]-RC[1]) or 1
+                cur.append((RC[0]+(p[0]-RC[0])*RR/d,RC[1]+(p[1]-RC[1])*RR/d))
+            cur.append(p)
+    if len(cur)>1: out.append(cur)
+    return out
+def addroad(k,w,pts,clip=True,b=False,extra=None,ring=True):
+    if ring and not b:
+        parts=cutring(pts)
+        if len(parts)!=1 or len(parts[0])!=len(pts):
+            for q in parts: addroad(k,w,q,clip,b,extra,False)
+            return
     for sg in (segs(pts) if clip else [pts]):
         if len(sg)<2: continue
         q=[sg[0]]
@@ -377,6 +399,7 @@ def addroad(k,w,pts,clip=True,b=False):
         flat=[c for p in q for c in W2(p)]
         r={'k':k,'w':w,'p':flat}
         if b: r['b']=True
+        if extra: r.update(extra)
         roads.append(r)
 # Caleb (2026-12-22): solo las carreteras grandes; dentro de cada manzana grande, terreno
 # (sin calles de barrio ni parcelas). SOLO_GRANDES=0 exporta también lo de dentro.
@@ -387,11 +410,14 @@ for kind,pts,w in streets:
     if kind=='avenida' and w>=110: ww=50
     if kind=='calle': ww=max(16,round(w/2))
     addroad(k,ww,pts)
-addroad('motorway',40,auto); addroad('motorway',36,spur,False)
+# autopista elevada (28 studs sobre el suelo) sin cruces a nivel; rampas al aeropuerto y a la avenida alta
+addroad('motorway',40,auto,b=True,extra={'e':14})
+addroad('motorway_link',24,spur,False,b=True,extra={'ramp':'a'})
+addroad('motorway_link',20,smooth([(700,4372),(720,4000),(700,3600)]),False,b=True,extra={'ramp':'a'})
 for q in (ap2,ap3): addroad('primary',34,q,False)
 addroad('trunk',45,bridge,False,True)
 for cw in caus: addroad('primary',40,cw,False,True)
-addroad('primary',30,extra_round)
+addroad('primary',36,[(RC[0]+RR*math.cos(a/36*2*math.pi),RC[1]+RR*math.sin(a/36*2*math.pi)) for a in range(37)],ring=False)
 ROT=math.degrees(math.atan2(U[1],U[0]))
 plots=[]
 def addplot(u0,v0,u1,v1,h,use):
