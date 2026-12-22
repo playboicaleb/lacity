@@ -109,6 +109,15 @@ if cfg.parts then
 				else "sin_calzada"
 		end
 		if kind then
+			if cfg.preview then
+				print(
+					"T1_CHECK",
+					kind,
+					point(p)[1],
+					point(p)[3],
+					if hit then hit.Instance:GetFullName() else "vacio"
+				)
+			end
 			table.insert(issues, { kind, point(p) })
 		end
 	end

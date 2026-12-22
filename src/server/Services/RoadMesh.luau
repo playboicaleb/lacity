@@ -293,6 +293,14 @@ function RoadMesh.build(
 		-- Filtro de 40 studs sobre la rasante, manteniendo las cotas de ambos cruces.
 		if styled and #verts >= 2 and s1 - s0 > profiles.transition then
 			local d = profiles.transition / 2
+			-- Interpolar entre bocas recortadas, no sobre los nodos bajo el cruce.
+			local stations = { s0 }
+			for j = 2, #pts - 1 do
+				if cum[j] > s0 + 0.5 and cum[j] < s1 - 0.5 then
+					table.insert(stations, cum[j])
+				end
+			end
+			table.insert(stations, s1)
 			local function height(t: number)
 				if t <= s0 then
 					return verts[1][3]
@@ -300,7 +308,13 @@ function RoadMesh.build(
 				if t >= s1 then
 					return verts[#verts][3]
 				end
-				return at(t)[3]
+				for i = 2, #stations do
+					if t <= stations[i] then
+						local f = (t - stations[i - 1]) / (stations[i] - stations[i - 1])
+						return verts[i - 1][3] * (1 - f) + verts[i][3] * f
+					end
+				end
+				return verts[#verts][3]
 			end
 			local smooth = { verts[1] }
 			local samples = { s0 + d, s1 - d }
@@ -316,7 +330,8 @@ function RoadMesh.build(
 					continue
 				end
 				local v = at(t)
-				v[3] = (height(t - d) + 2 * height(t) + height(t + d)) / 4
+				local original = height(t)
+				v[3] = original + math.clamp((height(t - d) - 2 * original + height(t + d)) / 4, -0.25, 0.25)
 				table.insert(smooth, v)
 				prev = t
 			end

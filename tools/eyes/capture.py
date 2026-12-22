@@ -41,6 +41,8 @@ def export(version, config):
         page = call("GET", path + "/logs?maxPageSize=10000&pageToken=" + quote(token, safe=""))
         for entry in page.get("luauExecutionSessionTaskLogs", []):
             for line in entry.get("messages", []):
+                if "T1_CHECK" in line:
+                    print(line[:200])
                 if not line.startswith("EYE:"):
                     continue
                 _, key, i, n, chunk = line.split(":", 4)

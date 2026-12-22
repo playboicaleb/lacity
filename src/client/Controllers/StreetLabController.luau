@@ -19,7 +19,8 @@ function Controller.start()
 		button.BackgroundColor3 = Color3.fromRGB(20, 33, 42)
 		button.TextColor3 = Color3.fromRGB(239, 248, 241)
 		button.Parent = gui
-		Instance.new("UICorner", button)
+		local corner = Instance.new("UICorner")
+		corner.Parent = button
 		local function update()
 			button.Text = if remote:GetAttribute("Active")
 				then "T1 · Volver a actual"

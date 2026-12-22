@@ -1,0 +1,50 @@
+-- luau tools/eyes/test_profiles.luau
+local mesh = require("../../src/server/Services/RoadMesh")
+local profiles = require("../../src/server/Services/StreetProfiles")
+local net = { x = {}, z = {}, nbr = {}, plateR = {}, h = {} }
+for i, pt in
+	{ { -2000, -2050 }, { -1600, -2050 }, { -2000, -1700 }, { -2000, -2350 }, { -1600, -1700 }, { -1600, -2350 } }
+do
+	net.x[i], net.z[i] = pt[1], pt[2]
+	net.h[i] = 70 + i
+	net.plateR[i] = 0
+	net.nbr[i] = {}
+end
+for _, e in { { 1, 2 }, { 1, 3 }, { 1, 4 }, { 2, 5 }, { 2, 6 } } do
+	local a, b = e[1], e[2]
+	table.insert(net.nbr[a], { b, 300, 0, 56, 1 })
+	table.insert(net.nbr[b], { a, 300, 0, 56, 1 })
+end
+local function build(p)
+	return mesh.build(
+		{ net = net },
+		{ roads = { { k = "primary" } } },
+		8,
+		{},
+		{ x = -1800, z = -2050, width = 112, walk = 16 },
+		p
+	)
+end
+local function check(m, hw, walk)
+	local n = 0
+	for _, s in m.segs do
+		if s.boulevard then
+			assert(s.hwA == hw and s.hwB == hw and s.walkWidth == walk)
+			n += 1
+		end
+	end
+	assert(n > 0)
+	for _, q in m.quads do
+		for _, pt in q.p do
+			for _, v in pt do
+				assert(math.abs(v) < 1e5)
+			end
+		end
+	end
+end
+check(build(nil), 56, 16)
+local alt = build(profiles)
+check(alt, 50, 22)
+check(build(nil), 56, 16)
+assert(#alt.tris > #build(nil).tris)
+print("T1: sección, curvas y reversibilidad OK")
