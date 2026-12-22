@@ -217,15 +217,15 @@ for poly in []:
 for (cu_,cv_),a_,b_ in isl:
     d.polygon([px(cu_+a_*math.cos(t/40*2*math.pi)*(1+0.1*math.sin(3*t/40*6.28)),cv_+b_*math.sin(t/40*2*math.pi)) for t in range(40)],fill=(200,190,140,255))
     d.polygon([px(cu_+(a_-30)*math.cos(t/40*2*math.pi),cv_+(b_-30)*math.sin(t/40*2*math.pi)) for t in range(40)],fill=(130,165,95,255))
-gran=lin((-3200,1880),(4300,1880),80); media=lin((-3300,2780),(4300,2780),80); alta=lin((-2600,3600),(4450,3600),90)
-ocean=lin((-500,560),(4300,560),60)
+gran=lin((-3300,1880),(4300,1880),80); media=lin((-3300,2780),(4600,2780),80); alta=lin((-1250,3600),(4450,3600),90)
+ocean=lin((-3300,1000),(4200,1000),60)+smooth([(4200,1000),(4450,820),(4600,600)])[1:]
 blockers+=[(auto,110),(coast,100),(gran,120),(media,100),(alta,100),(ocean,70)]
 caus=[]
 for u in (1500,3100): q=lin((u,1880),(u,2780),20); streets.append(('avenida',q,90)); blockers.append((q,90))
-for u in (-3300,-1250): q=lin((u,400),(u,4700),60); streets.append(('avenida',q,90)); blockers.append((q,90))
-for u in (300,1500,3100,3800): q=lin((u,400),(u,1880),20); streets.append(('avenida',q,90)); blockers.append((q,90)); q=lin((u,2780),(u,3700),30); streets.append(('avenida',q,90)); blockers.append((q,90))
-q=smooth([(-3600,600),(-3900,1500),(-3700,2400),(-3300,2850)]); streets.append(('avenida',q,80)); blockers.append((q,80))
-q=smooth([(-3000,2700),(-2600,3000),(-2000,3150),(-1400,3350),(-900,3600)]); streets.append(('avenida',q,80)); blockers.append((q,80))
+for u,v1 in ((-3300,2780),(-1250,3600),(-2300,2780)): q=lin((u,400),(u,v1),60); streets.append(('avenida',q,90)); blockers.append((q,90))
+for u in (300,1500,3100,3800): q=lin((u,400),(u,1880),20); streets.append(('avenida',q,90)); blockers.append((q,90)); q=lin((u,2780),(u,3600),30); streets.append(('avenida',q,90)); blockers.append((q,90))
+q=smooth([(-3700,400),(-3900,1500),(-3700,2400),(-3300,2780)]); streets.append(('avenida',q,80)); blockers.append((q,80))
+q=smooth([(-3300,2780),(-2600,3000),(-2000,3150),(-1400,3350),(-900,3600)]); streets.append(('avenida',q,80)); blockers.append((q,80))
 specials=[]
 title='Propuesta v5c · manzanas con sentido, sin calles sueltas'
 CLUB=[(450,780),(-2250,2300)]
@@ -241,6 +241,13 @@ specials.append(((1050,1060,1650,1820),(110,170,90)))   # parque central
 for cu_,cv_ in CLUB:
     pass
 specials.append(((-1100,2860,-500,3500),(230,80,80)))     # mall
+# mejoras 2026-12-22: avenida transversal en las manzanas grandes, subida a las colinas,
+# entrada a la marina y continuación del bulevar tras el puente
+for u,v0,v1 in ((-500,400,1880),):
+    q=lin((u,v0),(u,v1),30); streets.append(('avenida',q,80)); blockers.append((q,80))
+streets.append(('avenida',smooth([(-4300,400),(-4250,1100),(-4000,1900),(-3700,2450),(-3300,2780)]),70))
+streets.append(('avenida',smooth([(4200,1000),(4550,1200),(4850,1330)]),60))
+streets.append(('bulevar',smooth([(5800,600),(6300,700),(6900,900)]),90))
 streets+=[('bulevar',coast,100),('avenida',gran,120),('avenida',media,100),('avenida',alta,100),('avenida',ocean,70)]
 extra_round=[(1500+130*math.cos(a/24*2*math.pi),2780+130*math.sin(a/24*2*math.pi)) for a in range(25)]
 def common_hills():
