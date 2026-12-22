@@ -621,7 +621,7 @@ local function buildBridges(city: Model, graded: RoadGraph.Graded, streets: Stre
 				if h > 6 then
 					makePart({
 						Name = "Pilar",
-						Size = Vector3.new(7, h + 4, 7),
+						Size = Vector3.new(14, h + 4, 10),
 						CFrame = CFrame.new(b.X, g - 2 + (h + 4) / 2, b.Z),
 						Color = Color3.fromRGB(176, 172, 164),
 						Material = Enum.Material.Concrete,
