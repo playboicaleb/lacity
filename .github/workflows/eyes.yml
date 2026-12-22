@@ -41,7 +41,16 @@ jobs:
           npm install --no-save three@0.179.1 playwright@1.55.1
           npx playwright install chromium
           node tools/eyes/render.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'codex/calles-gta'
+        with:
+          name: calles
+          path: |
+            out/*.png
+            out/cameras.json
+            out/resumen.json
       - name: Guardar solo los resultados
+        if: github.ref_name != 'codex/calles-gta'
         run: |
           if git ls-remote --exit-code origin refs/heads/codex/mapa-datos; then
             git fetch --depth 1 origin codex/mapa-datos
