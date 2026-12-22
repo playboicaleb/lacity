@@ -110,26 +110,6 @@ if cfg.parts then
 		end
 		if kind then
 			if cfg.preview then
-				if hit then
-					print("T1_CHECK hit", p, hit.Position, hit.Instance.Position, hit.Instance.Size)
-					for _, q in mesh.quads do
-						if q.kind == "walk" then
-							local a, b, c, d = unpack(q.p)
-							local ax = (a[1] + b[1] + c[1] + d[1]) / 4
-							local az = (a[3] + b[3] + c[3] + d[3]) / 4
-							if math.abs(ax - p.X) < 42 and math.abs(az - p.Z) < 42 then
-								print(
-									"T1_CHECK quad",
-									q.road,
-									q.start,
-									q.finish,
-									q.length,
-									http:JSONEncode(q.p)
-								)
-							end
-						end
-					end
-				end
 				print(
 					"T1_CHECK",
 					kind,

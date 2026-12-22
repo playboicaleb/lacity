@@ -338,6 +338,22 @@ function RoadMesh.build(
 		if s1 > s0 then
 			table.insert(verts, at(s1, if cut[2] > 0 then hEnd else nil))
 		end
+		-- Un remate más corto que media transición no tiene muestra interior.
+		-- Si acaba libre dentro de la otra boca, nivelar también su último vértice.
+		local shared = commonGrade[c]
+		if styled and shared and #verts >= 2 and s1 - s0 <= profiles.transition / 2 then
+			if shared[1] and not isCross[c.nodes[#c.nodes]] then
+				for i = 2, #verts do
+					local dist = if i == #verts then s1 - s0 else cum[verts[i][5]] - s0
+					verts[i][3] = hStart + shared[1] * dist
+				end
+			elseif shared[2] and not isCross[c.nodes[1]] then
+				for i = 1, #verts - 1 do
+					local dist = if i == 1 then s1 - s0 else s1 - cum[verts[i][5]]
+					verts[i][3] = hEnd + shared[2] * dist
+				end
+			end
+		end
 		-- Filtro de 40 studs sobre la rasante, manteniendo las cotas de ambos cruces.
 		if styled and #verts >= 2 and s1 - s0 > profiles.transition then
 			local d = profiles.transition / 2
@@ -380,7 +396,6 @@ function RoadMesh.build(
 				local v = at(t)
 				local original = height(t)
 				v[3] = original + math.clamp((height(t - d) - 2 * original + height(t + d)) / 4, -0.25, 0.25)
-				local shared = commonGrade[c]
 				if shared and shared[1] and t - s0 <= d + 0.01 then
 					v[3] = hStart + shared[1] * (t - s0)
 				elseif shared and shared[2] and s1 - t <= d + 0.01 then
