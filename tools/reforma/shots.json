@@ -1,0 +1,6 @@
+[
+ {"name": "reforma-autopista-aerea", "from": [1980, 330, -520], "to": [2240, 95, -60]},
+ {"name": "reforma-bajo-autopista", "from": [1940, 108, -332], "to": [2207, 104, -34]},
+ {"name": "reforma-glorieta", "from": [1880, 300, -440], "to": [1576, 75, -741]},
+ {"name": "reforma-glorieta-calle", "from": [1330, 82, -980], "to": [1500, 76, -800]}
+]
