@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Reforma de calles (Claude, rama `claude/project-thread-jaxwuy`): botón dev «Reforma · Ver calles nuevas» que reconstruye la ciudad solo con las carreteras grandes del boceto v5e (sin calles de OSM; dentro de las manzanas, terreno; asfalto gris único; terreno extra al este con explanada de aeropuerto). [Detalle](sistemas/mapa-calles.md#reforma-de-calles-prueba-dev). Pendiente: autopista elevada con pasos y salidas, y que Caleb la recorra.
 - [Prueba de calles T1](calles/README.md) · PR #195 en borrador. Alternancia solo dev en sesión individual. Pendiente conducción en Studio y rendimiento en iPhone.
 - Coche de morro y levantarse del ragdoll (Claude, rama `claude/project-thread-m6geiz`): el chasis ya no se queda de punta (Raycer) y el R15 se levanta en 1,9 s con `Physics/GetUp` + `GetUpController`. [Detalle](physics/STATUS.md#levantarse-y-coche-de-morro). Pendiente: verlo en iPhone.
 - Estudio automotriz (Claude, rama `claude/estudio-automotriz`, sobre #147): IA por archivo con operaciones por pieza, maniquí R15, interior y borrador persistente. [Detalle](sistemas/coches.md#estudio-automotriz--diseño-por-piezas-r15-e-interiores-claude-2026-12-19). Pendiente: Urus de Caleb, prueba en Roblox y Safari real.

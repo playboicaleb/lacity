@@ -21,18 +21,35 @@ function Controller.start()
 		button.Parent = gui
 		local corner = Instance.new("UICorner")
 		corner.Parent = button
+		-- segundo botón: reconstruir la ciudad con la reforma de calles (o volver)
+		local reforma = button:Clone()
+		reforma.Position = UDim2.new(1, -12, 0.41, 48)
+		reforma.BackgroundColor3 = Color3.fromRGB(46, 30, 20)
+		reforma.Parent = gui
 		local function update()
 			button.Text = if remote:GetAttribute("Active")
 				then "T1 · Volver a actual"
 				else "T1 · Probar calles"
+			reforma.Text = if remote:GetAttribute("Layout") == "reforma"
+				then "Reforma · Volver a actual"
+				else "Reforma · Ver calles nuevas"
 			gui.Enabled = player:GetAttribute("SkyDev") == true
 		end
 		update()
 		player:GetAttributeChangedSignal("SkyDev"):Connect(update)
 		remote:GetAttributeChangedSignal("Active"):Connect(update)
+		remote:GetAttributeChangedSignal("Layout"):Connect(update)
 		remote.OnClientEvent:Connect(function(message)
-			button.Text = message
-			task.delay(2, update)
+			local target = if string.find(message, "eforma")
+					or string.find(message, "onstru")
+					or string.find(message, "Volviendo")
+				then reforma
+				else button
+			target.Text = message
+			task.delay(2.5, update)
+		end)
+		reforma.Activated:Connect(function()
+			remote:FireServer("reforma")
 		end)
 		button.Activated:Connect(function()
 			remote:FireServer()

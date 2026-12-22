@@ -6,3 +6,4 @@ Packages/
 .cache/
 __pycache__/
 tools/taller/serie/catalogo.json
+tools/reforma/out/

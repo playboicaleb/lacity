@@ -72,6 +72,8 @@ def main():
                    headers={"Content-Type": "application/octet-stream"})["versionNumber"]
     print("Versión guardada", version, cfg, flush=True)
     cfg["preview"] = os.environ.get("T1_PREVIEW") == "1"
+    if os.environ.get("LAYOUT") == "reforma":
+        cfg["layout"] = "reforma"
     last = cfg["size"] // 4
     blocks = export(version, dict(cfg, parts=True, first=0, last=last))
     if "parts" not in blocks:

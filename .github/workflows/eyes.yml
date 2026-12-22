@@ -9,6 +9,7 @@ on:
       z: {description: Centro Z, default: '-2105'}
       size: {description: Lado en studs, default: '1500'}
       interval: {description: Paso de cámara, default: '240'}
+      layout: {description: 'Trazado (vacío = actual, reforma = calles nuevas)', default: ''}
 permissions:
   contents: write
 concurrency: mapa-datos
@@ -32,6 +33,7 @@ jobs:
           Z: ${{ inputs.z }}
           SIZE: ${{ inputs.size }}
           INTERVAL: ${{ inputs.interval }}
+          LAYOUT: ${{ inputs.layout }}
         run: python tools/eyes/capture.py
       - name: Capturas con SwiftShader
         run: |
@@ -51,7 +53,7 @@ jobs:
             out/cameras.json
             out/resumen.json
       - name: Guardar solo los resultados
-        if: github.ref_name != 'codex/calles-gta'
+        if: github.ref_name != 'codex/calles-gta' && inputs.layout != 'reforma'
         run: |
           if git ls-remote --exit-code origin refs/heads/codex/mapa-datos; then
             git fetch --depth 1 origin codex/mapa-datos
@@ -66,3 +68,15 @@ jobs:
           git add inspector
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Mapa de $GITHUB_SHA"
           git push origin HEAD:refs/heads/codex/mapa-datos
+      - name: Guardar fotos de la reforma en su propia rama
+        if: inputs.layout == 'reforma'
+        run: |
+          git worktree add --detach --no-checkout fotos HEAD
+          git -C fotos switch --orphan reforma-fotos
+          mkdir -p fotos/reforma
+          cp out/*.png out/cameras.json fotos/reforma/ 2>/dev/null || true
+          cp out/resumen.json fotos/reforma/ 2>/dev/null || true
+          cd fotos
+          git add reforma
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Fotos reforma de $GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/claude/reforma-fotos
