@@ -9,6 +9,7 @@ on:
       z: {description: Centro Z, default: '-2105'}
       size: {description: Lado en studs, default: '1500'}
       interval: {description: Paso de cámara, default: '240'}
+      layout: {description: 'Trazado (vacío = actual, reforma = calles nuevas)', default: ''}
 permissions:
   contents: write
 concurrency: mapa-datos
@@ -32,6 +33,7 @@ jobs:
           Z: ${{ inputs.z }}
           SIZE: ${{ inputs.size }}
           INTERVAL: ${{ inputs.interval }}
+          LAYOUT: ${{ inputs.layout }}
         run: python tools/eyes/capture.py
       - name: Capturas con SwiftShader
         run: |
@@ -43,7 +45,7 @@ jobs:
           npx playwright install chromium
           node tools/eyes/render.mjs
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/calles-gta'
+        if: github.ref_name == 'codex/calles-gta' || inputs.layout == 'reforma'
         with:
           name: calles
           path: |
@@ -51,7 +53,7 @@ jobs:
             out/cameras.json
             out/resumen.json
       - name: Guardar solo los resultados
-        if: github.ref_name != 'codex/calles-gta'
+        if: github.ref_name != 'codex/calles-gta' && inputs.layout != 'reforma'
         run: |
           if git ls-remote --exit-code origin refs/heads/codex/mapa-datos; then
             git fetch --depth 1 origin codex/mapa-datos

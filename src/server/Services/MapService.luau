@@ -195,7 +195,7 @@ local function extendEast(grid: Grid, studs: number): Grid
 	local heights = table.create(nx * grid.nz)
 	for k = 0, grid.nz - 1 do
 		local sum, n = 0, 0
-		for d = -12, 12 do
+		for d = -60, 60 do
 			local e = edge[math.clamp(k + d, 0, grid.nz - 1)]
 			sum += e
 			n += 1
@@ -206,7 +206,8 @@ local function extendEast(grid: Grid, studs: number): Grid
 			if i < grid.nx then
 				h = old[k * grid.nx + i + 1]
 			else
-				local t = math.clamp((i - grid.nx + 1) / 10, 0, 1)
+				local t = math.clamp((i - grid.nx + 1) / 30, 0, 1)
+				t = t * t * (3 - 2 * t)
 				h = edge[k] + (plateau - edge[k]) * t
 			end
 			heights[k * nx + i + 1] = h
@@ -220,6 +221,47 @@ local function extendEast(grid: Grid, studs: number): Grid
 		nz = grid.nz,
 		heights = heights,
 	}
+end
+
+-- Reforma: explanada del aeropuerto llana (el relieve se funde con ella en 200 studs alrededor).
+local function flattenAirport(grid: Grid, corners: { { number } }): number
+	local p = {}
+	for i, c in corners do
+		p[i] = Vector2.new(c[1] * MAP_SCALE, c[2] * MAP_SCALE)
+	end
+	local along, across = p[2] - p[1], p[4] - p[1]
+	local la, lc = along.Magnitude, across.Magnitude
+	local ua, uc = along.Unit, across.Unit
+	local center = (p[1] + p[3]) / 2
+	local sum, n = 0, 0
+	local function local2(x: number, z: number): (number, number)
+		local d = Vector2.new(x, z) - p[1]
+		return d:Dot(ua), d:Dot(uc)
+	end
+	for k = 0, grid.nz - 1 do
+		for i = 0, grid.nx - 1 do
+			local a, c = local2(grid.originX + i * grid.cell, grid.originZ + k * grid.cell)
+			if a >= 0 and a <= la and c >= 0 and c <= lc then
+				sum += grid.heights[k * grid.nx + i + 1]
+				n += 1
+			end
+		end
+	end
+	local level = if n > 0 then sum / n else heightAt(grid, center.X, center.Y)
+	local FADE = 200
+	for k = 0, grid.nz - 1 do
+		for i = 0, grid.nx - 1 do
+			local a, c = local2(grid.originX + i * grid.cell, grid.originZ + k * grid.cell)
+			local out = math.max(-a, a - la, -c, c - lc, 0)
+			if out < FADE then
+				local t = out / FADE
+				t = t * t * (3 - 2 * t)
+				local idx = k * grid.nx + i + 1
+				grid.heights[idx] = level + (grid.heights[idx] - level) * t
+			end
+		end
+	end
+	return level
 end
 
 -- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
@@ -1820,6 +1862,9 @@ function MapService.build()
 			streets.airport = data.airport
 			if grid then
 				grid = extendEast(grid, data.extendEast * MAP_SCALE)
+				if data.airport then
+					flattenAirport(grid :: Grid, data.airport)
+				end
 			end
 		end
 		if streets and reforma then
