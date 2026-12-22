@@ -184,7 +184,7 @@ function RoadMesh.build(
 			end
 		end
 	end
-	for _, list in armsAt do
+	for id, list in armsAt do
 		local maxHw = 0
 		for _, a in list do
 			maxHw = math.max(maxHw, a.hw)
@@ -195,7 +195,10 @@ function RoadMesh.build(
 				if a ~= b then
 					local cos = math.clamp(a.u[1] * b.u[1] + a.u[2] * b.u[2], -1, 1)
 					local sin = math.sqrt(1 - cos * cos)
-					if sin > 0.05 then
+					-- Dos brazos casi opuestos continúan la calle. Tratar el ángulo
+					-- como una horquilla corta el ramal entero en las Y estrechas.
+					local continuation = profiles and profiles.inside(nx[id], nz[id]) and cos < -0.85
+					if sin > 0.05 and not continuation then
 						-- donde el borde de b corta el de a, medido sobre a
 						-- también su acera: la acera de una calle no pisa la calzada de otra
 						d = math.max(d, (b.hw + b.chain.walkWidth) / sin + a.hw * math.abs(cos) / sin + 1)
@@ -389,7 +392,7 @@ function RoadMesh.build(
 					hw = v[4],
 					road = c.road[if e == 1 then 1 else #c.road],
 					node = node,
-					cross = #arms(node) >= 3,
+					cross = #arms(node) >= 3 and (not profiles or s1 - s0 >= 40),
 					walk = walkable,
 					walkWidth = c.walkWidth,
 					boulevard = c.boulevard,
