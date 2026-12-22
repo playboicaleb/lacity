@@ -121,7 +121,8 @@ try {
     }
   }
   // vistas fijas opcionales: tools/eyes/shots.json = [{name, from, to}] en coordenadas del mundo
-  const extra=fs.existsSync('tools/eyes/shots.json')?JSON.parse(fs.readFileSync('tools/eyes/shots.json','utf8')):[];
+  const shotsFile=data.layout==='reforma'?'tools/reforma/shots.json':'tools/eyes/shots.json';
+  const extra=fs.existsSync(shotsFile)?JSON.parse(fs.readFileSync(shotsFile,'utf8')):[];
   for(const v of extra) await shot(v.name,{from:v.from,to:v.to});
   fs.writeFileSync('out/cameras.json',JSON.stringify(shots,null,2));
   console.log(shots.length,'capturas');
