@@ -11,7 +11,16 @@ local RoadMesh = {}
 
 export type P3 = { number } -- { x, y, z }
 
+export type Section = {
+	lanes: number,
+	lane: number,
+	walk: number,
+	median: number,
+	parking: number,
+	radius: number,
+}
 export type Seg = {
+	section: Section?,
 	a: P3,
 	b: P3,
 	hwA: number, -- medio ancho de la calzada en cada extremo
@@ -28,6 +37,7 @@ export type Seg = {
 }
 
 export type Arm = {
+	section: Section?,
 	p: P3,
 	u: { number },
 	hw: number,
@@ -249,6 +259,7 @@ function RoadMesh.build(
 				end
 			end
 		end
+		local section: Section? = nil
 		if styled then
 			local profile = profiles.select(
 				roads[c.road[1]].k,
@@ -256,6 +267,7 @@ function RoadMesh.build(
 				math.abs(pts[1][3] - pts[#pts][3]) / math.max(total, 1),
 				c.boulevard
 			)
+			section = profile
 			c.walkWidth = profile.walk
 			for i in c.w do
 				c.w[i] = profile.lanes * profile.lane + profile.median + 2 * profile.parking
@@ -395,6 +407,7 @@ function RoadMesh.build(
 					cross = #arms(node) >= 3 and (not profiles or s1 - s0 >= 40),
 					walk = walkable,
 					walkWidth = c.walkWidth,
+					section = section,
 					boulevard = c.boulevard,
 				})
 			end
@@ -445,6 +458,7 @@ function RoadMesh.build(
 				chainLen = 0,
 				walk = walkable,
 				walkWidth = c.walkWidth,
+				section = section,
 				boulevard = c.boulevard,
 			})
 			run += len
@@ -505,7 +519,7 @@ function RoadMesh.build(
 			end
 			local pa = { -a.u[2], a.u[1] } -- lado izquierdo de a (hacia b)
 			local pb = { b.u[2], -b.u[1] } -- lado derecho de b (hacia a)
-			local bothWalk = a.walk and b.walk
+			local bothWalk = a.walk and b.walk and (not profiles or gap > math.rad(5))
 			-- Redondeo tangente: arco circular inscrito entre las dos rectas del bordillo.
 			if
 				profiles
@@ -519,7 +533,10 @@ function RoadMesh.build(
 				local sin = math.sin(gap)
 				local da = (dz * b.u[1] - dx * b.u[2]) / sin
 				local db = (dz * a.u[1] - dx * a.u[2]) / sin
-				local radius = profiles.select(roads[a.road].k, y, 0, a.boulevard or b.boulevard).radius
+				local radius = math.max(
+					if a.section then a.section.radius else 12,
+					if b.section then b.section.radius else 12
+				)
 				local offset = radius / math.tan(gap / 2)
 				if math.min(da, db) >= offset then
 					local ox, oz =

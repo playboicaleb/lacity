@@ -80,24 +80,6 @@ if cfg.parts then
 			table.insert(junctions, j.p)
 		end
 	end
-	if cfg.preview then
-		for _, arm in mesh.arms do
-			if math.abs(arm.p[1] + 2400) < 130 and math.abs(arm.p[3] + 2062) < 135 then
-				print(
-					"T1_CHECK arm",
-					arm.node,
-					arm.road,
-					arm.hw,
-					arm.walkWidth,
-					arm.p[1],
-					arm.p[2],
-					arm.p[3],
-					arm.u[1],
-					arm.u[2]
-				)
-			end
-		end
-	end
 	local params = RaycastParams.new()
 	params.RespectCanCollide = true
 	local function inspect(p, walk)

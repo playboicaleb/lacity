@@ -1212,6 +1212,8 @@ local function buildStreets(
 		if len < 0.3 then
 			continue
 		end
+		local section = s.section
+		local medianWidth = if section then section.median else MEDIAN
 		local hw = (s.hwA + s.hwB) / 2
 		local w = hw * 2
 		local cf = CFrame.lookAt((a + b) / 2, b)
@@ -1241,7 +1243,7 @@ local function buildStreets(
 			if s.boulevard then
 				makePart({
 					Name = "Median",
-					Size = Vector3.new(MEDIAN, curb, l1 - l0 + 0.04),
+					Size = Vector3.new(medianWidth, curb, l1 - l0 + 0.04),
 					CFrame = lcf * CFrame.new(0, curb / 2, 0),
 					Color = Color3.fromRGB(134, 144, 99),
 					Material = Enum.Material.Grass,
@@ -1250,12 +1252,12 @@ local function buildStreets(
 				for _, side in { -1, 1 } do
 					paint(
 						cell,
-						lcf * CFrame.new(side * (if preview then hw - PARKING else PARK_EDGE), 0, 0),
+						lcf * CFrame.new(side * (if section then hw - section.parking else PARK_EDGE), 0, 0),
 						0.4,
 						l1 - l0,
 						WHITE
 					)
-					paint(cell, lcf * CFrame.new(side * (MEDIAN / 2 + 0.3), 0, 0), 0.4, l1 - l0, YELLOW)
+					paint(cell, lcf * CFrame.new(side * (medianWidth / 2 + 0.3), 0, 0), 0.4, l1 - l0, YELLOW)
 				end
 				local t = math.ceil((s.s0 + l0 - 36) / 54) * 54 + 36 - s.s0
 				while not preview and t < l1 and s.s0 + t < s.chainLen - 32 do
@@ -1270,20 +1272,20 @@ local function buildStreets(
 				paint(cell, lcf * CFrame.new(-0.7, 0, 0), 0.5, l1 - l0, YELLOW)
 				paint(cell, lcf * CFrame.new(0.7, 0, 0), 0.5, l1 - l0, YELLOW)
 			end
-			if preview and (s.boulevard or math.abs(w - 46) < 0.1) then
-				local lane = if s.boulevard then Profiles.avenida.lane else w / 4
+			if section and section.lanes >= 4 then
+				local lane = section.lane
 				local d = math.floor((s.s0 + l0) / 30) * 30 - s.s0
 				while d < l1 do
 					local lo, hi = math.max(l0, d), math.min(l1, d + 10)
 					if hi - lo > 0.1 then
 						local mid = at((lo + hi) / 2, 0, 0)
 						for _, side in { -1, 1 } do
-							for n = 1, if s.boulevard then 2 else 1 do
+							for n = 1, section.lanes / 2 - 1 do
 								paint(
 									cell,
 									CFrame.lookAt(mid, mid + dir)
 										* CFrame.new(
-											side * ((if s.boulevard then MEDIAN / 2 else 0) + lane * n),
+											side * ((if s.boulevard then medianWidth / 2 else 0) + lane * n),
 											0,
 											0
 										),
@@ -1296,7 +1298,7 @@ local function buildStreets(
 					end
 					d += 30
 				end
-			elseif not preview and w >= 56 then
+			elseif not section and w >= 56 then
 				local d = math.ceil((s.s0 + l0) / 30) * 30 - s.s0
 				while d + 10 <= l1 do
 					local mid = at(d + 5, 0, 0)
@@ -1512,12 +1514,14 @@ local function buildStreets(
 		end
 		-- el tráfico que llega al cruce va en -u; su carril es el de su derecha
 		local rightIn = Vector3.new(u.Z, 0, -u.X)
-		local stopWidth = if preview and arm.boulevard then hw - PARKING - MEDIAN / 2 else hw - 1
+		local stopWidth = if arm.section and arm.boulevard
+			then arm.section.lanes / 2 * arm.section.lane
+			else hw - 1
 		local sl = p
 			+ u * (if preview then 19 else 13)
 			+ rightIn
 				* (if preview and arm.boulevard
-					then MEDIAN / 2 + stopWidth / 2
+					then Profiles.avenida.median / 2 + stopWidth / 2
 					elseif arm.boulevard then DIVIDER
 					else hw / 2)
 		paint(

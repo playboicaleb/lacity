@@ -31,7 +31,8 @@ function Profiles.select(kind: string, y: number, slope: number, pilot: boolean)
 end
 
 function Profiles.inside(x: number, z: number)
-	-- Ventana del inspector, con margen para las bocas en el límite.
-	return math.abs(x + 1920) <= 540 and math.abs(z + 1892) <= 540
+	-- Incluir la boca oeste contigua al cruce 6. Sus dos brazos casi paralelos
+	-- necesitan la misma sección hasta el siguiente nodo para no tapar la acera.
+	return x >= -2540 and x <= -1380 and math.abs(z + 1892) <= 540
 end
 return Profiles

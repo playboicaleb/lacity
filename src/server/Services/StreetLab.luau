@@ -15,28 +15,56 @@ function Lab.start()
 		active = false
 		remote:SetAttribute("Active", false)
 	end
-	Players.PlayerAdded:Connect(reset)
 	Players.PlayerRemoving:Connect(reset)
+	-- Preparar una sola vez, tras cargar la ciudad y comprobar los permisos.
+	local function warm()
+		if busy or not workspace:GetAttribute("MapBuilt") then
+			return
+		end
+		local list = Players:GetPlayers()
+		if #list ~= 1 or list[1]:GetAttribute("SkyDev") ~= true then
+			return
+		end
+		busy = true
+		local ok, ready = pcall(map.prepareStreets)
+		busy = false
+		if not ok then
+			warn("[StreetLab]", ready)
+		end
+		remote:SetAttribute("Ready", ok and ready == true)
+	end
+	local function watch(player: Player)
+		reset()
+		player:GetAttributeChangedSignal("SkyDev"):Connect(function()
+			if player:GetAttribute("SkyDev") ~= true then
+				reset()
+			else
+				warm()
+			end
+		end)
+		task.defer(warm)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	workspace:GetAttributeChangedSignal("MapBuilt"):Connect(warm)
 	remote.OnServerEvent:Connect(function(player)
-		if busy or player:GetAttribute("SkyDev") ~= true or os.clock() - last < 0.8 then
+		if player:GetAttribute("SkyDev") ~= true or os.clock() - last < 0.8 then
 			return
 		end
 		if #Players:GetPlayers() ~= 1 then
 			remote:FireClient(player, "Usa sesión individual")
 			return
 		end
-		busy = true
 		last = os.clock()
-		local ok, ready = pcall(map.prepareStreets)
-		busy = false
-		if not ok then
-			warn("[StreetLab]", ready)
-		end
-		if player.Parent ~= Players or player:GetAttribute("SkyDev") ~= true then
+		if busy then
+			remote:FireClient(player, "Preparando T1…")
 			return
 		end
-		if not ok or not ready or #Players:GetPlayers() ~= 1 then
-			remote:FireClient(player, "T1 no disponible")
+		if not remote:GetAttribute("Ready") then
+			task.defer(warm)
+			remote:FireClient(player, "Preparando T1…")
 			return
 		end
 		active = not active
