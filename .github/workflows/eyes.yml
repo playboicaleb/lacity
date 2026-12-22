@@ -45,7 +45,7 @@ jobs:
           npx playwright install chromium
           node tools/eyes/render.mjs
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'codex/calles-gta' || inputs.layout == 'reforma'
+        if: github.ref_name == 'codex/calles-gta'
         with:
           name: calles
           path: |
@@ -68,3 +68,15 @@ jobs:
           git add inspector
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Mapa de $GITHUB_SHA"
           git push origin HEAD:refs/heads/codex/mapa-datos
+      - name: Guardar fotos de la reforma en su propia rama
+        if: inputs.layout == 'reforma'
+        run: |
+          git worktree add --detach --no-checkout fotos HEAD
+          git -C fotos switch --orphan reforma-fotos
+          mkdir -p fotos/reforma
+          cp out/*.png out/cameras.json fotos/reforma/ 2>/dev/null || true
+          cp out/resumen.json fotos/reforma/ 2>/dev/null || true
+          cd fotos
+          git add reforma
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "Fotos reforma de $GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/claude/reforma-fotos
