@@ -4,6 +4,10 @@ local services = game.ServerScriptService.Server.Services
 require(services.LibraryService).load()
 local map = require(services.MapService)
 map.build()
+if cfg.preview then
+	assert(map.prepareStreets())
+	map.previewStreets(true)
+end
 task.wait()
 local http = game:GetService("HttpService")
 local codec = game:GetService("EncodingService")
@@ -47,7 +51,8 @@ if cfg.parts then
 		local p = c.Position
 		local extent = (c.XVector:Abs() * s.X + c.YVector:Abs() * s.Y + c.ZVector:Abs() * s.Z) * 0.5
 		if
-			math.abs(p.X - cfg.x) > cfg.size / 2 + extent.X or math.abs(p.Z - cfg.z) > cfg.size / 2 + extent.Z
+			math.abs(p.X - cfg.x) > cfg.size / 2 + extent.X
+			or math.abs(p.Z - cfg.z) > cfg.size / 2 + extent.Z
 		then
 			continue
 		end
@@ -56,20 +61,17 @@ if cfg.parts then
 			-- Las rotaciones requieren más precisión para que encajen las cuñas.
 			cf[i] = if i <= 3 then round(n) else math.round(n * 100000) / 100000
 		end
-		table.insert(
-			parts,
-			{
-				v.Name,
-				v.ClassName,
-				if v:IsA("Part") then v.Shape.Name else v.ClassName,
-				cf,
-				{ s.X, s.Y, s.Z },
-				v.Color:ToHex(),
-				v.Material.Name,
-				v.MaterialVariant,
-				v.Transparency,
-			}
-		)
+		table.insert(parts, {
+			v.Name,
+			v.ClassName,
+			if v:IsA("Part") then v.Shape.Name else v.ClassName,
+			cf,
+			{ s.X, s.Y, s.Z },
+			v.Color:ToHex(),
+			v.Material.Name,
+			v.MaterialVariant,
+			v.Transparency,
+		})
 	end
 	local junctions, issues = {}, {}
 	local mesh = assert(map.lastMesh)
@@ -87,6 +89,11 @@ if cfg.parts then
 		local start = p + Vector3.yAxis * 8
 		local dir = -Vector3.yAxis * 16
 		local hit = workspace:Raycast(start, dir, params)
+		if hit and hit.Instance.Name == "Median" and not walk then
+			params.FilterDescendantsInstances = { hit.Instance }
+			hit = workspace:Raycast(start, dir, params)
+			params.FilterDescendantsInstances = {}
+		end
 		local kind
 		if walk then
 			if not hit or hit.Instance.Name ~= "Sidewalk" then
@@ -102,6 +109,15 @@ if cfg.parts then
 				else "sin_calzada"
 		end
 		if kind then
+			if cfg.preview then
+				print(
+					"T1_CHECK",
+					kind,
+					point(p)[1],
+					point(p)[3],
+					if hit then hit.Instance:GetFullName() else "vacio"
+				)
+			end
 			table.insert(issues, { kind, point(p) })
 		end
 	end
@@ -125,7 +141,14 @@ if cfg.parts then
 		local a, b = Vector3.new(unpack(s.a)), Vector3.new(unpack(s.b))
 		local n = math.max(1, math.ceil((b - a).Magnitude / 6))
 		for i = 1, n do
-			inspect(a:Lerp(b, (i - 0.5) / n), false)
+			local pointOnAxis = a:Lerp(b, (i - 0.5) / n)
+			inspect(pointOnAxis, false)
+			if cfg.preview and s.boulevard then
+				local right = CFrame.lookAt(a, b).RightVector
+				for _, offset in { -35, -23, -11, 11, 23, 35 } do
+					inspect(pointOnAxis + right * offset, false)
+				end
+			end
 		end
 	end
 	for _, v in workspace.City:GetDescendants() do

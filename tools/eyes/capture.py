@@ -41,6 +41,8 @@ def export(version, config):
         page = call("GET", path + "/logs?maxPageSize=10000&pageToken=" + quote(token, safe=""))
         for entry in page.get("luauExecutionSessionTaskLogs", []):
             for line in entry.get("messages", []):
+                if "T1_CHECK" in line:
+                    print(line[:200])
                 if not line.startswith("EYE:"):
                     continue
                 _, key, i, n, chunk = line.split(":", 4)
@@ -69,6 +71,7 @@ def main():
                    data=Path("build.rbxl").read_bytes(),
                    headers={"Content-Type": "application/octet-stream"})["versionNumber"]
     print("Versión guardada", version, cfg, flush=True)
+    cfg["preview"] = os.environ.get("T1_PREVIEW") == "1"
     last = cfg["size"] // 4
     blocks = export(version, dict(cfg, parts=True, first=0, last=last))
     if "parts" not in blocks:
@@ -86,6 +89,16 @@ def main():
         scene[key] = scene[key] or []
         print(key, len(scene[key]))
     Path("out").mkdir(exist_ok=True)
+    if cfg["preview"]:
+        from collections import Counter
+        import math
+        groups = {}
+        for kind, (x, _, z) in scene["issues"]:
+            i = min(range(len(scene["junctions"])), key=lambda i: math.hypot(
+                x-scene["junctions"][i][0], z-scene["junctions"][i][2]))
+            groups.setdefault(i, {}).setdefault(kind, []).append([round(x), round(z)])
+        summary = dict(total=Counter(t for t, _ in scene["issues"]), cruces=groups)
+        Path("out/resumen.json").write_text(json.dumps(summary))
     Path("out/scene.json").write_text(json.dumps(scene, separators=(",", ":")))
 
 

@@ -11,7 +11,16 @@ local RoadMesh = {}
 
 export type P3 = { number } -- { x, y, z }
 
+export type Section = {
+	lanes: number,
+	lane: number,
+	walk: number,
+	median: number,
+	parking: number,
+	radius: number,
+}
 export type Seg = {
+	section: Section?,
 	a: P3,
 	b: P3,
 	hwA: number, -- medio ancho de la calzada en cada extremo
@@ -28,6 +37,7 @@ export type Seg = {
 }
 
 export type Arm = {
+	section: Section?,
 	p: P3,
 	u: { number },
 	hw: number,
@@ -40,7 +50,7 @@ export type Arm = {
 }
 
 export type Mesh = {
-	quads: { { kind: string, p: { P3 }, road: number? } }, -- L0, R0, R1, L1
+	quads: { { kind: string, p: { P3 }, road: number?, start: number?, finish: number?, length: number? } }, -- L0, R0, R1, L1
 	tris: { { kind: string, p: { P3 }, road: number?, node: number? } }, -- road (remate) o node (cruce)
 	segs: { Seg },
 	arms: { Arm },
@@ -55,7 +65,8 @@ function RoadMesh.build(
 	streets: any,
 	sidewalk: number,
 	noSidewalk: { [string]: boolean },
-	pilot: Boulevard?
+	pilot: Boulevard?,
+	profiles: any?
 ): Mesh
 	local net = graded.net
 	local nx, nz, h, nbr, plateR = net.x, net.z, net.h, net.nbr, net.plateR
@@ -183,7 +194,7 @@ function RoadMesh.build(
 			end
 		end
 	end
-	for _, list in armsAt do
+	for id, list in armsAt do
 		local maxHw = 0
 		for _, a in list do
 			maxHw = math.max(maxHw, a.hw)
@@ -194,7 +205,10 @@ function RoadMesh.build(
 				if a ~= b then
 					local cos = math.clamp(a.u[1] * b.u[1] + a.u[2] * b.u[2], -1, 1)
 					local sin = math.sqrt(1 - cos * cos)
-					if sin > 0.05 then
+					-- Dos brazos casi opuestos continúan la calle. Tratar el ángulo
+					-- como una horquilla corta el ramal entero en las Y estrechas.
+					local continuation = profiles and profiles.inside(nx[id], nz[id]) and cos < -0.85
+					if sin > 0.05 and not continuation then
 						-- donde el borde de b corta el de a, medido sobre a
 						-- también su acera: la acera de una calle no pisa la calzada de otra
 						d = math.max(d, (b.hw + b.chain.walkWidth) / sin + a.hw * math.abs(cos) / sin + 1)
@@ -213,6 +227,39 @@ function RoadMesh.build(
 		end
 	end
 
+	-- Si dos salidas comparten la boca, comparten también la pendiente
+	-- inicial. De lo contrario la acera de una queda elevada sobre la otra.
+	local commonGrade: { [Chain]: { [number]: number } } = {}
+	if profiles then
+		local function grade(a: ArmInfo)
+			local nodes = a.chain.nodes
+			local length = 0
+			for j = 2, #nodes do
+				local x, z = nx[nodes[j]] - nx[nodes[j - 1]], nz[nodes[j]] - nz[nodes[j - 1]]
+				length += math.sqrt(x * x + z * z)
+			end
+			local cuts = cutOf[a.chain]
+			local rise = (h[nodes[#nodes]] - h[nodes[1]]) * (if a.atStart then 1 else -1)
+			return math.clamp(rise / math.max(1, length - cuts[1] - cuts[2]), -0.12, 0.12)
+		end
+		for id, list in armsAt do
+			if not profiles.inside(nx[id], nz[id]) then
+				continue
+			end
+			for i, a in list do
+				for j = i + 1, #list do
+					local b = list[j]
+					if a.u[1] * b.u[1] + a.u[2] * b.u[2] > math.cos(math.rad(5)) then
+						local slope = (grade(a) + grade(b)) / 2
+						for _, arm in { a, b } do
+							commonGrade[arm.chain] = commonGrade[arm.chain] or {}
+							commonGrade[arm.chain][if arm.atStart then 1 else 2] = slope
+						end
+					end
+				end
+			end
+		end
+	end
 	-- 3. geometría de cada cinta
 	local mesh: Mesh = { quads = {}, tris = {}, segs = {}, arms = {}, junctions = {}, stats = {} }
 	-- punto a distancia s de una polilínea {x, z}: devuelve x, z, índice del tramo
@@ -229,6 +276,36 @@ function RoadMesh.build(
 			end
 		end
 		local total = cum[#cum]
+		-- Conservamos las bocas originales para que el piloto encaje con la red exterior.
+		local styled = profiles ~= nil
+		if profiles then
+			for _, pt in pts do
+				if not profiles.inside(pt[1], pt[2]) then
+					styled = false
+					break
+				end
+			end
+			for _, r in c.road do
+				if noSidewalk[roads[r].k] then
+					styled = false
+					break
+				end
+			end
+		end
+		local section: Section? = nil
+		if styled then
+			local profile = profiles.select(
+				roads[c.road[1]].k,
+				(pts[1][3] + pts[#pts][3]) / 2,
+				math.abs(pts[1][3] - pts[#pts][3]) / math.max(total, 1),
+				c.boulevard
+			)
+			section = profile
+			c.walkWidth = profile.walk
+			for i in c.w do
+				c.w[i] = profile.lanes * profile.lane + profile.median + 2 * profile.parking
+			end
+		end
 		local s0, s1 = cut[1], total - cut[2]
 		local hStart, hEnd = h[c.nodes[1]], h[c.nodes[#c.nodes]]
 		if s1 - s0 < 0.5 then
@@ -260,6 +337,75 @@ function RoadMesh.build(
 		end
 		if s1 > s0 then
 			table.insert(verts, at(s1, if cut[2] > 0 then hEnd else nil))
+		end
+		-- Un remate más corto que media transición no tiene muestra interior.
+		-- Si acaba libre dentro de la otra boca, nivelar también su último vértice.
+		local shared = commonGrade[c]
+		if styled and shared and #verts >= 2 and s1 - s0 <= profiles.transition / 2 then
+			if shared[1] and not isCross[c.nodes[#c.nodes]] then
+				for i = 2, #verts do
+					local dist = if i == #verts then s1 - s0 else cum[verts[i][5]] - s0
+					verts[i][3] = hStart + shared[1] * dist
+				end
+			elseif shared[2] and not isCross[c.nodes[1]] then
+				for i = 1, #verts - 1 do
+					local dist = if i == 1 then s1 - s0 else s1 - cum[verts[i][5]]
+					verts[i][3] = hEnd + shared[2] * dist
+				end
+			end
+		end
+		-- Filtro de 40 studs sobre la rasante, manteniendo las cotas de ambos cruces.
+		if styled and #verts >= 2 and s1 - s0 > profiles.transition then
+			local d = profiles.transition / 2
+			-- Interpolar entre bocas recortadas, no sobre los nodos bajo el cruce.
+			local stations = { s0 }
+			for j = 2, #pts - 1 do
+				if cum[j] > s0 + 0.5 and cum[j] < s1 - 0.5 then
+					table.insert(stations, cum[j])
+				end
+			end
+			table.insert(stations, s1)
+			local function height(t: number)
+				if t <= s0 then
+					return verts[1][3]
+				end
+				if t >= s1 then
+					return verts[#verts][3]
+				end
+				for i = 2, #stations do
+					if t <= stations[i] then
+						local f = (t - stations[i - 1]) / (stations[i] - stations[i - 1])
+						return verts[i - 1][3] * (1 - f) + verts[i][3] * f
+					end
+				end
+				return verts[#verts][3]
+			end
+			local smooth = { verts[1] }
+			local samples = { s0 + d, s1 - d }
+			for j = 2, #pts - 1 do
+				if cum[j] > s0 + 0.5 and cum[j] < s1 - 0.5 then
+					table.insert(samples, cum[j])
+				end
+			end
+			table.sort(samples)
+			local prev = s0
+			for _, t in samples do
+				if t - prev < 0.5 then
+					continue
+				end
+				local v = at(t)
+				local original = height(t)
+				v[3] = original + math.clamp((height(t - d) - 2 * original + height(t + d)) / 4, -0.25, 0.25)
+				if shared and shared[1] and t - s0 <= d + 0.01 then
+					v[3] = hStart + shared[1] * (t - s0)
+				elseif shared and shared[2] and s1 - t <= d + 0.01 then
+					v[3] = hEnd + shared[2] * (s1 - t)
+				end
+				table.insert(smooth, v)
+				prev = t
+			end
+			table.insert(smooth, verts[#verts])
+			verts = smooth
 		end
 		-- vector lateral con inglete en cada vértice
 		local nrm = {}
@@ -312,15 +458,17 @@ function RoadMesh.build(
 					hw = v[4],
 					road = c.road[if e == 1 then 1 else #c.road],
 					node = node,
-					cross = #arms(node) >= 3,
+					cross = #arms(node) >= 3 and (not profiles or s1 - s0 >= 40),
 					walk = walkable,
 					walkWidth = c.walkWidth,
+					section = section,
 					boulevard = c.boulevard,
 				})
 			end
 		end
 		local run = 0
 		local first = #mesh.segs + 1
+		local firstQuad = #mesh.quads + 1
 		for k = 2, #verts do
 			local a, b = verts[k - 1], verts[k]
 			local na, nb = nrm[k - 1], nrm[k]
@@ -339,6 +487,7 @@ function RoadMesh.build(
 					end
 					table.insert(mesh.quads, {
 						kind = "walk",
+						start = run,
 						road = c.road[math.clamp(b[5], 1, #c.road)],
 						p = {
 							off(a, na, a[4] + c.walkWidth),
@@ -363,9 +512,20 @@ function RoadMesh.build(
 				chainLen = 0,
 				walk = walkable,
 				walkWidth = c.walkWidth,
+				section = section,
 				boulevard = c.boulevard,
 			})
 			run += len
+			if profiles and walkable then
+				for i = #mesh.quads - 1, #mesh.quads do
+					mesh.quads[i].finish = run
+				end
+			end
+		end
+		if profiles then
+			for i = firstQuad, #mesh.quads do
+				mesh.quads[i].length = run
+			end
 		end
 		for k = first, #mesh.segs do
 			mesh.segs[k].chainLen = run
@@ -413,7 +573,49 @@ function RoadMesh.build(
 			end
 			local pa = { -a.u[2], a.u[1] } -- lado izquierdo de a (hacia b)
 			local pb = { b.u[2], -b.u[1] } -- lado derecho de b (hacia a)
-			local bothWalk = a.walk and b.walk
+			local bothWalk = a.walk and b.walk and (not profiles or gap > math.rad(5))
+			-- Redondeo tangente: arco circular inscrito entre las dos rectas del bordillo.
+			if
+				profiles
+				and profiles.inside(cx, cz)
+				and bothWalk
+				and gap > math.rad(45)
+				and gap < math.rad(150)
+			then
+				local A, D = m[2], nextM[1]
+				local dx, dz = D[1] - A[1], D[3] - A[3]
+				local sin = math.sin(gap)
+				local da = (dz * b.u[1] - dx * b.u[2]) / sin
+				local db = (dz * a.u[1] - dx * a.u[2]) / sin
+				local radius = math.max(
+					if a.section then a.section.radius else 12,
+					if b.section then b.section.radius else 12
+				)
+				local offset = radius / math.tan(gap / 2)
+				if math.min(da, db) >= offset then
+					local ox, oz =
+						A[1] - a.u[1] * (da - offset) + pa[1] * radius,
+						A[3] - a.u[2] * (da - offset) + pa[2] * radius
+					local prev = A
+					local outer = { A[1] + pa[1] * a.walkWidth, y, A[3] + pa[2] * a.walkWidth }
+					local function join(pt: P3, out: P3)
+						table.insert(mesh.tris, { kind = "road", node = node, p = { center, prev, pt } })
+						table.insert(mesh.quads, { kind = "corner", p = { prev, outer, out, pt } })
+						prev, outer = pt, out
+					end
+					for i = 0, 5 do
+						local theta = math.atan2(pa[2], pa[1]) + (gap - math.pi) * i / 5
+						local ux, uz = math.cos(theta), math.sin(theta)
+						local w = math.min(radius - 1, a.walkWidth + (b.walkWidth - a.walkWidth) * i / 5)
+						join(
+							{ ox - ux * radius, y, oz - uz * radius },
+							{ ox - ux * (radius - w), y, oz - uz * (radius - w) }
+						)
+					end
+					join(D, { D[1] + pb[1] * b.walkWidth, y, D[3] + pb[2] * b.walkWidth })
+					continue
+				end
+			end
 			if gap <= math.rad(185) then
 				-- esquina interior: un triángulo de asfalto y un trozo de acera que une las dos aceras
 				table.insert(mesh.tris, { kind = "road", node = node, p = { center, m[2], nextM[1] } })
