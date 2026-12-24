@@ -1,0 +1,519 @@
+{
+	"v": 1,
+	"modelSHA256": "842ba52427dc25f0a37d01c34b2f705ec6e0a458ebc03cfe8b3ffa3ca2d085f6",
+	"reviewedParts": true,
+	"cabin": [
+		0,
+		1.06,
+		0.84,
+		0.98
+	],
+	"ops": [
+		{
+			"accion": "ocultar",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Badge / EVO_SteeringWheel_Badge",
+			"zona": "interior",
+			"motivo": "Retirar el emblema original del volante."
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Carbon1 / EVO_SteeringWheel_Carbon1",
+			"zona": "interior",
+			"motivo": "Fibra de carbono en volante y moldura interior.",
+			"color": "#202832",
+			"preset": "carbono"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Carbon1M / EVO_Carbon1M",
+			"zona": "interior",
+			"motivo": "Fibra de carbono en volante y moldura interior.",
+			"color": "#202832",
+			"preset": "carbono"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Coloured / EVO_SteeringWheel_Coloured",
+			"zona": "interior",
+			"motivo": "Acentos naranja coordinados con la carrocería.",
+			"preset": "pintura"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB2 / EVO_SteeringWheel_Interior_SUB2",
+			"zona": "interior",
+			"motivo": "Acentos naranja coordinados con la carrocería.",
+			"preset": "pintura"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB1 / EVO_SteeringWheel_Interior_SUB1",
+			"zona": "interior",
+			"motivo": "Acentos naranja coordinados con la carrocería.",
+			"preset": "pintura"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB3 / EVO_Interior_SUB3",
+			"zona": "interior",
+			"motivo": "Acentos naranja coordinados con la carrocería.",
+			"preset": "pintura"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB0 / EVO_SteeringWheel_Interior_SUB0",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_matel / EVO_Interior_matel",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_SUB0 / EVO_Interior_SUB0",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB1 / EVO_Interior_SUB1",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB2 / EVO_Interior_SUB2",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_interior_2 / EVO_interior_2",
+			"zona": "interior",
+			"motivo": "Interior oscuro uniforme y sin gráficos de marca.",
+			"color": "#202832",
+			"preset": "cuero"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_InteriorEmissive / EVO_SteeringWheel_InteriorEmissive",
+			"zona": "interior",
+			"motivo": "Superficies interiores oscuras.",
+			"color": "#202832",
+			"preset": "plastico"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_InteriorEmissive / EVO_InteriorEmissive",
+			"zona": "interior",
+			"motivo": "Superficies interiores oscuras.",
+			"color": "#202832",
+			"preset": "plastico"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_13 / RPM_LED_13",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_12 / RPM_LED_12",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_11 / RPM_LED_11",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_10 / RPM_LED_10",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_9 / RPM_LED_9",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_8 / RPM_LED_8",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_7 / RPM_LED_7",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_6 / RPM_LED_6",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_5 / RPM_LED_5",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_4 / RPM_LED_4",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_3 / RPM_LED_3",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_2 / RPM_LED_2",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_1 / RPM_LED_1",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_0 / RPM_LED_0",
+			"zona": "interior",
+			"motivo": "Indicadores RPM en naranja cálido.",
+			"color": "#ff9a45",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_0 / FUEL_0",
+			"zona": "interior",
+			"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_1 / FUEL_1",
+			"zona": "interior",
+			"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_2 / FUEL_2",
+			"zona": "interior",
+			"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_3 / FUEL_3",
+			"zona": "interior",
+			"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / hud002 / hud002",
+			"zona": "interior",
+			"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr3 / mirr3",
+			"zona": "interior",
+			"motivo": "Carcasas de espejos en grafito.",
+			"color": "#202832",
+			"preset": "lacado"
+		},
+		{
+			"accion": "material",
+			"path": "FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr4 / mirr4",
+			"zona": "interior",
+			"motivo": "Carcasas de espejos en grafito.",
+			"color": "#202832",
+			"preset": "lacado"
+		}
+	],
+	"source": "di_apollo_project_evo.kn5",
+	"skin": "Project_Evo",
+	"profile": "LC01",
+	"paint": "#e66a24",
+	"parts": {
+		"FBX: apollo_entense.FBX / WHEEL_RR / A_Tyre_RR / A_Tyre_RR": "RR",
+		"FBX: apollo_entense.FBX / WHEEL_LR / A_Tyre_RR001 / A_Tyre_RR001": "RL",
+		"FBX: apollo_entense.FBX / WHEEL_RF / A_Tyre_RF / A_Tyre_RF": "FR",
+		"FBX: apollo_entense.FBX / WHEEL_LF / A_Tyre_RF001 / A_Tyre_RF001": "FL",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Glass_black / EVO_Glass_black": "Glass",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Grill_1 / EVO_Grill_1": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Car_carbon / EVO_Car_carbon": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Body / EVO_Body": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Body001 / EVO_Body001": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_body001 / EVO_body001": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Body002 / EVO_Body002": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Body003 / EVO_Body003": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Body004 / EVO_Body004": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Grill / EVO_Grill": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Grill001 / EVO_Grill001": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Base001 / EVO_Base001": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Base / EVO_Base": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Glass / EVO_Glass": "Roof",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Base_2 / EVO_Base_2": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Car_chrome / EVO_Car_chrome": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / EVO_Car_black / EVO_Car_black": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO / Evo_red_glass / Evo_red_glass": "Glass",
+		"FBX: apollo_entense.FBX / WHEEL_RR / RIM_RR / Rim_black_003 / Rim_black_003": "RR",
+		"FBX: apollo_entense.FBX / WHEEL_RR / RIM_RR / Rim_colour_003 / Rim_colour_003": "RR",
+		"FBX: apollo_entense.FBX / WHEEL_RR / RIM_RR / Rim_colour_b003 / Rim_colour_b003": "RR",
+		"FBX: apollo_entense.FBX / WHEEL_RR / A_DISC_RR / A_DISC_RR": "RR",
+		"FBX: apollo_entense.FBX / WHEEL_LR / RIM_LR / Rim_black_2 / Rim_black_2": "RL",
+		"FBX: apollo_entense.FBX / WHEEL_LR / RIM_LR / Rim_colour_2 / Rim_colour_2": "RL",
+		"FBX: apollo_entense.FBX / WHEEL_LR / RIM_LR / Rim_colour_b / Rim_colour_b": "RL",
+		"FBX: apollo_entense.FBX / WHEEL_LR / A_DISC_LR / A_DISC_LR": "RL",
+		"FBX: apollo_entense.FBX / WHEEL_LF / RIM_LF / Rim_colour / Rim_colour": "FL",
+		"FBX: apollo_entense.FBX / WHEEL_LF / RIM_LF / Rim_black / Rim_black": "FL",
+		"FBX: apollo_entense.FBX / WHEEL_LF / RIM_LF / Rim_colour_b2 / Rim_colour_b2": "FL",
+		"FBX: apollo_entense.FBX / WHEEL_LF / A_DISC_LF / A_DISC_LF": "FL",
+		"FBX: apollo_entense.FBX / WHEEL_RF / RIM_RF / Rim_colour_b004 / Rim_colour_b004": "FR",
+		"FBX: apollo_entense.FBX / WHEEL_RF / RIM_RF / Rim_colour001 / Rim_colour001": "FR",
+		"FBX: apollo_entense.FBX / WHEEL_RF / RIM_RF / Rim_black001 / Rim_black001": "FR",
+		"FBX: apollo_entense.FBX / WHEEL_RF / A_DISC_RF / A_DISC_RF": "FR",
+		"FBX: apollo_entense.FBX / SUSP_LF / Coloured_Geo_lodA015 / Coloured_Geo_lodA015": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_LF / g_Brake_Caliper_LF_SUB1 / g_Brake_Caliper_LF_SUB1": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_LF / g_Brake_Caliper_LF_SUB0 / g_Brake_Caliper_LF_SUB0": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_RF / Coloured_Geo_lodA014 / Coloured_Geo_lodA014": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_RF / g_Brake_Caliper_RF_SUB1 / g_Brake_Caliper_RF_SUB1": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_RF / g_Brake_Caliper_RF_SUB0 / g_Brake_Caliper_RF_SUB0": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_RR / g_Brake_Caliper_RR_SUB0 / g_Brake_Caliper_RR_SUB0": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_RR / g_Brake_Caliper_RR_SUB1 / g_Brake_Caliper_RR_SUB1": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_LR / g_Brake_Caliper_LR_SUB1 / g_Brake_Caliper_LR_SUB1": "Brake",
+		"FBX: apollo_entense.FBX / SUSP_LR / g_Brake_Caliper_LR_SUB0 / g_Brake_Caliper_LR_SUB0": "Brake",
+		"FBX: apollo_entense.FBX / EVO_Glass_sp / EVO_Glass_sp": "Glass",
+		"FBX: apollo_entense.FBX / Light / Light": "LampRL",
+		"FBX: apollo_entense.FBX / Light001 / Light001": "LampRL",
+		"FBX: apollo_entense.FBX / EVO_Car_black001 / EVO_Car_black001": "Body",
+		"FBX: apollo_entense.FBX / Apollo_EVO.001 / Evo_red_glass.001 / Evo_red_glass.001": "Glass",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Glass_int / EVO_Glass_int": "Glass",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Badge / EVO_SteeringWheel_Badge": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Carbon1 / EVO_SteeringWheel_Carbon1": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Coloured / EVO_SteeringWheel_Coloured": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB0 / EVO_SteeringWheel_Interior_SUB0": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB2 / EVO_SteeringWheel_Interior_SUB2": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB1 / EVO_SteeringWheel_Interior_SUB1": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_InteriorEmissive / EVO_SteeringWheel_InteriorEmissive": "Steering",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_13 / RPM_LED_13": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_12 / RPM_LED_12": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_11 / RPM_LED_11": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_10 / RPM_LED_10": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_9 / RPM_LED_9": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_8 / RPM_LED_8": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_7 / RPM_LED_7": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_6 / RPM_LED_6": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_5 / RPM_LED_5": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_4 / RPM_LED_4": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_3 / RPM_LED_3": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_2 / RPM_LED_2": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_1 / RPM_LED_1": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_0 / RPM_LED_0": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_0 / FUEL_0": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_1 / FUEL_1": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_2 / FUEL_2": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_3 / FUEL_3": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / hud002 / hud002": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr3 / mirr3": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr4 / mirr4": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_matel / EVO_Interior_matel": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_SUB0 / EVO_Interior_SUB0": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Carbon1M / EVO_Carbon1M": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB1 / EVO_Interior_SUB1": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB3 / EVO_Interior_SUB3": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB2 / EVO_Interior_SUB2": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_InteriorEmissive / EVO_InteriorEmissive": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_interior_2 / EVO_interior_2": "Interior",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Badge__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Carbon1__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Coloured__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Interior_SUB0__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Interior_SUB2__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / STEER_LR / EVO_SteeringWheel_Interior_SUB1__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / evo_Dummy001__lr / mirr3__lr / mirr3__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / evo_Dummy001__lr / mirr4__lr / mirr4__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / RPM_LED_13__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / FUEL_0__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Interior_matel__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Interior_SUB0__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Carbon1M__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Interior_SUB1__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Interior_SUB3__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Interior_SUB2__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_interior_2__lr": "Off",
+		"FBX: apollo_entense.FBX / COCKPIT_LR / __RPM_LED_13_wrap___lr / EVO_Glass_int__lr": "Off",
+		"FBX: apollo_entense.FBX / ManufacturerPlate_Geo_lodA / ManufacturerPlate_Geo_lodA": "Body"
+	},
+	"modelado": {
+		"formato": "lacity-modelado-1",
+		"coche": "842ba52427dc",
+		"pintura": "#E66A24",
+		"tono2": "#202832",
+		"carbono": true,
+		"batalla_studs": 12.960003898491367,
+		"ordenes": [
+			{
+				"orden": "quitar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Badge / EVO_SteeringWheel_Badge"
+				],
+				"motivo": "Retirar el emblema original del volante."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Carbon1 / EVO_SteeringWheel_Carbon1",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Carbon1M / EVO_Carbon1M"
+				],
+				"tono": "secundario",
+				"acabado": "carbono",
+				"motivo": "Fibra de carbono en volante y moldura interior."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Coloured / EVO_SteeringWheel_Coloured",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB2 / EVO_SteeringWheel_Interior_SUB2",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB1 / EVO_SteeringWheel_Interior_SUB1",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB3 / EVO_Interior_SUB3"
+				],
+				"tono": "principal",
+				"acabado": "brillo",
+				"motivo": "Acentos naranja coordinados con la carrocería."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_Interior / EVO_SteeringWheel_Interior_SUB0 / EVO_SteeringWheel_Interior_SUB0",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_matel / EVO_Interior_matel",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_SUB0 / EVO_Interior_SUB0",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB1 / EVO_Interior_SUB1",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_Interior / EVO_Interior_SUB2 / EVO_Interior_SUB2",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_interior_2 / EVO_interior_2"
+				],
+				"tono": "secundario",
+				"acabado": "cuero",
+				"motivo": "Interior oscuro uniforme y sin gráficos de marca."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / STEER_HR / EVO_SteeringWheel_InteriorEmissive / EVO_SteeringWheel_InteriorEmissive",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / EVO_Interior_D / EVO_InteriorEmissive / EVO_InteriorEmissive"
+				],
+				"tono": "secundario",
+				"acabado": "plastico",
+				"motivo": "Superficies interiores oscuras."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_13 / RPM_LED_13",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_12 / RPM_LED_12",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_11 / RPM_LED_11",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_10 / RPM_LED_10",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_9 / RPM_LED_9",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_8 / RPM_LED_8",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_7 / RPM_LED_7",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_6 / RPM_LED_6",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_5 / RPM_LED_5",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_4 / RPM_LED_4",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_3 / RPM_LED_3",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_2 / RPM_LED_2",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_1 / RPM_LED_1",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / RPM_LED_0 / RPM_LED_0"
+				],
+				"tono": "#FF9A45",
+				"acabado": "brillo",
+				"motivo": "Indicadores RPM en naranja cálido."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_0 / FUEL_0",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_1 / FUEL_1",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_2 / FUEL_2",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / FUEL_3 / FUEL_3",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / hud002 / hud002"
+				],
+				"tono": "#202832",
+				"acabado": "brillo",
+				"motivo": "Eliminar gráficos y marcas originales del cuadro; acabado oscuro."
+			},
+			{
+				"orden": "pintar",
+				"piezas": [
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr3 / mirr3",
+					"FBX: apollo_entense.FBX / COCKPIT_HR / evo_Dummy001 / mirr4 / mirr4"
+				],
+				"tono": "secundario",
+				"acabado": "brillo",
+				"motivo": "Carcasas de espejos en grafito."
+			}
+		]
+	},
+	"madeForLaCity": true
+}
