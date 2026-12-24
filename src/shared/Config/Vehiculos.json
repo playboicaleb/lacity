@@ -239,6 +239,57 @@
 				}
 			},
 			"madeForLaCity": false
+		},
+		"V005": {
+			"name": "Solstice",
+			"brand": "Veydran",
+			"category": "Super",
+			"tags": [],
+			"status": "publicado",
+			"license": "privado",
+			"modules": {
+				"materials": {
+					"v": 2,
+					"paint": "#e66a24",
+					"finish": "Metálico",
+					"set": null
+				},
+				"physics": {
+					"v": 1,
+					"tune": {}
+				},
+				"sound": {
+					"v": 1,
+					"preset": "stock"
+				},
+				"modkit": {
+					"v": 1
+				},
+				"chassis": {
+					"v": 1,
+					"profile": "LC01"
+				},
+				"geometry": {
+					"v": 1,
+					"asset": 106460612396207,
+					"scale": 4.8,
+					"version": 1,
+					"wheelbase_m": 2.7,
+					"track_m": 1.71,
+					"wheelbase": 12.96,
+					"seat": [
+						1.6,
+						0.64
+					],
+					"cabin": [
+						0,
+						1.06,
+						0.84,
+						0.98
+					]
+				}
+			},
+			"madeForLaCity": true
 		}
 	}
 }

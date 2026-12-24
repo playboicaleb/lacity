@@ -1,0 +1,47 @@
+{
+	"versions": [
+		{
+			"v": 1,
+			"asset": 106460612396207,
+			"date": "2026-12-24 01:02",
+			"source": "https://drive.usercontent.google.com/download?id=1ZOqvByuH_KQKApX2STZKD9sxjFiF2ZWs&export=download&confirm=t",
+			"source_sha": "01dfeb16f1f6c610",
+			"receta_sha": "899fa46af88e5004",
+			"taller_sha": "f1ffba4504519cec",
+			"receta": "vehiculos/recetas/V005/v1.json",
+			"madeForLaCity": true,
+			"issue": 198,
+			"thumb": "https://tr.rbxcdn.com/180DAY-c364b3f1903b006502542f1284087615/420/420/Model/Png/noFilter",
+			"seat": [
+				1.6,
+				0.64
+			],
+			"logos": [
+				{
+					"zona": "volante",
+					"tipo": "insignia",
+					"pos_m": [
+						-0.278,
+						-0.395,
+						0.278
+					],
+					"tam_m": 0.047
+				}
+			],
+			"cabin": [
+				0,
+				1.06,
+				0.84,
+				0.98
+			]
+		}
+	],
+	"events": [
+		{
+			"date": "2026-12-24 01:02",
+			"action": "publicar",
+			"issue": 198,
+			"detail": "versión 1, Model 106460612396207"
+		}
+	]
+}
