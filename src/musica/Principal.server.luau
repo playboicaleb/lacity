@@ -195,7 +195,7 @@ end
 
 local ACCIONES: { [string]: (Player, Sesion, any) -> ...any } = {}
 
-function ACCIONES.aceptar(player, s, version)
+function ACCIONES.aceptar(player, _s, version)
 	if version ~= Config.VersionTermino or Config.SpotifyRetirado then
 		return false, "El término cambió. Vuelve a entrar para leerlo."
 	end
