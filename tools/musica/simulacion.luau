@@ -95,6 +95,12 @@ local function nuevo(cambios, mundo)
 		table.insert(H.pedidos, r)
 		if mundo.httpCaido then return { Success = false, StatusCode = 503 } end
 		if r.Url:find("sonando") then return { Success = true, Body = copiar(mundo.sonando) } end
+		if r.Url:find("biblioteca") then
+			return { Success = true, Body = { vinculado = true, recientes = {}, playlists = { { id = "aaaaaaaaaa", nombre = "Mía", canciones = 2 } } } }
+		end
+		if r.Url:find("playlist%?id=") then
+			return { Success = true, Body = { vinculado = true, canciones = { { titulo = "T1", artista = "X" }, { titulo = "T2", artista = "Y" } } } }
+		end
 		return { Success = true, Body = { ok = true } }
 	end
 	local almacen = {}
@@ -336,5 +342,29 @@ prueba("desbloquear: pedir acceso y que un admin lo dé", function()
 	igual((g.hacer(p, "decidir", { id = 2, dar = true })), false) -- solo un admin
 	igual((g.hacer(a, "decidir", { id = 2, dar = true })), true)
 	assert(w.guardado.accesos.ids["2"] and not w.guardado.accesos.solicitudes["2"])
+end)
+prueba("playlists: abrir una, ponerla en aleatorio y elegir canción", function()
+	local w = mundo({ pases = { [1] = { [10] = true } } })
+	local g = nuevo(con({}), w)
+	local p = instancia("Player") p.UserId = 1
+	local c = g.cliente(p)
+	g.P.PlayerAdded:Fire(p) g.avanzar(1)
+	c.abrir()
+	c.pulsar("Acepto")
+	g.avanzar(1)
+	c.pulsar("Mía   ·   2")
+	g.avanzar(1)
+	c.pulsar("▶  Aleatorio")
+	local function ultimoPoner()
+		for i = #g.H.pedidos, 1, -1 do
+			if g.H.pedidos[i].Url:find("poner") then return g.H.pedidos[i].Body end
+		end
+		return ""
+	end
+	assert(ultimoPoner():find("aleatorio=true") and ultimoPoner():find("aaaaaaaaaa"), ultimoPoner())
+	c.pulsar("T2  ·  Y")
+	assert(ultimoPoner():find("posicion=1"), ultimoPoner())
+	c.pulsar("‹  Volver")
+	assert(c.ver("DJ"))
 end)
 print(`{total} pruebas pasaron`)

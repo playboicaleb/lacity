@@ -3,7 +3,13 @@ import { DurableObject } from "cloudflare:workers";
 const AUTORIZAR = "https://accounts.spotify.com/authorize";
 const TOKEN = "https://accounts.spotify.com/api/token";
 const API = "https://api.spotify.com/v1";
-const PERMISOS = "user-read-currently-playing user-read-playback-state user-modify-playback-state";
+const PERMISOS =
+  "user-read-currently-playing user-read-playback-state user-modify-playback-state " +
+  "playlist-read-private playlist-read-collaborative user-read-recently-played";
+// Mezcla del DJ de Spotify. No es oficial en la API: si Spotify no lo acepta, avisa "dj".
+const DJ = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq";
+const BIBLIOTECA_MS = 60 * 1000;
+const ES_PLAYLIST = /^[A-Za-z0-9]{10,40}$/;
 const INVITACION_MS = 24 * 60 * 60 * 1000;
 const ESTADO_MS = 10 * 60 * 1000;
 const CACHE_MS = 3000;
@@ -152,12 +158,16 @@ export class Cuentas extends DurableObject {
   }
 
   // null = la cuenta no está vinculada.
-  async spotify(id, metodo, ruta) {
+  async spotify(id, metodo, ruta, cuerpo) {
     let cuenta = await this.ctx.storage.get(`c:${id}`);
     if (cuenta && cuenta.vence <= Date.now()) cuenta = await this.renovar(id, cuenta);
     if (!cuenta) return null;
     const llamar = () =>
-      fetch(API + ruta, { method: metodo, headers: { Authorization: `Bearer ${cuenta.acceso}` } });
+      fetch(API + ruta, {
+        method: metodo,
+        headers: { Authorization: `Bearer ${cuenta.acceso}`, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+        body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+      });
     let r = await llamar();
     if (r.status === 401) {
       cuenta = await this.renovar(id, cuenta);
@@ -175,7 +185,7 @@ export class Cuentas extends DurableObject {
     const previo = this.cache.get(id);
     if (previo && previo.hasta > Date.now()) return previo.valor;
     try {
-      const r = await this.spotify(id, "GET", "/me/player/currently-playing?additional_types=track,episode");
+      const r = await this.spotify(id, "GET", "/me/player?additional_types=track,episode");
       let datos;
       if (!r) datos = { vinculado: false };
       else if (r.status === 204) datos = { vinculado: true, sonando: false };
@@ -183,7 +193,12 @@ export class Cuentas extends DurableObject {
       else {
         const s = await r.json();
         const i = s.item;
-        datos = { vinculado: true, sonando: Boolean(s.is_playing && i) };
+        datos = {
+          vinculado: true,
+          sonando: Boolean(s.is_playing && i),
+          aleatorio: s.shuffle_state === true,
+          contexto: s.context?.uri ?? null,
+        };
         if (i) {
           datos.cancion = {
             titulo: i.name,
@@ -217,6 +232,99 @@ export class Cuentas extends DurableObject {
       return { status: 503, datos: { error: "spotify" } };
     }
   }
+
+  // Respuesta común para llamadas que solo cambian la reproducción.
+  async cambio(id, metodo, ruta, cuerpo) {
+    if (this.esperarHasta > Date.now()) return { status: 503, datos: { error: "espera" } };
+    try {
+      const r = await this.spotify(id, metodo, ruta, cuerpo);
+      this.cache.delete(id);
+      if (!r) return { status: 200, datos: { ok: false, error: "sin_vincular" } };
+      if (r.ok) return { status: 200, datos: { ok: true } };
+      const error = { 403: "no_permitido", 404: "sin_dispositivo" }[r.status];
+      return error
+        ? { status: 200, datos: { ok: false, error } }
+        : { status: 503, datos: { error: "spotify", codigo: r.status } };
+    } catch {
+      return { status: 503, datos: { error: "spotify" } };
+    }
+  }
+
+  // Tus playlists y las que sonaron hace poco (solo playlists, sin repetir).
+  async biblioteca(id) {
+    if (this.esperarHasta > Date.now()) return { status: 503, datos: { error: "espera" } };
+    const previo = this.bibliotecas?.get(id);
+    if (previo && previo.hasta > Date.now()) return previo.valor;
+    try {
+      const [rp, rr] = await Promise.all([
+        this.spotify(id, "GET", "/me/playlists?limit=50"),
+        this.spotify(id, "GET", "/me/player/recently-played?limit=50"),
+      ]);
+      if (!rp) return { status: 200, datos: { vinculado: false } };
+      // 403 = la cuenta se conectó antes de pedir estos permisos.
+      if (rp.status === 403 || rr?.status === 403) return { status: 200, datos: { vinculado: true, reconectar: true } };
+      if (!rp.ok) return { status: 503, datos: { error: "spotify", codigo: rp.status } };
+      const playlist = (p) => ({ id: p.id, nombre: p.name, canciones: p.tracks?.total ?? 0 });
+      const mias = ((await rp.json()).items ?? []).filter(Boolean).map(playlist);
+      const porId = new Map(mias.map((p) => [p.id, p]));
+      const recientes = [];
+      if (rr?.ok) {
+        for (const item of (await rr.json()).items ?? []) {
+          const uri = item.context?.type === "playlist" ? item.context.uri : null;
+          const pid = uri?.split(":")[2];
+          if (!pid || recientes.some((p) => p.id === pid)) continue;
+          let p = porId.get(pid);
+          if (!p) {
+            const r = await this.spotify(id, "GET", `/playlists/${pid}?fields=id,name,tracks.total`);
+            if (!r?.ok) continue; // Spotify ya no deja leer algunas de sus playlists
+            p = playlist(await r.json());
+          }
+          recientes.push(p);
+          if (recientes.length >= 10) break;
+        }
+      }
+      const valor = { status: 200, datos: { vinculado: true, recientes, playlists: mias } };
+      this.bibliotecas ??= new Map();
+      this.bibliotecas.set(id, { valor, hasta: Date.now() + BIBLIOTECA_MS });
+      return valor;
+    } catch {
+      return { status: 503, datos: { error: "spotify" } };
+    }
+  }
+
+  async canciones(id, pid) {
+    if (this.esperarHasta > Date.now()) return { status: 503, datos: { error: "espera" } };
+    try {
+      const r = await this.spotify(
+        id,
+        "GET",
+        `/playlists/${pid}/tracks?limit=100&fields=items(track(name,artists(name)))`,
+      );
+      if (!r) return { status: 200, datos: { vinculado: false } };
+      if (!r.ok) return { status: 200, datos: { vinculado: true, canciones: [], error: r.status === 403 ? "reconectar" : "spotify" } };
+      const canciones = ((await r.json()).items ?? [])
+        .map((x) => x.track)
+        .filter(Boolean)
+        .map((c) => ({ titulo: c.name, artista: (c.artists ?? []).map((a) => a.name).join(", ") }));
+      return { status: 200, datos: { vinculado: true, canciones } };
+    } catch {
+      return { status: 503, datos: { error: "spotify" } };
+    }
+  }
+
+  // Pone una playlist (o el DJ), desde una canción o en aleatorio.
+  async poner(id, { playlist, posicion, aleatorio }) {
+    const uri = playlist === "dj" ? DJ : `spotify:playlist:${playlist}`;
+    if (typeof aleatorio === "boolean") {
+      await this.cambio(id, "PUT", `/me/player/shuffle?state=${aleatorio}`);
+    }
+    const cuerpo = { context_uri: uri };
+    if (Number.isInteger(posicion) && posicion >= 0) cuerpo.offset = { position: posicion };
+    const r = await this.cambio(id, "PUT", "/me/player/play", cuerpo);
+    if (playlist === "dj" && r.status === 503) return { status: 200, datos: { ok: false, error: "dj" } };
+    return r;
+  }
+
 }
 
 // ---------- rutas ----------
@@ -237,6 +345,28 @@ async function rutaJuego(request, env, url, cuentas) {
     const { accion } = await request.json().catch(() => ({}));
     if (!Object.hasOwn(ACCIONES, accion ?? "")) return json({ error: "accion" }, 400);
     const r = await cuentas.controlar(id, accion);
+    return json(r.datos, r.status);
+  }
+  if (request.method === "GET" && recurso === "biblioteca") {
+    const r = await cuentas.biblioteca(id);
+    return json(r.datos, r.status);
+  }
+  if (request.method === "GET" && recurso === "playlist") {
+    const pid = url.searchParams.get("id") ?? "";
+    if (!ES_PLAYLIST.test(pid)) return json({ error: "playlist" }, 400);
+    const r = await cuentas.canciones(id, pid);
+    return json(r.datos, r.status);
+  }
+  if (request.method === "POST" && recurso === "poner") {
+    const { playlist, posicion, aleatorio } = await request.json().catch(() => ({}));
+    if (playlist !== "dj" && !ES_PLAYLIST.test(playlist ?? "")) return json({ error: "playlist" }, 400);
+    const r = await cuentas.poner(id, { playlist, posicion, aleatorio });
+    return json(r.datos, r.status);
+  }
+  if (request.method === "POST" && recurso === "aleatorio") {
+    const { activo } = await request.json().catch(() => ({}));
+    if (typeof activo !== "boolean") return json({ error: "aleatorio" }, 400);
+    const r = await cuentas.cambio(id, "PUT", `/me/player/shuffle?state=${activo}`);
     return json(r.datos, r.status);
   }
   if (request.method === "POST" && recurso === "desvincular") {
