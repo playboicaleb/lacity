@@ -92,7 +92,8 @@ local function lista(padre: Instance, direccion: Enum.FillDirection, espacio: nu
 	}, padre)
 end
 
-local gui = crear("ScreenGui", { Name = "LaCityMusica", ResetOnSpawn = false }, playerGui)
+-- Por encima del HUD y de los botones de pruebas.
+local gui = crear("ScreenGui", { Name = "LaCityMusica", ResetOnSpawn = false, DisplayOrder = 20 }, playerGui)
 local abrir = crear("TextButton", {
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -12, 0.5, 0),
@@ -104,6 +105,9 @@ local abrir = crear("TextButton", {
 	TextSize = 18,
 }, gui)
 redondear(abrir, 8)
+-- Música se abre desde la radio del carro (casilla Spotify de RadioController).
+abrir.Visible = false
+local abrirDesdeRadio = crear("BindableEvent", { Name = "AbrirMusica" }, playerGui)
 
 local panel = crear("Frame", {
 	AnchorPoint = Vector2.new(1, 0.5),
@@ -367,10 +371,12 @@ local pantalla: SurfaceGui? = nil
 local pantallaTitulo: TextLabel, pantallaArtista: TextLabel, pantallaFuente: TextLabel
 
 local function pintarCarro()
+	local titulo, artista, origen = ahora()
+	-- La radio del carro enseña qué suena (RadioController lee este atributo).
+	jugador:SetAttribute("MusicaAhora", if origen ~= "" then `{titulo} · {artista}` else nil)
 	if not pantalla then
 		return
 	end
-	local titulo, artista, origen = ahora()
 	pantallaTitulo.Text, pantallaArtista.Text, pantallaFuente.Text = titulo, artista, origen
 end
 
@@ -468,7 +474,7 @@ function pintar()
 		})
 	end
 	boton(barra, "Cerrar", function()
-		panel.Visible, abrir.Visible = false, true
+		panel.Visible = false
 	end, { Size = UDim2.new(1 / (#pestanas + 1), -8, 1, 0), BackgroundColor3 = FONDO, TextColor3 = SUAVE })
 
 	tiempo = nil
@@ -496,11 +502,13 @@ function pintar()
 	end
 end
 
-abrir.Activated:Connect(function()
-	panel.Visible, abrir.Visible = true, false
+local function abrirPanel()
+	panel.Visible = true
 	compraTrasTermino = false
 	pintar()
-end)
+end
+abrir.Activated:Connect(abrirPanel)
+abrirDesdeRadio.Event:Connect(abrirPanel)
 
 -- Todo menos el avance de la canción, que se actualiza aparte.
 local function huella(e: any): string

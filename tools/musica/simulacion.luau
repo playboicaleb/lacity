@@ -34,7 +34,7 @@ local function instancia(clase, nombre)
 		__index = function(_, k)
 			if metodos[k] then return metodos[k] end
 			if datos[k] ~= nil then return datos[k] end
-			if k == "Activated" or k == "Ended" or k == "OnClientEvent" or k == "CharacterAdded" then
+			if k == "Activated" or k == "Ended" or k == "OnClientEvent" or k == "CharacterAdded" or k == "Event" then
 				datos.senales[k] = datos.senales[k] or senal()
 				return datos.senales[k]
 			end
@@ -183,6 +183,7 @@ local function nuevo(cambios, mundo)
 		return {
 			ver = function(t) return buscar(p, t) ~= nil end,
 			pulsar = function(t) assert(buscar(p, t), "no está el botón " .. t).Activated:Fire() avanzar(1) end,
+			abrir = function() p.PlayerGui.AbrirMusica.Event:Fire() avanzar(1) end,
 		}
 	end
 	return yo
@@ -288,7 +289,7 @@ prueba("pantalla: término, controles, caída y radio", function()
 	local p = instancia("Player") p.UserId = 1
 	local c = g.cliente(p)
 	g.P.PlayerAdded:Fire(p) g.avanzar(1)
-	c.pulsar("Música")
+	c.abrir()
 	assert(c.ver("Acepto") and not c.ver("Pausa"))
 	igual((g.hacer(p, "controlar", "pausar")), false)
 	c.pulsar("Acepto")
@@ -306,7 +307,7 @@ prueba("pantalla: reclamar con crédito", function()
 	local p = instancia("Player") p.UserId = 1
 	local c = g.cliente(p)
 	g.P.PlayerAdded:Fire(p) g.avanzar(1)
-	c.pulsar("Música")
+	c.abrir()
 	assert(not c.ver("Spotify"))
 	c.pulsar("Crédito") c.pulsar("Garaje · 200")
 	assert(c.ver("Garaje: reclamado"))
