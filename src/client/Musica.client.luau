@@ -1,0 +1,554 @@
+--!strict
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+
+-- El servidor (LaCityMusica.Principal) pone esta carpeta cuando los remotos ya existen.
+local carpeta = game:GetService("ReplicatedStorage"):WaitForChild("LaCityMusica")
+local Config = require(carpeta.Config)
+local estado = carpeta:WaitForChild("Estado") :: RemoteEvent
+local accion = carpeta:WaitForChild("Accion") :: RemoteFunction
+local jugador = Players.LocalPlayer
+local playerGui = jugador:WaitForChild("PlayerGui")
+
+local FONDO = Color3.fromRGB(18, 19, 23)
+local CAPA = Color3.fromRGB(34, 36, 43)
+local TEXTO = Color3.fromRGB(244, 244, 246)
+local SUAVE = Color3.fromRGB(176, 179, 189)
+local ACENTO = Color3.fromRGB(255, 196, 61)
+local FUENTE = Font.fromEnum(Enum.Font.BuilderSans)
+local FUENTE_FUERTE = Font.fromEnum(Enum.Font.BuilderSansBold)
+
+local s: any = nil -- último estado enviado por el servidor
+local recibido = 0
+local pestana = "Radio"
+local leyendoTermino = false
+local compraTrasTermino = false
+
+-- ---------- piezas de interfaz ----------
+local function crear(clase: string, props: { [string]: any }, padre: Instance?): any
+	local o = Instance.new(clase)
+	for k, v in props do
+		(o :: any)[k] = v
+	end
+	o.Parent = padre
+	return o
+end
+
+local function redondear(o: Instance, px: number)
+	crear("UICorner", { CornerRadius = UDim.new(0, px) }, o)
+end
+
+local function rotulo(padre: Instance, texto: string, tam: number, props: { [string]: any }?): TextLabel
+	local t = crear("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		FontFace = FUENTE,
+		Text = texto,
+		TextColor3 = TEXTO,
+		TextSize = tam,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	for k, v in props or {} do
+		(t :: any)[k] = v
+	end
+	t.Parent = padre
+	return t
+end
+
+local function boton(
+	padre: Instance,
+	texto: string,
+	alPulsar: () -> (),
+	props: { [string]: any }?
+): TextButton
+	local b = crear("TextButton", {
+		BackgroundColor3 = CAPA,
+		Size = UDim2.new(1, 0, 0, 44),
+		FontFace = FUENTE_FUERTE,
+		Text = texto,
+		TextColor3 = TEXTO,
+		TextSize = 18,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	for k, v in props or {} do
+		(b :: any)[k] = v
+	end
+	redondear(b, 8)
+	b.Parent = padre
+	b.Activated:Connect(alPulsar)
+	return b
+end
+
+local function lista(padre: Instance, direccion: Enum.FillDirection, espacio: number)
+	crear("UIListLayout", {
+		FillDirection = direccion,
+		Padding = UDim.new(0, espacio),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, padre)
+end
+
+local gui = crear("ScreenGui", { Name = "LaCityMusica", ResetOnSpawn = false }, playerGui)
+local abrir = crear("TextButton", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -12, 0.5, 0),
+	Size = UDim2.fromOffset(92, 44),
+	BackgroundColor3 = FONDO,
+	FontFace = FUENTE_FUERTE,
+	Text = "Música",
+	TextColor3 = TEXTO,
+	TextSize = 18,
+}, gui)
+redondear(abrir, 8)
+
+local panel = crear("Frame", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -12, 0.5, 0),
+	Size = UDim2.new(1, -24, 0.9, 0),
+	BackgroundColor3 = FONDO,
+	Visible = false,
+}, gui)
+redondear(panel, 12)
+crear("UISizeConstraint", { MaxSize = Vector2.new(380, 520) }, panel)
+crear("UIPadding", {
+	PaddingTop = UDim.new(0, 16),
+	PaddingBottom = UDim.new(0, 16),
+	PaddingLeft = UDim.new(0, 16),
+	PaddingRight = UDim.new(0, 16),
+}, panel)
+
+local barra = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, panel)
+lista(barra, Enum.FillDirection.Horizontal, 8)
+local cuerpo = crear("ScrollingFrame", {
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Position = UDim2.fromOffset(0, 56),
+	Size = UDim2.new(1, 0, 1, -56),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ScrollBarThickness = 4,
+}, panel)
+
+local aviso = ""
+local pintar: () -> ()
+
+local function hacer(nombre: string, dato: any?): boolean
+	local ok, hecho, mensaje = pcall(function()
+		return accion:InvokeServer(nombre, dato)
+	end)
+	aviso = if ok then mensaje or "" else "Algo falló. Inténtalo otra vez."
+	pintar()
+	return ok and hecho
+end
+
+-- ---------- radio ----------
+local sonido = crear("Sound", { Name = "RadioLaCity", Volume = 0.5 }, SoundService)
+local cola: { any } = {}
+local indice = 0
+local fuente = ""
+
+local porAudio: { [number]: any } = {}
+for _, emisora in Config.Emisoras do
+	for _, cancion in emisora.Canciones do
+		porAudio[cancion.Audio] = cancion
+	end
+end
+
+local function apagarRadio()
+	sonido:Stop()
+	cola, indice, fuente = {}, 0, ""
+end
+
+local function siguienteRadio()
+	if #cola == 0 then
+		return
+	end
+	indice = indice % #cola + 1
+	sonido.SoundId = `rbxassetid://{cola[indice].Audio}`
+	sonido.Volume = cola[indice].Volumen or 0.5
+	sonido:Play()
+	pintar()
+end
+sonido.Ended:Connect(siguienteRadio)
+
+-- La radio del coche (RadioController) se calla mientras suena esta radio o Spotify.
+local function musicaPropia()
+	jugador:SetAttribute("MusicaPropia", sonido.Playing or (s ~= nil and s.sonando == true))
+end
+sonido:GetPropertyChangedSignal("Playing"):Connect(musicaPropia)
+
+local function ponerRadio(nombre: string, canciones: { any })
+	cola = table.clone(canciones)
+	-- Empieza en una canción al azar para que no suene siempre la misma.
+	indice = if #cola > 0 then math.random(#cola) - 1 else 0
+	fuente = nombre
+	siguienteRadio()
+end
+
+-- ---------- qué suena ahora ----------
+local function ahora(): (string, string, string)
+	if #cola > 0 then
+		return cola[indice].Titulo, cola[indice].Artista, fuente
+	end
+	if s and s.cancion and s.aceptado and s.vinculado and not s.caido then
+		return s.cancion.titulo, s.cancion.artista, "Spotify"
+	end
+	return "Sin música", "Abre Música para elegir", ""
+end
+
+local function reloj(seg: number): string
+	return string.format("%d:%02d", seg // 60, seg % 60)
+end
+
+local tiempo: TextLabel? = nil
+local function textoTiempo(): string
+	local c = s and s.cancion
+	if not c then
+		return ""
+	end
+	local p = c.progreso + (if s.sonando then os.clock() - recibido else 0)
+	return `{reloj(math.min(p, c.duracion) // 1)} / {reloj(c.duracion)}`
+end
+
+-- ---------- pestañas ----------
+local function verTermino()
+	rotulo(cuerpo, "Antes de usar Spotify", 24, { FontFace = FUENTE_FUERTE })
+	rotulo(cuerpo, Config.Termino, 17, { TextColor3 = SUAVE })
+	boton(cuerpo, if compraTrasTermino then "Acepto y quiero comprar" else "Acepto", function()
+		local comprar = compraTrasTermino
+		if hacer("aceptar", Config.VersionTermino) then
+			leyendoTermino = false
+			if comprar then
+				hacer("comprar")
+			else
+				pintar()
+			end
+		end
+	end, { BackgroundColor3 = ACENTO, TextColor3 = FONDO })
+	boton(cuerpo, "Ahora no", function()
+		leyendoTermino = false
+		pestana = "Radio"
+		pintar()
+	end)
+end
+
+local function verSpotify()
+	rotulo(cuerpo, "Spotify", 24, { FontFace = FUENTE_FUERTE })
+	if s.puedeComprar then
+		rotulo(
+			cuerpo,
+			"Mira y controla desde tu carro la música que suena en tu app de Spotify.",
+			17,
+			{ TextColor3 = SUAVE }
+		)
+		boton(cuerpo, "Ver el término y comprar", function()
+			leyendoTermino, compraTrasTermino = true, true
+			pintar()
+		end, { BackgroundColor3 = ACENTO, TextColor3 = FONDO })
+		return
+	end
+	if not s.vinculado then
+		rotulo(cuerpo, "Tu cuenta de Spotify no está conectada.", 17, { TextColor3 = SUAVE })
+		return
+	end
+	if s.cancion then
+		rotulo(cuerpo, s.cancion.titulo, 22, { FontFace = FUENTE_FUERTE })
+		rotulo(cuerpo, `{s.cancion.artista}\n{s.cancion.album}`, 17, { TextColor3 = SUAVE })
+		tiempo = rotulo(cuerpo, textoTiempo(), 16, { TextColor3 = SUAVE })
+	else
+		rotulo(
+			cuerpo,
+			"Pon una canción en tu app de Spotify y aparecerá aquí.",
+			17,
+			{ TextColor3 = SUAVE }
+		)
+	end
+	local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
+	lista(fila, Enum.FillDirection.Horizontal, 8)
+	local ancho = { Size = UDim2.new(1 / 3, -6, 1, 0) }
+	boton(fila, "Anterior", function()
+		hacer("controlar", "anterior")
+	end, ancho)
+	boton(fila, if s.sonando then "Pausa" else "Seguir", function()
+		hacer("controlar", if s.sonando then "pausar" else "reproducir")
+	end, ancho)
+	boton(fila, "Siguiente", function()
+		hacer("controlar", "siguiente")
+	end, ancho)
+	boton(cuerpo, "Desconectar Spotify", function()
+		hacer("desconectar")
+	end, { TextColor3 = SUAVE })
+end
+
+local function verRadio()
+	rotulo(cuerpo, "Radio de LaCity", 24, { FontFace = FUENTE_FUERTE })
+	if s and s.retirado then
+		rotulo(
+			cuerpo,
+			"La conexión con Spotify terminó. La radio sigue gratis.",
+			17,
+			{ TextColor3 = SUAVE }
+		)
+	elseif s and s.acceso and s.caido then
+		rotulo(
+			cuerpo,
+			"Spotify no responde ahora. Mientras vuelve, puedes usar la radio.",
+			17,
+			{ TextColor3 = SUAVE }
+		)
+	end
+	if #cola > 0 then
+		local cancion = cola[indice]
+		rotulo(cuerpo, cancion.Titulo, 22, { FontFace = FUENTE_FUERTE })
+		rotulo(cuerpo, `{cancion.Artista}\n{fuente}`, 17, { TextColor3 = SUAVE })
+		local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
+		lista(fila, Enum.FillDirection.Horizontal, 8)
+		local ancho = { Size = UDim2.new(1 / 3, -6, 1, 0) }
+		boton(fila, "Apagar", function()
+			apagarRadio()
+			pintar()
+		end, ancho)
+		boton(fila, "Siguiente", siguienteRadio, ancho)
+		local guardada = s and table.find(s.favoritas, cancion.Audio)
+		boton(fila, if guardada then "Quitar" else "Guardar", function()
+			hacer("favorita", cancion.Audio)
+		end, ancho)
+	end
+	for _, emisora in Config.Emisoras do
+		local vacia = #emisora.Canciones == 0
+		boton(cuerpo, if vacia then `{emisora.Nombre} (pronto)` else emisora.Nombre, function()
+			if not vacia then
+				ponerRadio(emisora.Nombre, emisora.Canciones)
+			end
+		end, { TextColor3 = if vacia then SUAVE else TEXTO })
+	end
+	local favoritas = {}
+	for _, audio in if s then s.favoritas else {} do
+		-- Una canción que se quitó de las emisoras ya no aparece.
+		if porAudio[audio] then
+			table.insert(favoritas, porAudio[audio])
+		end
+	end
+	if #favoritas > 0 then
+		boton(cuerpo, `Mis favoritas ({#favoritas})`, function()
+			ponerRadio("Mis favoritas", favoritas)
+		end)
+	end
+end
+
+local function verCredito()
+	rotulo(cuerpo, `Tienes {s.credito} de crédito`, 24, { FontFace = FUENTE_FUERTE })
+	rotulo(
+		cuerpo,
+		"Es el valor de tu pase de Spotify. Elige otro gamepass de LaCity; si cuesta menos, conservas lo que sobre.",
+		17,
+		{ TextColor3 = SUAVE }
+	)
+	for _, pase in s.canje do
+		local alcanza = pase.Precio and pase.Precio <= s.credito
+		local texto = if pase.Reclamado
+			then `{pase.Nombre}: reclamado`
+			elseif pase.Precio then `{pase.Nombre} · {pase.Precio}`
+			else pase.Nombre
+		boton(cuerpo, texto, function()
+			if alcanza and not pase.Reclamado then
+				hacer("reclamar", pase.Id)
+			end
+		end, { TextColor3 = if alcanza and not pase.Reclamado then TEXTO else SUAVE })
+	end
+end
+
+-- ---------- pantalla del carro ----------
+local pantalla: SurfaceGui? = nil
+local pantallaTitulo: TextLabel, pantallaArtista: TextLabel, pantallaFuente: TextLabel
+
+local function pintarCarro()
+	if not pantalla then
+		return
+	end
+	local titulo, artista, origen = ahora()
+	pantallaTitulo.Text, pantallaArtista.Text, pantallaFuente.Text = titulo, artista, origen
+end
+
+-- Cada jugador ve su propia música en el carro donde va sentado.
+local function alSentarse(asiento: BasePart?)
+	if pantalla then
+		pantalla:Destroy()
+		pantalla = nil
+	end
+	local carro = asiento and asiento:FindFirstAncestorOfClass("Model")
+	if not carro then
+		return
+	end
+	for _, pieza in CollectionService:GetTagged(Config.EtiquetaPantalla) do
+		-- El asiento puede estar en un modelo dentro del carro.
+		local dueno = pieza:FindFirstAncestorOfClass("Model")
+		local comparten = pieza:IsDescendantOf(carro)
+			or (dueno ~= nil and (asiento :: BasePart):IsDescendantOf(dueno))
+		if comparten then
+			local g = crear("SurfaceGui", {
+				Name = "PantallaMusica",
+				Adornee = pieza,
+				Face = Config.CaraPantalla,
+				SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+				PixelsPerStud = 200,
+				LightInfluence = 0,
+			}, playerGui)
+			local fondo = crear("Frame", { BackgroundColor3 = FONDO, Size = UDim2.fromScale(1, 1) }, g)
+			local function linea(y: number, alto: number, fuerte: boolean, color: Color3): TextLabel
+				return rotulo(fondo, "", 14, {
+					AutomaticSize = Enum.AutomaticSize.None,
+					FontFace = if fuerte then FUENTE_FUERTE else FUENTE,
+					Position = UDim2.fromScale(0.06, y),
+					Size = UDim2.fromScale(0.88, alto),
+					TextColor3 = color,
+					TextScaled = true,
+				})
+			end
+			pantallaFuente = linea(0.08, 0.16, false, ACENTO)
+			pantallaTitulo = linea(0.3, 0.32, true, TEXTO)
+			pantallaArtista = linea(0.66, 0.22, false, SUAVE)
+			pantalla = g
+			pintarCarro()
+			return
+		end
+	end
+end
+
+local function alAparecer(personaje: Model)
+	local humanoide = personaje:WaitForChild("Humanoid") :: Humanoid
+	humanoide:GetPropertyChangedSignal("SeatPart"):Connect(function()
+		alSentarse(humanoide.SeatPart)
+	end)
+	alSentarse(humanoide.SeatPart)
+end
+jugador.CharacterAdded:Connect(alAparecer)
+if jugador.Character then
+	task.spawn(alAparecer, jugador.Character)
+end
+
+-- ---------- pintar ----------
+local ultimaVista = ""
+
+function pintar()
+	pintarCarro()
+	if not panel.Visible then
+		return
+	end
+	local hayCredito = s and (s.credito > 0 or #s.canje > 0)
+	local haySpotify = s and not s.retirado and (s.acceso or s.puedeComprar)
+	if (pestana == "Spotify" and not haySpotify) or (pestana == "Crédito" and not hayCredito) then
+		pestana, leyendoTermino = "Radio", false
+	end
+
+	for _, o in barra:GetChildren() do
+		if o:IsA("GuiObject") then
+			o:Destroy()
+		end
+	end
+	local pestanas = { "Radio" }
+	if haySpotify then
+		table.insert(pestanas, 1, "Spotify")
+	end
+	if hayCredito then
+		table.insert(pestanas, "Crédito")
+	end
+	for _, nombre in pestanas do
+		boton(barra, nombre, function()
+			pestana, aviso, leyendoTermino = nombre, "", false
+			pintar()
+		end, {
+			Size = UDim2.new(1 / (#pestanas + 1), -8, 1, 0),
+			BackgroundColor3 = if nombre == pestana then CAPA else FONDO,
+			TextColor3 = if nombre == pestana then TEXTO else SUAVE,
+		})
+	end
+	boton(barra, "Cerrar", function()
+		panel.Visible, abrir.Visible = false, true
+	end, { Size = UDim2.new(1 / (#pestanas + 1), -8, 1, 0), BackgroundColor3 = FONDO, TextColor3 = SUAVE })
+
+	tiempo = nil
+	cuerpo:ClearAllChildren()
+	lista(cuerpo, Enum.FillDirection.Vertical, 12)
+	if aviso ~= "" then
+		rotulo(cuerpo, aviso, 17, { TextColor3 = ACENTO })
+	end
+	local vista = pestana
+	if pestana == "Spotify" then
+		if leyendoTermino or (s.acceso and not s.aceptado) then
+			vista = "Termino"
+			verTermino()
+		else
+			verSpotify()
+		end
+	elseif pestana == "Crédito" then
+		verCredito()
+	else
+		verRadio()
+	end
+	if vista ~= ultimaVista then
+		cuerpo.CanvasPosition = Vector2.zero
+		ultimaVista = vista
+	end
+end
+
+abrir.Activated:Connect(function()
+	panel.Visible, abrir.Visible = true, false
+	compraTrasTermino = false
+	pintar()
+end)
+
+-- Todo menos el avance de la canción, que se actualiza aparte.
+local function huella(e: any): string
+	local copia = table.clone(e)
+	if copia.cancion then
+		copia.cancion = table.clone(copia.cancion)
+		copia.cancion.progreso = nil
+	end
+	return HttpService:JSONEncode(copia)
+end
+local ultimaHuella = ""
+
+estado.OnClientEvent:Connect(function(nuevo)
+	local antes = s
+	s, recibido = nuevo, os.clock()
+	if nuevo.sonando and not (antes and antes.sonando) then
+		apagarRadio() -- para que no suenen dos canciones a la vez
+	end
+	if not antes and nuevo.acceso then
+		pestana = "Spotify"
+	end
+	if nuevo.caido and not (antes and antes.caido) and pestana == "Spotify" then
+		pestana = "Radio"
+	end
+	-- LaCity puede leer este atributo para bajar su propia música.
+	jugador:SetAttribute("SpotifySonando", nuevo.sonando == true)
+	musicaPropia()
+	-- Solo se redibuja si algo cambió, y nunca mientras alguien lee el término.
+	local h = huella(nuevo)
+	if h ~= ultimaHuella then
+		ultimaHuella = h
+		if ultimaVista == "Termino" and panel.Visible and not nuevo.retirado and not nuevo.aceptado then
+			pintarCarro()
+		else
+			pintar()
+		end
+	end
+end)
+
+-- Si el jugador cierra la compra, vuelve a la pantalla normal.
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function()
+	compraTrasTermino = false
+	pintar()
+end)
+
+while true do
+	task.wait(1)
+	if tiempo and panel.Visible then
+		tiempo.Text = textoTiempo()
+	end
+end

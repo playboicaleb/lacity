@@ -10,6 +10,9 @@
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "LaCityMusica": {
+        "$path": "src/musica"
       }
     },
     "ServerStorage": {

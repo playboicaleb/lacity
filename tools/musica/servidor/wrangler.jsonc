@@ -1,0 +1,11 @@
+{
+  "name": "lacity-musica",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-01",
+  "durable_objects": { "bindings": [{ "name": "CUENTAS", "class_name": "Cuentas" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Cuentas"] }],
+  // El nivel Personal de Spotify permite al dueño de la app y hasta 5 personas más.
+  "vars": { "MAX_CUENTAS": "6", "SPOTIFY_ACTIVO": "si" }
+  // Secretos (nunca en este archivo): SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET,
+  // CLAVE_ROBLOX, CLAVE_ADMIN, CLAVE_FIRMA
+}

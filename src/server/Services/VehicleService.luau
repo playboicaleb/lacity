@@ -1,5 +1,6 @@
 --!strict
 -- Chasis único. El conductor simula los contactos de rueda mientras ocupa el asiento.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 
@@ -275,6 +276,30 @@ function VehicleService.boxBody(
 	end
 end
 
+-- Pantalla de Música (src/musica): la pieza con el atributo PantallaMusica o,
+-- si no hay, la que se llame como una pantalla. Cada jugador ve ahí su canción.
+local SCREEN_NAMES = { "pantalla", "screen", "display", "navi", "infotainment", "monitor" }
+local function tagMusicScreen(model: Model)
+	local fallback: BasePart? = nil
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			if part:GetAttribute("PantallaMusica") then
+				CollectionService:AddTag(part, "PantallaMusica")
+				return
+			end
+			local name = string.lower(part.Name)
+			for _, word in SCREEN_NAMES do
+				if not fallback and string.find(name, word, 1, true) then
+					fallback = part
+				end
+			end
+		end
+	end
+	if fallback then
+		CollectionService:AddTag(fallback, "PantallaMusica")
+	end
+end
+
 -- Manejar (prompt), restricciones de movimiento y dueño de la física
 function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, engineId: string?)
 	local prompt = Instance.new("ProximityPrompt")
@@ -300,6 +325,7 @@ function VehicleService.finish(model: Model, chassis: Part, seat: VehicleSeat, e
 	end)
 
 	Engines.attach(engineId or Cars.ENGINES.physics, model, chassis)
+	tagMusicScreen(model)
 	Recovery.watch(model, seat)
 	-- quien se sienta toma el control físico del coche
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
