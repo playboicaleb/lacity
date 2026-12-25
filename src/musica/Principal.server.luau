@@ -21,6 +21,7 @@ type Sesion = {
 	fallos: number,
 	cancion: any?,
 	sonando: boolean,
+	aleatorio: boolean,
 	ocupado: boolean,
 	precios: { [number]: number },
 }
@@ -76,6 +77,7 @@ local function enviar(player: Player)
 		caido = s.caido,
 		cancion = if acceso then s.cancion else nil,
 		sonando = s.sonando,
+		aleatorio = s.aleatorio,
 		-- Solo se vende a quien ya conectó su cuenta, para que nadie pague sin poder usarlo.
 		puedeComprar = Config.VentaAbierta
 			and Config.PaseSpotify ~= 0
@@ -102,6 +104,7 @@ local function consultar(player: Player, s: Sesion)
 		s.vinculado = r.vinculado == true
 		s.sonando = r.sonando == true
 		s.cancion = r.cancion
+		s.aleatorio = r.aleatorio == true
 	else
 		s.fallos += 1
 		if s.fallos >= FALLOS_PARA_AVISAR then
@@ -140,6 +143,7 @@ local function alEntrar(player: Player)
 		fallos = 0,
 		cancion = nil,
 		sonando = false,
+		aleatorio = false,
 		ocupado = false,
 		precios = {},
 	}
@@ -294,6 +298,93 @@ function ACCIONES.controlar(player, s, cual)
 		end
 	end)
 	return true
+end
+
+local function esPlaylist(id: any): boolean
+	return type(id) == "string" and #id >= 10 and #id <= 40 and string.match(id, "^%w+$") ~= nil
+end
+
+local function puedeControlar(player: Player, s: Sesion): (boolean, string?)
+	local f = Fichas.ver(player.UserId)
+	if not tieneAcceso(player, s) or not f or f.termino < Config.VersionTermino then
+		return false, "Primero acepta el término."
+	end
+	return true
+end
+
+-- Devuelve (true, datos) con tus playlists y las recientes.
+function ACCIONES.biblioteca(player, s)
+	local ok, motivo = puedeControlar(player, s)
+	if not ok then
+		return false, motivo
+	end
+	local r = Servidor.pedir(player.UserId, "biblioteca")
+	if not r then
+		return false, "Spotify no responde. Inténtalo otra vez."
+	end
+	return true, r
+end
+
+function ACCIONES.playlist(player, s, id)
+	local ok, motivo = puedeControlar(player, s)
+	if not ok or not esPlaylist(id) then
+		return false, motivo
+	end
+	local r = Servidor.pedir(player.UserId, `playlist?id={id}`)
+	if not r then
+		return false, "Spotify no responde. Inténtalo otra vez."
+	end
+	return true, r
+end
+
+local function tras(player: Player, s: Sesion, r: any): (boolean, string?)
+	if not r then
+		return false, "Spotify no responde. Inténtalo otra vez."
+	end
+	if not r.ok then
+		if r.error == "dj" then
+			return false, "Spotify no deja poner el DJ desde aquí. Ábrelo en tu app."
+		end
+		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
+	end
+	task.delay(1, function()
+		if sesiones[player] then
+			consultar(player, s)
+		end
+	end)
+	return true
+end
+
+-- dato = { playlist = id | "dj", posicion = número?, aleatorio = boolean? }
+function ACCIONES.poner(player, s, dato)
+	local ok, motivo = puedeControlar(player, s)
+	if not ok or type(dato) ~= "table" then
+		return false, motivo
+	end
+	if dato.playlist ~= "dj" and not esPlaylist(dato.playlist) then
+		return false
+	end
+	local posicion = if type(dato.posicion) == "number"
+		then math.clamp(math.floor(dato.posicion), 0, 9999)
+		else nil
+	local aleatorio = if type(dato.aleatorio) == "boolean" then dato.aleatorio else nil
+	return tras(
+		player,
+		s,
+		Servidor.pedir(
+			player.UserId,
+			"poner",
+			{ playlist = dato.playlist, posicion = posicion, aleatorio = aleatorio }
+		)
+	)
+end
+
+function ACCIONES.aleatorio(player, s, activo)
+	local ok, motivo = puedeControlar(player, s)
+	if not ok or type(activo) ~= "boolean" then
+		return false, motivo
+	end
+	return tras(player, s, Servidor.pedir(player.UserId, "aleatorio", { activo = activo }))
 end
 
 function ACCIONES.desconectar(player, s)

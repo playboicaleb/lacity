@@ -62,7 +62,7 @@ test("vincula y muestra la canción", async () => {
   assert.deepEqual(await (await juego("/v1/jugadores/1/sonando")).json(), { vinculado: false });
   assert.equal((await vincular("1")).status, 200);
   assert.deepEqual(await (await juego("/v1/jugadores/1/sonando")).json(), {
-    vinculado: true, sonando: true,
+    vinculado: true, sonando: true, aleatorio: false, contexto: null,
     cancion: { titulo: "Tema", artista: "A, B", album: "Disco", progreso: 5, duracion: 180 },
   });
 });
@@ -126,4 +126,29 @@ test("el interruptor apaga todo", async () => {
   const m = await crear({ SPOTIFY_ACTIVO: "no" });
   assert.equal((await juego("/v1/jugadores/1/sonando", {}, m)).status, 503);
   await m.dispose();
+});
+test("playlists, recientes sin repetir y poner una en aleatorio", async () => {
+  await vincular("1");
+  spotify.api = (req, u) => {
+    if (u.pathname === "/v1/me/playlists") return Response.json({ items: [{ id: "aaaaaaaaaa", name: "Mía", tracks: { total: 3 } }] });
+    if (u.pathname === "/v1/me/player/recently-played") return Response.json({ items: [
+      { context: { type: "playlist", uri: "spotify:playlist:aaaaaaaaaa" } },
+      { context: { type: "album", uri: "spotify:album:x" } },
+      { context: { type: "playlist", uri: "spotify:playlist:aaaaaaaaaa" } },
+      { context: { type: "playlist", uri: "spotify:playlist:bbbbbbbbbb" } },
+    ] });
+    if (u.pathname === "/v1/playlists/bbbbbbbbbb") return Response.json({ id: "bbbbbbbbbb", name: "Otra", tracks: { total: 9 } });
+    if (u.pathname === "/v1/playlists/aaaaaaaaaa/tracks") return Response.json({ items: [{ track: { name: "T1", artists: [{ name: "X" }] } }] });
+    return new Response(null, { status: 204 });
+  };
+  const b = await (await juego("/v1/jugadores/1/biblioteca")).json();
+  assert.deepEqual(b.recientes.map((p) => p.nombre), ["Mía", "Otra"]);
+  assert.deepEqual(b.playlists, [{ id: "aaaaaaaaaa", nombre: "Mía", canciones: 3 }]);
+  const c = await (await juego("/v1/jugadores/1/playlist?id=aaaaaaaaaa")).json();
+  assert.deepEqual(c.canciones, [{ titulo: "T1", artista: "X" }]);
+  const poner = (cuerpo) => juego("/v1/jugadores/1/poner", { method: "POST", body: JSON.stringify(cuerpo) });
+  assert.deepEqual(await (await poner({ playlist: "aaaaaaaaaa", aleatorio: true })).json(), { ok: true });
+  assert.deepEqual(spotify.llamadas.slice(-2), ["PUT /v1/me/player/shuffle", "PUT /v1/me/player/play"]);
+  assert.equal((await poner({ playlist: "../me" })).status, 400);
+  assert.equal((await juego("/v1/jugadores/1/playlist?id=../x")).status, 400);
 });

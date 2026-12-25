@@ -149,6 +149,18 @@ local function hacer(nombre: string, dato: any?): boolean
 	return ok and hecho
 end
 
+-- Pide datos al servidor (playlists, canciones) sin tocar el aviso si todo va bien.
+local function pedir(nombre: string, dato: any?): any?
+	local ok, hecho, datos = pcall(function()
+		return accion:InvokeServer(nombre, dato)
+	end)
+	if ok and hecho and type(datos) == "table" then
+		return datos
+	end
+	aviso = if ok and type(datos) == "string" then datos else "Spotify no responde. Inténtalo otra vez."
+	return nil
+end
+
 -- ---------- radio ----------
 local sonido = crear("Sound", { Name = "RadioLaCity", Volume = 0.5 }, SoundService)
 local cola: { any } = {}
@@ -338,6 +350,110 @@ local function verDesbloquear()
 	end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
 end
 
+-- ---------- playlists ----------
+local biblio: any = nil
+local biblioHasta = 0
+local cargandoBiblio = false
+local abierta: any = nil -- playlist que se está viendo
+local canciones: any = nil
+
+local function cargarBiblioteca()
+	if cargandoBiblio then
+		return
+	end
+	cargandoBiblio = true
+	task.spawn(function()
+		local d = pedir("biblioteca")
+		cargandoBiblio = false
+		if d then
+			biblio, biblioHasta = d, os.clock() + 60
+		else
+			-- Sin respuesta: no se reintenta hasta dentro de un rato.
+			biblio, biblioHasta = biblio or { recientes = {}, playlists = {} }, os.clock() + 15
+		end
+		pintar()
+	end)
+end
+
+local function abrirPlaylist(p: any)
+	abierta, canciones = p, nil
+	pintar()
+	task.spawn(function()
+		local d = pedir("playlist", p.id)
+		if abierta == p then
+			canciones = if d then d.canciones or {} else {}
+			pintar()
+		end
+	end)
+end
+
+local function poner(dato: { [string]: any })
+	hacer("poner", dato)
+end
+
+local function filaPlaylist(p: any)
+	boton(cuerpo, `{p.nombre}   ·   {p.canciones}`, function()
+		abrirPlaylist(p)
+	end, { TextXAlignment = Enum.TextXAlignment.Left, TextSize = 17 })
+end
+
+local function verBiblioteca()
+	if abierta then
+		boton(cuerpo, "‹  Volver", function()
+			abierta, canciones = nil, nil
+			pintar()
+		end, { BackgroundColor3 = FONDO, TextColor3 = SUAVE, TextXAlignment = Enum.TextXAlignment.Left })
+		rotulo(cuerpo, abierta.nombre, 22, { FontFace = FUENTE_FUERTE })
+		local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
+		lista(fila, Enum.FillDirection.Horizontal, 8)
+		boton(fila, "▶  Aleatorio", function()
+			poner({ playlist = abierta.id, aleatorio = true })
+		end, { Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = VERDE, TextColor3 = FONDO })
+		boton(fila, "▶  En orden", function()
+			poner({ playlist = abierta.id, aleatorio = false, posicion = 0 })
+		end, { Size = UDim2.new(0.5, -4, 1, 0) })
+		if not canciones then
+			rotulo(cuerpo, "Cargando canciones…", 17, { TextColor3 = SUAVE })
+			return
+		end
+		for i, c in canciones do
+			boton(cuerpo, `{c.titulo}  ·  {c.artista}`, function()
+				poner({ playlist = abierta.id, posicion = i - 1 })
+			end, { TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, BackgroundColor3 = FONDO })
+		end
+		return
+	end
+	if not biblio or os.clock() > biblioHasta then
+		cargarBiblioteca()
+	end
+	boton(cuerpo, "DJ", function()
+		poner({ playlist = "dj" })
+	end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
+	if not biblio then
+		rotulo(cuerpo, "Cargando tus playlists…", 17, { TextColor3 = SUAVE })
+		return
+	end
+	if biblio.reconectar then
+		rotulo(
+			cuerpo,
+			"Para ver tus playlists, abre otra vez tu enlace y toca «Continuar en Spotify».",
+			17,
+			{ TextColor3 = ACENTO }
+		)
+		return
+	end
+	if #(biblio.recientes or {}) > 0 then
+		rotulo(cuerpo, "Escuchado hace poco", 20, { FontFace = FUENTE_FUERTE })
+		for _, p in biblio.recientes do
+			filaPlaylist(p)
+		end
+	end
+	rotulo(cuerpo, "Tus playlists", 20, { FontFace = FUENTE_FUERTE })
+	for _, p in biblio.playlists or {} do
+		filaPlaylist(p)
+	end
+end
+
 local function verSpotify()
 	rotulo(cuerpo, "Spotify", 24, { FontFace = FUENTE_FUERTE })
 	if s.puedeComprar then
@@ -365,28 +481,32 @@ local function verSpotify()
 	end
 	if s.cancion then
 		rotulo(cuerpo, s.cancion.titulo, 22, { FontFace = FUENTE_FUERTE })
-		rotulo(cuerpo, `{s.cancion.artista}\n{s.cancion.album}`, 17, { TextColor3 = SUAVE })
+		rotulo(cuerpo, s.cancion.artista, 17, { TextColor3 = SUAVE })
 		tiempo = rotulo(cuerpo, textoTiempo(), 16, { TextColor3 = SUAVE })
 	else
-		rotulo(
-			cuerpo,
-			"Pon una canción en tu app de Spotify y aparecerá aquí.",
-			17,
-			{ TextColor3 = SUAVE }
-		)
+		rotulo(cuerpo, "Elige una playlist o pon algo en tu app de Spotify.", 17, { TextColor3 = SUAVE })
 	end
 	local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
-	lista(fila, Enum.FillDirection.Horizontal, 8)
-	local ancho = { Size = UDim2.new(1 / 3, -6, 1, 0) }
-	boton(fila, "Anterior", function()
+	lista(fila, Enum.FillDirection.Horizontal, 6)
+	local ancho = { Size = UDim2.new(1 / 4, -5, 1, 0), TextSize = 15 }
+	boton(fila, "Atrás", function()
 		hacer("controlar", "anterior")
 	end, ancho)
 	boton(fila, if s.sonando then "Pausa" else "Seguir", function()
 		hacer("controlar", if s.sonando then "pausar" else "reproducir")
 	end, ancho)
-	boton(fila, "Siguiente", function()
+	boton(fila, "Saltar", function()
 		hacer("controlar", "siguiente")
 	end, ancho)
+	boton(fila, "Aleatorio", function()
+		hacer("aleatorio", not s.aleatorio)
+	end, {
+		Size = UDim2.new(1 / 4, -5, 1, 0),
+		TextSize = 15,
+		BackgroundColor3 = if s.aleatorio then VERDE else CAPA,
+		TextColor3 = if s.aleatorio then FONDO else TEXTO,
+	})
+	verBiblioteca()
 	boton(cuerpo, "Desconectar Spotify", function()
 		hacer("desconectar")
 	end, { TextColor3 = SUAVE })
