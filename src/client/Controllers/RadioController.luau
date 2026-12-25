@@ -108,11 +108,13 @@ function Radio.start()
 	local track = line(97, 12)
 	local outlines = {}
 	local tiles = {}
+	-- Una casilla más al final: Spotify / Música propia (src/client/Musica.client.luau).
+	local count = #Dial.stations + 1
+	-- Las flechas dejan 208 px libres entre ellas.
+	local step = math.min(66, math.floor(200 / count))
+	local size = math.min(56, step - 6)
 	for i, station in ipairs(Dial.stations) do
-		-- Las flechas dejan 208 px libres entre ellas.
-		local step = math.min(66, math.floor(200 / #Dial.stations))
-		local size = math.min(56, step - 6)
-		local tile = button(panel, (i - (#Dial.stations + 1) / 2) * step, 43 - size / 2, size, size)
+		local tile = button(panel, (i - (count + 1) / 2) * step, 43 - size / 2, size, size)
 		tile.Name = station.name
 		local stroke = Instance.new("UIStroke")
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -122,6 +124,12 @@ function Radio.start()
 		outlines[i] = stroke
 		tiles[i] = tile
 	end
+	local spotifyTile = button(panel, (count - (count + 1) / 2) * step, 43 - size / 2, size, size)
+	spotifyTile.Name = "Spotify"
+	spotifyTile.BackgroundColor3 = Color3.fromRGB(30, 215, 96)
+	spotifyTile.TextColor3 = Color3.fromRGB(14, 18, 26)
+	spotifyTile.TextSize = math.max(10, math.floor(size * 0.45))
+	spotifyTile.Text = "♫"
 
 	local dial = Dial.new()
 	local selected = 0
@@ -155,7 +163,7 @@ function Radio.start()
 		-- El jugador escucha su propia música (Música: radio gratis o Spotify).
 		if player:GetAttribute("MusicaPropia") then
 			stop()
-			track.Text = "Música propia"
+			track.Text = player:GetAttribute("MusicaAhora") or "Música propia"
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -356,6 +364,13 @@ function Radio.start()
 		end)
 	end
 	off.Activated:Connect(turnOff)
+	spotifyTile.Activated:Connect(function()
+		local abrir = player.PlayerGui:FindFirstChild("AbrirMusica")
+		if abrir and abrir:IsA("BindableEvent") then
+			close()
+			abrir:Fire()
+		end
+	end)
 	Input.WindowFocusReleased:Connect(close)
 	Input.TextBoxFocused:Connect(close)
 	local radioModule = game:GetService("ReplicatedStorage").Shared.RadioDial
@@ -471,6 +486,7 @@ function Radio.start()
 		task.spawn(watch, player.Character)
 	end
 	player:GetAttributeChangedSignal("MusicaPropia"):Connect(refresh)
+	player:GetAttributeChangedSignal("MusicaAhora"):Connect(refresh)
 	task.spawn(function()
 		local checkAt = 0
 		while gui.Parent do

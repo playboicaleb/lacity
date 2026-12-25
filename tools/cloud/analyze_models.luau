@@ -33,7 +33,7 @@ print("[Música] servidor sin clave:", okA, if okA then r.StatusCode else tostri
 if okS then
 	local okB, r2 = pcall(function()
 		return Http:RequestAsync({
-			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando",
+			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/8994184117/sonando",
 			Method = "GET",
 			Headers = { ["x-lacity-clave"] = secreto },
 		})

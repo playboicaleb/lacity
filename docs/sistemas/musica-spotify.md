@@ -53,6 +53,13 @@ El código vive en el repo y Rojo lo monta solo; ya no hace falta arrastrar el `
 - Allow HTTP Requests activado en la experiencia.
 - Donde LaCity revise un gamepass, usa `Pases.tiene(player, id)` (`ServerScriptService.LaCityMusica.Pases`) para que valgan los reclamados con crédito.
 
+## Desbloquear (versión de prueba, sin cobro)
+
+- Spotify es una casilla verde (♫) al final de las emisoras de la radio del carro. Ya no hay botón «Música» suelto.
+- Quien no tiene acceso ve una tarjeta tipo gamepass «Spotify en tu carro · Gratis», toca Desbloquear, lee 5 pasos y pulsa «Pedir acceso».
+- Los admins (`Config.Admins`) ven en la pestaña Spotify «Piden acceso» con Dar acceso / Descartar. Cupo `Config.MaxAccesos` (5). Se guarda en DataStore (`Accesos.luau`), llega a todos los servidores en menos de 1 min.
+- Al dar acceso hay que añadir su correo en User Management de la app de Spotify y mandarle su enlace de /admin en privado. Nada de enlaces ni QR dentro del juego (reglas de Roblox).
+
 ## 4. Invitar a un tester
 
 Entra a `https://lacity-musica.demenciaemail.workers.dev/admin`, escribe tu `CLAVE_ADMIN` y el ID de Roblox del tester, y mándale el enlace en privado. Sirve 24 horas.

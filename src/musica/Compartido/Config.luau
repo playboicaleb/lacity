@@ -47,6 +47,10 @@ return {
 
 	-- UserId de quienes prueban sin pagar (tú y hasta 5 personas más).
 	Testers = { 8994184117 } :: { number }, -- corocotiki19 (Caleb)
+	-- Quienes aprueban desde el juego las solicitudes de acceso (pestaña Spotify).
+	Admins = { 8994184117 } :: { number },
+	-- Cupo de Spotify en su nivel Personal: el dueño y hasta 5 personas más.
+	MaxAccesos = 5,
 
 	-- true = Spotify se acabó de forma definitiva. Da el crédito a cada comprador
 	-- y deja solo la radio. No lo uses para una caída de unas horas.
