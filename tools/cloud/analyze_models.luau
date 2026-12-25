@@ -1,97 +1,42 @@
--- Reforma de calles (Caleb, 2026-12-22): construye la ciudad con el trazado nuevo en un servidor
--- real, mide la construcción y vuelca una planta compacta (calles, parcelas, alturas) para
--- compararla con el boceto v5e (tools/reforma/comparar.py).
-local services = game:GetService("ServerScriptService").Server.Services
-local http = game:GetService("HttpService")
-require(services.LibraryService).load()
-local map = require(services.MapService)
-map.layout = "reforma"
-local t0 = os.clock()
-local ok, err = pcall(map.build)
-print("[Reforma] build", ok, err, ("%.1f s"):format(os.clock() - t0))
-task.wait()
-
-local city = workspace:FindFirstChild("City")
-local parts, plots, roads, edges = 0, 0, 0, 0
-local uses = {}
-for _, v in (city and city:GetDescendants() or {}) do
-	if v:IsA("BasePart") then
-		parts += 1
-		if v.Name == "Road" then
-			roads += 1
-		elseif v.Name == "PlotEdge" then
-			edges += 1
+-- Música / Spotify (2026-12-25): comprueba en un servidor real que LaCityMusica arranca,
+-- que las emisoras salen de la radio, que el secreto existe y que el servidor de música responde.
+-- Nunca imprime el valor del secreto.
+local RS = game:GetService("ReplicatedStorage")
+local Http = game:GetService("HttpService")
+task.wait(3)
+local carpeta = RS:FindFirstChild("LaCityMusica")
+print("[Música] carpeta en ReplicatedStorage:", carpeta ~= nil)
+print("[Música] remotos:", carpeta and carpeta:FindFirstChild("Estado") ~= nil, carpeta and carpeta:FindFirstChild("Accion") ~= nil)
+local cfg = carpeta and carpeta:FindFirstChild("Config") or game:GetService("ServerScriptService").LaCityMusica.Compartido.Config
+local ok, Config = pcall(require, cfg)
+print("[Música] Config carga:", ok, if ok then "" else tostring(Config))
+if ok then
+	print("[Música] VentaAbierta:", Config.VentaAbierta)
+	for _, e in Config.Emisoras do
+		local nombres = {}
+		for _, c in e.Canciones do
+			table.insert(nombres, c.Titulo)
 		end
-	elseif v.Name == "Plot" then
-		plots += 1
-		local u = v:GetAttribute("Use") or "?"
-		uses[u] = (uses[u] or 0) + 1
+		print("[Música] emisora", e.Nombre, #e.Canciones, table.concat(nombres, " | "))
 	end
 end
-print("[Reforma] piezas", parts, "asfalto", roads, "parcelas", plots, "bordillos", edges)
-print("[Reforma] parcelas por uso", http:JSONEncode(uses))
-local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-print("[Reforma] aparición", spawn and tostring(spawn.Position))
-
--- planta: tramos de la malla (x1,z1,y1,x2,z2,y2,ancho) y parcelas (x,z,sx,sz,giro,suelo)
-local out = { segs = {}, plots = {}, airport = {} }
-local mesh = map.lastMesh
-for _, s in (mesh and mesh.segs or {}) do
-	table.insert(out.segs, {
-		math.round(s.a[1]),
-		math.round(s.a[3]),
-		math.round(s.a[2] * 10) / 10,
-		math.round(s.b[1]),
-		math.round(s.b[3]),
-		math.round(s.b[2] * 10) / 10,
-		math.round(s.hwA + s.hwB),
-	})
-end
-local ray = RaycastParams.new()
-ray.FilterType = Enum.RaycastFilterType.Include
-ray.FilterDescendantsInstances = { workspace.Terrain }
-for _, plot in (city and city:GetDescendants() or {}) do
-	if plot.Name == "Plot" and plot:IsA("Model") then
-		local size = plot:GetAttribute("Size") :: Vector3
-		local pivot = plot:GetBoundingBox()
-		local hit = workspace:Raycast(pivot.Position + Vector3.new(0, 400, 0), Vector3.new(0, -900, 0), ray)
-		table.insert(out.plots, {
-			math.round(pivot.X),
-			math.round(pivot.Z),
-			math.round(size.X),
-			math.round(size.Z),
-			plot:GetAttribute("Rot"),
-			hit and math.round(hit.Position.Y) or -999,
-			plot:GetAttribute("Use") or "",
+print("[Música] HttpEnabled:", Http.HttpEnabled)
+local okS, secreto = pcall(function()
+	return Http:GetSecret("LACITY_MUSICA")
+end)
+print("[Música] secreto LACITY_MUSICA existe:", okS, if okS then "" else tostring(secreto))
+-- Sin clave el servidor debe rechazar (401/403): así se ve que responde.
+local okA, r = pcall(function()
+	return Http:RequestAsync({ Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando", Method = "GET" })
+end)
+print("[Música] servidor sin clave:", okA, if okA then r.StatusCode else tostring(r))
+if okS then
+	local okB, r2 = pcall(function()
+		return Http:RequestAsync({
+			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando",
+			Method = "GET",
+			Headers = { ["x-lacity-clave"] = secreto },
 		})
-	end
+	end)
+	print("[Música] servidor con clave:", okB, if okB then `{r2.StatusCode} {r2.Body}` else tostring(r2))
 end
-local airport = city and city:FindFirstChild("Aeropuerto", true)
-if airport then
-	for _, p in airport:GetChildren() do
-		if p:IsA("BasePart") then
-			table.insert(
-				out.airport,
-				{ p.Name, math.round(p.Position.X), math.round(p.Position.Z), math.round(p.Position.Y) }
-			)
-		end
-	end
-end
--- alturas del terreno cada 96 studs en toda la ciudad (para ver acantilados y la zona nueva)
-local grid = {}
-for z = -4600, 4600, 96 do
-	local row = {}
-	for x = -4800, 7400, 96 do
-		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1000, 0), ray)
-		table.insert(row, hit and math.round(hit.Position.Y) or -99)
-	end
-	table.insert(grid, row)
-end
-out.terrain = grid
-local data = http:JSONEncode(out)
-print("[Reforma] planta", #data, "caracteres", #out.segs, "tramos", #out.plots, "parcelas")
-local size = 3000
-for i = 1, #data, size do
-	print(("PLAN:%d:%s"):format((i - 1) // size, data:sub(i, i + size - 1)))
-end
-print("[Reforma] fin")

@@ -152,6 +152,12 @@ function Radio.start()
 			track.Text = "Silenciada"
 			return
 		end
+		-- El jugador escucha su propia música (Música: radio gratis o Spotify).
+		if player:GetAttribute("MusicaPropia") then
+			stop()
+			track.Text = "Música propia"
+			return
+		end
 		local now = workspace:GetServerTimeNow()
 		local song, target = Dial.nowPlaying(selected, now)
 		if not song then
@@ -464,6 +470,7 @@ function Radio.start()
 	if player.Character then
 		task.spawn(watch, player.Character)
 	end
+	player:GetAttributeChangedSignal("MusicaPropia"):Connect(refresh)
 	task.spawn(function()
 		local checkAt = 0
 		while gui.Parent do

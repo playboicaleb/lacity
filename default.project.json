@@ -10,6 +10,9 @@
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "LaCityMusica": {
+        "$path": "src/musica"
       }
     },
     "ServerStorage": {
@@ -248,6 +251,11 @@
           "StudsPerTile": 8,
           "MaterialPattern": "Organic"
         }
+      }
+    },
+    "HttpService": {
+      "$properties": {
+        "HttpEnabled": true
       }
     }
   }

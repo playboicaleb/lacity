@@ -31,6 +31,7 @@ Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del s
 - Conducción y sprint (`codex/conduccion-terreno-sprint`). Probar en PS5 L3, cámara, carga de la costa y árboles a máxima velocidad. Ver terreno y coches.
 - T1 (#43), PR #56. Sección de 144 entre cruces. Edificios y semáforos pausados. [Vista y Ágil](https://github.com/playboicaleb/lacity/tree/7349ba06b695fef9dbc5ba81e2c4678af9d7bb04/docs/laboratorio) recuperados. Pendiente probar en cliente Mac e iPhone.
 - Playa urbana (#43), rama `codex/playa` · [perfil y pruebas](sistemas/terreno-vegetacion.md#playa-urbana). Pendiente integrar con asfalto y validar en móvil antes de publicar.
+- Música / Spotify (Claude, rama `claude/project-thread-nboqb7`): sistema de Spotify como gamepass con término, crédito y radio gratis, metido en el repo con Rojo. Venta apagada. [Detalle](sistemas/musica-spotify.md). Pendiente: secreto `LACITY_MUSICA`, prueba en Studio y con cuenta real.
 Rellena esto al parar si la tarea no está acabada. Bórralo al terminarla.
 - Tarea: —
 - Rama / PR: —

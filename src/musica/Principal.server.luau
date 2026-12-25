@@ -1,0 +1,374 @@
+--!strict
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(script.Parent.Compartido.Config)
+local Credito = require(script.Parent.Credito)
+local Fichas = require(script.Parent.Fichas)
+local Pases = require(script.Parent.Pases)
+local Servidor = require(script.Parent.Servidor)
+
+local CONSULTA = 5 -- segundos entre consultas a Spotify por jugador
+local FALLOS_PARA_AVISAR = 3
+
+type Sesion = {
+	comprado: boolean?,
+	vinculado: boolean,
+	caido: boolean,
+	fallos: number,
+	cancion: any?,
+	sonando: boolean,
+	ocupado: boolean,
+	precios: { [number]: number },
+}
+local sesiones: { [Player]: Sesion } = {}
+
+local compartido = script.Parent.Compartido
+local estado = Instance.new("RemoteEvent")
+estado.Name = "Estado"
+estado.Parent = compartido
+local accion = Instance.new("RemoteFunction")
+accion.Name = "Accion"
+accion.Parent = compartido
+
+local function esTester(player: Player): boolean
+	-- En Studio quien prueba siempre entra (hace falta igual su cuenta en la app de Spotify).
+	return table.find(Config.Testers, player.UserId) ~= nil or RunService:IsStudio()
+end
+
+local function tieneAcceso(player: Player, s: Sesion): boolean
+	local f = Fichas.ver(player.UserId)
+	return not Config.SpotifyRetirado
+		and f ~= nil
+		and not f.acreditado
+		and (s.comprado == true or esTester(player))
+end
+
+local function enviar(player: Player)
+	local s = sesiones[player]
+	if not s then
+		return
+	end
+	local f = Fichas.ver(player.UserId)
+	local acceso = tieneAcceso(player, s)
+	local canje = {}
+	if f and (f.credito > 0 or next(f.reclamados)) then
+		for _, pase in Config.PasesCanje do
+			table.insert(canje, {
+				Id = pase.Id,
+				Nombre = pase.Nombre,
+				Precio = s.precios[pase.Id],
+				Reclamado = f.reclamados[tostring(pase.Id)] == true,
+			})
+		end
+	end
+	estado:FireClient(player, {
+		listo = f ~= nil,
+		retirado = Config.SpotifyRetirado,
+		acceso = acceso,
+		aceptado = f ~= nil and f.termino >= Config.VersionTermino,
+		vinculado = s.vinculado,
+		caido = s.caido,
+		cancion = if acceso then s.cancion else nil,
+		sonando = s.sonando,
+		-- Solo se vende a quien ya conectó su cuenta, para que nadie pague sin poder usarlo.
+		puedeComprar = Config.VentaAbierta
+			and Config.PaseSpotify ~= 0
+			and not Config.SpotifyRetirado
+			and s.comprado == false
+			and s.vinculado
+			and not esTester(player),
+		credito = if f then f.credito else 0,
+		canje = canje,
+		favoritas = if f then f.favoritas else {},
+	})
+end
+
+local function consultar(player: Player, s: Sesion)
+	local r = Servidor.pedir(player.UserId, "sonando")
+	if r then
+		s.fallos = 0
+		s.caido = false
+		s.vinculado = r.vinculado == true
+		s.sonando = r.sonando == true
+		s.cancion = r.cancion
+	else
+		s.fallos += 1
+		if s.fallos >= FALLOS_PARA_AVISAR then
+			s.caido = true
+			s.sonando = false
+			s.cancion = nil
+		end
+	end
+	enviar(player)
+end
+
+local function cargarPrecios(s: Sesion)
+	for _, pase in Config.PasesCanje do
+		local precio = Pases.precio(pase.Id)
+		if precio then
+			s.precios[pase.Id] = precio
+		end
+	end
+end
+
+local function registrarCompra(player: Player)
+	local precio = Pases.precio(Config.PaseSpotify) or Config.PrecioSpotify
+	Fichas.cambiar(player.UserId, function(f)
+		return Credito.registrarCompra(f, precio)
+	end)
+end
+
+local function alEntrar(player: Player)
+	if sesiones[player] then
+		return
+	end
+	local s: Sesion = {
+		comprado = nil,
+		vinculado = false,
+		caido = false,
+		fallos = 0,
+		cancion = nil,
+		sonando = false,
+		ocupado = false,
+		precios = {},
+	}
+	sesiones[player] = s
+
+	local f = Fichas.cargar(player.UserId)
+	while sesiones[player] and not f do
+		enviar(player)
+		task.wait(30)
+		f = Fichas.cargar(player.UserId)
+	end
+	s.comprado = Pases.comprado(player, Config.PaseSpotify)
+	while sesiones[player] and s.comprado == nil do
+		enviar(player)
+		task.wait(15)
+		s.comprado = Pases.comprado(player, Config.PaseSpotify)
+	end
+	if not sesiones[player] then
+		Fichas.soltar(player.UserId)
+		return
+	end
+
+	-- También cubre a quien compró el pase fuera del juego.
+	if s.comprado and f and not f.compra then
+		registrarCompra(player)
+	end
+	if Config.SpotifyRetirado then
+		-- Si el guardado falla se vuelve a intentar: el crédito no se puede perder.
+		while sesiones[player] and s.comprado do
+			local actual = Fichas.ver(player.UserId)
+			if actual and actual.acreditado then
+				break
+			end
+			if
+				not Fichas.cambiar(player.UserId, function(ficha)
+					return Credito.acreditar(ficha, Config.PrecioSpotify)
+				end)
+			then
+				task.wait(10)
+			end
+		end
+		cargarPrecios(s)
+		enviar(player)
+		return
+	end
+	if f and f.credito > 0 then
+		cargarPrecios(s)
+	end
+	enviar(player)
+
+	while sesiones[player] do
+		local acceso = tieneAcceso(player, s)
+		if acceso or Config.VentaAbierta then
+			consultar(player, s)
+		end
+		-- Roblox permite 500 consultas por minuto en cada servidor: solo va rápido
+		-- quien está usando Spotify.
+		task.wait(if acceso and s.vinculado and not s.caido then CONSULTA else 30)
+	end
+end
+
+local ACCIONES: { [string]: (Player, Sesion, any) -> ...any } = {}
+
+function ACCIONES.aceptar(player, _s, version)
+	if version ~= Config.VersionTermino or Config.SpotifyRetirado then
+		return false, "El término cambió. Vuelve a entrar para leerlo."
+	end
+	local f = Fichas.ver(player.UserId)
+	if not f then
+		return false, "Tus datos todavía están cargando."
+	end
+	if f.termino < version then
+		if
+			not Fichas.cambiar(player.UserId, function(ficha)
+				return Credito.aceptar(ficha, version)
+			end)
+		then
+			return false, "No se pudo guardar. Inténtalo otra vez."
+		end
+	end
+	return true
+end
+
+function ACCIONES.comprar(player, s)
+	local f = Fichas.ver(player.UserId)
+	if
+		not Config.VentaAbierta
+		or Config.PaseSpotify == 0
+		or Config.SpotifyRetirado
+		or not f
+		or f.termino < Config.VersionTermino
+		or not s.vinculado
+		or s.caido
+		or s.comprado ~= false
+	then
+		return false, "El pase no está disponible ahora."
+	end
+	MarketplaceService:PromptGamePassPurchase(player, Config.PaseSpotify)
+	return true
+end
+
+local MENSAJES = {
+	sin_dispositivo = "Abre Spotify en tu teléfono o computadora y pon una canción.",
+	no_permitido = "Spotify no permite ese control en tu cuenta. Hace falta Premium.",
+	sin_vincular = "Tu Spotify no está conectado.",
+}
+local CONTROLES = { reproducir = true, pausar = true, siguiente = true, anterior = true }
+
+function ACCIONES.controlar(player, s, cual)
+	local f = Fichas.ver(player.UserId)
+	if type(cual) ~= "string" or not CONTROLES[cual] then
+		return false
+	end
+	if not tieneAcceso(player, s) or not f or f.termino < Config.VersionTermino then
+		return false, "Primero acepta el término."
+	end
+	local r = Servidor.pedir(player.UserId, "control", { accion = cual })
+	if not r then
+		return false, "Spotify no responde. Puedes usar la radio."
+	end
+	if not r.ok then
+		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
+	end
+	task.delay(1, function()
+		if sesiones[player] then
+			consultar(player, s)
+		end
+	end)
+	return true
+end
+
+function ACCIONES.desconectar(player, s)
+	if not Servidor.pedir(player.UserId, "desvincular", {}) then
+		return false, "No se pudo desconectar. Inténtalo otra vez."
+	end
+	s.vinculado = false
+	s.cancion = nil
+	s.sonando = false
+	return true
+end
+
+function ACCIONES.reclamar(player, s, id)
+	local permitido = false
+	for _, pase in Config.PasesCanje do
+		permitido = permitido or pase.Id == id
+	end
+	if not permitido then
+		return false
+	end
+	-- Si Roblox devolvió el dinero del pase, ya no hay nada que compensar.
+	local comprado = Pases.comprado(player, Config.PaseSpotify)
+	if comprado == nil then
+		return false, "Roblox no responde. Inténtalo otra vez."
+	elseif not comprado then
+		return false, "El pase de Spotify ya no está en tu cuenta."
+	end
+	if Pases.tiene(player, id) then
+		return false, "Ya tienes ese pase."
+	end
+	local precio = Pases.precio(id)
+	if not precio then
+		return false, "No se pudo ver el precio. Inténtalo otra vez."
+	end
+	s.precios[id] = precio
+	if not Fichas.cambiar(player.UserId, function(f)
+		return Credito.reclamar(f, id, precio)
+	end) then
+		return false, "No se pudo reclamar. Revisa tu crédito e inténtalo otra vez."
+	end
+	return true, "Listo, el pase ya es tuyo."
+end
+
+function ACCIONES.favorita(player, _, audio)
+	if not Fichas.ver(player.UserId) then
+		return false, "Tus datos todavía están cargando."
+	end
+	for _, emisora in Config.Emisoras do
+		for _, cancion in emisora.Canciones do
+			if cancion.Audio == audio then
+				if
+					Fichas.cambiar(player.UserId, function(f)
+						return Credito.favorita(f, audio, Config.MaxFavoritas)
+					end)
+				then
+					return true
+				end
+				return false, "No se pudo guardar. Tu lista puede estar llena."
+			end
+		end
+	end
+	return false
+end
+
+accion.OnServerInvoke = function(player: Player, nombre: any, dato: any): ...any
+	local s = sesiones[player]
+	if type(nombre) ~= "string" or not ACCIONES[nombre] or not s then
+		return false
+	end
+	if s.ocupado then
+		return false, "Espera un momento."
+	end
+	s.ocupado = true
+	local ok, hecho, mensaje = pcall(ACCIONES[nombre], player, s, dato)
+	task.delay(0.3, function()
+		s.ocupado = false
+	end)
+	if not ok then
+		warn(`[Música] {hecho}`)
+		return false, "Algo falló. Inténtalo otra vez."
+	end
+	enviar(player)
+	return hecho, mensaje
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, comprado)
+	local s = sesiones[player]
+	if id ~= Config.PaseSpotify or not comprado or not s then
+		return
+	end
+	-- Confirma la compra: una prueba gratis también dispara este evento.
+	if Pases.comprado(player, id) then
+		s.comprado = true
+		registrarCompra(player)
+		enviar(player)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	sesiones[player] = nil
+	Fichas.soltar(player.UserId)
+end)
+
+-- El cliente solo empieza cuando los remotos ya existen.
+compartido.Name = "LaCityMusica"
+compartido.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(alEntrar)
+for _, player in Players:GetPlayers() do
+	task.spawn(alEntrar, player)
+end
