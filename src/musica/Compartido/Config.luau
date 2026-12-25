@@ -46,7 +46,7 @@ return {
 	VentaAbierta = false,
 
 	-- UserId de quienes prueban sin pagar (tú y hasta 5 personas más).
-	Testers = {} :: { number },
+	Testers = { 8994184117 } :: { number }, -- corocotiki19 (Caleb)
 
 	-- true = Spotify se acabó de forma definitiva. Da el crédito a cada comprador
 	-- y deja solo la radio. No lo uses para una caída de unas horas.
