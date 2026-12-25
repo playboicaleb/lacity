@@ -252,6 +252,11 @@
           "MaterialPattern": "Organic"
         }
       }
+    },
+    "HttpService": {
+      "$properties": {
+        "HttpEnabled": true
+      }
     }
   }
 }
