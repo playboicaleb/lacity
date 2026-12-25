@@ -240,6 +240,104 @@ local function verTermino()
 	end)
 end
 
+local VERDE = Color3.fromRGB(30, 215, 96)
+local verGuia = false
+
+-- Pasos numerados, grandes y cortos.
+local function pasos(lista: { string })
+	for i, texto in lista do
+		local fila = crear(
+			"Frame",
+			{ BackgroundColor3 = CAPA, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y },
+			cuerpo
+		)
+		redondear(fila, 10)
+		crear("UIPadding", {
+			PaddingTop = UDim.new(0, 10),
+			PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
+		}, fila)
+		rotulo(fila, `{i}.  {texto}`, 17)
+	end
+end
+
+-- Solo para admins: aprobar a quien pidió acceso.
+local function verSolicitudes()
+	if not s.admin or #s.solicitudes == 0 then
+		return
+	end
+	rotulo(cuerpo, `Piden acceso ({s.libres} cupos libres)`, 20, { FontFace = FUENTE_FUERTE })
+	for _, sol in s.solicitudes do
+		rotulo(cuerpo, `{sol.Nombre} · ID {sol.Id}`, 17, { TextColor3 = SUAVE })
+		local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
+		lista(fila, Enum.FillDirection.Horizontal, 8)
+		boton(fila, "Dar acceso", function()
+			hacer("decidir", { id = sol.Id, dar = true })
+		end, { Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = VERDE, TextColor3 = FONDO })
+		boton(fila, "Descartar", function()
+			hacer("decidir", { id = sol.Id, dar = false })
+		end, { Size = UDim2.new(0.5, -4, 1, 0) })
+	end
+end
+
+-- Como la ventana de un gamepass, pero gratis: es la versión de prueba.
+local function verDesbloquear()
+	local tarjeta = crear("Frame", { BackgroundColor3 = VERDE, Size = UDim2.new(1, 0, 0, 96) }, cuerpo)
+	redondear(tarjeta, 12)
+	rotulo(tarjeta, "♫", 40, {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.new(0, 48, 1, 0),
+		TextColor3 = FONDO,
+		FontFace = FUENTE_FUERTE,
+	})
+	rotulo(tarjeta, "Spotify en tu carro", 22, {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Position = UDim2.new(0, 72, 0, 16),
+		Size = UDim2.new(1, -80, 0, 30),
+		TextColor3 = FONDO,
+		FontFace = FUENTE_FUERTE,
+	})
+	rotulo(tarjeta, "Gratis · versión de prueba", 16, {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Position = UDim2.new(0, 72, 0, 50),
+		Size = UDim2.new(1, -80, 0, 24),
+		TextColor3 = FONDO,
+	})
+	if s.solicitado then
+		rotulo(cuerpo, "Solicitud enviada", 22, { FontFace = FUENTE_FUERTE })
+		rotulo(
+			cuerpo,
+			"Cuando te den acceso, esta pantalla cambia sola. Mientras, puedes usar la radio.",
+			17,
+			{
+				TextColor3 = SUAVE,
+			}
+		)
+		return
+	end
+	if not verGuia then
+		rotulo(cuerpo, "Mira y controla desde el carro la música de tu Spotify.", 17, { TextColor3 = SUAVE })
+		boton(cuerpo, "Desbloquear", function()
+			verGuia = true
+			pintar()
+		end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
+		return
+	end
+	rotulo(cuerpo, "Así se desbloquea", 22, { FontFace = FUENTE_FUERTE })
+	pasos({
+		"Necesitas Spotify Premium.",
+		"Toca «Pedir acceso». Le llega tu nombre a Caleb.",
+		"Pásale a Caleb el correo de tu cuenta de Spotify.",
+		"Caleb te manda un enlace en privado. Ábrelo en tu móvil y toca «Continuar en Spotify».",
+		"Vuelve aquí, pon una canción en Spotify y listo.",
+	})
+	boton(cuerpo, "Pedir acceso", function()
+		hacer("solicitar")
+	end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
+end
+
 local function verSpotify()
 	rotulo(cuerpo, "Spotify", 24, { FontFace = FUENTE_FUERTE })
 	if s.puedeComprar then
@@ -256,7 +354,13 @@ local function verSpotify()
 		return
 	end
 	if not s.vinculado then
-		rotulo(cuerpo, "Tu cuenta de Spotify no está conectada.", 17, { TextColor3 = SUAVE })
+		rotulo(cuerpo, "Ya tienes acceso. Falta conectar tu Spotify:", 17, { TextColor3 = SUAVE })
+		pasos({
+			"Abre en tu móvil el enlace que te mandó Caleb.",
+			"Toca «Continuar en Spotify» e inicia sesión.",
+			"Vuelve aquí y pon una canción en Spotify.",
+		})
+		verSolicitudes()
 		return
 	end
 	if s.cancion then
@@ -446,7 +550,7 @@ function pintar()
 		return
 	end
 	local hayCredito = s and (s.credito > 0 or #s.canje > 0)
-	local haySpotify = s and not s.retirado and (s.acceso or s.puedeComprar)
+	local haySpotify = s and not s.retirado
 	if (pestana == "Spotify" and not haySpotify) or (pestana == "Crédito" and not hayCredito) then
 		pestana, leyendoTermino = "Radio", false
 	end
@@ -485,11 +589,17 @@ function pintar()
 	end
 	local vista = pestana
 	if pestana == "Spotify" then
-		if leyendoTermino or (s.acceso and not s.aceptado) then
+		if not s.acceso and not s.puedeComprar then
+			vista = "Desbloquear"
+			verDesbloquear()
+		elseif leyendoTermino or (s.acceso and not s.aceptado) then
 			vista = "Termino"
 			verTermino()
 		else
 			verSpotify()
+			if s.vinculado then
+				verSolicitudes()
+			end
 		end
 	elseif pestana == "Crédito" then
 		verCredito()
@@ -504,6 +614,9 @@ end
 
 local function abrirPanel()
 	panel.Visible = true
+	if s and not s.retirado then
+		pestana = "Spotify"
+	end
 	compraTrasTermino = false
 	pintar()
 end

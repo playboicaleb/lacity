@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Accesos = require(script.Parent.Accesos)
 local Config = require(script.Parent.Compartido.Config)
 local Credito = require(script.Parent.Credito)
 local Fichas = require(script.Parent.Fichas)
@@ -35,7 +36,9 @@ accion.Parent = compartido
 
 local function esTester(player: Player): boolean
 	-- En Studio quien prueba siempre entra (hace falta igual su cuenta en la app de Spotify).
-	return table.find(Config.Testers, player.UserId) ~= nil or RunService:IsStudio()
+	return table.find(Config.Testers, player.UserId) ~= nil
+		or Accesos.tiene(player.UserId)
+		or RunService:IsStudio()
 end
 
 local function tieneAcceso(player: Player, s: Sesion): boolean
@@ -83,6 +86,11 @@ local function enviar(player: Player)
 		credito = if f then f.credito else 0,
 		canje = canje,
 		favoritas = if f then f.favoritas else {},
+		-- Desbloquear Spotify sin pagar (versión de prueba): solicitud y aprobación.
+		solicitado = Accesos.solicitado(player.UserId),
+		admin = Accesos.esAdmin(player.UserId),
+		solicitudes = if Accesos.esAdmin(player.UserId) then Accesos.solicitudes() else {},
+		libres = Accesos.libres(),
 	})
 end
 
@@ -213,6 +221,31 @@ function ACCIONES.aceptar(player, _s, version)
 		end
 	end
 	return true
+end
+
+function ACCIONES.solicitar(player, s)
+	if tieneAcceso(player, s) or Config.SpotifyRetirado then
+		return false
+	end
+	if Accesos.solicitado(player.UserId) or Accesos.solicitar(player.UserId, player.DisplayName) then
+		return true, "Listo. Te avisamos aquí cuando tengas acceso."
+	end
+	return false, "No se pudo enviar. Inténtalo otra vez."
+end
+
+function ACCIONES.decidir(player, _s, dato)
+	if not Accesos.esAdmin(player.UserId) or type(dato) ~= "table" or type(dato.id) ~= "number" then
+		return false
+	end
+	if not Accesos.decidir(dato.id, dato.dar == true) then
+		return false,
+			if dato.dar then "No quedan cupos o ya no está la solicitud." else "Ya no está la solicitud."
+	end
+	local otro = Players:GetPlayerByUserId(dato.id)
+	if otro then
+		enviar(otro)
+	end
+	return true, if dato.dar then "Acceso dado." else "Solicitud descartada."
 end
 
 function ACCIONES.comprar(player, s)
@@ -367,6 +400,18 @@ end)
 -- El cliente solo empieza cuando los remotos ya existen.
 compartido.Name = "LaCityMusica"
 compartido.Parent = ReplicatedStorage
+
+-- Las aprobaciones se ven en todos los servidores en menos de un minuto.
+Accesos.cargar()
+task.spawn(function()
+	while true do
+		task.wait(60)
+		Accesos.cargar()
+		for player in sesiones do
+			enviar(player)
+		end
+	end
+end)
 
 Players.PlayerAdded:Connect(alEntrar)
 for _, player in Players:GetPlayers() do

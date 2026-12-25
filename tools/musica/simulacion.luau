@@ -106,6 +106,7 @@ local function nuevo(cambios, mundo)
 	end
 	local P = { PlayerAdded = senal(), PlayerRemoving = senal() }
 	function P:GetPlayers() return {} end
+	function P:GetPlayerByUserId() return nil end
 	local servicios = {
 		MarketplaceService = M, HttpService = H, Players = P,
 		DataStoreService = { GetDataStore = function() return almacen end },
@@ -148,7 +149,7 @@ local function nuevo(cambios, mundo)
 	end
 	modulo("Config", compartido)
 	local pases = modulo("Pases", raiz)
-	modulo("Credito", raiz) modulo("Fichas", raiz) modulo("Servidor", raiz)
+	modulo("Credito", raiz) modulo("Fichas", raiz) modulo("Servidor", raiz) modulo("Accesos", raiz)
 	local enviados = {}
 	local principal = instancia("Script", "Principal")
 	principal.Parent = raiz
@@ -319,5 +320,21 @@ prueba("las emisoras salen del catálogo de la radio del juego", function()
 	igual(rage.Canciones[1].Audio, 5)
 	igual(rage.Canciones[1].Volumen, 0.8)
 	igual(#g.config.Emisoras[2].Canciones, 0)
+end)
+prueba("desbloquear: pedir acceso y que un admin lo dé", function()
+	local w = mundo()
+	local g = nuevo(con({ Admins = { 9 } }), w)
+	local p = instancia("Player") p.UserId = 2 p.DisplayName = "Dev"
+	local c = g.cliente(p)
+	g.P.PlayerAdded:Fire(p) g.avanzar(1)
+	c.abrir()
+	assert(not c.ver("Pedir acceso"))
+	c.pulsar("Desbloquear")
+	c.pulsar("Pedir acceso")
+	assert(w.guardado.accesos.solicitudes["2"], "no se guardó la solicitud")
+	local a = g.entrar(9)
+	igual((g.hacer(p, "decidir", { id = 2, dar = true })), false) -- solo un admin
+	igual((g.hacer(a, "decidir", { id = 2, dar = true })), true)
+	assert(w.guardado.accesos.ids["2"] and not w.guardado.accesos.solicitudes["2"])
 end)
 print(`{total} pruebas pasaron`)
