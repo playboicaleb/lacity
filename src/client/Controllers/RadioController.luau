@@ -130,6 +130,12 @@ function Radio.start()
 	spotifyTile.TextColor3 = Color3.fromRGB(14, 18, 26)
 	spotifyTile.TextSize = math.max(10, math.floor(size * 0.45))
 	spotifyTile.Text = "♫"
+	local spotifyStroke = Instance.new("UIStroke")
+	spotifyStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	spotifyStroke.Color = Color3.new(1, 1, 1)
+	spotifyStroke.Thickness = 3
+	spotifyStroke.Enabled = false
+	spotifyStroke.Parent = spotifyTile
 
 	local dial = Dial.new()
 	local selected = 0
@@ -146,9 +152,11 @@ function Radio.start()
 	local captionSong, captionWidth, shortCaption = "", 0, false
 	local function refresh()
 		local station = Dial.stations[selected]
+		local spotify = player:GetAttribute("SpotifyElegido") == true
 		for i, stroke in ipairs(outlines) do
-			stroke.Enabled = i == selected
+			stroke.Enabled = i == selected and not spotify
 		end
+		spotifyStroke.Enabled = spotify
 		title.Text = if station then station.name else "RADIO APAGADA"
 		if not station then
 			stop()
@@ -161,9 +169,9 @@ function Radio.start()
 			return
 		end
 		-- El jugador escucha su propia música (Música: radio gratis o Spotify).
-		if player:GetAttribute("MusicaPropia") then
+		if player:GetAttribute("MusicaPropia") or player:GetAttribute("SpotifyElegido") then
 			stop()
-			track.Text = player:GetAttribute("MusicaAhora") or "Música propia"
+			track.Text = player:GetAttribute("MusicaAhora") or "Spotify"
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -266,7 +274,9 @@ function Radio.start()
 	end
 
 	local function choose(index: number)
+		player:SetAttribute("SpotifyElegido", nil) -- volver a una emisora quita Spotify
 		if not seat or not driving then
+			refresh()
 			return
 		end
 		Net.get("CarRadio"):FireServer(index)
@@ -367,6 +377,8 @@ function Radio.start()
 	spotifyTile.Activated:Connect(function()
 		local abrir = player.PlayerGui:FindFirstChild("AbrirMusica")
 		if abrir and abrir:IsA("BindableEvent") then
+			-- Spotify sustituye a la radio del carro solo para este jugador.
+			player:SetAttribute("SpotifyElegido", true)
 			close()
 			abrir:Fire()
 		end
@@ -487,6 +499,7 @@ function Radio.start()
 	end
 	player:GetAttributeChangedSignal("MusicaPropia"):Connect(refresh)
 	player:GetAttributeChangedSignal("MusicaAhora"):Connect(refresh)
+	player:GetAttributeChangedSignal("SpotifyElegido"):Connect(refresh)
 	task.spawn(function()
 		local checkAt = 0
 		while gui.Parent do

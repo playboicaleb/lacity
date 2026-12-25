@@ -504,8 +504,10 @@ local function alSentarse(asiento: BasePart?)
 				Name = "PantallaMusica",
 				Adornee = pieza,
 				Face = Config.CaraPantalla,
-				SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
-				PixelsPerStud = 200,
+				-- Lienzo fijo y pequeño: con píxeles por stud una pieza grande pedía una
+				-- textura enorme (posible cierre en iPhone).
+				SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+				CanvasSize = Vector2.new(480, 270),
 				LightInfluence = 0,
 			}, playerGui)
 			local fondo = crear("Frame", { BackgroundColor3 = FONDO, Size = UDim2.fromScale(1, 1) }, g)
@@ -554,15 +556,22 @@ function pintar()
 	if (pestana == "Spotify" and not haySpotify) or (pestana == "Crédito" and not hayCredito) then
 		pestana, leyendoTermino = "Radio", false
 	end
+	if pestana == "Radio" and haySpotify and not s.caido then
+		pestana = "Spotify"
+	end
 
 	for _, o in barra:GetChildren() do
 		if o:IsA("GuiObject") then
 			o:Destroy()
 		end
 	end
-	local pestanas = { "Radio" }
+	-- La radio está en el carro; aquí solo sale si Spotify no se puede usar.
+	local pestanas = {}
 	if haySpotify then
-		table.insert(pestanas, 1, "Spotify")
+		table.insert(pestanas, "Spotify")
+	end
+	if not haySpotify or s.caido then
+		table.insert(pestanas, "Radio")
 	end
 	if hayCredito then
 		table.insert(pestanas, "Crédito")
