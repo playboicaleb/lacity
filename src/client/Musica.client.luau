@@ -244,8 +244,8 @@ local VERDE = Color3.fromRGB(30, 215, 96)
 local verGuia = false
 
 -- Pasos numerados, grandes y cortos.
-local function pasos(lista: { string })
-	for i, texto in lista do
+local function pasos(textos: { string })
+	for i, texto in textos do
 		local fila = crear(
 			"Frame",
 			{ BackgroundColor3 = CAPA, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y },
