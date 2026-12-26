@@ -86,3 +86,9 @@ No actives pruebas gratis ni optimización de precios en este pase: el crédito 
 - DJ quitado: la API de Spotify no deja ponerlo desde otras apps.
 - Testers: corocotiki19 (8994184117) y duphreeh (5159508154).
 - El worker solo cambia de dispositivo a un teléfono (antes podía mandar la música a una TV). El menú muestra «● Conectado · suena en …» y avisa si no suena en el teléfono; sin conexión, «○ No conectado».
+
+## Mi música (Last.fm) para todos — 2026-12-26
+- Decisión de Caleb: Spotify solo para testers y OCULTO para el resto (ni pestaña ni «Desbloquear»); el código de venta/acceso sigue, listo para cuando Spotify dé el acceso ampliado (`VentaAbierta`).
+- Para todos: pestaña «Mi música». El jugador guarda su usuario de Last.fm (DataStore `LaCityMusica_v1`, clave `lastfm_<id>`) y el juego muestra lo que suena en su app (Spotify, Apple Music…). Solo lectura: pausa y salta desde su app. Consulta cada 10 s (`src/musica/LastFm.luau`), títulos filtrados con TextService.
+- Worker: `GET /v1/lastfm/<usuario>` (clave del juego) → `user.getrecenttracks`; caché 8 s. Necesita el secreto `LASTFM_KEY` en Cloudflare (clave gratis de https://www.last.fm/api/account/create); sin él responde `sin_clave`.
+- Casilla ♫ de la radio: verde = Spotify (testers), amarilla = Mi música (atributo `SpotifyTester`).

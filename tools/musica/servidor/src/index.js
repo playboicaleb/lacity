@@ -328,6 +328,46 @@ export class Cuentas extends DurableObject {
 
 }
 
+// ---------- Last.fm: lo que suena en la app de cada jugador (para todos) ----------
+// Solo lectura: el jugador pausa y salta desde su propia app. Last.fm no pide inicio de
+// sesión para leer lo que un usuario escucha, basta su nombre.
+const ES_USUARIO_LASTFM = /^[A-Za-z][\w-]{1,14}$/;
+const LASTFM_CACHE_MS = 8000;
+const cacheLastfm = new Map();
+
+async function lastfm(env, usuario) {
+  if (!env.LASTFM_KEY) return { status: 503, datos: { error: "sin_clave" } };
+  const clave = usuario.toLowerCase();
+  const previo = cacheLastfm.get(clave);
+  if (previo && previo.hasta > Date.now()) return previo.valor;
+  const q = new URLSearchParams({
+    method: "user.getrecenttracks", user: usuario, limit: "1", format: "json", api_key: env.LASTFM_KEY,
+  });
+  let r;
+  try {
+    r = await fetch(`https://ws.audioscrobbler.com/2.0/?${q}`);
+  } catch {
+    return { status: 503, datos: { error: "lastfm" } };
+  }
+  const d = await r.json().catch(() => ({}));
+  let datos;
+  if (d.error === 6) datos = { existe: false };
+  else if (!r.ok || d.error) return { status: 503, datos: { error: "lastfm", codigo: d.error ?? r.status } };
+  else {
+    const lista = d.recenttracks?.track;
+    const t = Array.isArray(lista) ? lista[0] : lista;
+    const sonando = t?.["@attr"]?.nowplaying === "true";
+    datos = { existe: true, sonando };
+    if (t && sonando) {
+      datos.cancion = { titulo: String(t.name ?? ""), artista: String(t.artist?.["#text"] ?? t.artist?.name ?? "") };
+    }
+  }
+  const valor = { status: 200, datos };
+  cacheLastfm.set(clave, { valor, hasta: Date.now() + LASTFM_CACHE_MS });
+  if (cacheLastfm.size > 5000) cacheLastfm.clear();
+  return valor;
+}
+
 // ---------- rutas ----------
 const NO_VALE = () =>
   pagina("Este enlace ya no sirve", "<p>Pide uno nuevo a quien te invitó a la prueba.</p>", 400);
@@ -387,6 +427,13 @@ export default {
     const redirectUri = `${url.origin}/callback`;
     const ruta = `${request.method} ${url.pathname}`;
 
+    if (url.pathname.startsWith("/v1/lastfm/")) {
+      if (!(await iguales(request.headers.get("x-lacity-clave"), env.CLAVE_ROBLOX))) return json({ error: "clave" }, 401);
+      const usuario = decodeURIComponent(url.pathname.split("/")[3] ?? "");
+      if (request.method !== "GET" || !ES_USUARIO_LASTFM.test(usuario)) return json({ error: "usuario" }, 400);
+      const r = await lastfm(env, usuario);
+      return json(r.datos, r.status);
+    }
     if (url.pathname.startsWith("/v1/jugadores/")) return rutaJuego(request, env, url, cuentas);
 
     if (ruta === "GET /admin") return pagina("Invitar a un tester", FORMULARIO);

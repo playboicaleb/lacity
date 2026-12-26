@@ -157,6 +157,11 @@ function Radio.start()
 			stroke.Enabled = i == selected and not spotify
 		end
 		spotifyStroke.Enabled = spotify
+		-- Testers: Spotify (verde). Resto: «Mi música» con Last.fm (Musica.client.luau).
+		local tester = player:GetAttribute("SpotifyTester") == true
+		spotifyTile.BackgroundColor3 = if tester
+			then Color3.fromRGB(30, 215, 96)
+			else Color3.fromRGB(255, 196, 61)
 		title.Text = if station then station.name else "RADIO APAGADA"
 		if not station then
 			stop()
@@ -171,7 +176,8 @@ function Radio.start()
 		-- El jugador escucha su propia música (Música: radio gratis o Spotify).
 		if player:GetAttribute("MusicaPropia") or player:GetAttribute("SpotifyElegido") then
 			stop()
-			track.Text = player:GetAttribute("MusicaAhora") or "Spotify"
+			track.Text = player:GetAttribute("MusicaAhora")
+				or (if player:GetAttribute("SpotifyTester") then "Spotify" else "Mi música")
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -500,6 +506,7 @@ function Radio.start()
 	player:GetAttributeChangedSignal("MusicaPropia"):Connect(refresh)
 	player:GetAttributeChangedSignal("MusicaAhora"):Connect(refresh)
 	player:GetAttributeChangedSignal("SpotifyElegido"):Connect(refresh)
+	player:GetAttributeChangedSignal("SpotifyTester"):Connect(refresh)
 	task.spawn(function()
 		local checkAt = 0
 		while gui.Parent do

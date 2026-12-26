@@ -179,3 +179,19 @@ test("sin dispositivo activo elige uno de Spotify y repite", async () => {
   const r = await juego("/v1/jugadores/1/control", { method: "POST", body: JSON.stringify({ accion: "reproducir" }) });
   assert.deepEqual(await r.json(), { ok: true });
 });
+
+test("Last.fm: lee lo que suena en la app del jugador", async () => {
+  const m = await crear({ LASTFM_KEY: "lk" });
+  spotify.api = (req, u) => {
+    assert.equal(u.hostname, "ws.audioscrobbler.com");
+    if (u.searchParams.get("user") === "nadie") return Response.json({ error: 6, message: "User not found" }, { status: 404 });
+    return Response.json({ recenttracks: { track: [{ name: "Tema", artist: { "#text": "A" }, "@attr": { nowplaying: "true" } }] } });
+  };
+  assert.deepEqual(await (await juego("/v1/lastfm/caleb_1", {}, m)).json(), {
+    existe: true, sonando: true, cancion: { titulo: "Tema", artista: "A" },
+  });
+  assert.deepEqual(await (await juego("/v1/lastfm/nadie", {}, m)).json(), { existe: false });
+  assert.equal((await juego("/v1/lastfm/a%20b", {}, m)).status, 400);
+  assert.equal((await pedir("/v1/lastfm/caleb_1", {}, m)).status, 401);
+  await m.dispose();
+});
