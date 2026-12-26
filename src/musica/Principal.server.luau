@@ -11,7 +11,7 @@ local Fichas = require(script.Parent.Fichas)
 local Pases = require(script.Parent.Pases)
 local Servidor = require(script.Parent.Servidor)
 
-local CONSULTA = 5 -- segundos entre consultas a Spotify por jugador
+local CONSULTA = 2 -- segundos entre consultas a Spotify por jugador (máx. 6 cuentas)
 local FALLOS_PARA_AVISAR = 3
 
 type Sesion = {
@@ -292,11 +292,14 @@ function ACCIONES.controlar(player, s, cual)
 	if not r.ok then
 		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
 	end
-	task.delay(1, function()
-		if sesiones[player] then
-			consultar(player, s)
-		end
-	end)
+	-- Spotify tarda un poco en reflejar el cambio: se mira enseguida y otra vez después.
+	for _, espera in { 0.4, 1.5 } do
+		task.delay(espera, function()
+			if sesiones[player] then
+				consultar(player, s)
+			end
+		end)
+	end
 	return true
 end
 
@@ -347,11 +350,14 @@ local function tras(player: Player, s: Sesion, r: any): (boolean, string?)
 		end
 		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
 	end
-	task.delay(1, function()
-		if sesiones[player] then
-			consultar(player, s)
-		end
-	end)
+	-- Spotify tarda un poco en reflejar el cambio: se mira enseguida y otra vez después.
+	for _, espera in { 0.4, 1.5 } do
+		task.delay(espera, function()
+			if sesiones[player] then
+				consultar(player, s)
+			end
+		end)
+	end
 	return true
 end
 

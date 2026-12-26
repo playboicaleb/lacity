@@ -6,8 +6,13 @@ local Http = game:GetService("HttpService")
 task.wait(3)
 local carpeta = RS:FindFirstChild("LaCityMusica")
 print("[Música] carpeta en ReplicatedStorage:", carpeta ~= nil)
-print("[Música] remotos:", carpeta and carpeta:FindFirstChild("Estado") ~= nil, carpeta and carpeta:FindFirstChild("Accion") ~= nil)
-local cfg = carpeta and carpeta:FindFirstChild("Config") or game:GetService("ServerScriptService").LaCityMusica.Compartido.Config
+print(
+	"[Música] remotos:",
+	carpeta and carpeta:FindFirstChild("Estado") ~= nil,
+	carpeta and carpeta:FindFirstChild("Accion") ~= nil
+)
+local cfg = carpeta and carpeta:FindFirstChild("Config")
+	or game:GetService("ServerScriptService").LaCityMusica.Compartido.Config
 local ok, Config = pcall(require, cfg)
 print("[Música] Config carga:", ok, if ok then "" else tostring(Config))
 if ok then
@@ -27,7 +32,10 @@ end)
 print("[Música] secreto LACITY_MUSICA existe:", okS, if okS then "" else tostring(secreto))
 -- Sin clave el servidor debe rechazar (401/403): así se ve que responde.
 local okA, r = pcall(function()
-	return Http:RequestAsync({ Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando", Method = "GET" })
+	return Http:RequestAsync({
+		Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando",
+		Method = "GET",
+	})
 end)
 print("[Música] servidor sin clave:", okA, if okA then r.StatusCode else tostring(r))
 if okS then
@@ -46,5 +54,15 @@ if okS then
 			Headers = { ["x-lacity-clave"] = secreto },
 		})
 	end)
-	print("[Música] biblioteca:", okC, if okC then `{r3.StatusCode} {string.sub(r3.Body, 1, 300)}` else tostring(r3))
+	print(
+		"[Música] id duphreeh:",
+		pcall(function()
+			return game:GetService("Players"):GetUserIdFromNameAsync("duphreeh")
+		end)
+	)
+	print(
+		"[Música] biblioteca:",
+		okC,
+		if okC then `{r3.StatusCode} {string.sub(r3.Body, 1, 300)}` else tostring(r3)
+	)
 end
