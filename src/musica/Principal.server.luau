@@ -17,6 +17,7 @@ local FALLOS_PARA_AVISAR = 3
 type Sesion = {
 	comprado: boolean?,
 	vinculado: boolean,
+	dispositivo: any,
 	consultado: boolean?, -- ya se preguntó a Spotify al menos una vez
 	caido: boolean,
 	fallos: number,
@@ -78,6 +79,7 @@ local function enviar(player: Player)
 		comprobando = acceso and not s.consultado,
 		caido = s.caido,
 		cancion = if acceso then s.cancion else nil,
+		dispositivo = if acceso then s.dispositivo else nil,
 		sonando = s.sonando,
 		aleatorio = s.aleatorio,
 		-- Solo se vende a quien ya conectó su cuenta, para que nadie pague sin poder usarlo.
@@ -107,6 +109,7 @@ local function consultar(player: Player, s: Sesion)
 		s.vinculado = r.vinculado == true
 		s.sonando = r.sonando == true
 		s.cancion = r.cancion
+		s.dispositivo = r.dispositivo
 		s.aleatorio = r.aleatorio == true
 	else
 		s.fallos += 1
@@ -274,7 +277,7 @@ function ACCIONES.comprar(player, s)
 end
 
 local MENSAJES = {
-	sin_dispositivo = "Abre Spotify en tu teléfono o computadora y pon una canción.",
+	sin_dispositivo = "Abre la app de Spotify en tu iPhone, pon una canción y vuelve.",
 	no_permitido = "Spotify no permite ese control en tu cuenta. Hace falta Premium.",
 	sin_vincular = "Tu Spotify no está conectado.",
 }

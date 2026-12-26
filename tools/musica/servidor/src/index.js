@@ -198,6 +198,8 @@ export class Cuentas extends DurableObject {
           sonando: Boolean(s.is_playing && i),
           aleatorio: s.shuffle_state === true,
           contexto: s.context?.uri ?? null,
+          // Dónde suena: el juego lo enseña para que se sepa si sale por el teléfono o por otro aparato.
+          dispositivo: s.device ? { nombre: s.device.name, tipo: s.device.type } : null,
         };
         if (i) {
           datos.cancion = {
@@ -233,7 +235,8 @@ export class Cuentas extends DurableObject {
       if (r?.status === 404) {
         const d = await this.spotify(id, "GET", "/me/player/devices");
         const lista = d?.ok ? (await d.json()).devices ?? [] : [];
-        const disp = lista.find((x) => x.is_active) ?? lista.find((x) => x.type === "Smartphone") ?? lista[0];
+        // Solo el teléfono: nunca mandar la música a una TV o un altavoz de casa.
+        const disp = lista.find((x) => x.is_active && x.type === "Smartphone") ?? lista.find((x) => x.type === "Smartphone");
         if (disp) r = await this.spotify(id, metodo, `${ruta}${ruta.includes("?") ? "&" : "?"}device_id=${disp.id}`, cuerpo);
       }
       this.cache.delete(id);
