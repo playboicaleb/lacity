@@ -365,6 +365,6 @@ prueba("playlists: abrir una, ponerla en aleatorio y elegir canción", function(
 	c.pulsar("T2  ·  Y")
 	assert(ultimoPoner():find("posicion=1"), ultimoPoner())
 	c.pulsar("‹  Volver")
-	assert(c.ver("DJ"))
+	assert(not c.ver("DJ"))
 end)
 print(`{total} pruebas pasaron`)

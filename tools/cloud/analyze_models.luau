@@ -55,12 +55,6 @@ if okS then
 		})
 	end)
 	print(
-		"[Música] id duphreeh:",
-		pcall(function()
-			return game:GetService("Players"):GetUserIdFromNameAsync("duphreeh")
-		end)
-	)
-	print(
 		"[Música] biblioteca:",
 		okC,
 		if okC then `{r3.StatusCode} {string.sub(r3.Body, 1, 300)}` else tostring(r3)

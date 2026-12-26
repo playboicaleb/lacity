@@ -46,7 +46,7 @@ return {
 	VentaAbierta = false,
 
 	-- UserId de quienes prueban sin pagar (tú y hasta 5 personas más).
-	Testers = { 8994184117 } :: { number }, -- corocotiki19 (Caleb)
+	Testers = { 8994184117, 5159508154 } :: { number }, -- corocotiki19 (Caleb), duphreeh
 	-- Quienes aprueban desde el juego las solicitudes de acceso (pestaña Spotify).
 	Admins = { 8994184117 } :: { number },
 	-- Cupo de Spotify en su nivel Personal: el dueño y hasta 5 personas más.

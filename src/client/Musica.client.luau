@@ -429,9 +429,6 @@ local function verBiblioteca()
 	if not biblio or os.clock() > biblioHasta then
 		cargarBiblioteca()
 	end
-	boton(cuerpo, "DJ", function()
-		poner({ playlist = "dj" })
-	end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
 	if not biblio then
 		rotulo(cuerpo, "Cargando tus playlists…", 17, { TextColor3 = SUAVE })
 		return
@@ -470,6 +467,11 @@ local function verSpotify()
 			leyendoTermino, compraTrasTermino = true, true
 			pintar()
 		end, { BackgroundColor3 = ACENTO, TextColor3 = FONDO })
+		return
+	end
+	if s.comprobando then
+		-- Al entrar aún no se sabe si está conectado: no pedir que conecte otra vez.
+		rotulo(cuerpo, "Conectando con tu Spotify…", 17, { TextColor3 = SUAVE })
 		return
 	end
 	if not s.vinculado then

@@ -17,6 +17,7 @@ local FALLOS_PARA_AVISAR = 3
 type Sesion = {
 	comprado: boolean?,
 	vinculado: boolean,
+	consultado: boolean?, -- ya se preguntó a Spotify al menos una vez
 	caido: boolean,
 	fallos: number,
 	cancion: any?,
@@ -74,6 +75,7 @@ local function enviar(player: Player)
 		acceso = acceso,
 		aceptado = f ~= nil and f.termino >= Config.VersionTermino,
 		vinculado = s.vinculado,
+		comprobando = acceso and not s.consultado,
 		caido = s.caido,
 		cancion = if acceso then s.cancion else nil,
 		sonando = s.sonando,
@@ -98,6 +100,7 @@ end
 
 local function consultar(player: Player, s: Sesion)
 	local r = Servidor.pedir(player.UserId, "sonando")
+	s.consultado = true
 	if r then
 		s.fallos = 0
 		s.caido = false
