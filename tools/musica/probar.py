@@ -6,7 +6,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent.parent / "src"
 FUENTES = {
     "Config": "musica/Compartido/Config.luau", "Credito": "musica/Credito.luau", "Fichas": "musica/Fichas.luau",
-    "Pases": "musica/Pases.luau", "Accesos": "musica/Accesos.luau", "Servidor": "musica/Servidor.luau", "Principal": "musica/Principal.server.luau",
+    "Pases": "musica/Pases.luau", "Accesos": "musica/Accesos.luau", "Servidor": "musica/Servidor.luau", "LastFm": "musica/LastFm.luau", "Principal": "musica/Principal.server.luau",
     "Cliente": "client/Musica.client.luau",
 }
 partes = ["local FUENTES = {}\n"]

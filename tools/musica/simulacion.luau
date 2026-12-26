@@ -94,6 +94,13 @@ local function nuevo(cambios, mundo)
 	function H:RequestAsync(r)
 		table.insert(H.pedidos, r)
 		if mundo.httpCaido then return { Success = false, StatusCode = 503 } end
+		if r.Url:find("/v1/lastfm/") and mundo.sinLastfm then
+			return { Success = false, StatusCode = 503, Body = '{"error":"sin_clave"}' }
+		end
+		if r.Url:find("/v1/lastfm/") then
+			if r.Url:find("nadie") then return { Success = true, Body = { existe = false } } end
+			return { Success = true, Body = { existe = true, sonando = true, cancion = { titulo = "Tema LF", artista = "Art" } } }
+		end
 		if r.Url:find("sonando") then return { Success = true, Body = copiar(mundo.sonando) } end
 		if r.Url:find("biblioteca") then
 			return { Success = true, Body = { vinculado = true, recientes = {}, playlists = { { id = "aaaaaaaaaa", nombre = "Mía", canciones = 2 } } } }
@@ -105,6 +112,8 @@ local function nuevo(cambios, mundo)
 	end
 	local almacen = {}
 	function almacen:GetAsync(k) if mundo.datosCaidos then error("x") end return copiar(mundo.guardado[k]) end
+	function almacen:SetAsync(k, v) if mundo.datosCaidos then error("x") end mundo.guardado[k] = copiar(v) end
+	function almacen:RemoveAsync(k) if mundo.datosCaidos then error("x") end mundo.guardado[k] = nil end
 	function almacen:UpdateAsync(k, f)
 		if mundo.datosCaidos then error("x") end
 		local v = f(copiar(mundo.guardado[k]))
@@ -119,6 +128,7 @@ local function nuevo(cambios, mundo)
 		ReplicatedStorage = instancia("ReplicatedStorage"), SoundService = instancia("SoundService"),
 		CollectionService = { GetTagged = function() return {} end },
 		RunService = { IsStudio = function() return false end },
+		TextService = { FilterStringAsync = function(_, texto) return { GetNonChatStringForBroadcastAsync = function() return texto end } end },
 	}
 	local game = { GetService = function(_, n) return assert(servicios[n], n) end }
 
@@ -155,7 +165,7 @@ local function nuevo(cambios, mundo)
 	end
 	modulo("Config", compartido)
 	local pases = modulo("Pases", raiz)
-	modulo("Credito", raiz) modulo("Fichas", raiz) modulo("Servidor", raiz) modulo("Accesos", raiz)
+	modulo("Credito", raiz) modulo("Fichas", raiz) modulo("Servidor", raiz) modulo("Accesos", raiz) modulo("LastFm", raiz)
 	local enviados = {}
 	local principal = instancia("Script", "Principal")
 	principal.Parent = raiz
@@ -189,6 +199,12 @@ local function nuevo(cambios, mundo)
 		end
 		return {
 			ver = function(t) return buscar(p, t) ~= nil end,
+			textos = function()
+				local r = {}
+				local function rec(o) for _, h in o:GetChildren() do if h.Text then table.insert(r, h.ClassName .. ":" .. tostring(h.Text)) end rec(h) end end
+				rec(p)
+				return table.concat(r, " | ")
+			end,
 			pulsar = function(t) assert(buscar(p, t), "no está el botón " .. t).Activated:Fire() avanzar(1) end,
 			abrir = function() p.PlayerGui.AbrirMusica.Event:Fire() avanzar(1) end,
 		}
@@ -334,14 +350,50 @@ prueba("desbloquear: pedir acceso y que un admin lo dé", function()
 	local c = g.cliente(p)
 	g.P.PlayerAdded:Fire(p) g.avanzar(1)
 	c.abrir()
-	assert(not c.ver("Pedir acceso"))
-	c.pulsar("Desbloquear")
-	c.pulsar("Pedir acceso")
+	-- Spotify está oculto para quien no es tester: ni pestaña ni «Desbloquear».
+	assert(not c.ver("Spotify") and not c.ver("Desbloquear") and c.ver("Mi música"))
+	igual((g.hacer(p, "solicitar")), true) -- el sistema sigue ahí, listo para cuando se abra
 	assert(w.guardado.accesos.solicitudes["2"], "no se guardó la solicitud")
 	local a = g.entrar(9)
 	igual((g.hacer(p, "decidir", { id = 2, dar = true })), false) -- solo un admin
 	igual((g.hacer(a, "decidir", { id = 2, dar = true })), true)
 	assert(w.guardado.accesos.ids["2"] and not w.guardado.accesos.solicitudes["2"])
+end)
+prueba("mi música: Last.fm para todos", function()
+	local w = mundo()
+	local g = nuevo(con({}), w)
+	local p = instancia("Player") p.UserId = 3
+	local c = g.cliente(p)
+	g.P.PlayerAdded:Fire(p) g.avanzar(1)
+	c.abrir()
+	assert(c.ver("Guardar") and not c.ver("Spotify"))
+	igual((g.hacer(p, "lastfm", "a b")), false)
+	igual((g.hacer(p, "lastfm", "nadie")), false)
+	igual(w.guardado.lastfm_3, nil)
+	igual((g.hacer(p, "lastfm", "caleb_1")), true)
+	igual(w.guardado.lastfm_3, "caleb_1")
+	g.avanzar(1)
+	igual(g.enviados[p].lastfm.cancion.titulo, "Tema LF")
+	igual(p:GetAttribute("MusicaPropia"), true)
+	igual(p:GetAttribute("MusicaAhora"), "Tema LF · Art")
+	assert(c.ver("Cambiar usuario"))
+	c.pulsar("Cambiar usuario")
+	igual(w.guardado.lastfm_3, nil)
+	assert(c.ver("Guardar"))
+end)
+prueba("mi música en prueba: sin clave de Last.fm suena la radio", function()
+	local w = mundo()
+	w.sinLastfm = true
+	local g = nuevo(con({}), w)
+	local p = instancia("Player") p.UserId = 4
+	local c = g.cliente(p)
+	g.P.PlayerAdded:Fire(p) g.avanzar(1)
+	c.abrir()
+	assert(not c.ver("Guardar") and c.ver("R1  ·  RA"), c.textos())
+	c.pulsar("R1  ·  RA")
+	assert(c.ver("Saltar"))
+	igual(p:GetAttribute("MusicaPropia"), true)
+	igual(p:GetAttribute("MusicaAhora"), "R1 · RA")
 end)
 prueba("playlists: abrir una, ponerla en aleatorio y elegir canción", function()
 	local w = mundo({ pases = { [1] = { [10] = true } } })
