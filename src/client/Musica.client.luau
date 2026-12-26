@@ -395,7 +395,7 @@ local function poner(dato: { [string]: any })
 end
 
 local function filaPlaylist(p: any)
-	boton(cuerpo, `{p.nombre}   ·   {p.canciones}`, function()
+	boton(cuerpo, if (p.canciones or 0) > 0 then `{p.nombre}   ·   {p.canciones}` else p.nombre, function()
 		abrirPlaylist(p)
 	end, { TextXAlignment = Enum.TextXAlignment.Left, TextSize = 17 })
 end
