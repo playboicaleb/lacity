@@ -203,10 +203,19 @@ local function musicaPropia()
 	local lf = s and s.lastfm
 	jugador:SetAttribute(
 		"MusicaPropia",
-		sonido.Playing or (s ~= nil and s.sonando == true) or (lf ~= nil and lf.sonando == true)
+		sonido.Playing
+			or (#cola > 0 and fuente == "Mi música") -- en pausa sigue mandando «Mi música»
+			or (s ~= nil and s.sonando == true)
+			or (lf ~= nil and lf.sonando == true)
 	)
 end
 sonido:GetPropertyChangedSignal("Playing"):Connect(musicaPropia)
+
+local function ponerDesde(nombre: string, canciones: { any }, desde: number)
+	cola, indice, fuente = table.clone(canciones), desde - 1, nombre
+	siguienteRadio()
+	musicaPropia()
+end
 
 local function ponerRadio(nombre: string, canciones: { any })
 	cola = table.clone(canciones)
@@ -608,8 +617,56 @@ local function verRadio()
 	end
 end
 
+-- Modo prueba (sin clave de Last.fm): cualquier canción de la radio del juego.
+local function verMiMusicaPrueba()
+	rotulo(cuerpo, "Mi música", 24, { FontFace = FUENTE_FUERTE })
+	rotulo(cuerpo, "Versión de prueba: elige cualquier canción de la radio.", 15, { TextColor3 = ACENTO })
+	local todas, vistas = {}, {}
+	for _, emisora in Config.Emisoras do
+		for _, cancion in emisora.Canciones do
+			if not vistas[cancion.Audio] then
+				vistas[cancion.Audio] = true
+				table.insert(todas, cancion)
+			end
+		end
+	end
+	if #cola > 0 and fuente == "Mi música" then
+		local c = cola[indice]
+		rotulo(cuerpo, c.Titulo, 22, { FontFace = FUENTE_FUERTE })
+		rotulo(cuerpo, c.Artista, 17, { TextColor3 = SUAVE })
+		local fila = crear("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) }, cuerpo)
+		lista(fila, Enum.FillDirection.Horizontal, 6)
+		local ancho = { Size = UDim2.new(1 / 3, -4, 1, 0) }
+		boton(fila, "Atrás", function()
+			indice = (indice - 2) % #cola
+			siguienteRadio()
+		end, ancho)
+		boton(fila, if sonido.IsPaused then "Seguir" else "Pausa", function()
+			if sonido.IsPaused then
+				sonido:Resume()
+			else
+				sonido:Pause()
+			end
+			pintar()
+		end, ancho)
+		boton(fila, "Saltar", siguienteRadio, ancho)
+	end
+	if #todas == 0 then
+		rotulo(cuerpo, "La radio aún no tiene canciones.", 17, { TextColor3 = SUAVE })
+	end
+	for i, cancion in todas do
+		boton(cuerpo, `{cancion.Titulo}  ·  {cancion.Artista}`, function()
+			ponerDesde("Mi música", todas, i)
+		end, { BackgroundColor3 = FONDO, TextSize = 16 })
+	end
+end
+
 local function verMiMusica()
 	local lf = s.lastfm or {}
+	if not lf.activo then
+		verMiMusicaPrueba()
+		return
+	end
 	rotulo(cuerpo, "Mi música", 24, { FontFace = FUENTE_FUERTE })
 	if not lf.cargado then
 		rotulo(cuerpo, "Cargando…", 17, { TextColor3 = SUAVE })

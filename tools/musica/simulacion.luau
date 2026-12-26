@@ -94,6 +94,9 @@ local function nuevo(cambios, mundo)
 	function H:RequestAsync(r)
 		table.insert(H.pedidos, r)
 		if mundo.httpCaido then return { Success = false, StatusCode = 503 } end
+		if r.Url:find("/v1/lastfm/") and mundo.sinLastfm then
+			return { Success = false, StatusCode = 503, Body = '{"error":"sin_clave"}' }
+		end
 		if r.Url:find("/v1/lastfm/") then
 			if r.Url:find("nadie") then return { Success = true, Body = { existe = false } } end
 			return { Success = true, Body = { existe = true, sonando = true, cancion = { titulo = "Tema LF", artista = "Art" } } }
@@ -196,6 +199,12 @@ local function nuevo(cambios, mundo)
 		end
 		return {
 			ver = function(t) return buscar(p, t) ~= nil end,
+			textos = function()
+				local r = {}
+				local function rec(o) for _, h in o:GetChildren() do if h.Text then table.insert(r, h.ClassName .. ":" .. tostring(h.Text)) end rec(h) end end
+				rec(p)
+				return table.concat(r, " | ")
+			end,
 			pulsar = function(t) assert(buscar(p, t), "no está el botón " .. t).Activated:Fire() avanzar(1) end,
 			abrir = function() p.PlayerGui.AbrirMusica.Event:Fire() avanzar(1) end,
 		}
@@ -371,6 +380,20 @@ prueba("mi música: Last.fm para todos", function()
 	c.pulsar("Cambiar usuario")
 	igual(w.guardado.lastfm_3, nil)
 	assert(c.ver("Guardar"))
+end)
+prueba("mi música en prueba: sin clave de Last.fm suena la radio", function()
+	local w = mundo()
+	w.sinLastfm = true
+	local g = nuevo(con({}), w)
+	local p = instancia("Player") p.UserId = 4
+	local c = g.cliente(p)
+	g.P.PlayerAdded:Fire(p) g.avanzar(1)
+	c.abrir()
+	assert(not c.ver("Guardar") and c.ver("R1  ·  RA"), c.textos())
+	c.pulsar("R1  ·  RA")
+	assert(c.ver("Saltar"))
+	igual(p:GetAttribute("MusicaPropia"), true)
+	igual(p:GetAttribute("MusicaAhora"), "R1 · RA")
 end)
 prueba("playlists: abrir una, ponerla en aleatorio y elegir canción", function()
 	local w = mundo({ pases = { [1] = { [10] = true } } })

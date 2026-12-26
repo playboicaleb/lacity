@@ -81,4 +81,29 @@ function LastFm.consultar(usuario: string, userId: number): any?
 	return r
 end
 
+-- ¿Ya hay clave de Last.fm en el servidor de música? Sin ella, «Mi música» va en modo
+-- prueba con las canciones de la radio. Se comprueba sola: basta poner la clave en Cloudflare.
+local activo = false
+function LastFm.activo(): boolean
+	return activo
+end
+
+function LastFm.comprobar(): boolean
+	local ok, r = pcall(function()
+		return HttpService:RequestAsync({
+			Url = `{Config.Servidor}/v1/lastfm/lacity`,
+			Method = "GET",
+			Headers = { ["x-lacity-clave"] = HttpService:GetSecret(Config.Secreto) },
+		})
+	end)
+	if ok then
+		if r.Success then
+			activo = true
+		elseif r.StatusCode == 503 and string.find(tostring(r.Body), "sin_clave", 1, true) then
+			activo = false
+		end
+	end
+	return activo
+end
+
 return LastFm

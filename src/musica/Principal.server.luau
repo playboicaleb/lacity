@@ -106,6 +106,7 @@ local function enviar(player: Player)
 		tester = esTester(player),
 		ventaAbierta = Config.VentaAbierta,
 		lastfm = {
+			activo = LastFm.activo(),
 			cargado = s.lf.cargado,
 			usuario = s.lf.usuario,
 			existe = s.lf.existe,
@@ -172,7 +173,9 @@ function vigilarLastFm(player: Player, s: Sesion)
 	s.lf.cargado = true
 	enviar(player)
 	while sesiones[player] == s do
-		consultarLastFm(player, s)
+		if LastFm.activo() then
+			consultarLastFm(player, s)
+		end
 		task.wait(if s.lf.usuario then CONSULTA_LASTFM else 5)
 	end
 end
@@ -560,6 +563,18 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	sesiones[player] = nil
 	Fichas.soltar(player.UserId)
+end)
+
+task.spawn(function()
+	while true do
+		local antes = LastFm.activo()
+		if LastFm.comprobar() ~= antes then
+			for player in sesiones do
+				enviar(player)
+			end
+		end
+		task.wait(300)
+	end
 end)
 
 -- El cliente solo empieza cuando los remotos ya existen.
