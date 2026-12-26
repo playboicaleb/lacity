@@ -25,6 +25,12 @@ local s: any = nil -- último estado enviado por el servidor
 local forzar = false -- repintar con el próximo estado aunque no cambie (tras un cambio optimista)
 local recibido = 0
 local pestana = "Radio"
+
+-- Spotify queda oculto para quien no es tester hasta que Spotify dé el acceso ampliado
+-- (Config.VentaAbierta). El código sigue aquí, listo.
+local function haySpotify(): boolean
+	return s ~= nil and not s.retirado and (s.tester == true or s.acceso == true or s.ventaAbierta == true)
+end
 local leyendoTermino = false
 local compraTrasTermino = false
 
@@ -194,7 +200,11 @@ sonido.Ended:Connect(siguienteRadio)
 
 -- La radio del coche (RadioController) se calla mientras suena esta radio o Spotify.
 local function musicaPropia()
-	jugador:SetAttribute("MusicaPropia", sonido.Playing or (s ~= nil and s.sonando == true))
+	local lf = s and s.lastfm
+	jugador:SetAttribute(
+		"MusicaPropia",
+		sonido.Playing or (s ~= nil and s.sonando == true) or (lf ~= nil and lf.sonando == true)
+	)
 end
 sonido:GetPropertyChangedSignal("Playing"):Connect(musicaPropia)
 
@@ -213,6 +223,10 @@ local function ahora(): (string, string, string)
 	end
 	if s and s.cancion and s.aceptado and s.vinculado and not s.caido then
 		return s.cancion.titulo, s.cancion.artista, "Spotify"
+	end
+	local lf = s and s.lastfm
+	if lf and lf.sonando and lf.cancion then
+		return lf.cancion.titulo, lf.cancion.artista, "Tu app"
 	end
 	return "Sin música", "Abre Música para elegir", ""
 end
@@ -594,6 +608,61 @@ local function verRadio()
 	end
 end
 
+local function verMiMusica()
+	local lf = s.lastfm or {}
+	rotulo(cuerpo, "Mi música", 24, { FontFace = FUENTE_FUERTE })
+	if not lf.cargado then
+		rotulo(cuerpo, "Cargando…", 17, { TextColor3 = SUAVE })
+		return
+	end
+	if not lf.usuario then
+		rotulo(cuerpo, "○ Sin conectar", 17, { TextColor3 = ACENTO, FontFace = FUENTE_FUERTE })
+		rotulo(
+			cuerpo,
+			"Escucha en tu app de siempre y en el carro sale lo que suena. Se hace una vez desde tu teléfono:",
+			17,
+			{ TextColor3 = SUAVE }
+		)
+		pasos({
+			"Crea una cuenta gratis en Last.fm.",
+			"Conecta tu app: en Spotify, Ajustes › Apps › Last.fm.",
+			"Escribe aquí tu usuario de Last.fm.",
+		})
+		local caja = crear("TextBox", {
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = CAPA,
+			FontFace = FUENTE_FUERTE,
+			PlaceholderText = "Tu usuario de Last.fm",
+			PlaceholderColor3 = SUAVE,
+			Text = "",
+			TextColor3 = TEXTO,
+			TextSize = 17,
+			ClearTextOnFocus = false,
+		}, cuerpo)
+		redondear(caja, 8)
+		boton(cuerpo, "Guardar", function()
+			local usuario = string.gsub(caja.Text, "%s", "")
+			if usuario ~= "" then
+				hacer("lastfm", usuario)
+			end
+		end, { BackgroundColor3 = ACENTO, TextColor3 = FONDO })
+		return
+	end
+	rotulo(cuerpo, `● Conectado como {lf.usuario}`, 15, { TextColor3 = VERDE, FontFace = FUENTE_FUERTE })
+	if lf.sonando and lf.cancion then
+		rotulo(cuerpo, lf.cancion.titulo, 22, { FontFace = FUENTE_FUERTE })
+		rotulo(cuerpo, lf.cancion.artista, 17, { TextColor3 = SUAVE })
+	else
+		rotulo(cuerpo, "No suena nada ahora. Pon música en tu app.", 17, { TextColor3 = SUAVE })
+	end
+	rotulo(cuerpo, "Pausa, salta o cambia de canción desde tu app. Aquí sale en unos segundos.", 15, {
+		TextColor3 = SUAVE,
+	})
+	boton(cuerpo, "Cambiar usuario", function()
+		hacer("lastfm", "")
+	end, { TextColor3 = SUAVE })
+end
+
 local function verCredito()
 	rotulo(cuerpo, `Tienes {s.credito} de crédito`, 24, { FontFace = FUENTE_FUERTE })
 	rotulo(
@@ -698,12 +767,15 @@ function pintar()
 		return
 	end
 	local hayCredito = s and (s.credito > 0 or #s.canje > 0)
-	local haySpotify = s and not s.retirado
-	if (pestana == "Spotify" and not haySpotify) or (pestana == "Crédito" and not hayCredito) then
-		pestana, leyendoTermino = "Radio", false
-	end
-	if pestana == "Radio" and haySpotify and not s.caido then
-		pestana = "Spotify"
+	local conSpotify = haySpotify()
+	-- La radio está en el carro; aquí solo sale si Spotify se retiró o no responde.
+	local hayRadio = s ~= nil and (s.retirado or (conSpotify and s.caido))
+	if
+		(pestana == "Spotify" and not conSpotify)
+		or (pestana == "Crédito" and not hayCredito)
+		or (pestana == "Radio" and not hayRadio)
+	then
+		pestana, leyendoTermino = if conSpotify and not s.caido then "Spotify" else "Mi música", false
 	end
 
 	for _, o in barra:GetChildren() do
@@ -711,12 +783,12 @@ function pintar()
 			o:Destroy()
 		end
 	end
-	-- La radio está en el carro; aquí solo sale si Spotify no se puede usar.
 	local pestanas = {}
-	if haySpotify then
+	if conSpotify then
 		table.insert(pestanas, "Spotify")
 	end
-	if not haySpotify or s.caido then
+	table.insert(pestanas, "Mi música")
+	if hayRadio then
 		table.insert(pestanas, "Radio")
 	end
 	if hayCredito then
@@ -756,6 +828,8 @@ function pintar()
 				verSolicitudes()
 			end
 		end
+	elseif pestana == "Mi música" then
+		verMiMusica()
 	elseif pestana == "Crédito" then
 		verCredito()
 	else
@@ -769,9 +843,7 @@ end
 
 local function abrirPanel()
 	panel.Visible = true
-	if s and not s.retirado then
-		pestana = "Spotify"
-	end
+	pestana = if haySpotify() then "Spotify" else "Mi música"
 	compraTrasTermino = false
 	pintar()
 end
@@ -796,14 +868,16 @@ estado.OnClientEvent:Connect(function(nuevo)
 	if nuevo.sonando and not (antes and antes.sonando) then
 		apagarRadio() -- para que no suenen dos canciones a la vez
 	end
-	if not antes and nuevo.acceso then
-		pestana = "Spotify"
+	if not antes then
+		pestana = if haySpotify() then "Spotify" else "Mi música"
 	end
 	if nuevo.caido and not (antes and antes.caido) and pestana == "Spotify" then
 		pestana = "Radio"
 	end
 	-- LaCity puede leer este atributo para bajar su propia música.
 	jugador:SetAttribute("SpotifySonando", nuevo.sonando == true)
+	-- La casilla de la radio del carro sale como Spotify (testers) o «Mi música».
+	jugador:SetAttribute("SpotifyTester", haySpotify())
 	musicaPropia()
 	-- Solo se redibuja si algo cambió, y nunca mientras alguien lee el término.
 	local h = huella(nuevo)

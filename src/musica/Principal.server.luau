@@ -8,11 +8,13 @@ local Accesos = require(script.Parent.Accesos)
 local Config = require(script.Parent.Compartido.Config)
 local Credito = require(script.Parent.Credito)
 local Fichas = require(script.Parent.Fichas)
+local LastFm = require(script.Parent.LastFm)
 local Pases = require(script.Parent.Pases)
 local Servidor = require(script.Parent.Servidor)
 
 local CONSULTA = 2 -- segundos entre consultas a Spotify por jugador (máx. 6 cuentas)
 local FALLOS_PARA_AVISAR = 3
+local CONSULTA_LASTFM = 10 -- Last.fm tarda unos segundos en enterarse de cada canción
 
 type Sesion = {
 	comprado: boolean?,
@@ -26,8 +28,11 @@ type Sesion = {
 	aleatorio: boolean,
 	ocupado: boolean,
 	precios: { [number]: number },
+	-- «Mi música» con Last.fm (todos los jugadores).
+	lf: { usuario: string?, existe: boolean?, sonando: boolean, cancion: any?, cargado: boolean },
 }
 local sesiones: { [Player]: Sesion } = {}
+local vigilarLastFm: (Player, Sesion) -> ()
 
 local compartido = script.Parent.Compartido
 local estado = Instance.new("RemoteEvent")
@@ -97,6 +102,16 @@ local function enviar(player: Player)
 		admin = Accesos.esAdmin(player.UserId),
 		solicitudes = if Accesos.esAdmin(player.UserId) then Accesos.solicitudes() else {},
 		libres = Accesos.libres(),
+		-- Spotify solo sale a los testers hasta que Spotify dé el acceso ampliado (VentaAbierta).
+		tester = esTester(player),
+		ventaAbierta = Config.VentaAbierta,
+		lastfm = {
+			cargado = s.lf.cargado,
+			usuario = s.lf.usuario,
+			existe = s.lf.existe,
+			sonando = s.lf.sonando,
+			cancion = s.lf.cancion,
+		},
 	})
 end
 
@@ -138,6 +153,30 @@ local function registrarCompra(player: Player)
 	end)
 end
 
+local function consultarLastFm(player: Player, s: Sesion)
+	local usuario = s.lf.usuario
+	if not usuario then
+		return
+	end
+	local r = LastFm.consultar(usuario, player.UserId)
+	if r and s.lf.usuario == usuario then
+		s.lf.existe = r.existe == true
+		s.lf.sonando = r.sonando == true
+		s.lf.cancion = r.cancion
+		enviar(player)
+	end
+end
+
+function vigilarLastFm(player: Player, s: Sesion)
+	s.lf.usuario = LastFm.cargar(player.UserId)
+	s.lf.cargado = true
+	enviar(player)
+	while sesiones[player] == s do
+		consultarLastFm(player, s)
+		task.wait(if s.lf.usuario then CONSULTA_LASTFM else 5)
+	end
+end
+
 local function alEntrar(player: Player)
 	if sesiones[player] then
 		return
@@ -152,8 +191,10 @@ local function alEntrar(player: Player)
 		aleatorio = false,
 		ocupado = false,
 		precios = {},
+		lf = { sonando = false, cargado = false },
 	}
 	sesiones[player] = s
+	task.spawn(vigilarLastFm, player, s)
 
 	local f = Fichas.cargar(player.UserId)
 	while sesiones[player] and not f do
@@ -212,6 +253,27 @@ local function alEntrar(player: Player)
 end
 
 local ACCIONES: { [string]: (Player, Sesion, any) -> ...any } = {}
+
+-- usuario = nombre de Last.fm, o "" para quitarlo.
+function ACCIONES.lastfm(player, s, usuario)
+	if usuario ~= "" and not LastFm.valido(usuario) then
+		return false, "Ese usuario no vale. Escríbelo tal cual sale en Last.fm."
+	end
+	local nuevo = if usuario == "" then nil else usuario
+	if not LastFm.guardar(player.UserId, nuevo) then
+		return false, "No se pudo guardar. Inténtalo otra vez."
+	end
+	s.lf = { usuario = nuevo, sonando = false, cargado = true }
+	consultarLastFm(player, s)
+	if nuevo and s.lf.existe == false then
+		LastFm.guardar(player.UserId, nil)
+		s.lf = { sonando = false, cargado = true }
+		enviar(player)
+		return false, "Last.fm no conoce ese usuario. Revisa cómo se escribe."
+	end
+	enviar(player)
+	return true
+end
 
 function ACCIONES.aceptar(player, _s, version)
 	if version ~= Config.VersionTermino or Config.SpotifyRetirado then
