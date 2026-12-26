@@ -39,4 +39,12 @@ if okS then
 		})
 	end)
 	print("[Música] servidor con clave:", okB, if okB then `{r2.StatusCode} {r2.Body}` else tostring(r2))
+	local okC, r3 = pcall(function()
+		return Http:RequestAsync({
+			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/8994184117/biblioteca",
+			Method = "GET",
+			Headers = { ["x-lacity-clave"] = secreto },
+		})
+	end)
+	print("[Música] biblioteca:", okC, if okC then `{r3.StatusCode} {string.sub(r3.Body, 1, 300)}` else tostring(r3))
 end
