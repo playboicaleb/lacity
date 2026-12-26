@@ -77,3 +77,11 @@ No actives pruebas gratis ni optimización de precios en este pase: el crédito 
 ## Pruebas
 
 `npm test` en `tools/musica/servidor`, y `python3 tools/musica/probar.py RUTA_DE_LUAU` para la parte de Roblox. Las dos usan Spotify y Roblox simulados. Falta probarlo en Studio y con una cuenta real.
+
+## Ajustes 2026-12-26
+- Consulta a Spotify cada 2 s (antes 5) y caché del servidor de 1 s; tras cada botón se mira a los 0,4 y 1,5 s.
+- Pausa/Seguir cambia en pantalla al instante; Atrás/Saltar no bloquean.
+- El contador usa `cancion.momento` (hora de la lectura en el servidor) con `workspace:GetServerTimeNow()`.
+- Si Spotify responde 404 (sin dispositivo activo), el worker elige uno de `/me/player/devices` y repite.
+- DJ quitado: la API de Spotify no deja ponerlo desde otras apps.
+- Testers: corocotiki19 (8994184117) y duphreeh (5159508154).

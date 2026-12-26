@@ -61,7 +61,10 @@ test("sin la clave de administrador no se crean enlaces", async () => {
 test("vincula y muestra la canción", async () => {
   assert.deepEqual(await (await juego("/v1/jugadores/1/sonando")).json(), { vinculado: false });
   assert.equal((await vincular("1")).status, 200);
-  assert.deepEqual(await (await juego("/v1/jugadores/1/sonando")).json(), {
+  const sonando = await (await juego("/v1/jugadores/1/sonando")).json();
+  assert.ok(Math.abs(sonando.cancion.momento - Date.now() / 1000) < 5);
+  delete sonando.cancion.momento;
+  assert.deepEqual(sonando, {
     vinculado: true, sonando: true, aleatorio: false, contexto: null,
     cancion: { titulo: "Tema", artista: "A, B", album: "Disco", progreso: 5, duracion: 180 },
   });
@@ -151,4 +154,14 @@ test("playlists, recientes sin repetir y poner una en aleatorio", async () => {
   assert.deepEqual(spotify.llamadas.slice(-2), ["PUT /v1/me/player/shuffle", "PUT /v1/me/player/play"]);
   assert.equal((await poner({ playlist: "../me" })).status, 400);
   assert.equal((await juego("/v1/jugadores/1/playlist?id=../x")).status, 400);
+});
+test("sin dispositivo activo elige uno de Spotify y repite", async () => {
+  await vincular("1");
+  spotify.api = (req, u) => {
+    if (u.pathname === "/v1/me/player/devices") return Response.json({ devices: [{ id: "tel", type: "Smartphone", is_active: false }] });
+    if (u.pathname === "/v1/me/player/play") return new Response(null, { status: u.searchParams.get("device_id") === "tel" ? 204 : 404 });
+    return new Response(null, { status: 204 });
+  };
+  const r = await juego("/v1/jugadores/1/control", { method: "POST", body: JSON.stringify({ accion: "reproducir" }) });
+  assert.deepEqual(await r.json(), { ok: true });
 });

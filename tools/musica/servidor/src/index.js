@@ -12,7 +12,7 @@ const BIBLIOTECA_MS = 60 * 1000;
 const ES_PLAYLIST = /^[A-Za-z0-9]{10,40}$/;
 const INVITACION_MS = 24 * 60 * 60 * 1000;
 const ESTADO_MS = 10 * 60 * 1000;
-const CACHE_MS = 3000;
+const CACHE_MS = 1000;
 
 const ACCIONES = {
   reproducir: ["PUT", "/me/player/play"],
@@ -205,6 +205,8 @@ export class Cuentas extends DurableObject {
             artista: i.artists?.map((a) => a.name).join(", ") ?? i.show?.name ?? "",
             album: i.album?.name ?? "",
             progreso: Math.floor((s.progress_ms ?? 0) / 1000),
+            // Momento de la lectura: el juego cuenta el tiempo desde aquí y no salta.
+            momento: Date.now() / 1000,
             duracion: Math.floor(i.duration_ms / 1000),
           };
         }
@@ -217,27 +219,23 @@ export class Cuentas extends DurableObject {
     }
   }
 
-  async controlar(id, accion) {
-    if (this.esperarHasta > Date.now()) return { status: 503, datos: { error: "espera" } };
-    try {
-      const r = await this.spotify(id, ...ACCIONES[accion]);
-      this.cache.delete(id);
-      if (!r) return { status: 200, datos: { ok: false, error: "sin_vincular" } };
-      if (r.ok) return { status: 200, datos: { ok: true } };
-      const error = { 403: "no_permitido", 404: "sin_dispositivo" }[r.status];
-      return error
-        ? { status: 200, datos: { ok: false, error } }
-        : { status: 503, datos: { error: "spotify", codigo: r.status } };
-    } catch {
-      return { status: 503, datos: { error: "spotify" } };
-    }
+  controlar(id, accion) {
+    return this.cambio(id, ...ACCIONES[accion]);
   }
+
 
   // Respuesta común para llamadas que solo cambian la reproducción.
   async cambio(id, metodo, ruta, cuerpo) {
     if (this.esperarHasta > Date.now()) return { status: 503, datos: { error: "espera" } };
     try {
-      const r = await this.spotify(id, metodo, ruta, cuerpo);
+      let r = await this.spotify(id, metodo, ruta, cuerpo);
+      // 404 = Spotify está abierto pero sin un dispositivo activo: se elige uno y se repite.
+      if (r?.status === 404) {
+        const d = await this.spotify(id, "GET", "/me/player/devices");
+        const lista = d?.ok ? (await d.json()).devices ?? [] : [];
+        const disp = lista.find((x) => x.is_active) ?? lista.find((x) => x.type === "Smartphone") ?? lista[0];
+        if (disp) r = await this.spotify(id, metodo, `${ruta}${ruta.includes("?") ? "&" : "?"}device_id=${disp.id}`, cuerpo);
+      }
       this.cache.delete(id);
       if (!r) return { status: 200, datos: { ok: false, error: "sin_vincular" } };
       if (r.ok) return { status: 200, datos: { ok: true } };

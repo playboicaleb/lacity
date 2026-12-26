@@ -11,12 +11,13 @@ local Fichas = require(script.Parent.Fichas)
 local Pases = require(script.Parent.Pases)
 local Servidor = require(script.Parent.Servidor)
 
-local CONSULTA = 5 -- segundos entre consultas a Spotify por jugador
+local CONSULTA = 2 -- segundos entre consultas a Spotify por jugador (máx. 6 cuentas)
 local FALLOS_PARA_AVISAR = 3
 
 type Sesion = {
 	comprado: boolean?,
 	vinculado: boolean,
+	consultado: boolean?, -- ya se preguntó a Spotify al menos una vez
 	caido: boolean,
 	fallos: number,
 	cancion: any?,
@@ -74,6 +75,7 @@ local function enviar(player: Player)
 		acceso = acceso,
 		aceptado = f ~= nil and f.termino >= Config.VersionTermino,
 		vinculado = s.vinculado,
+		comprobando = acceso and not s.consultado,
 		caido = s.caido,
 		cancion = if acceso then s.cancion else nil,
 		sonando = s.sonando,
@@ -98,6 +100,7 @@ end
 
 local function consultar(player: Player, s: Sesion)
 	local r = Servidor.pedir(player.UserId, "sonando")
+	s.consultado = true
 	if r then
 		s.fallos = 0
 		s.caido = false
@@ -292,11 +295,14 @@ function ACCIONES.controlar(player, s, cual)
 	if not r.ok then
 		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
 	end
-	task.delay(1, function()
-		if sesiones[player] then
-			consultar(player, s)
-		end
-	end)
+	-- Spotify tarda un poco en reflejar el cambio: se mira enseguida y otra vez después.
+	for _, espera in { 0.4, 1.5 } do
+		task.delay(espera, function()
+			if sesiones[player] then
+				consultar(player, s)
+			end
+		end)
+	end
 	return true
 end
 
@@ -347,11 +353,14 @@ local function tras(player: Player, s: Sesion, r: any): (boolean, string?)
 		end
 		return false, MENSAJES[r.error] or "Spotify no aceptó el cambio."
 	end
-	task.delay(1, function()
-		if sesiones[player] then
-			consultar(player, s)
-		end
-	end)
+	-- Spotify tarda un poco en reflejar el cambio: se mira enseguida y otra vez después.
+	for _, espera in { 0.4, 1.5 } do
+		task.delay(espera, function()
+			if sesiones[player] then
+				consultar(player, s)
+			end
+		end)
+	end
 	return true
 end
 

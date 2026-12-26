@@ -22,6 +22,7 @@ local FUENTE = Font.fromEnum(Enum.Font.BuilderSans)
 local FUENTE_FUERTE = Font.fromEnum(Enum.Font.BuilderSansBold)
 
 local s: any = nil -- último estado enviado por el servidor
+local forzar = false -- repintar con el próximo estado aunque no cambie (tras un cambio optimista)
 local recibido = 0
 local pestana = "Radio"
 local leyendoTermino = false
@@ -226,7 +227,9 @@ local function textoTiempo(): string
 	if not c then
 		return ""
 	end
-	local p = c.progreso + (if s.sonando then os.clock() - recibido else 0)
+	-- El servidor de música dice cuándo leyó el avance: así el contador no salta.
+	local desde = if c.momento then workspace:GetServerTimeNow() - c.momento else os.clock() - recibido
+	local p = c.progreso + (if s.sonando then math.max(desde, 0) else 0)
 	return `{reloj(math.min(p, c.duracion) // 1)} / {reloj(c.duracion)}`
 end
 
@@ -426,9 +429,6 @@ local function verBiblioteca()
 	if not biblio or os.clock() > biblioHasta then
 		cargarBiblioteca()
 	end
-	boton(cuerpo, "DJ", function()
-		poner({ playlist = "dj" })
-	end, { BackgroundColor3 = VERDE, TextColor3 = FONDO })
 	if not biblio then
 		rotulo(cuerpo, "Cargando tus playlists…", 17, { TextColor3 = SUAVE })
 		return
@@ -469,6 +469,11 @@ local function verSpotify()
 		end, { BackgroundColor3 = ACENTO, TextColor3 = FONDO })
 		return
 	end
+	if s.comprobando then
+		-- Al entrar aún no se sabe si está conectado: no pedir que conecte otra vez.
+		rotulo(cuerpo, "Conectando con tu Spotify…", 17, { TextColor3 = SUAVE })
+		return
+	end
 	if not s.vinculado then
 		rotulo(cuerpo, "Ya tienes acceso. Falta conectar tu Spotify:", 17, { TextColor3 = SUAVE })
 		pasos({
@@ -490,13 +495,17 @@ local function verSpotify()
 	lista(fila, Enum.FillDirection.Horizontal, 6)
 	local ancho = { Size = UDim2.new(1 / 4, -5, 1, 0), TextSize = 15 }
 	boton(fila, "Atrás", function()
-		hacer("controlar", "anterior")
+		task.spawn(hacer, "controlar", "anterior")
 	end, ancho)
 	boton(fila, if s.sonando then "Pausa" else "Seguir", function()
-		hacer("controlar", if s.sonando then "pausar" else "reproducir")
+		-- Cambia al momento en pantalla; el servidor lo confirma después.
+		local cual = if s.sonando then "pausar" else "reproducir"
+		s.sonando, forzar = not s.sonando, true
+		pintar()
+		task.spawn(hacer, "controlar", cual)
 	end, ancho)
 	boton(fila, "Saltar", function()
-		hacer("controlar", "siguiente")
+		task.spawn(hacer, "controlar", "siguiente")
 	end, ancho)
 	boton(fila, "Aleatorio", function()
 		hacer("aleatorio", not s.aleatorio)
@@ -758,6 +767,7 @@ local function huella(e: any): string
 	if copia.cancion then
 		copia.cancion = table.clone(copia.cancion)
 		copia.cancion.progreso = nil
+		copia.cancion.momento = nil
 	end
 	return HttpService:JSONEncode(copia)
 end
@@ -780,7 +790,8 @@ estado.OnClientEvent:Connect(function(nuevo)
 	musicaPropia()
 	-- Solo se redibuja si algo cambió, y nunca mientras alguien lee el término.
 	local h = huella(nuevo)
-	if h ~= ultimaHuella then
+	if h ~= ultimaHuella or forzar then
+		forzar = false
 		ultimaHuella = h
 		if ultimaVista == "Termino" and panel.Visible and not nuevo.retirado and not nuevo.aceptado then
 			pintarCarro()
