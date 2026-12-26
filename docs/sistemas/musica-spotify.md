@@ -85,3 +85,4 @@ No actives pruebas gratis ni optimización de precios en este pase: el crédito 
 - Si Spotify responde 404 (sin dispositivo activo), el worker elige uno de `/me/player/devices` y repite.
 - DJ quitado: la API de Spotify no deja ponerlo desde otras apps.
 - Testers: corocotiki19 (8994184117) y duphreeh (5159508154).
+- El worker solo cambia de dispositivo a un teléfono (antes podía mandar la música a una TV). El menú muestra «● Conectado · suena en …» y avisa si no suena en el teléfono; sin conexión, «○ No conectado».

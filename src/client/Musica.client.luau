@@ -395,7 +395,7 @@ local function poner(dato: { [string]: any })
 end
 
 local function filaPlaylist(p: any)
-	boton(cuerpo, `{p.nombre}   ·   {p.canciones}`, function()
+	boton(cuerpo, if (p.canciones or 0) > 0 then `{p.nombre}   ·   {p.canciones}` else p.nombre, function()
 		abrirPlaylist(p)
 	end, { TextXAlignment = Enum.TextXAlignment.Left, TextSize = 17 })
 end
@@ -475,7 +475,8 @@ local function verSpotify()
 		return
 	end
 	if not s.vinculado then
-		rotulo(cuerpo, "Ya tienes acceso. Falta conectar tu Spotify:", 17, { TextColor3 = SUAVE })
+		rotulo(cuerpo, "○ No conectado a Spotify", 17, { TextColor3 = ACENTO, FontFace = FUENTE_FUERTE })
+		rotulo(cuerpo, "Conéctalo una vez para usarlo aquí:", 17, { TextColor3 = SUAVE })
 		pasos({
 			"Abre en tu móvil el enlace que te mandó Caleb.",
 			"Toca «Continuar en Spotify» e inicia sesión.",
@@ -483,6 +484,22 @@ local function verSpotify()
 		})
 		verSolicitudes()
 		return
+	end
+	-- Siempre a la vista: que está conectado y por dónde suena.
+	local d = s.dispositivo
+	rotulo(
+		cuerpo,
+		if d then `● Conectado · suena en {d.nombre}` else "● Conectado a Spotify",
+		15,
+		{ TextColor3 = VERDE, FontFace = FUENTE_FUERTE }
+	)
+	if d and d.tipo ~= "Smartphone" then
+		rotulo(
+			cuerpo,
+			"No suena en tu teléfono: en Spotify toca el icono de dispositivos y elige este iPhone.",
+			15,
+			{ TextColor3 = SUAVE }
+		)
 	end
 	if s.cancion then
 		rotulo(cuerpo, s.cancion.titulo, 22, { FontFace = FUENTE_FUERTE })
