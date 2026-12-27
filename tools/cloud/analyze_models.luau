@@ -1,4 +1,4 @@
--- Torres de tamaño A con garaje (v7, 2026-12-27): desnivel bajo las huellas, garajes y rampas.
+-- Torres de tamaño A con garaje (v8, 2026-12-27): desnivel bajo las huellas, garajes y rampas.
 -- bajo cada huella y la calle de servicio, y mide el desnivel de las 61 huellas y los 5 edificios.
 local services = game:GetService("ServerScriptService").Server.Services
 local t0 = os.clock()
