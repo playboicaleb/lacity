@@ -432,6 +432,71 @@ local function flattenZones(grid: Grid, rects: { { number } }, frame: Frame)
 	end
 end
 
+-- Edificios de la playa (Caleb, 2026-12-27: "los edificios flotan"): bajo cada huella de la Memoria
+-- el terreno queda LLANO a la altura media de la huella, con un borde suave. Así cualquier edificio
+-- nuevo que entre en la Memoria se apoya entero en el suelo. rects = {u0, v0, u1, v1} en studs.
+local PAD_MARGIN, PAD_FADE = 8, 48
+local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame)
+	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
+	-- 1. altura objetivo de cada huella: media del terreno dentro
+	local targets = table.create(#rects, 0)
+	local cellsOf: { { number } } = {}
+	for n, r in rects do
+		-- caja en el mundo que contiene la huella con su borde (las esquinas del rectángulo u/v)
+		local m = PAD_MARGIN + PAD_FADE
+		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in
+			{ { r[1] - m, r[2] - m }, { r[3] + m, r[2] - m }, { r[1] - m, r[4] + m }, { r[3] + m, r[4] + m } }
+		do
+			local x = frame.o[1] * MAP_SCALE + c[1] * frame.u[1] + c[2] * frame.v[1]
+			local z = frame.o[2] * MAP_SCALE + c[1] * frame.u[2] + c[2] * frame.v[2]
+			minX, maxX, minZ, maxZ =
+				math.min(minX, x), math.max(maxX, x), math.min(minZ, z), math.max(maxZ, z)
+		end
+		local list = {}
+		local sum, cnt = 0, 0
+		for k = math.max(0, math.floor((minZ - grid.originZ) / cell)), math.min(nz - 1, math.ceil((maxZ - grid.originZ) / cell)) do
+			for i = math.max(0, math.floor((minX - grid.originX) / cell)), math.min(nx - 1, math.ceil((maxX - grid.originX) / cell)) do
+				local idx = k * nx + i + 1
+				table.insert(list, idx)
+				local u, v = frameUV(frame, grid.originX + i * cell, grid.originZ + k * cell)
+				if u >= r[1] and u <= r[3] and v >= r[2] and v <= r[4] and hs[idx] >= 0 then
+					sum += hs[idx]
+					cnt += 1
+				end
+			end
+		end
+		targets[n] = if cnt > 0 then sum / cnt else heightAt(grid, (minX + maxX) / 2, (minZ + maxZ) / 2)
+		cellsOf[n] = list
+	end
+	-- 2. cada celda toma la huella que más pesa (la más cercana): sin escalones entre vecinas
+	local best: { [number]: { number } } = {}
+	for n, r in rects do
+		for _, idx in cellsOf[n] do
+			local i, k = (idx - 1) % nx, (idx - 1) // nx
+			local u, v = frameUV(frame, grid.originX + i * cell, grid.originZ + k * cell)
+			local out = math.max(
+				r[1] - PAD_MARGIN - u,
+				u - r[3] - PAD_MARGIN,
+				r[2] - PAD_MARGIN - v,
+				v - r[4] - PAD_MARGIN,
+				0
+			)
+			local t = math.clamp(1 - out / PAD_FADE, 0, 1)
+			local w = t * t * (3 - 2 * t)
+			local b = best[idx]
+			if w > 0 and (not b or w > b[1]) then
+				best[idx] = { w, targets[n] }
+			end
+		end
+	end
+	for idx, b in best do
+		if hs[idx] >= 0 then
+			hs[idx] += (b[2] - hs[idx]) * b[1]
+		end
+	end
+end
+
 -- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
 -- Parte los tramos largos de calle donde el relieve se curva, para que la calzada siga el suelo
 -- y dos calles que se cruzan queden a la misma altura (antes un tramo recto de ~90 studs
@@ -2187,6 +2252,23 @@ function MapService.build()
 					if data.flat then
 						flattenZones(grid :: Grid, data.flat, data.frame)
 					end
+				end
+			end
+			-- edificios de la playa: terreno llano bajo cada huella y calles de servicio con aparcamiento
+			local memoriaModule = zone:FindFirstChild("Memoria")
+			if memoriaModule then
+				local mem = decodeJson(memoriaModule)
+				if grid and data.frame then
+					local rects = {}
+					for _, e in mem.edificios do
+						if e.uv then
+							table.insert(rects, e.uv)
+						end
+					end
+					flattenPads(grid :: Grid, rects, data.frame)
+				end
+				for _, c in mem.calles or {} do
+					table.insert(streets.roads, { k = c.k, w = c.w, p = c.p })
 				end
 			end
 		end

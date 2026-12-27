@@ -64,6 +64,16 @@ Para verlas en Studio: atributo `MemoriaVisible = true` en Workspace. Para relle
 `MemoriaService.marcas("palmera")` y poner el modelo en cada marca. Cualquier cosa nueva pendiente
 (farolas, bancos, coches aparcados...) se añade como otro `t` en el plan.
 
+## Suelo y aparcamiento (Caleb, 2026-12-27: "los edificios flotan", "¿dónde se estaciona?")
+- NORMA: ningún edificio flota. Cada edificio de la Memoria lleva su huella `uv` (marco u/v) y
+  `MapService.flattenPads` deja el terreno LLANO debajo (altura media de la huella, borde suave de
+  48 studs) antes de esculpir el terreno. Cualquier edificio nuevo que entre en el plan se apoya
+  solo. Además, `MemoriaService` pone un zócalo de hormigón hasta el punto más bajo si queda desnivel.
+- Calle de servicio entre las dos filas (v≈708, 30 de ancho, `calles` del plan), de avenida
+  transversal a avenida transversal (fondo de saco junto al club). MapService la mete en las calles
+  normales, así que sale con asfalto, aceras y en el minimapa. A los dos lados, ~690 plazas en batería
+  de 12 × 24 studs (`plazas`), losa de asfalto con raya, donde no pisan un edificio.
+
 ## Estado
 - 2026-12-27: prueba 1 (renders en Cycles) mandada a Caleb: `/mnt/project-files/edificios/prueba-1/`.
 - 2026-12-27: `--glb` exporta con las ventanas como textura repetible (una bahía × una planta) y

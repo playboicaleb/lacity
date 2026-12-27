@@ -90,9 +90,66 @@ local function fillBuilding(p: BasePart, assetId: number, into: Folder): Model?
 		p.CFrame * CFrame.new(0, (size.Y - p.Size.Y) / 2, 0) * CFrame.Angles(0, math.pi, 0) * offset
 	)
 	model:SetAttribute("Memoria", p.Name)
+	-- zócalo de hormigón hasta el punto más bajo de la huella: nunca se ve el edificio flotando
+	local drop = (p:GetAttribute("Desnivel") :: number?) or 0
+	if drop > 0.2 then
+		local z = Instance.new("Part")
+		z.Name = "Zocalo"
+		z.Anchored = true
+		z.Material = Enum.Material.Concrete
+		z.Color = Color3.fromRGB(196, 190, 178)
+		z.Size = Vector3.new(p.Size.X, drop + 4, p.Size.Z)
+		z.CFrame = p.CFrame * CFrame.new(0, -p.Size.Y / 2 - (drop + 4) / 2 + 0.05, 0)
+		z.Parent = model
+	end
 	model.Parent = into
 	p:SetAttribute("Relleno", true)
 	return model
+end
+
+-- Aparcamiento en batería a los lados de la calle de servicio (Caleb, 2026-12-27): cada plaza
+-- es una losa de asfalto apoyada en el terreno con su raya blanca. rect = {u0, v0, u1, v1}.
+local function buildParking(data: any, into: Folder)
+	local marco = data.marco
+	local right = Vector3.new(marco.u[1], 0, marco.u[2]).Unit
+	local inland = Vector3.new(marco.v[1], 0, marco.v[2]).Unit
+	local function world(u: number, v: number): Vector3
+		return Vector3.new(
+			marco.o[1] + u * marco.u[1] + v * marco.v[1],
+			0,
+			marco.o[2] + u * marco.u[2] + v * marco.v[2]
+		)
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Aparcamiento"
+	for _, r in data.plazas or {} do
+		local c = world((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
+		local y = groundY(c.X, c.Z)
+		local w, d = r[3] - r[1], r[4] - r[2]
+		local cf = CFrame.fromMatrix(Vector3.new(c.X, y + 0.1, c.Z), right, Vector3.yAxis, -inland)
+		local slab = Instance.new("Part")
+		slab.Name = "Plaza"
+		slab.Anchored = true
+		slab.Material = Enum.Material.Asphalt
+		slab.Color = Color3.fromRGB(58, 58, 60)
+		slab.Size = Vector3.new(w, 0.6, d)
+		slab.CFrame = cf * CFrame.new(0, -0.2, 0)
+		slab.TopSurface = Enum.SurfaceType.Smooth
+		slab:SetAttribute("Aparcamiento", true)
+		slab.Parent = folder
+		local line = Instance.new("Part")
+		line.Name = "Raya"
+		line.Anchored = true
+		line.CanCollide = false
+		line.CanQuery = false
+		line.Material = Enum.Material.SmoothPlastic
+		line.Color = Color3.fromRGB(235, 235, 230)
+		line.Size = Vector3.new(0.4, 0.05, d - 1)
+		line.CFrame = cf * CFrame.new(-w / 2 + 0.2, 0.13, 0)
+		line.Parent = folder
+	end
+	folder.Parent = into
+	return #(data.plazas or {})
 end
 
 local function build(data: any)
@@ -162,6 +219,8 @@ local function build(data: any)
 	local listos = Instance.new("Folder")
 	listos.Name = "Edificios"
 	listos.Parent = workspace
+	local nPlazas = buildParking(data, listos)
+	print(("[Memoria] %d plazas de aparcamiento"):format(nPlazas))
 	for id, assetId in Config.EDIFICIOS do
 		local p = f:FindFirstChild(id)
 		if p and p:IsA("BasePart") then
