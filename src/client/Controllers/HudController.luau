@@ -71,11 +71,11 @@ end
 -- Minimapa: un ViewportFrame con el mapa (suelo, calles, edificios) visto desde arriba; gira con
 -- la cámara. El ViewportFrame recorta siempre a su caja (un CanvasGroup no lo hace en todos los
 -- móviles). Tocarlo (o M) abre el mapa completo (MapaController). Estilo propio de La City:
--- REDONDO, con aro naranja y la "N" girando por el borde; el jugador en el centro. Grande en PC;
--- en el móvil va arriba a la izquierda para no tapar el joystick.
+-- rectángulo redondeado con borde de aurora que se mueve, «N» que recorre el borde según hacia
+-- dónde miras, placa «LA CITY» y el jugador en el centro. Grande en PC; en el móvil va arriba a la
+-- izquierda para no tapar el joystick.
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-local MAP_W = if TOUCH then 132 else 200
-local MAP_H = MAP_W
+local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
 local HEIGHT = 1400 -- altura de la cámara (studs del mapa)
 local MINI_SCALE, MINI_GAP = 0.01, 0.001 -- el mapa va diminuto en el visor (ver MapaController)
 local MINI_FOV = 20
@@ -99,13 +99,13 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	view.Active = true
 	view.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = view
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Mapa.COLORS.accent
+	stroke.Color = Color3.new(1, 1, 1)
 	stroke.Thickness = 3
-	stroke.Transparency = 0.1
 	stroke.Parent = view
+	Mapa.aurora(stroke)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = MINI_FOV
 	camera.Parent = view
@@ -135,17 +135,32 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	arrow.TextColor3 = Mapa.COLORS.accent
 	arrow.ZIndex = 4
 	arrow.Parent = me
-	-- distancia al destino, arriba en el centro
+	-- distancia al destino, arriba a la izquierda
 	local dist = Instance.new("TextLabel")
 	dist.BackgroundTransparency = 1
-	dist.AnchorPoint = Vector2.new(0.5, 0)
-	dist.Position = UDim2.new(0.5, 0, 0, 14)
+	dist.Position = UDim2.fromOffset(10, 6)
 	dist.Size = UDim2.fromOffset(120, 16)
 	dist.Font = Enum.Font.GothamBold
 	dist.TextSize = 12
 	dist.TextColor3 = WHITE
 	dist.TextStrokeTransparency = 0.3
-	dist.TextXAlignment = Enum.TextXAlignment.Center
+	dist.TextXAlignment = Enum.TextXAlignment.Left
+	-- placa «LA CITY» abajo a la derecha
+	local tag = Instance.new("TextLabel")
+	tag.AnchorPoint = Vector2.new(1, 1)
+	tag.Position = UDim2.new(1, -8, 1, -6)
+	tag.Size = UDim2.fromOffset(if TOUCH then 46 else 58, if TOUCH then 14 else 16)
+	tag.BackgroundColor3 = Mapa.COLORS.panel
+	tag.BackgroundTransparency = 0.15
+	tag.Font = Enum.Font.FredokaOne
+	tag.TextSize = if TOUCH then 9 else 11
+	tag.TextColor3 = Mapa.COLORS.accent
+	tag.Text = "LA CITY"
+	tag.ZIndex = 4
+	tag.Parent = view
+	local tagCorner = Instance.new("UICorner")
+	tagCorner.CornerRadius = UDim.new(1, 0)
+	tagCorner.Parent = tag
 	dist.ZIndex = 4
 	dist.Text = ""
 	dist.Parent = view
@@ -244,6 +259,7 @@ function HudController.start()
 	routeLayer.Name = "Ruta"
 	routeLayer.Parent = view
 	Mapa.onData(function()
+		view.BackgroundColor3 = Mapa.COLORS.water -- cambia con el día y la noche
 		Mapa.fill(world, MINI_SCALE, MINI_GAP, 10)
 	end)
 	local pin = Instance.new("Part") -- destino
@@ -260,6 +276,7 @@ function HudController.start()
 		if wp then
 			pin.CFrame = CFrame.new(wp.X * MINI_SCALE, 4 * MINI_GAP, wp.Y * MINI_SCALE)
 				* CFrame.Angles(0, 0, math.pi / 2)
+			pin.Color = Mapa.COLORS.route
 			pin.Parent = view
 		else
 			pin.Parent = nil
@@ -329,10 +346,12 @@ function HudController.start()
 			local north = gui:FindFirstChild("North") :: GuiObject?
 			if north then
 				local nu, nr = -heading.Z, -heading.X
-				local a = math.atan2(nr, nu)
-				local r = view.AbsoluteSize.X / 2
-				local c = view.AbsolutePosition + view.AbsoluteSize / 2
-				north.Position = UDim2.fromOffset(c.X + math.sin(a) * r, c.Y - math.cos(a) * r)
+				-- del centro hacia el norte hasta tocar el borde del rectángulo
+				local half = view.AbsoluteSize / 2
+				local k =
+					math.min(half.X / math.max(1e-3, math.abs(nr)), half.Y / math.max(1e-3, math.abs(nu)))
+				local c = view.AbsolutePosition + half
+				north.Position = UDim2.fromOffset(c.X + nr * k, c.Y - nu * k)
 				north.Visible = true
 			end
 			local route, len, wp = Mapa.getRoute()

@@ -1,10 +1,9 @@
 --!strict
 -- Mapa completo y GPS (Caleb, 2026-12-27). Se abre con M (Select en mando) o tocando el minimapa.
--- Estilo propio de La City (v2, Caleb pidió que no se pareciera a GTA): paleta cálida de atardecer
--- californiano, ciudad crema, playa dorada, colinas salvia, calles blancas con borde tostado,
--- edificios melocotón y los ENTRABLES en vino oscuro; ruta naranja. Se puede MANEJAR con el mapa
--- abierto: no bloquea los controles, no oscurece ni desenfoca, el agua es transparente (se ve el
--- juego) y el mapa sigue al jugador hasta que lo arrastras (◎ vuelve a seguirlo).
+-- Estilo propio de La City (Caleb pidió que no se pareciera a GTA): colores de aurora boreal con el
+-- azul de base (paleta de día y de noche), bordes con degradado de aurora, placa «LA CITY».
+-- Se puede MANEJAR con el mapa abierto: no bloquea los controles ni oscurece la pantalla y el mapa
+-- sigue al jugador hasta que lo arrastras (◎ vuelve a seguirlo). El mapa se ve sólido.
 -- Tocar/clic en el mapa marca el destino y el GPS calcula la ruta SOLO por calles
 -- (Shared/Mapa/Grafo). Sin iconos de lugares por ahora.
 -- Datos: ReplicatedStorage.MiniMap / MiniMapCruces (MapService) y MapaFondo / MapaEdificios
@@ -15,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
+local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage.Shared
 local Grafo = require(Shared.Mapa.Grafo)
@@ -25,20 +25,57 @@ local player = Players.LocalPlayer
 
 local MapaController = {}
 
-MapaController.COLORS = {
-	water = Color3.fromRGB(46, 160, 186), -- mar turquesa (solo en el minimapa; en el mapa grande es transparente)
-	L = Color3.fromRGB(246, 238, 224), -- ciudad (crema)
-	S = Color3.fromRGB(250, 212, 146), -- playa (dorada)
-	G = Color3.fromRGB(166, 196, 140), -- colinas (salvia)
-	road = Color3.fromRGB(255, 255, 255),
-	casing = Color3.fromRGB(214, 190, 160), -- borde de las calles (tostado)
-	building = Color3.fromRGB(238, 184, 156), -- edificio (melocotón)
-	entrable = Color3.fromRGB(94, 40, 58), -- edificio con interior (vino oscuro)
-	route = Color3.fromRGB(255, 96, 36), -- ruta (naranja atardecer)
-	accent = Color3.fromRGB(255, 140, 66),
-	text = Color3.fromRGB(255, 248, 240),
-	panel = Color3.fromRGB(30, 20, 32),
+-- Colores de aurora boreal (Caleb, 2026-12-27): de día la opción A (noche boreal, azul marino) y de
+-- noche la B (fiordo claro, azul hielo). La placa, los botones y el aro no cambian: azul muy
+-- oscuro con un degradado de aurora (verde, turquesa, violeta) que se mueve despacio.
+MapaController.PALETTES = {
+	dia = {
+		water = Color3.fromRGB(10, 30, 72),
+		L = Color3.fromRGB(26, 44, 80),
+		S = Color3.fromRGB(44, 64, 104),
+		G = Color3.fromRGB(18, 64, 70),
+		road = Color3.fromRGB(196, 228, 255),
+		casing = Color3.fromRGB(70, 110, 170),
+		building = Color3.fromRGB(58, 88, 134),
+		entrable = Color3.fromRGB(8, 12, 28),
+		route = Color3.fromRGB(64, 255, 170),
+	},
+	noche = {
+		water = Color3.fromRGB(22, 98, 168),
+		L = Color3.fromRGB(196, 218, 236),
+		S = Color3.fromRGB(226, 222, 206),
+		G = Color3.fromRGB(128, 190, 176),
+		road = Color3.fromRGB(255, 255, 255),
+		casing = Color3.fromRGB(140, 170, 205),
+		building = Color3.fromRGB(122, 152, 196),
+		entrable = Color3.fromRGB(18, 30, 66),
+		route = Color3.fromRGB(40, 224, 150),
+	},
 }
+MapaController.COLORS = {
+	accent = Color3.fromRGB(64, 255, 170), -- verde aurora
+	text = Color3.fromRGB(240, 248, 255),
+	panel = Color3.fromRGB(8, 14, 32),
+}
+for k, v in MapaController.PALETTES.dia do
+	MapaController.COLORS[k] = v
+end
+MapaController.theme = "dia"
+
+local AURORA = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(64, 255, 170)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 200, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 110, 255)),
+})
+local gradients: { UIGradient } = {}
+-- Borde con el degradado de aurora (se mueve en start()).
+function MapaController.aurora(stroke: UIStroke)
+	local g = Instance.new("UIGradient")
+	g.Color = AURORA
+	g.Parent = stroke
+	table.insert(gradients, g)
+end
+
 local C = MapaController.COLORS
 
 -- Capas: suelo, calles, edificios y ruta, una encima de otra separadas por `gap` (en studs del
@@ -414,11 +451,11 @@ local function roundButton(parent: Instance, txt: string, size: Vector2): TextBu
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = b
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = C.accent
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.3
+	stroke.Color = Color3.new(1, 1, 1)
+	stroke.Thickness = 2
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = b
+	MapaController.aurora(stroke)
 	return b
 end
 
@@ -475,8 +512,8 @@ local function buildGui()
 	view = Instance.new("ViewportFrame")
 	view.Name = "Vista"
 	view.Size = UDim2.fromScale(1, 1)
-	view.BackgroundTransparency = 1 -- el mar es transparente: se ve el juego
-	view.ImageTransparency = 0.4 -- y la ciudad lo deja ver debajo (se maneja con el mapa abierto)
+	view.BackgroundColor3 = C.water -- sólido (Caleb); se sigue manejando porque no bloquea controles
+	view.BackgroundTransparency = 0
 	view.BorderSizePixel = 0
 	view.Ambient = Color3.new(1, 1, 1)
 	view.LightColor = Color3.new(0, 0, 0)
@@ -518,10 +555,10 @@ local function buildGui()
 	tc.CornerRadius = UDim.new(0, 16)
 	tc.Parent = top
 	local ts = Instance.new("UIStroke")
-	ts.Color = C.accent
-	ts.Thickness = 1.5
-	ts.Transparency = 0.3
+	ts.Color = Color3.new(1, 1, 1)
+	ts.Thickness = 2
 	ts.Parent = top
+	MapaController.aurora(ts)
 	local title = label(top, "LA CITY", 24, true)
 	title.Font = Enum.Font.FredokaOne
 	title.TextColor3 = C.accent
@@ -594,7 +631,7 @@ local function buildGui()
 	ll.Padding = UDim.new(0, 12)
 	ll.SortOrder = Enum.SortOrder.LayoutOrder
 	ll.Parent = legend
-	swatch(legend, C.accent, "Tú", true)
+	swatch(legend, C.panel, "Tú", true)
 	swatch(legend, C.route, "Destino", true)
 	swatch(legend, C.entrable, "Con interior")
 	swatch(legend, C.building, "Edificio")
@@ -829,6 +866,30 @@ function MapaController.start()
 		end
 	end)
 	loadData()
+	-- día / noche: cambia la paleta del mapa y del minimapa
+	task.spawn(function()
+		while true do
+			local t = Lighting.ClockTime
+			local theme = if t >= 6.5 and t < 18.5 then "dia" else "noche"
+			if theme ~= MapaController.theme then
+				MapaController.theme = theme
+				for k, v in MapaController.PALETTES[theme] do
+					C[k] = v
+				end
+				view.BackgroundColor3 = C.water
+				emit(dataListeners)
+				emit(routeListeners)
+			end
+			task.wait(5)
+		end
+	end)
+	-- el degradado de aurora de los bordes se mueve despacio
+	RunService.RenderStepped:Connect(function()
+		local r = (os.clock() * 24) % 360
+		for _, g in gradients do
+			g.Rotation = r
+		end
+	end)
 	-- GPS: la ruta sigue al jugador; al llegar se quita el destino
 	local last = 0
 	RunService.Heartbeat:Connect(function()
