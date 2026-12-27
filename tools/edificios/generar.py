@@ -936,6 +936,16 @@ def plan(out):
 					marcas.append({"t": "palmera", "p": mundo(cu + du, frente - 5), "h": round(rng.uniform(32, 48)), "r": round(rng.uniform(0, 6.28), 2)})
 				idx += 1
 				u += ancho + rng.uniform(22, 40)
+	# NORMA (Caleb, 2026-12-27): el interior va según la UBICACIÓN, no al azar. En cada grupo de 4
+	# vecinos de una fila, el entrable es el de mejores vistas (el más alto); tope 1 de cada 4.
+	for fila in {e["id"].split("-")[0] for e in edificios}:
+		de_fila = [e for e in edificios if e["id"].startswith(fila + "-")]
+		for g in range(0, len(de_fila), 4):
+			grupo = de_fila[g : g + 4]
+			mejor = max(grupo, key=lambda e: e["tam"][1])
+			for e in grupo:
+				e["entrable"] = e is mejor
+				e["comprables"] = sorted({max(1, e["pisos"] // 2), e["pisos"] - 1}) if e is mejor else []
 	# hilera de palmeras en la acera del bulevar (lado ciudad) y matas en las dunas (lado playa)
 	rng = random.Random(99)
 	for a, b in TRAMOS + [(50, 850)]:

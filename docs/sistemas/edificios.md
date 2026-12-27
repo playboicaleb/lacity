@@ -25,8 +25,14 @@ Rangos actuales: torres 16-38 pisos (210-470 studs), bloques medios 7-13 pisos (
 ## NORMA de interiores (Caleb, 2026-12-27)
 - **1 de cada 4 edificios es entrable** (25 %). Referencia: en GTA 6 un jugador contó 1.563 edificios
   con interior de 5.588, un 28 % (TheGamer, TweakTown, nov. 2026).
-- Fórmula `entrable(indice, semilla)`: por grupos de 4 edificios vecinos, exactamente uno es entrable
-  y cuál lo decide la semilla. Así nunca hay 3 entrables juntos ni 7 cerrados seguidos.
+- Fórmula: por grupos de 4 edificios vecinos de una fila, exactamente uno es entrable, el de MEJOR
+  UBICACIÓN (hoy: el más alto, el de mejores vistas; en `plan()`). Así nunca hay 3 entrables juntos
+  ni 7 cerrados seguidos. Primero se hacen interiores en la playa, las vistas y cerca de la acción.
+- **NORMA de stock (Caleb, 2026-12-27)**: se venden PISOS, no edificios enteros (cada entrable tiene
+  varios, más jugadores pueden tener uno y los grandes son estatus). Stock GLOBAL, igual en todos los
+  servidores (MemoryStore/DataStore), que se repone en días fijos (p. ej. cada fin de semana). Cada
+  interior nuevo es una actualización: el stock crece semana a semana. Sistema de compra y stock:
+  pendiente, en el servidor (regla 7).
 - Un edificio entrable NO tiene todas las habitaciones: vestíbulo con mostrador, escalera y ascensor
   que suben a TODAS las plantas (rellano y forjado en cada una), un piso con un par de habitaciones
   (salón + dormitorio) en 2 plantas (la del medio y la última) y azotea. En el resto de plantas las

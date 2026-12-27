@@ -39,7 +39,9 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 15. **Edificios** (Caleb, 2026-12-27): escala 3,5 studs = 1 m, planta 12 studs, planta baja 16,
     puerta 8,5 × 5. **1 de cada 4 edificios es entrable** (por grupos de 4 vecinos), con escalera y
     ascensor a todas las plantas y solo un par de habitaciones. Los edificios serán COMPRABLES:
-    cada entrable reserva espacio para un par de pisos que se compran. Todos distintos. Ver
+    cada entrable reserva espacio para un par de pisos que se compran. Se venden PISOS (no
+    edificios) por STOCK global que se repone en días fijos; interiores según la ubicación (playa,
+    vistas), nunca al azar. Todos distintos. Ver
     `docs/sistemas/edificios.md`.
 
 ## Qué leer según la tarea (no leas el resto)
