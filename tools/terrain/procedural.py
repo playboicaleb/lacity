@@ -173,6 +173,19 @@ GRASS = {
         dry=[[0.58, 0.52, 0.30], [0.50, 0.45, 0.25]],
         p_dry=0.18, length=(9, 24), blades=20000, layers=6, flowers=900, clover=300,
     ),
+    # Suelo de pradera (debajo de la hierba 3D): verde amarillento con flores amarillas.
+    "pradera": dict(
+        green=[[0.34, 0.46, 0.12], [0.42, 0.52, 0.15], [0.30, 0.40, 0.10], [0.48, 0.56, 0.18]],
+        dry=[[0.60, 0.56, 0.28], [0.52, 0.50, 0.24]],
+        p_dry=0.12, length=(8, 20), blades=22000, layers=6, flowers=700, clover=120,
+        flower_colors=[(240, 205, 40), (250, 215, 60), (235, 190, 30)],
+    ),
+    # Césped de barrio al sol (como la referencia de GTA 6): corto, verde lima, algo irregular.
+    "barrio": dict(
+        green=[[0.40, 0.55, 0.12], [0.46, 0.60, 0.16], [0.34, 0.50, 0.10], [0.52, 0.62, 0.20]],
+        dry=[[0.62, 0.60, 0.30], [0.55, 0.52, 0.26]],
+        p_dry=0.16, length=(4, 10), blades=34000, layers=6, flowers=0, clover=220,
+    ),
 }
 
 
@@ -228,7 +241,8 @@ def grass(rng, style="parque"):
         dc, dh = ImageDraw.Draw(img), ImageDraw.Draw(himg)
         for _ in range(cfg["flowers"]):
             x, y = rng.uniform(0, N, 2)
-            c = (245, 240, 225) if rng.uniform() < 0.6 else (238, 200, 50)
+            fc = cfg.get("flower_colors")
+            c = fc[rng.integers(len(fc))] if fc else ((245, 240, 225) if rng.uniform() < 0.6 else (238, 200, 50))
             r = rng.uniform(1.8, 3.2)
             for ox in (-N, 0, N):
                 for oy in (-N, 0, N):
