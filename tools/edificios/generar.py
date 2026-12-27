@@ -78,9 +78,10 @@ def mat(nombre, color, rough=0.6, metal=0.0, transm=0.0, ruido=0.0, emis=None):
 	if m:
 		return m
 	if EXPORTAR:
-		if transm:  # vidrio de baranda: textura con alfa (Roblox no tiene transmisión)
-			return mat_textura(nombre, imagen(nombre, 4, 4, [*color, 0.35] * 16), alfa=True, rough=rough)
-		ruido, emis = 0.0, None
+		# Roblox no aplica el color base de glTF sin textura (sale gris): todo lleva una textura
+		# de 4x4 de su color. El vidrio de baranda, con alfa (Roblox no tiene transmisión).
+		a = 0.35 if transm else 1.0
+		return mat_textura(nombre, imagen(nombre, 4, 4, [*color, a] * 16), alfa=bool(transm), rough=rough, metal=metal)
 	m = bpy.data.materials.new(nombre)
 	m.use_nodes = True
 	nt = m.node_tree
