@@ -125,7 +125,10 @@ function MapaController.fill(parent: Instance, scale: number, gap: number, roadM
 			end
 		end
 		for _, j in g.cruces do
-			disc(parent, j[1] * scale, gap, j[2] * scale, math.max(minW, j[3] * 2) * scale, t, C.road)
+			-- círculo del ancho de la calle que llega (redondea la junta; no un borrón del tamaño
+			-- de todo el cruce)
+			local d = math.max(minW, math.min(j[3] * 2, j[4] or j[3] * 2))
+			disc(parent, j[1] * scale, gap, j[2] * scale, d * scale, t, C.road)
 		end
 	end
 	local buildings = value("MapaEdificios")

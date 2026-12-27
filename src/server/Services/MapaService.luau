@@ -27,12 +27,8 @@ local function classify(x: number, z: number): string
 	local m = hit.Material
 	if m == Enum.Material.Sand or m == Enum.Material.Mud then
 		return "S"
-	elseif
-		m == Enum.Material.Rock
-		or hit.Position.Y > 90
-		or (m == Enum.Material.LeafyGrass and hit.Position.Y > 45)
-	then
-		-- colinas y praderas altas; las manchas de pradera de la ciudad salen como ciudad
+	elseif m == Enum.Material.Rock or hit.Position.Y > 90 then
+		-- colinas; las manchas de pradera de la ciudad salen como ciudad (si no, el mapa sale moteado)
 		return "G"
 	end
 	return "L"

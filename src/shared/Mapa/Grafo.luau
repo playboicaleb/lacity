@@ -12,8 +12,9 @@ export type Graph = {
 	adj: { { number } },
 	cost: { { number } },
 	edges: { { number } }, -- { nodoA, nodoB }
+	main: { { number } }, -- aristas de la red principal (las que usa el GPS)
 	segs: { { number } }, -- { x1, z1, x2, z2, ancho } para dibujar
-	cruces: { { number } }, -- { x, z, radio }
+	cruces: { { number } }, -- { x, z, radio, ancho de la calle más ancha }
 	minX: number,
 	maxX: number,
 	minZ: number,
@@ -124,7 +125,9 @@ function Grafo.build(roads: string, cruces: string?): Graph
 	for k, j in js do
 		local id = n + k
 		cx[id], cz[id] = j[1], j[2]
+		j[4] = 0 -- ancho de la calle más ancha que llega (para dibujar el cruce)
 		near(j[1], j[2], j[3] * 1.2 + 6, function(i)
+			j[4] = math.max(j[4], pw[i])
 			local a, b = find(parent, i), find(parent, id)
 			if a ~= b then
 				parent[a] = b
@@ -154,6 +157,7 @@ function Grafo.build(roads: string, cruces: string?): Graph
 		adj = {},
 		cost = {},
 		edges = {},
+		main = {},
 		segs = segs,
 		cruces = js,
 		minX = minX,
@@ -185,13 +189,44 @@ function Grafo.build(roads: string, cruces: string?): Graph
 			table.insert(g.edges, { a, b })
 		end
 	end
+	-- solo la pieza conectada mayor sirve para el GPS (un tramo suelto, como una pista
+	-- del aeropuerto, no lleva a ningún sitio)
+	local comp = table.create(#g.x, 0)
+	local best, bestSize = 0, 0
+	local id = 0
+	for s = 1, #g.x do
+		if comp[s] == 0 then
+			id += 1
+			local stack, size = { s }, 0
+			comp[s] = id
+			while #stack > 0 do
+				local i = table.remove(stack) :: number
+				size += 1
+				for _, o in g.adj[i] do
+					if comp[o] == 0 then
+						comp[o] = id
+						table.insert(stack, o)
+					end
+				end
+			end
+			if size > bestSize then
+				best, bestSize = id, size
+			end
+		end
+	end
+	for _, e in g.edges do
+		if comp[e[1]] == best then
+			table.insert(g.main, e)
+		end
+	end
 	return g
 end
 
--- Punto de calle más cercano: arista, fracción (0 = nodo A) y el punto.
+-- Punto de calle más cercano de la red principal: arista (índice en g.main), fracción (0 = nodo A),
+-- el punto y la distancia.
 function Grafo.nearest(g: Graph, x: number, z: number): (number?, number, number, number, number)
 	local best, bestT, bestX, bestZ, bestD = nil, 0, x, z, math.huge
-	for k, e in g.edges do
+	for k, e in g.main do
 		local ax, az, bx, bz = g.x[e[1]], g.z[e[1]], g.x[e[2]], g.z[e[2]]
 		local dx, dz = bx - ax, bz - az
 		local len2 = dx * dx + dz * dz
@@ -213,8 +248,8 @@ function Grafo.route(g: Graph, x1: number, z1: number, x2: number, z2: number): 
 	if not e1 or not e2 then
 		return nil, 0
 	end
-	local a1, b1 = g.edges[e1][1], g.edges[e1][2]
-	local a2, b2 = g.edges[e2][1], g.edges[e2][2]
+	local a1, b1 = g.main[e1][1], g.main[e1][2]
+	local a2, b2 = g.main[e2][1], g.main[e2][2]
 	-- misma calle: recto por ella
 	if e1 == e2 then
 		return { { sx, sz }, { tx, tz } }, math.sqrt((tx - sx) ^ 2 + (tz - sz) ^ 2)
