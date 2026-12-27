@@ -6,6 +6,7 @@ local Controllers = script.Controllers
 -- RagdollController quitado por ahora (Caleb, 2026-12-11)
 for _, name in
 	{
+		"MapaController", -- mapa completo y GPS (antes que el HUD: el minimapa lo usa)
 		"HudController",
 		"VehicleController",
 		"RadioController",

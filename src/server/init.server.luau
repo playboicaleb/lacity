@@ -10,6 +10,7 @@ local order = {
 	"RadioService",
 	"MapService",
 	"MemoriaService", -- marcas invisibles de lo que aún no está listo (edificios, palmeras)
+	"MapaService", -- suelo y edificios para el mapa completo y el minimapa
 	"DataService",
 	"EconomyService",
 	-- "JobService", -- trabajo de taxi quitado (Caleb, 2026-12-27)

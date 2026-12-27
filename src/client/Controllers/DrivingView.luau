@@ -185,7 +185,7 @@ local function enter(h: Humanoid, c: Camera, driver: BasePart?)
 	h.CameraOffset = Vector3.zero
 	target.Parent = workspace
 	actions:BindAction("LaCityView", changeView, true, Enum.KeyCode.V, Enum.KeyCode.DPadRight)
-	actions:BindAction("LaCityMode", changeView, true, Enum.KeyCode.M)
+	actions:BindAction("LaCityMode", changeView, true, Enum.KeyCode.N) -- M abre el mapa
 	actions:SetTitle("LaCityView", views[pov].name)
 	actions:SetTitle("LaCityMode", ({ "Seguir", "Libre" })[style])
 	actions:SetPosition("LaCityView", UDim2.new(1, -94, 0, 18))
