@@ -248,7 +248,7 @@ specials.append(((-1100,2860,-500,3500),(230,80,80)))     # mall
 for u,v0,v1 in ((-500,400,1880),):
     q=lin((u,v0),(u,v1),30); streets.append(('avenida',q,80)); blockers.append((q,80))
 streets.append(('avenida',smooth([(-4300,400),(-4250,1100),(-4000,1900),(-3700,2450),(-3300,2780)]),70))
-q=lin((4300,400),(4300,1000),20); streets.append(('avenida',q,80)); blockers.append((q,80))
+q=lin((4050,400),(4050,1000),20); streets.append(('avenida',q,80)); blockers.append((q,80))
 streets.append(('bulevar',smooth([(5800,600),(6300,700),(6900,900)]),90))
 streets+=[('bulevar',coast,100),('avenida',gran,120),('avenida',media,100),('avenida',alta,100),('avenida',ocean,70)]
 extra_round=[(1500+130*math.cos(a/24*2*math.pi),2780+130*math.sin(a/24*2*math.pi)) for a in range(25)]
