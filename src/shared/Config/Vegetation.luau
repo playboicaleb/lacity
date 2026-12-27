@@ -46,6 +46,9 @@ local LANDSCAPING = 10840661513
 local FOREST = 6432306802
 local NATURE = 10524735828
 local MEDITERRANEAN = 95016802576171
+-- Hierba 3D PROPIA (tools/terrain/grass_mesh.py, subida por tools/terrain/own.sh): parches de 4x4
+-- studs con briznas curvas y flores amarillas. Caleb la pidió hecha por Claude (2026-12-27).
+local MEADOW = 94661952361980
 
 local Species: { [string]: Species } = {
 	-- hierba y maleza (Landscaping Pack)
@@ -410,6 +413,34 @@ local Species: { [string]: Species } = {
 		near = true,
 	},
 	Stick = { pack = FOREST, name = "StickVar01", minScale = 0.6, maxScale = 1.1, maxTilt = 5, near = true },
+	-- pradera propia (no la quita el interruptor GRASS: es otra hierba)
+	MeadowTall = {
+		pack = MEADOW,
+		name = "MeadowTall",
+		minScale = 0.85,
+		maxScale = 1.2,
+		maxTilt = 4,
+		near = true,
+		wind = 0.5,
+	},
+	MeadowShort = {
+		pack = MEADOW,
+		name = "MeadowShort",
+		minScale = 0.85,
+		maxScale = 1.25,
+		maxTilt = 4,
+		near = true,
+		wind = 0.4,
+	},
+	MeadowFlowers = {
+		pack = MEADOW,
+		name = "MeadowFlowers",
+		minScale = 0.9,
+		maxScale = 1.15,
+		maxTilt = 6,
+		near = true,
+		wind = 0.6,
+	},
 }
 
 local function u(species: string, weight: number): SpeciesUse
@@ -455,6 +486,24 @@ local Biomes: { [string]: Biome } = {
 			u("Sycamore", 0.008),
 		},
 		dry = with(Weeds, { u("GrassB", 3), u("Dirt", 2), u("Clover", 1) }),
+	},
+	-- pradera (terreno LeafyGrass): hierba 3D propia hasta la rodilla y flores amarillas, como
+	-- la referencia de Caleb (2026-12-27); cada muestra cubre su celda de 4x4 studs
+	meadow = {
+		density = 0.85,
+		patchScale = 30,
+		patchFloor = 0.55,
+		dryness = 0.1,
+		species = {
+			u("MeadowTall", 3),
+			u("MeadowShort", 2.5),
+			u("MeadowFlowers", 0.8),
+			u("Wildflower1", 0.15),
+			u("Rock", 0.04),
+			u("Oleander", 0.02),
+			u("Olive", 0.008),
+		},
+		dry = { u("MeadowShort", 3), u("MeadowTall", 1), u("Dirt", 0.6), u("Rock", 0.1) },
 	},
 	-- franja de césped junto a la calle: hierba irregular, maleza y tierra
 	roadside = {

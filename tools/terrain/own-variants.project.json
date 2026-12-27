@@ -1,0 +1,75 @@
+{
+  "name": "LaCityTerrenoPropio",
+  "tree": {
+    "$className": "DataModel",
+    "MaterialService": {
+      "$className": "MaterialService",
+      "LaCity Beach": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Sand",
+          "ColorMap": "rbxassetid://126193914094500",
+          "NormalMap": "rbxassetid://82230476379927",
+          "RoughnessMap": "rbxassetid://133075025343313",
+          "StudsPerTile": 18,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Wet Sand": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Mud",
+          "ColorMap": "rbxassetid://102486425750103",
+          "NormalMap": "rbxassetid://109072495636488",
+          "RoughnessMap": "rbxassetid://102763878624495",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Lawn": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Grass",
+          "ColorMap": "rbxassetid://96222562641497",
+          "NormalMap": "rbxassetid://126431085904895",
+          "RoughnessMap": "rbxassetid://123170048942880",
+          "StudsPerTile": 9,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Meadow": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "LeafyGrass",
+          "ColorMap": "rbxassetid://105531958726975",
+          "NormalMap": "rbxassetid://85789003178177",
+          "RoughnessMap": "rbxassetid://82885587812468",
+          "StudsPerTile": 11,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Dirt": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "ColorMap": "rbxassetid://110017675465915",
+          "NormalMap": "rbxassetid://86778565372500",
+          "RoughnessMap": "rbxassetid://97995047078987",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "LaCity Dune Sand": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Sandstone",
+          "ColorMap": "rbxassetid://136512636062216",
+          "NormalMap": "rbxassetid://91979606791070",
+          "RoughnessMap": "rbxassetid://108346658574214",
+          "StudsPerTile": 18,
+          "MaterialPattern": "Organic"
+        }
+      }
+    }
+  }
+}
