@@ -1,0 +1,141 @@
+--!strict
+-- MEMORIA (Caleb, 2026-12-27): marcas invisibles de lo que irá en el mapa y aún no está listo.
+-- Lee MapData/<Zona>/Memoria (lo genera tools/edificios/generar.py --plan) cuando el mapa
+-- está construido y crea en workspace.Memoria una pieza invisible por cosa, apoyada en el terreno:
+--   edificio: caja del tamaño del edificio (con su solárium), atributos Id, Arquetipo, Semilla,
+--             Pisos, Entrable y Comprables (plantas con piso comprable, separadas por comas).
+--   palmera / arbusto: punto con su altura o tamaño.
+-- Sin colisión ni rayos: no estorba al jugar. Workspace.MemoriaVisible = true las enseña.
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config.Memoria)
+
+local MemoriaService = {}
+
+local folder: Folder? = nil
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+rayParams.FilterDescendantsInstances = { workspace.Terrain }
+rayParams.IgnoreWater = true
+
+local function groundY(x: number, z: number): number
+	local hit = workspace:Raycast(Vector3.new(x, 1500, z), Vector3.new(0, -3000, 0), rayParams)
+	return if hit then hit.Position.Y else 0
+end
+
+local function mark(kind: string, cf: CFrame, size: Vector3): Part
+	local p = Instance.new("Part")
+	p.Name = kind
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = Config.COLORES[kind] or Color3.new(1, 1, 1)
+	p.Transparency = 1
+	p.Size = size
+	p.CFrame = cf
+	p:SetAttribute("Tipo", kind)
+	CollectionService:AddTag(p, "Memoria")
+	return p
+end
+
+local function applyVisible()
+	if not folder then
+		return
+	end
+	local visible = workspace:GetAttribute("MemoriaVisible") == true
+	for _, p in (folder :: Folder):GetChildren() do
+		if p:IsA("BasePart") then
+			p.Transparency = if visible then Config.TRANSPARENCIA_VISIBLE else 1
+		end
+	end
+end
+
+local function build(data: any)
+	local f = Instance.new("Folder")
+	f.Name = "Memoria"
+	local marco = data.marco
+	local right = Vector3.new(marco.u[1], 0, marco.u[2]).Unit
+	local count = 0
+	for _, e in data.edificios do
+		local x, z = e.p[1], e.p[2]
+		local y = groundY(x, z)
+		-- ejes del modelo: x a lo largo de la costa, +Z hacia el mar (Blender: -y), giro propio
+		local base = CFrame.fromMatrix(Vector3.new(x, y, z), right, Vector3.yAxis) * CFrame.Angles(0, e.giro, 0)
+		local size = Vector3.new(e.tam[1], e.tam[2], e.tam[3])
+		local p = mark("edificio", base * CFrame.new(e.o[1], size.Y / 2, -e.o[2]), size)
+		p.Name = e.id
+		p:SetAttribute("Id", e.id)
+		p:SetAttribute("Arquetipo", e.arquetipo)
+		p:SetAttribute("Semilla", e.semilla)
+		p:SetAttribute("Pisos", e.pisos)
+		p:SetAttribute("Entrable", e.entrable)
+		local plantas = {}
+		for _, n in e.comprables do
+			table.insert(plantas, tostring(n))
+		end
+		p:SetAttribute("Comprables", table.concat(plantas, ","))
+		p:SetAttribute("Origen", base)
+		p.Parent = f
+		count += 1
+	end
+	for _, m in data.marcas do
+		local x, z = m.p[1], m.p[2]
+		local y = groundY(x, z)
+		local p: Part
+		if m.t == "palmera" then
+			p = mark("palmera", CFrame.new(x, y + m.h / 2, z) * CFrame.Angles(0, m.r, 0), Vector3.new(2, m.h, 2))
+			p:SetAttribute("Alto", m.h)
+		else
+			p = mark(m.t, CFrame.new(x, y + m.s / 4, z), Vector3.new(m.s, m.s / 2, m.s))
+			p:SetAttribute("Tam", m.s)
+		end
+		p.Parent = f
+		count += 1
+	end
+	f.Parent = workspace
+	folder = f
+	applyVisible()
+	print(("[Memoria] %d marcas (%d edificios pendientes)"):format(count, #data.edificios))
+end
+
+function MemoriaService.start()
+	if workspace:GetAttribute("MemoriaVisible") == nil then
+		workspace:SetAttribute("MemoriaVisible", Config.VISIBLE)
+	end
+	workspace:GetAttributeChangedSignal("MemoriaVisible"):Connect(applyVisible)
+	task.spawn(function()
+		while not workspace:GetAttribute("MapBuilt") do
+			task.wait(1)
+		end
+		local mapData = ServerScriptService.Server:FindFirstChild("MapData")
+		if not mapData then
+			return
+		end
+		for _, zone in mapData:GetChildren() do
+			local module = zone:FindFirstChild("Memoria")
+			if module and module:IsA("ModuleScript") then
+				build(HttpService:JSONDecode(require(module) :: any))
+			end
+		end
+	end)
+end
+
+-- Marcas de un tipo, para rellenarlas cuando el modelo esté listo.
+function MemoriaService.marcas(kind: string): { BasePart }
+	local out = {}
+	for _, p in CollectionService:GetTagged("Memoria") do
+		if p:IsA("BasePart") and p:GetAttribute("Tipo") == kind then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+return MemoriaService

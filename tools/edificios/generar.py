@@ -726,9 +726,103 @@ def cam(s, nombre, loc, mira, lente=28):
 	return o
 
 
+# ------------------------------------------------- plan del mapa + Memoria
+# Marco u/v de la reforma (tools/reforma/trazado.py): u a lo largo de la costa, v tierra adentro,
+# en studs del juego. Bulevar costero en v=400 (100 de ancho), avenida de playa en v=1000.
+O_UV, U_UV, V_UV = (-1494.0, 0.0), (0.668, 0.744), (0.744, -0.668)
+# tramos libres de la franja (entre avenidas transversales y sin el club de u 50..850)
+TRAMOS = [(-2950, -2350), (-2250, -1300), (-1200, -550), (-450, 0), (900, 1450), (1550, 2450)]
+FILAS = [(600, 27), (850, 28)]  # (v del centro, semilla): primera fila frente al mar y segunda
+
+
+def mundo(u, v):
+	return [round(O_UV[0] + u * U_UV[0] + v * V_UV[0], 1), round(O_UV[1] + u * U_UV[1] + v * V_UV[1], 1)]
+
+
+def medidas(mm):
+	xs, ys = [], []
+	for b, _ in mm.partes.values():
+		for vv in b.verts:
+			xs.append(vv.co.x)
+			ys.append(vv.co.y)
+		b.free()
+	return max(xs) - min(xs), max(ys) - min(ys), (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, min(ys)
+
+
+def plan(out):
+	"""Coloca los edificios en la franja de la playa y apunta en la MEMORIA todo lo que aún no está
+	listo (Caleb, 2026-12-27): los propios edificios, palmeras y arbustos. El juego crea marcas
+	invisibles con esto (MemoriaService) y se rellenan cuando cada cosa esté lista."""
+	import json
+
+	escena_base()
+	edificios, marcas = [], []
+	for v0, semilla in FILAS:
+		rng = random.Random(semilla)
+		orden, idx = [], 0
+		for a, b in TRAMOS:
+			u = a + rng.uniform(5, 25)
+			while True:
+				if len(orden) <= idx:
+					orden += rng.sample(ARQUETIPOS, len(ARQUETIPOS))
+				arq = orden[idx]
+				mm, alto = arq("plan", random.Random(semilla * 100 + idx), False)
+				ancho, fondo, cx, cy, ymin = medidas(mm)
+				if u + ancho > b:
+					break
+				e = entrable(idx, semilla)
+				cu, cv = u + ancho / 2 - cx, v0 + rng.uniform(-10, 20)  # origen del modelo
+				pisos = round((alto - PB) / PLANTA) - (3 if arq is hotel_deco else 0)
+				giro = round(rng.uniform(-0.06, 0.06), 3)
+				ed = {
+					"id": f"F{semilla}-{idx:02d}",
+					"arquetipo": arq.__name__,
+					"semilla": semilla * 100 + idx,
+					"p": mundo(cu, cv),  # origen del modelo (pivote del .glb)
+					"o": [round(cx, 1), round(cy, 1)],  # centro de la huella en ejes del modelo (x, y de Blender)
+					"giro": giro,
+					"tam": [round(ancho), round(alto), round(fondo)],
+					"pisos": pisos,
+					"entrable": e,
+					"comprables": sorted({max(1, pisos // 2), pisos - 1}) if e else [],
+				}
+				edificios.append(ed)
+				# palmeras a los lados del paso a la puerta
+				frente = cv + ymin  # borde del solárium hacia el bulevar
+				for du in (-16, 16):
+					marcas.append({"t": "palmera", "p": mundo(cu + du, frente - 5), "h": round(rng.uniform(32, 48)), "r": round(rng.uniform(0, 6.28), 2)})
+				idx += 1
+				u += ancho + rng.uniform(22, 40)
+	# hilera de palmeras en la acera del bulevar (lado ciudad) y matas en las dunas (lado playa)
+	rng = random.Random(99)
+	for a, b in TRAMOS + [(50, 850)]:
+		u = a
+		while u < b:
+			marcas.append({"t": "palmera", "p": mundo(u, 462), "h": round(rng.uniform(34, 46)), "r": round(rng.uniform(0, 6.28), 2)})
+			u += rng.uniform(32, 46)
+	for k in range(70):
+		cu, cv = rng.uniform(-3000, 2500), rng.uniform(250, 320)
+		for j in range(rng.randint(2, 4)):
+			marcas.append({"t": "palmera", "p": mundo(cu + rng.uniform(-14, 14), cv + rng.uniform(-10, 10)), "h": round(rng.uniform(30, 46)), "r": round(rng.uniform(0, 6.28), 2)})
+		for j in range(rng.randint(4, 8)):
+			marcas.append({"t": "arbusto", "p": mundo(cu + rng.uniform(-22, 22), cv + rng.uniform(-14, 14)), "s": round(rng.uniform(8, 18))})
+	datos = {"version": 1, "fuente": "tools/edificios/generar.py", "marco": {"o": O_UV, "u": U_UV, "v": V_UV}, "edificios": edificios, "marcas": marcas}
+	txt = json.dumps(datos, separators=(",", ":"))
+	open(out, "w").write(
+		"-- Generado por tools/edificios/generar.py --plan. No editar a mano.\n"
+		"-- MEMORIA (Caleb, 2026-12-27): dónde irá lo que aún no está listo (edificios de la playa,\n"
+		"-- palmeras, arbustos). MemoriaService crea marcas invisibles con esto.\n"
+		f"return [==[{txt}]==]\n"
+	)
+	n_e = sum(1 for x in edificios if x["entrable"])
+	print(f"plan: {len(edificios)} edificios ({n_e} entrables), {len(marcas)} marcas -> {out}")
+
+
 def main():
 	args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
 	out = args[1] if len(args) > 1 else "out"
+	if args and args[0] == "--plan":
+		return plan(out)
 	s = escena_base()
 	col = s.collection
 	suelo(col)

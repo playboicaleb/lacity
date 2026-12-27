@@ -9,6 +9,7 @@ local order = {
 	"CityRagdoll",
 	"RadioService",
 	"MapService",
+	"MemoriaService", -- marcas invisibles de lo que aún no está listo (edificios, palmeras)
 	"DataService",
 	"EconomyService",
 	-- "JobService", -- trabajo de taxi quitado (Caleb, 2026-12-27)

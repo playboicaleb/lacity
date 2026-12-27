@@ -46,6 +46,18 @@ Rangos actuales: torres 16-38 pisos (210-470 studs), bloques medios 7-13 pisos (
 Cada edificio = arquetipo + semilla: cambian pisos, planta, balcones, bahías, paleta (5), coronación,
 piscina/setos y máquinas en la azotea.
 
+## Memoria (Caleb, 2026-12-27)
+El juego recuerda dónde irá lo que aún no está listo. `generar.py --plan` reparte los edificios por
+la franja de la playa (2 filas: v≈600 frente al bulevar y v≈850 junto a la avenida de playa, entre
+las transversales y sin el club) y escribe `src/server/MapData/Westside/Memoria.luau`: 61 edificios
+(16 entrables, 26 %) y ~880 marcas de palmeras y arbustos (acera del bulevar, entradas y matas en
+las dunas). `MemoriaService` (tras `MapBuilt`) crea en `workspace.Memoria` una pieza invisible por
+cosa (sin colisión ni rayos), etiqueta `Memoria` y atributos `Tipo` (edificio/palmera/arbusto), `Id`,
+`Arquetipo`, `Semilla`, `Pisos`, `Entrable`, `Comprables`, `Origen` (CFrame del pivote del modelo).
+Para verlas en Studio: atributo `MemoriaVisible = true` en Workspace. Para rellenar una cosa:
+`MemoriaService.marcas("palmera")` y poner el modelo en cada marca. Cualquier cosa nueva pendiente
+(farolas, bancos, coches aparcados...) se añade como otro `t` en el plan.
+
 ## Estado
 - 2026-12-27: prueba 1 (renders en Cycles) mandada a Caleb: `/mnt/project-files/edificios/prueba-1/`.
 - Pendiente: exportar a .glb para Roblox. Las ventanas son un shader por UV que glTF no exporta:
