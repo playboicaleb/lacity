@@ -14,6 +14,7 @@
   rosa va **solo por calles** (`Shared/Mapa/Grafo`, A* sobre el grafo de calles). Al llegar se quita.
   Mando: stick mueve, R2/L2 zoom, A marca el centro, X quita destino, B cierra. Sin iconos de
   lugares todavía (Caleb). La cámara Seguir/Libre del coche pasó de M a **N**.
+  Publicado (PR 212). PENDIENTE (Caleb): se parece demasiado a GTA; darle un estilo más nuestro.
 - Datos del mapa en `ReplicatedStorage` (el cliente no tiene todo el mapa por el streaming):
   `MiniMap` y `MiniMapCruces` (calles y cruces, de MapService), `MapaFondo` (rejilla de 32 studs:
   agua, arena, colina, ciudad; por tramos) y `MapaEdificios` (huella y si es entrable), de
