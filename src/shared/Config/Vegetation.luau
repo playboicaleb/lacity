@@ -597,10 +597,31 @@ local Biomes: { [string]: Biome } = {
 -- Para volver a ponerla: GRASS = true (también enciende Terrain.Decoration en MapService).
 local GRASS = false
 local GRASS_SPECIES = { Clover = true, GrassA = true, GrassB = true, GrassC = true }
+-- SIN ÁRBOLES SUELTOS (Caleb, 2026-12-27: "quita el montón de árboles random"): fuera olivos,
+-- sicomoros, higueras, cipreses, laureles y adelfas repartidos al azar por parques, praderas, colinas
+-- y solares. Las palmeras de las aceras y medianas no son de aquí y se quedan. Volver: TREES = true.
+local TREES = false
+local TREE_SPECIES = {
+	Olive = true,
+	DeadOlive = true,
+	Sycamore = true,
+	Fig = true,
+	Cypress = true,
+	Laurel = true,
+	Oleander = true,
+	OleanderBig = true,
+	DeadOleander = true,
+}
 local function isGrass(name: string): boolean
+	if not TREES and TREE_SPECIES[name] then
+		return true -- se quita igual que la hierba
+	end
+	if GRASS then
+		return false
+	end
 	return GRASS_SPECIES[name] == true or name:sub(1, 4) == "Weed"
 end
-if not GRASS then
+if not GRASS or not TREES then
 	local function strip(list: { SpeciesUse }?): { SpeciesUse }?
 		if not list then
 			return nil
@@ -621,7 +642,7 @@ if not GRASS then
 		return w
 	end
 	for _, biome in Biomes do
-		-- misma cantidad de flores, arbustos y árboles que antes: la densidad baja en proporción
+		-- misma cantidad de lo que queda que antes: la densidad baja en proporción
 		local before = weight(biome.species)
 		biome.species = strip(biome.species) :: { SpeciesUse }
 		if before > 0 then
