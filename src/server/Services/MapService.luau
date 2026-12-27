@@ -1625,12 +1625,12 @@ local function buildStreets(
 		{ Name = "Sidewalk", Color = Color3.fromRGB(196, 192, 184), Material = Enum.Material.Concrete }
 	local walkByZone: { [string]: { [string]: any } } = {}
 	local function walkPropsAt(x: number, z: number): { [string]: any }
-		local zone = zoneAt(x, z)
-		local variant = zoneVariant(AsphaltConfig.WALK, zone)
-		if variant == "" or not zone then
+		local zn = zoneAt(x, z)
+		local variant = zoneVariant(AsphaltConfig.WALK, zn)
+		if variant == "" or not zn then
 			return walkBase
 		end
-		local props = walkByZone[zone]
+		local props = walkByZone[zn]
 		if not props then
 			-- la textura ya trae el tono del hormigón: color casi blanco
 			props = {
@@ -1639,7 +1639,7 @@ local function buildStreets(
 				Material = Enum.Material.Concrete,
 				MaterialVariant = variant,
 			}
-			walkByZone[zone] = props
+			walkByZone[zn] = props
 		end
 		return props
 	end
