@@ -12,8 +12,15 @@
   los **entrables oscuros** (atributo `Entrable` de la Memoria). Arrastrar = mover, rueda/pellizco/
   botones = zoom, ◎ = centrar. **Tocar o clic = destino**: se pega a la calle más cercana y la ruta
   rosa va **solo por calles** (`Shared/Mapa/Grafo`, A* sobre el grafo de calles). Al llegar se quita.
-  Mando: stick mueve, R2/L2 zoom, A marca el centro, X quita destino, B cierra. Sin iconos de
+  Sin iconos de
   lugares todavía (Caleb). La cámara Seguir/Libre del coche pasó de M a **N**.
+  Publicado (PR 212). v2 (PR 214, Caleb): se maneja con el mapa abierto (no bloquea controles,
+  ScreenGui por debajo del HUD y de los controles táctiles, sigue al jugador; ◎ vuelve a seguir),
+  sin oscurecer ni desenfocar, pero SÓLIDO. Colores de aurora boreal con el azul de base: de noche
+  la paleta A (azul marino, calles azul hielo) y de día la B (azul hielo, calles blancas), según
+  `Lighting.ClockTime`. Bordes con degradado azul-verde que se mueve, placa «LA CITY». Minimapa
+  RECTANGULAR (Caleb no lo quiere redondo) con el jugador en el centro y una «N» que recorre el
+  borde. En mando solo Select (abrir) y cruceta abajo (zoom).
 - Datos del mapa en `ReplicatedStorage` (el cliente no tiene todo el mapa por el streaming):
   `MiniMap` y `MiniMapCruces` (calles y cruces, de MapService), `MapaFondo` (rejilla de 32 studs:
   agua, arena, colina, ciudad; por tramos) y `MapaEdificios` (huella y si es entrable), de

@@ -37,6 +37,21 @@
   `claude/asfalto-datos`. El pack Realistic City trae Asphalt 1-4 con patrón Regular (mosaico);
   no se pudieron ver sus imágenes (leer ColorMap pide capacidad Plugin), quedan solo como respaldo.
 
+## Calles por zonas con texturas propias (Caleb, 2026-12-27)
+- Caleb vio 4 modelos hechos por Claude (`tools/calles/texturas.py` + fotos con `tools/calles/render.py`,
+  Blender por pip) y eligió MEZCLAR POR ZONAS el 1 (nuevo), 2 (gastado) y 3 (costero). Descartado el de
+  hormigón: "demasiado liso".
+- Solo en la reforma: `Config/Asphalt.Zones` en unidades del boceto (marco u/v). Costa (v < 700) =
+  costero; centro (u −700..1300, v 700..1450) = nuevo; autopista y ramales = nuevo; resto = gastado.
+  El estilo se decide por punto (tramo, triángulo de cruce, pintura y acera), no por calle entera.
+- MaterialVariant propias en `default.project.json` (en piezas funcionan sin Studio): `LaCity Asfalto
+  Nuevo/Gastado/Costero` (Asphalt, 12 studs, Organic), `LaCity Pintura Nueva/Gastada` (Plastic, 8,
+  Regular; la pieza tiñe blanco/amarillo) y `LaCity Acera`/`Acera Gastada` (Concrete, 7, Regular, junta
+  en el borde). Grietas grandes y parches siguen siendo piezas Wear (no en la tesela, se repetirían);
+  la zona "nuevo" no lleva parches ni brea. Si falta una variante, vuelve al gris único (`fresh`).
+- Subida: workflow `calles.yml` (crear `tools/calles/subir`); ids en la rama `claude/calles-datos`.
+- Medido en servidor (versión guardada): build 16.9 s; Road 522 nuevo, 1 721 gastado, 1 123 costero.
+
 ## Medir (Analizar modelos)
 `analyze_models.luau` compara `MapService.lastMesh` con lo construido cada 2 studs: saltos >1.5,
 huecos, piezas torcidas, acera sobre asfalto, zócalos altos, franjas repetidas; imprime `SEGS`
@@ -80,7 +95,7 @@ Para probar sin Roblox, ejecutar `luau tools/eyes/test_profiles.luau`. En Ojos, 
 
 ## Reforma de calles
 - Caleb (2026-12-22) quiere quitar todas las calles de OSM y rehacer la red. Base elegida: boceto v5e (u a lo largo de la costa, v tierra adentro). El juego ya construye el mapa al doble de los datos (`MAP_SCALE = 2`): el boceto mide lo mismo que el juego; solo se añade terreno al este para el aeropuerto.
-- Fase actual, por decisión de Caleb: solo carreteras grandes (bulevar costero, avenidas, autopista, accesos al aeropuerto, subida a las colinas, entrada a la marina). Dentro de cada manzana grande queda terreno, sin calles de barrio ni parcelas. Todo el asfalto en el mismo gris (estilo `fresh`). La avenida de playa va a 600 studs del bulevar: en medio irán locales y pisos frente al mar.
+- Fase actual, por decisión de Caleb: solo carreteras grandes (bulevar costero, avenidas, autopista, accesos al aeropuerto, subida a las colinas, entrada a la marina). Dentro de cada manzana grande queda terreno, sin calles de barrio ni parcelas. Asfalto por zonas desde 2026-12-27 (ver "Calles por zonas"); antes, todo en el mismo gris (`fresh`). La avenida de playa va a 600 studs del bulevar: en medio irán locales y pisos frente al mar.
 - Datos: `tools/reforma/base.py` y `tools/reforma/trazado.py` generan `src/server/MapData/Westside/Reforma.luau` (`SOLO_GRANDES=0` exporta también calles de barrio y parcelas). `tools/reforma/vista.py [planta.json]` dibuja la planta y, si se le da, la medida en Roblox encima.
 - Juego: desde 2026-12-27 la reforma es el mapa normal (`MapService.layout = "reforma"` por defecto; `"actual"` = calles OSM, solo con el botón dev de StreetLab, y es lo que usa «Ojos en la nube» sin `layout`). La reforma cambia calles, parcelas y puntos de interés, amplía la rejilla al este (`extendEast`), allana la explanada (`flattenAirport`) y construye un aeropuerto provisional. El botón dev de StreetLab alterna los dos trazados (≈10 s) y lleva al jugador al punto de aparición. T1 solo funciona en el trazado actual.
 - Pruebas: `tools/cloud/analyze_models.luau` servía para construir la reforma en un servidor real (ver historial de PR 196-197); el workflow «Ojos en la nube» acepta `layout=reforma` y deja las fotos como artefacto (no toca `codex/mapa-datos`).

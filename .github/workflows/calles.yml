@@ -1,0 +1,29 @@
+name: Texturas de calle
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/calles/**", ".github/workflows/calles.yml"]
+permissions:
+  contents: write
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow numpy
+        # solo si existe tools/calles/subir (las texturas ya subidas no se repiten)
+        if: ${{ hashFiles('tools/calles/subir') != '' }}
+      - name: Generar y subir texturas de calle
+        if: ${{ hashFiles('tools/calles/subir') != '' }}
+        working-directory: tools/calles
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash subir.sh
+      - name: Guardar ids en claude/calles-datos
+        if: ${{ hashFiles('tools/calles/subir') != '' }}
+        working-directory: tools/calles
+        run: |
+          cd out && git init -q && git checkout -q -b claude/calles-datos
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Calles: ids de texturas"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/calles-datos

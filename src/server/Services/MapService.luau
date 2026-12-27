@@ -73,6 +73,7 @@ type Streets = {
 	water: { { number } }?,
 	pois: { { id: string, label: string, p: { number } } }?,
 	airport: { { number } }?,
+	frame: Frame?,
 }
 
 local WATER_DEPTH = 6
@@ -1411,14 +1412,46 @@ local LAMP_EVERY = { primary = 130, secondary = 130, tertiary = 150, residential
 local WHITE = Color3.fromRGB(212, 212, 206)
 local YELLOW = Color3.fromRGB(204, 164, 58)
 
+-- zonas de asfalto de la reforma (Config/Asphalt.Zones): marco del boceto mientras se construye
+local zoneFrame: Frame? = nil
+local function zoneAt(x: number, z: number): string?
+	local frame = zoneFrame
+	if not frame then
+		return nil
+	end
+	local u, v = frameUV(frame, x, z)
+	u, v = u / MAP_SCALE, v / MAP_SCALE
+	local Z = AsphaltConfig.Zones
+	if v < Z.coastV then
+		return "costero"
+	end
+	local c = Z.centro
+	if u >= c[1] and u <= c[3] and v >= c[2] and v <= c[4] then
+		return "nuevo"
+	end
+	return "gastado"
+end
+
+-- MaterialVariant de una lista por zona, solo si existe en MaterialService (si no, material liso)
+local function zoneVariant(list: { [string]: string }, zone: string?): string
+	local name = zone and list[zone]
+	if name and game:GetService("MaterialService"):FindFirstChild(name) then
+		return name
+	end
+	return ""
+end
+
 -- pinta una franja plana sobre el asfalto (no choca ni hace sombra)
 local function paint(parent: Instance, cf: CFrame, sx: number, sz: number, color: Color3)
+	local p = cf.Position
+	local variant = zoneVariant(AsphaltConfig.PAINT, zoneAt(p.X, p.Z))
 	makePart({
 		Name = "Paint",
 		Size = Vector3.new(sx, 0.1, sz),
 		CFrame = cf * CFrame.new(0, 0.05, 0),
 		Color = color,
-		Material = Enum.Material.SmoothPlastic,
+		Material = if variant ~= "" then Enum.Material.Plastic else Enum.Material.SmoothPlastic,
+		MaterialVariant = variant,
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
@@ -1519,7 +1552,28 @@ local function buildStreets(
 	end
 	local styleOf: { [number]: string } = {}
 	local styleCount: { [string]: number } = {}
-	local function roadStyle(r: number?): string
+	zoneFrame = if MapService.layout == "reforma" then streets.frame else nil
+	local function roadStyle(r: number?, x: number?, z: number?): string
+		if zoneFrame then
+			-- Caleb (2026-12-27): asfalto propio por zonas; autopista y ramales siempre nuevos
+			local road = r and streets.roads[r]
+			if road and (road.k == "motorway" or road.k == "motorway_link") then
+				return "nuevo"
+			end
+			if not (x and z) and road then
+				local n = #road.p // 2
+				local m = math.max(1, n // 2)
+				x, z = road.p[2 * m - 1], road.p[2 * m]
+			end
+			local st = (x and z and zoneAt(x, z)) or "gastado"
+			if
+				AsphaltConfig.Styles[st]
+				and game:GetService("MaterialService"):FindFirstChild(AsphaltConfig.Styles[st].variant)
+			then
+				return st
+			end
+			return "fresh" -- texturas propias aún no cargadas: gris único de antes
+		end
 		if not r then
 			return "secondary"
 		end
@@ -1568,8 +1622,28 @@ local function buildStreets(
 			nodeStyle[arm.node] = st
 		end
 	end
-	local walkProps =
+	local walkBase =
 		{ Name = "Sidewalk", Color = Color3.fromRGB(196, 192, 184), Material = Enum.Material.Concrete }
+	local walkByZone: { [string]: { [string]: any } } = {}
+	local function walkPropsAt(x: number, z: number): { [string]: any }
+		local zn = zoneAt(x, z)
+		local variant = zoneVariant(AsphaltConfig.WALK, zn)
+		if variant == "" or not zn then
+			return walkBase
+		end
+		local props = walkByZone[zn]
+		if not props then
+			-- la textura ya trae el tono del hormigón: color casi blanco
+			props = {
+				Name = "Sidewalk",
+				Color = Color3.fromRGB(246, 244, 240),
+				Material = Enum.Material.Concrete,
+				MaterialVariant = variant,
+			}
+			walkByZone[zn] = props
+		end
+		return props
+	end
 	local clearOps: { () -> () } = {}
 
 	-- 1. superficie: calzada, aceras y cruces
@@ -1584,7 +1658,7 @@ local function buildStreets(
 				c,
 				{ v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), v3(p[4], ROAD_TOP) },
 				SURFACE_T,
-				roadPropsFor(roadStyle(q.road))
+				roadPropsFor(roadStyle(q.road, (p[1][1] + p[3][1]) / 2, (p[1][3] + p[3][3]) / 2))
 			)
 		elseif q.road or q.kind == "corner" then
 			-- la acera no se pone si pisa la calzada de otra calle (las esquinas ya encajan en su cruce)
@@ -1624,7 +1698,7 @@ local function buildStreets(
 					end
 					local a, b = edgeAt(points[i - 1])
 					local d, e = edgeAt(points[i])
-					quad(c, { a, b, e, d }, curb + SURFACE_T, walkProps)
+					quad(c, { a, b, e, d }, curb + SURFACE_T, walkPropsAt(a.X, a.Z))
 				end
 				continue
 			end
@@ -1633,7 +1707,7 @@ local function buildStreets(
 				c,
 				{ v3(p[1], top), v3(p[2], top), v3(p[3], top), v3(p[4], top) },
 				curb + SURFACE_T,
-				walkProps
+				walkPropsAt((p[1][1] + p[3][1]) / 2, (p[1][3] + p[3][3]) / 2)
 			)
 		end
 		if k % 40 == 0 then
@@ -1646,7 +1720,10 @@ local function buildStreets(
 		if not c then
 			continue
 		end
-		local st = if t.node and nodeStyle[t.node] then nodeStyle[t.node] else roadStyle(t.road)
+		local st = if zoneFrame
+			then roadStyle(t.road, (p[1][1] + p[2][1] + p[3][1]) / 3, (p[1][3] + p[2][3] + p[3][3]) / 3)
+			elseif t.node and nodeStyle[t.node] then nodeStyle[t.node]
+			else roadStyle(t.road)
 		triangle(c, v3(p[1], ROAD_TOP), v3(p[2], ROAD_TOP), v3(p[3], ROAD_TOP), SURFACE_T, roadPropsFor(st))
 		if k % 40 == 0 then
 			maybeYield()
@@ -1797,7 +1874,7 @@ local function buildStreets(
 			end
 		end
 		-- desgaste del asfalto (Config/Asphalt): suciedad junto al bordillo, parches y grietas selladas
-		local st = roadStyle(s.road)
+		local st = roadStyle(s.road, (s.a[1] + s.b[1]) / 2, (s.a[3] + s.b[3]) / 2)
 		local W = AsphaltConfig.Wear
 		if len > 6 then
 			local dirtW = if s.walk then 2.5 else 1.6
@@ -1806,7 +1883,7 @@ local function buildStreets(
 				wear(cell, cf * CFrame.new(side * dirtX, 0, 0), dirtW, len, W.dirt, 0.03)
 			end
 		end
-		if st ~= "fresh" then
+		if st ~= "fresh" and st ~= "nuevo" then
 			if rng:NextNumber() < len * AsphaltConfig.PATCH_PER_STUD then
 				local pl = rng:NextNumber(8, math.max(8.1, math.min(30, len)))
 				local px = rng:NextNumber(-hw + 6, math.max(-hw + 6.1, hw - 6))
@@ -2236,6 +2313,7 @@ function MapService.build()
 			streets.buildings = scaled.buildings
 			streets.pois = scaled.pois
 			streets.airport = data.airport
+			streets.frame = data.frame
 			-- de las aguas de OSM solo queda la dársena de la marina (sin lago ni canal)
 			local water = scaleStreets({ water = data.water or {} }).water
 			streets.water = water
