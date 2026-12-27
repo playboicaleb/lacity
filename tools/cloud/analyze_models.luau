@@ -1,4 +1,4 @@
--- Edificios sin flotar y aparcamiento (v2: aplanar tras smoothGround) (Caleb, 2026-12-27): construye el mapa con el terreno llano
+-- Edificios sin flotar y aparcamiento (v3: rejilla de diagnóstico) (Caleb, 2026-12-27): construye el mapa con el terreno llano
 -- bajo cada huella y la calle de servicio, y mide el desnivel de las 61 huellas y los 5 edificios.
 local services = game:GetService("ServerScriptService").Server.Services
 local t0 = os.clock()
@@ -62,6 +62,30 @@ for _, m in ed:GetChildren() do
 				tostring(m:FindFirstChild("Zocalo") ~= nil)
 			)
 		)
+	end
+end
+-- diagnóstico: alturas del terreno en una rejilla 5x5 sobre las huellas con más desnivel
+local anyp = RaycastParams.new()
+anyp.FilterType = Enum.RaycastFilterType.Exclude
+anyp.FilterDescendantsInstances = { mem, ed }
+for _, id in { "F27-04", "F28-04", "F27-17" } do
+	local p = mem:FindFirstChild(id)
+	local base = p.Position.Y - p.Size.Y / 2
+	for b = -0.5, 0.51, 0.25 do
+		local row = {}
+		for a = -0.5, 0.51, 0.25 do
+			local q = (p.CFrame * CFrame.new(p.Size.X * a, 0, p.Size.Z * b)).Position
+			local hit = workspace:Raycast(Vector3.new(q.X, base + 60, q.Z), Vector3.new(0, -200, 0), params)
+			local top = workspace:Raycast(Vector3.new(q.X, base + 60, q.Z), Vector3.new(0, -200, 0), anyp)
+			table.insert(
+				row,
+				("%.1f%s"):format(
+					hit and hit.Position.Y - base or -99,
+					top and top.Instance ~= workspace.Terrain and ("(" .. top.Instance.Name .. ")") or ""
+				)
+			)
+		end
+		print("[Pad] rejilla", id, ("z=%.2f"):format(b), table.concat(row, " "))
 	end
 end
 local ap = ed:FindFirstChild("Aparcamiento")
