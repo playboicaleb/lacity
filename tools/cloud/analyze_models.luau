@@ -1,5 +1,5 @@
--- Calles por zonas (Caleb, 2026-12-27): construye el mapa y cuenta calzada, pintura y aceras por
--- MaterialVariant (nuevo/gastado/costero) para ver que cada zona lleva su asfalto propio.
+-- Correcciones (Caleb, 2026-12-27): calles otra vez con el asfalto gris de antes (zonas guardadas). Construye el mapa y
+-- cuenta calzada, pintura y aceras por MaterialVariant: todo debe salir como antes (LaCity Asphalt Fresh).
 local services = game:GetService("ServerScriptService").Server.Services
 local MS = game:GetService("MaterialService")
 for _, n in
