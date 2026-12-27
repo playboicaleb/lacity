@@ -88,7 +88,51 @@ for _, id in { "F27-04", "F28-04" } do
 		print("[Pad] rejilla", id, ("z=%.2f"):format(b), table.concat(row, " "))
 	end
 end
-local ap = ed:FindFirstChild("Aparcamiento")
-print("[Pad] plazas", ap and #ap:GetChildren() // 2 or 0)
+local garajes, piezas = 0, 0
+for _, m in ed:GetChildren() do
+	if m:GetAttribute("Garaje") then
+		garajes += 1
+		piezas += #m:GetChildren()
+	end
+end
+print("[Pad] garajes", garajes, "piezas", piezas)
+-- prueba de conducción: un rayo baja por cada rampa del primer garaje (¿hay suelo continuo?)
+local g1 = nil
+for _, m in ed:GetChildren() do
+	if m:GetAttribute("Garaje") then
+		g1 = m
+		break
+	end
+end
+if g1 then
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { g1 }
+	local rows = {}
+	for _, r in g1:GetChildren() do
+		if r.Name == "Rampa" then
+			local cf, sz = r.CFrame, r.Size
+			local hits = {}
+			for t = -0.5, 0.5, 0.125 do
+				local p = (cf * CFrame.new(0, 0, t * sz.Z)).Position
+				local hit = workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -8, 0), rp)
+				table.insert(hits, hit and ("%.1f"):format(hit.Position.Y - p.Y) or "x")
+			end
+			table.insert(rows, table.concat(hits, ","))
+		end
+	end
+	print("[Pad] rampas", g1.Name, table.concat(rows, " | "))
+	local acc = g1:FindFirstChild("Acceso")
+	if acc then
+		print(
+			"[Pad] acceso",
+			("%.1f x %.1f, inclinación %.1f°"):format(
+				acc.Size.X,
+				acc.Size.Z,
+				math.deg(math.asin(acc.CFrame.LookVector.Y))
+			)
+		)
+	end
+end
 local mini = game:GetService("ReplicatedStorage"):FindFirstChild("MiniMap")
 print("[Pad] minimapa", mini and #mini.Value or 0)

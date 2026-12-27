@@ -24,6 +24,10 @@ FORJADO = 1.2  # grosor de losa
 BARANDA = 3.6  # altura de baranda (~1,05 m)
 PUERTA_ALTO, PUERTA_ANCHO = 8.5, 5.0
 AVATAR = 5.5
+# Tamaño (Caleb, 2026-12-27: "los siento muy pequeños"): opción A = base x1,5 y algo más altas.
+HUELLA = 1.5
+ALTURA = 1.2
+CON_PISCINA = False  # piscina solo en 1 de cada 4 (Caleb): la pone quien llama, con el entrable
 
 
 def entrable(indice: int, semilla: int) -> bool:
@@ -377,7 +381,7 @@ def detalles(mm, rng, ancho, fondo, top):
 	ac = mat("maquinas", (0.62, 0.62, 0.60), 0.5, 0.4)
 	y0 = -fondo / 2 - 12
 	mm.caja(deck, -ancho / 2, y0 - 40, ancho / 2, y0, 0, 0.6)
-	if rng.random() < 0.7:
+	if rng.random() < 2 and CON_PISCINA:
 		pw = min(ancho * 0.6, 50)
 		mm.caja(agua, -pw / 2 + 6, y0 - 34, pw / 2 + 6, y0 - 16, 0, 0.8)
 	for k in range(int(ancho // 8)):
@@ -412,8 +416,8 @@ def torre_onda(ns, rng, entr):
 	"""Torre de balcones curvos que ondulan planta a planta (referencia: torres gemelas)."""
 	c = comunes(ns, rng)
 	mm = Malla(ns)
-	pisos = rng.randint(26, 38)
-	a, b = rng.uniform(38, 48), rng.uniform(26, 32)
+	pisos = round(rng.randint(26, 38) * ALTURA)
+	a, b = rng.uniform(38, 48) * HUELLA, rng.uniform(26, 32) * HUELLA
 	fase = rng.uniform(0, 6.28)
 	amp = rng.uniform(5, 9)
 	periodo = rng.uniform(9, 16)
@@ -437,8 +441,8 @@ def torre_bandas(ns, rng, entr):
 	"""Torre blanca de balcones corridos con retranqueos arriba (Miami clásico)."""
 	c = comunes(ns, rng)
 	mm = Malla(ns)
-	pisos = rng.randint(16, 30)
-	w, d = rng.uniform(70, 110), rng.uniform(32, 42)
+	pisos = round(rng.randint(16, 30) * ALTURA)
+	w, d = rng.uniform(70, 110) * HUELLA, rng.uniform(32, 42) * HUELLA
 	vuelo = rng.uniform(4, 7)
 	bahia = rng.choice([14, 16, 18])
 	fach = mat_fachada(f"{ns}_fach", c["pal"][0], c["pal"][2], bahia, 7.5, 2.5, bahia * 0.7)
@@ -464,8 +468,8 @@ def torre_cristal(ns, rng, entr):
 	"""Torre de muro cortina azul con franja de balcones en un costado."""
 	c = comunes(ns, rng)
 	mm = Malla(ns)
-	pisos = rng.randint(22, 34)
-	w, d = rng.uniform(56, 70), rng.uniform(44, 56)
+	pisos = round(rng.randint(22, 34) * ALTURA)
+	w, d = rng.uniform(56, 70) * HUELLA, rng.uniform(44, 56) * HUELLA
 	muro = mat_fachada(f"{ns}_muro", (0.25, 0.32, 0.36), c["pal"][2], 5, 10.4, 0.4, 4.6)
 	planta_baja(mm, c, [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], 28, entr)
 	mm.prisma(muro, [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], PB, PB + pisos * PLANTA, uv_v0=PB)
@@ -486,8 +490,8 @@ def hotel_deco(ns, rng, entr):
 	"""Hotel de estuco blanco con retranqueos escalonados y pilastras (art déco)."""
 	c = comunes(ns, rng)
 	mm = Malla(ns)
-	pisos = rng.randint(14, 22)
-	w, d = rng.uniform(60, 80), rng.uniform(40, 50)
+	pisos = round(rng.randint(14, 22) * ALTURA)
+	w, d = rng.uniform(60, 80) * HUELLA, rng.uniform(40, 50) * HUELLA
 	fach = mat_fachada(f"{ns}_fach", c["pal"][0], c["pal"][2], 10, 6.5, 3.0, 5.0)
 	planta_baja(mm, c, [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], 26, entr)
 	z = PB
@@ -508,8 +512,8 @@ def bloque_voladizos(ns, rng, entr):
 	"""Bloque medio con balcones en voladizo alternos y baranda de vidrio (foto de GTA 6, derecha)."""
 	c = comunes(ns, rng)
 	mm = Malla(ns)
-	pisos = rng.randint(7, 13)
-	w, d = rng.uniform(90, 130), rng.uniform(36, 44)
+	pisos = round(rng.randint(7, 13) * ALTURA)
+	w, d = rng.uniform(90, 130) * HUELLA, rng.uniform(36, 44) * HUELLA
 	bahia = rng.choice([16, 18, 20])
 	fach = mat_fachada(f"{ns}_fach", c["pal"][0], c["pal"][2], bahia, 9.0, 1.0, bahia * 0.8)
 	planta_baja(mm, c, [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], 30, entr)
@@ -746,6 +750,8 @@ def barrio(semilla, n, col, fondo=0.0, con_interior=True):
 	for i in range(n):
 		arq = orden[i]
 		e = entrable(i, semilla)
+		global CON_PISCINA
+		CON_PISCINA = e
 		mm, alto = arq(f"s{semilla}e{i}", random.Random(semilla * 100 + i), e)
 		objs = mm.crear(col)
 		comprables = []
@@ -806,7 +812,7 @@ def exportar(ids, out):
 	import json
 	import os
 
-	global EXPORTAR
+	global EXPORTAR, CON_PISCINA
 	EXPORTAR = True
 	ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/server/MapData/Westside/Memoria.luau")
 	txt = open(ruta).read()
@@ -818,6 +824,7 @@ def exportar(ids, out):
 		e = por_id[ed_id]
 		bpy.ops.wm.read_factory_settings(use_empty=True)
 		col = bpy.context.scene.collection
+		CON_PISCINA = e.get("piscina", False)
 		mm, _ = arqs[e["arquetipo"]](ed_id, random.Random(e["semilla"]), e["entrable"])
 		objs = trocear(mm, col)
 		if e["entrable"]:
@@ -882,8 +889,12 @@ JITTER_V = 0.4  # cuánto se mueve cada edificio hacia dentro/fuera (x el sorteo
 # transversal a avenida transversal (u en el marco), con plazas en batería a los dos lados.
 AVENIDAS_U = [-3299, -2300, -1250, -500, 300, 1500, 3099]
 CLUB_U = (50, 850)  # el club corta la franja: ahí la calle de servicio acaba en fondo de saco
-CALLE_SERV = 30  # ancho (2 carriles de 11 + bordes)
-PLAZA = (12, 24)  # ancho x fondo de una plaza en studs (coches a 4,8 studs/m)
+CALLE_SERV = 48  # Caleb: "como una calle", más ancha y sin la franja de plazas (2 carriles + arcén)
+# Garaje de varias plantas junto a cada torre (Caleb, 2026-12-27: "los estacionamientos de los
+# edificios"). Lo construye MemoriaService con piezas (se puede entrar con el coche).
+GAR_W, GAR_D, GAR_GAP = 68, 96, 8  # ancho (2 rampas de 14 + pasillo + plazas), fondo, hueco a la torre
+GAR_NIV, GAR_H = 4, 10  # plantas de garaje y altura de cada una (~2,9 m); la azotea es la 5.ª
+DECK = 52  # solárium delante de la torre (lado mar) en cada modelo
 
 
 def mundo(u, v):
@@ -919,12 +930,12 @@ def plan(out):
 				arq = orden[idx]
 				mm, alto = arq("plan", random.Random(semilla * 100 + idx), False)
 				ancho, fondo, cx, cy, ymin = medidas(mm)
-				if u + ancho > b:
+				if u + ancho + GAR_GAP + GAR_W > b:
 					break
 				e = entrable(idx, semilla)
 				cu, cv = u + ancho / 2 - cx, v0 + rng.uniform(-10, 20) * JITTER_V  # origen del modelo
 				pisos = round((alto - PB) / PLANTA) - (3 if arq is hotel_deco else 0)
-				giro = round(rng.uniform(-0.06, 0.06), 3)
+				giro = round(rng.uniform(-0.02, 0.02), 3)  # poco: el garaje va pegado
 				ed = {
 					"id": f"F{semilla}-{idx:02d}",
 					"arquetipo": arq.__name__,
@@ -945,7 +956,7 @@ def plan(out):
 				for du in (-16, 16):
 					marcas.append({"t": "palmera", "p": mundo(cu + du, frente - 5), "h": round(rng.uniform(32, 48)), "r": round(rng.uniform(0, 6.28), 2)})
 				idx += 1
-				u += ancho + rng.uniform(22, 40)
+				u += ancho + GAR_GAP + GAR_W + rng.uniform(22, 40)
 	# NORMA (Caleb, 2026-12-27): el interior va según la UBICACIÓN, no al azar. En cada grupo de 4
 	# vecinos de una fila, el entrable es el de mejores vistas (el más alto); tope 1 de cada 4.
 	for fila in {e["id"].split("-")[0] for e in edificios}:
@@ -956,13 +967,15 @@ def plan(out):
 			for e in grupo:
 				e["entrable"] = e is mejor
 				e["comprables"] = sorted({max(1, e["pisos"] // 2), e["pisos"] - 1}) if e is mejor else []
+				# piscina solo en 1 de cada 4 (Caleb): la del entrable, que es el de mejores vistas
+				e["piscina"] = e is mejor
 	# calle de servicio y aparcamiento en batería entre las dos filas
 	f1 = [e for e in edificios if e["id"].startswith(f"F{FILAS[0][1]}-")]
 	f2 = [e for e in edificios if e["id"].startswith(f"F{FILAS[1][1]}-")]
 	atras1, frente2 = max(e["uv"][3] for e in f1), min(e["uv"][1] for e in f2)
 	v_calle = round((atras1 + frente2) / 2)
 	print(f"fila 1 acaba en v={atras1}, fila 2 empieza en v={frente2}, calle en v={v_calle}, fila 2 acaba en v={max(e['uv'][3] for e in f2)}")
-	calles, plazas = [], []
+	calles, plazas = [], []  # plazas: ya no (Caleb), queda vacío por compatibilidad
 	tramos_calle = []
 	for a, b in zip(AVENIDAS_U, AVENIDAS_U[1:]):
 		if b <= CLUB_U[0] or a >= CLUB_U[1]:
@@ -976,17 +989,23 @@ def plan(out):
 	tramos_calle = [(a, min(b, ult + 30)) for a, b in tramos_calle if a < ult]
 	for a, b in tramos_calle:
 		calles.append({"k": "residential", "w": CALLE_SERV, "p": mundo(a, v_calle) + mundo(b, v_calle)})
-		u = a + 60
-		while u + PLAZA[0] < b - 60:
-			for lado in (-1, 1):
-				v0 = v_calle + lado * (CALLE_SERV / 2 + 1)
-				v1 = v0 + lado * PLAZA[1]
-				lo, hi = min(v0, v1), max(v0, v1)
-				libre = all(not (e["uv"][0] - 3 < u + PLAZA[0] and u < e["uv"][2] + 3 and e["uv"][1] - 3 < hi and lo < e["uv"][3] + 3) for e in edificios)
-				if libre:
-					plazas.append([round(u, 1), round(lo, 1), round(u + PLAZA[0], 1), round(hi, 1)])
-			u += PLAZA[0]
-	print(f"calle de servicio: {len(calles)} tramos, {len(plazas)} plazas")
+	# garaje junto a cada torre, con la boca hacia la calle de servicio y un acceso de asfalto
+	for e in edificios:
+		u0, v0, u1, v1 = e["uv"]
+		vt0 = v0 + DECK  # la torre empieza tras el solárium (lado mar = v bajo)
+		gu0 = u1 + GAR_GAP
+		boca = 1 if v_calle > (v0 + v1) / 2 else -1
+		if boca > 0:
+			gv0 = vt0
+			gv1 = gv0 + GAR_D
+		else:
+			gv1 = v1
+			gv0 = gv1 - GAR_D
+		acceso = [gv1, v_calle - CALLE_SERV / 2] if boca > 0 else [gv0, v_calle + CALLE_SERV / 2]
+		e["garaje"] = {"uv": [round(gu0), round(gv0), round(gu0 + GAR_W), round(gv1)], "niveles": GAR_NIV, "alto": GAR_H, "boca": boca, "acceso": [round(x) for x in acceso]}
+		# terreno llano bajo torre + garaje juntos (un solo nivel: sin escalón entre los dos)
+		e["pad"] = [u0, min(v0, round(gv0)), round(gu0 + GAR_W), max(v1, round(gv1))]
+	print(f"calle de servicio: {len(calles)} tramos, {len(edificios)} garajes")
 	# hilera de palmeras en la acera del bulevar (lado ciudad) y matas en las dunas (lado playa)
 	rng = random.Random(99)
 	for a, b in TRAMOS + [(50, 850)]:

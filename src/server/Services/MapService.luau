@@ -2264,8 +2264,9 @@ function MapService.build()
 				if data.frame then
 					local rects = {}
 					for _, e in mem.edificios do
-						if e.uv then
-							table.insert(rects, e.uv)
+						-- pad = torre + su garaje (un solo nivel); si no hay, la huella de la torre
+						if e.pad or e.uv then
+							table.insert(rects, e.pad or e.uv)
 						end
 					end
 					padRects, padFrame = rects, data.frame

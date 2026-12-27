@@ -107,12 +107,16 @@ local function fillBuilding(p: BasePart, assetId: number, into: Folder): Model?
 	return model
 end
 
--- Aparcamiento en batería a los lados de la calle de servicio (Caleb, 2026-12-27): cada plaza
--- es una losa de asfalto apoyada en el terreno con su raya blanca. rect = {u0, v0, u1, v1}.
-local function buildParking(data: any, into: Folder)
-	local marco = data.marco
+-- Garaje de varias plantas junto a cada torre (Caleb, 2026-12-27: "los estacionamientos de los
+-- edificios"). Piezas de verdad, con colisión: se entra con el coche por la boca de la calle de
+-- servicio y se sube por dos rampas en zigzag (A sube hacia v1 en las plantas pares, B hacia v0
+-- en las impares), hasta la azotea. g.uv = {u0, v0, u1, v1} en el marco u/v de la reforma.
+local RAMP_W, LANDING = 14, 14
+local CONCRETE = Color3.fromRGB(206, 202, 192)
+local CONCRETE_IN = Color3.fromRGB(120, 120, 122)
+
+local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	local right = Vector3.new(marco.u[1], 0, marco.u[2]).Unit
-	local inland = Vector3.new(marco.v[1], 0, marco.v[2]).Unit
 	local function world(u: number, v: number): Vector3
 		return Vector3.new(
 			marco.o[1] + u * marco.u[1] + v * marco.v[1],
@@ -120,36 +124,185 @@ local function buildParking(data: any, into: Folder)
 			marco.o[2] + u * marco.u[2] + v * marco.v[2]
 		)
 	end
-	local parking = Instance.new("Folder")
-	parking.Name = "Aparcamiento"
-	for _, r in data.plazas or {} do
-		local c = world((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
-		local y = groundY(c.X, c.Z)
-		local w, d = r[3] - r[1], r[4] - r[2]
-		local cf = CFrame.fromMatrix(Vector3.new(c.X, y + 0.1, c.Z), right, Vector3.yAxis, -inland)
-		local slab = Instance.new("Part")
-		slab.Name = "Plaza"
-		slab.Anchored = true
-		slab.Material = Enum.Material.Asphalt
-		slab.Color = Color3.fromRGB(58, 58, 60)
-		slab.Size = Vector3.new(w, 0.6, d)
-		slab.CFrame = cf * CFrame.new(0, -0.2, 0)
-		slab.TopSurface = Enum.SurfaceType.Smooth
-		slab:SetAttribute("Aparcamiento", true)
-		slab.Parent = parking
-		local line = Instance.new("Part")
-		line.Name = "Raya"
-		line.Anchored = true
-		line.CanCollide = false
-		line.CanQuery = false
-		line.Material = Enum.Material.SmoothPlastic
-		line.Color = Color3.fromRGB(235, 235, 230)
-		line.Size = Vector3.new(0.4, 0.05, d - 1)
-		line.CFrame = cf * CFrame.new(-w / 2 + 0.2, 0.13, 0)
-		line.Parent = parking
+	local u0, v0, u1, v1 = g.uv[1], g.uv[2], g.uv[3], g.uv[4]
+	local c = world((u0 + u1) / 2, (v0 + v1) / 2)
+	local base = groundY(c.X, c.Z)
+	local model = Instance.new("Model")
+	model.Name = "Garaje_" .. id
+	local n = 0
+	local function box(
+		name: string,
+		a0: number,
+		b0: number,
+		a1: number,
+		b1: number,
+		y0: number,
+		y1: number,
+		color: Color3,
+		collide: boolean?
+	): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Material = Enum.Material.Concrete
+		p.Color = color
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Size = Vector3.new(math.abs(a1 - a0), y1 - y0, math.abs(b1 - b0))
+		local m = world((a0 + a1) / 2, (b0 + b1) / 2)
+		p.CFrame = CFrame.fromMatrix(Vector3.new(m.X, base + (y0 + y1) / 2, m.Z), right, Vector3.yAxis)
+		if collide == false then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		end
+		p.Parent = model
+		n += 1
+		return p
 	end
-	parking.Parent = into
-	return #(data.plazas or {})
+	local H, L = g.alto, g.niveles
+	local aU0, aU1 = u1 - 2 * RAMP_W, u1 - RAMP_W -- rampa A
+	local bU0, bU1 = u1 - RAMP_W, u1 -- rampa B
+	local r0, r1 = v0 + LANDING, v1 - LANDING
+	-- forjados: planta baja entera; arriba, hueco sobre la rampa que llega a esa planta
+	box("Suelo", u0, v0, u1, v1, -1.5, 0.3, CONCRETE_IN)
+	for k = 1, L do
+		local y = k * H
+		local color = if k == L then CONCRETE else CONCRETE_IN
+		box("Forjado", u0, v0, aU0, v1, y - 1.2, y, color)
+		box("Rellano", aU0, v0, u1, r0, y - 1.2, y, color)
+		box("Rellano", aU0, r1, u1, v1, y - 1.2, y, color)
+		-- la rampa A llega a las plantas impares y la B a las pares: ahí queda el hueco
+		if k % 2 == 0 then
+			box("Forjado", aU0, r0, aU1, r1, y - 1.2, y, color)
+		else
+			box("Forjado", bU0, r0, bU1, r1, y - 1.2, y, color)
+		end
+	end
+	-- rampas: piezas inclinadas de rellano a rellano
+	for k = 0, L - 1 do
+		local a, b = if k % 2 == 0 then aU0 else bU0, if k % 2 == 0 then aU1 else bU1
+		local lowV, highV = if k % 2 == 0 then r0 else r1, if k % 2 == 0 then r1 else r0
+		local lo = world((a + b) / 2, lowV) + Vector3.new(0, base + k * H - 0.4, 0)
+		local hi = world((a + b) / 2, highV) + Vector3.new(0, base + (k + 1) * H - 0.4, 0)
+		local p = Instance.new("Part")
+		p.Name = "Rampa"
+		p.Anchored = true
+		p.Material = Enum.Material.Concrete
+		p.Color = CONCRETE_IN
+		p.Size = Vector3.new(b - a, 0.8, (hi - lo).Magnitude + 1)
+		p.CFrame = CFrame.lookAt((lo + hi) / 2, hi)
+		p.Parent = model
+		n += 1
+	end
+	-- quitamiedos a los lados de las rampas en cada planta (se entra solo por los rellanos)
+	for k = 0, L do
+		for _, uu in { aU0, aU1 } do
+			box("Bordillo", uu - 0.5, r0, uu + 0.5, r1, k * H, k * H + 3, CONCRETE)
+		end
+	end
+	-- antepechos en cada planta y en la azotea; en planta baja, boca de 20 studs hacia la calle
+	local mouthU = u0 + 18
+	for k = 0, L do
+		local y = k * H
+		local top = if k == L then 3.6 else 3.2
+		local wall = if k == 0 then 0.6 else top
+		for _, side in { { u0, v0, u0 + 1, v1 }, { u1 - 1, v0, u1, v1 } } do
+			box("Antepecho", side[1], side[2], side[3], side[4], y, y + wall, CONCRETE)
+		end
+		for _, vv in { v0, v1 } do
+			local isMouth = k == 0 and ((g.boca > 0 and vv == v1) or (g.boca < 0 and vv == v0))
+			local va, vb = if vv == v0 then v0 else v1 - 1, if vv == v0 then v0 + 1 else v1
+			if isMouth then
+				box("Antepecho", u0, va, mouthU - 10, vb, y, y + 3.2, CONCRETE)
+				box("Antepecho", mouthU + 10, va, u1, vb, y, y + 3.2, CONCRETE)
+			else
+				box("Antepecho", u0, va, u1, vb, y, y + wall, CONCRETE)
+			end
+		end
+	end
+	-- pilares y lamas verticales de fachada (como los garajes de Miami Beach)
+	for _, uu in { u0 + 1, u0 + 34, aU0 - 3 } do
+		for vv = v0 + 1, v1 - 2, 32 do
+			box("Pilar", uu, vv, uu + 2, vv + 2, 0, L * H - 1.2, CONCRETE)
+		end
+	end
+	for k = 0, L - 1 do
+		local y0, y1 = k * H + 3.2, (k + 1) * H - 1.2
+		for uu = u0 + 4, u1 - 4, 8 do
+			if not (k == 0 and math.abs(uu - mouthU) < 12) then
+				for _, vv in { v0 - 0.8, v1 } do
+					box("Lama", uu, vv, uu + 1.2, vv + 0.8, y0, y1, CONCRETE, false)
+				end
+			end
+		end
+		for vv = v0 + 4, v1 - 4, 8 do
+			for _, uu in { u0 - 0.8, u1 } do
+				box("Lama", uu, vv, uu + 0.8, vv + 1.2, y0, y1, CONCRETE, false)
+			end
+		end
+		-- luces del techo
+		for uu = u0 + 10, aU0 - 6, 20 do
+			local l = box(
+				"Luz",
+				uu,
+				(v0 + v1) / 2 - 0.5,
+				uu + 6,
+				(v0 + v1) / 2 + 0.5,
+				(k + 1) * H - 1.5,
+				(k + 1) * H - 1.2,
+				Color3.fromRGB(255, 244, 220),
+				false
+			)
+			l.Material = Enum.Material.Neon
+		end
+	end
+	-- cartel azul de "P" sobre la boca y acceso de asfalto hasta la calle de servicio
+	local mouthV = if g.boca > 0 then v1 + 1.2 else v0 - 1.2
+	local sign = box(
+		"CartelP",
+		mouthU - 5,
+		mouthV - 0.3,
+		mouthU + 5,
+		mouthV + 0.3,
+		H - 1,
+		H + 7,
+		Color3.fromRGB(20, 80, 200),
+		false
+	)
+	sign.Material = Enum.Material.Neon
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.PixelsPerStud = 20
+		gui.LightInfluence = 0
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = "P"
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBold
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.Parent = gui
+		gui.Parent = sign
+	end
+	local a0, a1 = g.acceso[1], g.acceso[2]
+	-- a0 = borde del garaje, a1 = borde de la calle: pieza inclinada entre las dos alturas
+	local pg = world(mouthU, a0) + Vector3.new(0, base - 0.5, 0)
+	local pc = world(mouthU, a1)
+	pc += Vector3.new(0, groundY(pc.X, pc.Z) - 0.3, 0)
+	local drive = Instance.new("Part")
+	drive.Name = "Acceso"
+	drive.Anchored = true
+	drive.Material = Enum.Material.Asphalt
+	drive.Color = Color3.fromRGB(58, 58, 60)
+	drive.Size = Vector3.new(20, 1.6, (pc - pg).Magnitude + 2)
+	drive.CFrame = CFrame.lookAt((pg + pc) / 2, pc)
+	drive.Parent = model
+	n += 1
+	model:SetAttribute("Garaje", id)
+	model.Parent = into
+	return n
 end
 
 local function build(data: any)
@@ -219,8 +372,14 @@ local function build(data: any)
 	local listos = Instance.new("Folder")
 	listos.Name = "Edificios"
 	listos.Parent = workspace
-	local nPlazas = buildParking(data, listos)
-	print(("[Memoria] %d plazas de aparcamiento"):format(nPlazas))
+	local nGarajes, nPiezas = 0, 0
+	for _, e in data.edificios do
+		if e.garaje then
+			nPiezas += buildGarage(e.id, e.garaje, data.marco, listos)
+			nGarajes += 1
+		end
+	end
+	print(("[Memoria] %d garajes (%d piezas)"):format(nGarajes, nPiezas))
 	for id, assetId in Config.EDIFICIOS do
 		local p = f:FindFirstChild(id)
 		if p and p:IsA("BasePart") then

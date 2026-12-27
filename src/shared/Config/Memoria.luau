@@ -15,11 +15,6 @@ return {
 	TRANSPARENCIA_VISIBLE = 0.6,
 	-- Edificios ya listos (tools/edificios, subidos al grupo): id de la Memoria -> asset.
 	-- MemoriaService los pone en su marca. Los demás siguen como marca invisible.
-	EDIFICIOS = {
-		["F27-00"] = 107622583284332, -- torre de cristal (entrable)
-		["F27-01"] = 131809321687072, -- bloque de balcones en voladizo
-		["F27-02"] = 90418007473682, -- torre de balcones curvos
-		["F27-03"] = 101120092759953, -- hotel art déco
-		["F27-04"] = 80580177763764, -- torre blanca de balcones corridos
-	} :: { [string]: number },
+	-- (2026-12-27: vacío mientras se suben los de tamaño A; los anteriores eran más pequeños)
+	EDIFICIOS = {} :: { [string]: number },
 }
