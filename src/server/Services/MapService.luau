@@ -609,7 +609,7 @@ end
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
 	if h < 6 then
 		-- franja de arena mojada junto al agua (Mud = "LaCity Wet Sand"), con borde irregular
-		if h < 1.1 + 0.5 * math.noise(x / 40, z / 40, 3.3) then
+		if h < 0.55 + 0.3 * math.noise(x / 40, z / 40, 3.3) then
 			return Enum.Material.Mud
 		end
 		return Enum.Material.Sand
