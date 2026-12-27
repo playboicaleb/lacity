@@ -27,6 +27,14 @@ local function groundY(x: number, z: number): number
 	return if hit then hit.Position.Y else 0
 end
 
+-- ¿cae encima de una calle? (las palmeras y arbustos no se ponen en el asfalto)
+local anyParams = RaycastParams.new()
+anyParams.IgnoreWater = true
+local function onRoad(x: number, z: number): boolean
+	local hit = workspace:Raycast(Vector3.new(x, 1500, z), Vector3.new(0, -3000, 0), anyParams)
+	return hit ~= nil and hit.Instance.Name == "Road"
+end
+
 local function mark(kind: string, cf: CFrame, size: Vector3): Part
 	local p = Instance.new("Part")
 	p.Name = kind
@@ -65,9 +73,18 @@ local function build(data: any)
 	local count = 0
 	for _, e in data.edificios do
 		local x, z = e.p[1], e.p[2]
-		local y = groundY(x, z)
+		-- se apoya en el punto más alto de la huella (el edificio llevará zócalo hasta el más bajo)
+		local rot = CFrame.fromMatrix(Vector3.zero, right, Vector3.yAxis) * CFrame.Angles(0, e.giro, 0)
+		local lo, hi = math.huge, -math.huge
+		for _, k in { { 0, 0 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } } do
+			local q = rot * Vector3.new(e.o[1] + k[1] * e.tam[1] * 0.45, 0, -e.o[2] + k[2] * e.tam[3] * 0.45)
+			local gy = groundY(x + q.X, z + q.Z)
+			lo, hi = math.min(lo, gy), math.max(hi, gy)
+		end
+		local y = hi
 		-- ejes del modelo: x a lo largo de la costa, +Z hacia el mar (Blender: -y), giro propio
-		local base = CFrame.fromMatrix(Vector3.new(x, y, z), right, Vector3.yAxis) * CFrame.Angles(0, e.giro, 0)
+		local base = CFrame.fromMatrix(Vector3.new(x, y, z), right, Vector3.yAxis)
+			* CFrame.Angles(0, e.giro, 0)
 		local size = Vector3.new(e.tam[1], e.tam[2], e.tam[3])
 		local p = mark("edificio", base * CFrame.new(e.o[1], size.Y / 2, -e.o[2]), size)
 		p.Name = e.id
@@ -82,15 +99,25 @@ local function build(data: any)
 		end
 		p:SetAttribute("Comprables", table.concat(plantas, ","))
 		p:SetAttribute("Origen", base)
+		p:SetAttribute("Desnivel", math.floor((hi - lo) * 10) / 10)
 		p.Parent = f
 		count += 1
 	end
+	local skipped = 0
 	for _, m in data.marcas do
 		local x, z = m.p[1], m.p[2]
+		if onRoad(x, z) then
+			skipped += 1
+			continue
+		end
 		local y = groundY(x, z)
 		local p: Part
 		if m.t == "palmera" then
-			p = mark("palmera", CFrame.new(x, y + m.h / 2, z) * CFrame.Angles(0, m.r, 0), Vector3.new(2, m.h, 2))
+			p = mark(
+				"palmera",
+				CFrame.new(x, y + m.h / 2, z) * CFrame.Angles(0, m.r, 0),
+				Vector3.new(2, m.h, 2)
+			)
 			p:SetAttribute("Alto", m.h)
 		else
 			p = mark(m.t, CFrame.new(x, y + m.s / 4, z), Vector3.new(m.s, m.s / 2, m.s))
@@ -102,7 +129,13 @@ local function build(data: any)
 	f.Parent = workspace
 	folder = f
 	applyVisible()
-	print(("[Memoria] %d marcas (%d edificios pendientes)"):format(count, #data.edificios))
+	print(
+		("[Memoria] %d marcas (%d edificios pendientes, %d fuera por caer en la calle)"):format(
+			count,
+			#data.edificios,
+			skipped
+		)
+	)
 end
 
 function MemoriaService.start()

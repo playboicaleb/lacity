@@ -1,0 +1,3 @@
+# Edificios del plan (Memoria.luau) que se pasan a .glb y se suben al grupo. Cambiar este
+# archivo vuelve a subir (cada subida crea assets nuevos: no tocar sin motivo).
+F27-00 F27-01 F27-02 F27-03 F27-04

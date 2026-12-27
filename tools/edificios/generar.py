@@ -37,10 +37,50 @@ def entrable(indice: int, semilla: int) -> bool:
 
 
 # ---------------------------------------------------------------- materiales
+EXPORTAR = False  # True en --glb: materiales que el exportador glTF entiende (sin nodos procedurales)
+
+
+def imagen(nombre, w, h, pix):
+	"""Crea una imagen de Blender a partir de una lista plana RGBA (0..1), empaquetada en el .glb."""
+	img = bpy.data.images.new(nombre, w, h, alpha=True)
+	img.pixels = pix
+	img.pack()
+	return img
+
+
+def mat_textura(nombre, img, rough_img=None, metal=0.0, rough=0.6, alfa=False):
+	m = bpy.data.materials.new(nombre)
+	m.use_nodes = True
+	nt = m.node_tree
+	b = nt.nodes["Principled BSDF"]
+	t = nt.nodes.new("ShaderNodeTexImage")
+	t.image = img
+	nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+	if alfa:
+		nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
+		m.surface_render_method = "BLENDED"
+	if rough_img:
+		r = nt.nodes.new("ShaderNodeTexImage")
+		r.image = rough_img
+		r.image.colorspace_settings.name = "Non-Color"
+		sep = nt.nodes.new("ShaderNodeSeparateColor")
+		nt.links.new(r.outputs["Color"], sep.inputs["Color"])
+		nt.links.new(sep.outputs["Green"], b.inputs["Roughness"])
+		nt.links.new(sep.outputs["Blue"], b.inputs["Metallic"])
+	else:
+		b.inputs["Roughness"].default_value = rough
+		b.inputs["Metallic"].default_value = metal
+	return m
+
+
 def mat(nombre, color, rough=0.6, metal=0.0, transm=0.0, ruido=0.0, emis=None):
 	m = bpy.data.materials.get(nombre)
 	if m:
 		return m
+	if EXPORTAR:
+		if transm:  # vidrio de baranda: textura con alfa (Roblox no tiene transmisión)
+			return mat_textura(nombre, imagen(nombre, 4, 4, [*color, 0.35] * 16), alfa=True, rough=rough)
+		ruido, emis = 0.0, None
 	m = bpy.data.materials.new(nombre)
 	m.use_nodes = True
 	nt = m.node_tree
@@ -85,10 +125,38 @@ def rugo(nt, b, tc, fuerza=0.18):
 	nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
 
 
+def fachada_png(nombre, pared, cristal, bahia, alto_ventana, sillar, ancho_ventana, px=16):
+	"""Una bahía x una planta, repetible: pared, marco de aluminio, parteluz y cristal."""
+	w, h = max(8, round(bahia * px)), round(PLANTA * px)
+	col, rm = [], []
+	x0, x1 = (bahia - ancho_ventana) / 2, (bahia + ancho_ventana) / 2
+	for j in range(h):
+		v = (j + 0.5) / px
+		for i in range(w):
+			u = (i + 0.5) / px
+			hueco = x0 < u < x1 and sillar < v < sillar + alto_ventana
+			vid = x0 + 0.35 < u < x1 - 0.35 and sillar + 0.35 < v < sillar + alto_ventana - 0.35 and abs(u - bahia / 2) > 0.15
+			if vid:
+				col += [*cristal, 1]
+				rm += [0, 0.05, 0.6, 1]
+			elif hueco:
+				col += [0.16, 0.16, 0.17, 1]
+				rm += [0, 0.35, 0.8, 1]
+			else:
+				col += [*pared, 1]
+				rm += [0, 0.75, 0, 1]
+	return imagen(nombre, w, h, col), imagen(nombre + "_rm", w, h, rm)
+
+
 def mat_fachada(nombre, pared, cristal, bahia, alto_ventana, sillar, ancho_ventana):
 	"""Pared con ventanas por UV (UV en studs): u = recorrido de la fachada, v = altura."""
 	m = bpy.data.materials.get(nombre)
 	if m:
+		return m
+	if EXPORTAR:
+		c, rm = fachada_png(nombre, pared, cristal, bahia, alto_ventana, sillar, ancho_ventana)
+		m = mat_textura(nombre, c, rm)
+		m["repetir"] = (bahia, PLANTA)  # escala de UV (studs -> una bahía por una planta)
 		return m
 	m = bpy.data.materials.new(nombre)
 	m.use_nodes = True
@@ -726,6 +794,80 @@ def cam(s, nombre, loc, mira, lente=28):
 	return o
 
 
+# ------------------------------------------------- exportar a .glb para Roblox
+MAX_TRIS = 18000  # Roblox: <= 20k triángulos por malla
+
+
+def exportar(ids, out):
+	"""Un .glb por edificio del plan (Memoria.luau): mismo arquetipo y semilla que en el mapa.
+	Ejes: el exportador pasa Blender (x, y, z) a glTF (x, z, -y): +Z del modelo mira al mar,
+	igual que la marca de la Memoria. 1 unidad = 1 stud."""
+	import json
+	import os
+
+	global EXPORTAR
+	EXPORTAR = True
+	ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/server/MapData/Westside/Memoria.luau")
+	txt = open(ruta).read()
+	plan_ = json.loads(txt[txt.index("[==[") + 4 : txt.rindex("]==]")])
+	por_id = {e["id"]: e for e in plan_["edificios"]}
+	arqs = {f.__name__: f for f in ARQUETIPOS}
+	os.makedirs(out, exist_ok=True)
+	for ed_id in ids:
+		e = por_id[ed_id]
+		bpy.ops.wm.read_factory_settings(use_empty=True)
+		col = bpy.context.scene.collection
+		mm, _ = arqs[e["arquetipo"]](ed_id, random.Random(e["semilla"]), e["entrable"])
+		objs = trocear(mm, col)
+		if e["entrable"]:
+			mi = interior(ed_id, e["pisos"])
+			for o in trocear(mi, col):
+				o.name = "Interior_" + o.name
+				objs.append(o)
+		tris = 0
+		for o in objs:
+			me = o.data
+			m = me.materials[0]
+			if "repetir" in m:
+				bu, bv = m["repetir"]
+				for d in me.uv_layers[0].data:
+					d.uv = (d.uv[0] / bu, d.uv[1] / bv)
+			me.calc_loop_triangles()
+			tris += len(me.loop_triangles)
+		f = os.path.join(out, f"{ed_id}.glb")
+		bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", export_yup=True, export_apply=True)
+		print(f"glb {ed_id} {e['arquetipo']} piezas={len(objs)} tris={tris} {os.path.getsize(f) // 1024} KB")
+
+
+def trocear(mm, col):
+	"""Crea los objetos y parte los que pasan de MAX_TRIS en tramos de altura."""
+	objs = []
+	for o in mm.crear(col):
+		o.data.calc_loop_triangles()
+		n = len(o.data.loop_triangles)
+		if n <= MAX_TRIS:
+			objs.append(o)
+			continue
+		zs = [v.co.z for v in o.data.vertices]
+		partes = n // MAX_TRIS + 1
+		z0, z1 = min(zs), max(zs)
+		for k in range(partes):
+			a, b = z0 + (z1 - z0) * k / partes, z0 + (z1 - z0) * (k + 1) / partes
+			c = o.copy()
+			c.data = o.data.copy()
+			col.objects.link(c)
+			bm = bmesh.new()
+			bm.from_mesh(c.data)
+			fuera = [f for f in bm.faces if not (a <= f.calc_center_median().z < b)]
+			bmesh.ops.delete(bm, geom=fuera, context="FACES")
+			bm.to_mesh(c.data)
+			bm.free()
+			c.name = f"{o.name}_{k + 1}"
+			objs.append(c)
+		bpy.data.objects.remove(o)
+	return objs
+
+
 # ------------------------------------------------- plan del mapa + Memoria
 # Marco u/v de la reforma (tools/reforma/trazado.py): u a lo largo de la costa, v tierra adentro,
 # en studs del juego. Bulevar costero en v=400 (100 de ancho), avenida de playa en v=1000.
@@ -823,6 +965,8 @@ def main():
 	out = args[1] if len(args) > 1 else "out"
 	if args and args[0] == "--plan":
 		return plan(out)
+	if args and args[0] == "--glb":
+		return exportar(args[2:], out)
 	s = escena_base()
 	col = s.collection
 	suelo(col)
