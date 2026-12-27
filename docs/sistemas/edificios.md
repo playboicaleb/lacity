@@ -60,7 +60,13 @@ Para verlas en Studio: atributo `MemoriaVisible = true` en Workspace. Para relle
 
 ## Estado
 - 2026-12-27: prueba 1 (renders en Cycles) mandada a Caleb: `/mnt/project-files/edificios/prueba-1/`.
-- Pendiente: exportar a .glb para Roblox. Las ventanas son un shader por UV que glTF no exporta:
+- 2026-12-27: `--glb` exporta con las ventanas como textura repetible (una bahía × una planta) y
+  TODAS las piezas con textura (Roblox ignora el color base de glTF sin textura: sale gris). Workflow
+  "Edificios" (`subir.txt`) los sube al grupo y los comprueba. Los 5 primeros (F27-00..04) están en
+  `Config/Memoria.luau` y MemoriaService los pone en su marca. OJO: el importador de glTF de Roblox
+  deja el modelo girado 180°; se corrige al colocarlo (verificado con la piscina hacia el mar).
+  Se apoyan en el punto más alto de la huella (atributo `Desnivel`); falta zócalo hasta el más bajo.
+- Antes (histórico): pendiente exportar a .glb para Roblox. Las ventanas son un shader por UV que glTF no exporta:
   hay que hornearlas a textura (color/rugosidad/metal) o pasarlas a geometría. Cada malla ≤ 20k
   triángulos (partir por tramos de plantas). Subir por Open Cloud (como `tools/import`) y probar en un
   servidor real antes de pedir permiso para publicar. Colisiones: forjados, escalera y muros como
