@@ -218,7 +218,9 @@ for (cu_,cv_),a_,b_ in isl:
     d.polygon([px(cu_+a_*math.cos(t/40*2*math.pi)*(1+0.1*math.sin(3*t/40*6.28)),cv_+b_*math.sin(t/40*2*math.pi)) for t in range(40)],fill=(200,190,140,255))
     d.polygon([px(cu_+(a_-30)*math.cos(t/40*2*math.pi),cv_+(b_-30)*math.sin(t/40*2*math.pi)) for t in range(40)],fill=(130,165,95,255))
 gran=lin((-3300,1880),(4300,1880),80); media=lin((-3300,2780),(4600,2780),80); alta=lin((-1250,3600),(4450,3600),90)
-ocean=lin((-3300,1000),(4200,1000),60)+smooth([(4200,1000),(4450,820),(4600,600)])[1:]
+# 2026-12-27: sin la Y del final; la avenida de playa sigue recta y entra en la marina,
+# y una transversal en T la une al bulevar
+ocean=lin((-3300,1000),(4300,1000),60)+smooth([(4300,1000),(4550,1150),(4850,1330)])[1:]
 blockers+=[(auto,110),(coast,100),(gran,120),(media,100),(alta,100),(ocean,70)]
 caus=[]
 for u in (1500,3100): q=lin((u,1880),(u,2780),20); streets.append(('avenida',q,90)); blockers.append((q,90))
@@ -246,7 +248,7 @@ specials.append(((-1100,2860,-500,3500),(230,80,80)))     # mall
 for u,v0,v1 in ((-500,400,1880),):
     q=lin((u,v0),(u,v1),30); streets.append(('avenida',q,80)); blockers.append((q,80))
 streets.append(('avenida',smooth([(-4300,400),(-4250,1100),(-4000,1900),(-3700,2450),(-3300,2780)]),70))
-streets.append(('avenida',smooth([(4200,1000),(4550,1200),(4850,1330)]),60))
+q=lin((4300,400),(4300,1000),20); streets.append(('avenida',q,80)); blockers.append((q,80))
 streets.append(('bulevar',smooth([(5800,600),(6300,700),(6900,900)]),90))
 streets+=[('bulevar',coast,100),('avenida',gran,120),('avenida',media,100),('avenida',alta,100),('avenida',ocean,70)]
 extra_round=[(1500+130*math.cos(a/24*2*math.pi),2780+130*math.sin(a/24*2*math.pi)) for a in range(25)]
@@ -435,6 +437,17 @@ pois=[{'id':'centro','label':'Centro','p':W2((1350,1440))},{'id':'paseo','label'
       {'id':'muelle','label':'Muelle','p':W2((-1420,-100))},{'id':'marina','label':'Marina','p':W2((5300,1500))},{'id':'aeropuerto','label':'Aeropuerto','p':W2((4000,5500))}]
 apt=[W2(p) for p in [(2900,4850),(5500,4850),(5500,6800),(2900,6800)]]
 out={'layout':'reforma-v5e','roads':roads,'plots':plots,'pois':pois,'airport':apt,'extendEast':EXT/2}
+# 2026-12-27 (Caleb): sin el lago junto a la avenida de playa ni el canal junto a la marina.
+# De las aguas de OSM solo queda la dársena de la marina (la que llega al mar); el canal se
+# rellena con el relieve de alrededor ('fill'). 'flat': zonas de edificios casi llanas
+# (rectángulos u0,v0,u1,v1 en el marco u/v; unidades de datos).
+WATER_KEEP=[1]
+WATER_FILL=[2]
+osmw=j_water=json.loads(open(ROOT+'src/server/MapData/Westside/Streets.luau').read().split('[==[')[1].split(']==]')[0])['water']
+out['water']=[osmw[i] for i in WATER_KEEP]
+out['fill']=[osmw[i] for i in WATER_FILL]
+out['frame']={'o':[float(O[0])/2,float(O[1])/2],'u':[float(U[0]),float(U[1])],'v':[float(V[0]),float(V[1])]}
+out['flat']=[[u0/2,v0/2,u1/2,v1/2] for u0,v0,u1,v1 in ((-3300,550,4500,3650),(-2400,3650,1800,4500))]
 out['attribution']='Trazado propio (boceto v5e, tools/reforma). Relieve: ver TerrainInfo'
 txt=json.dumps(out,separators=(',',':'))
 open(ROOT+'src/server/MapData/Westside/Reforma.luau','w').write("-- Generado por tools/reforma/trazado.py. No editar a mano.\n-- Trazado nuevo de calles y manzanas (prueba solo dev, Caleb 2026-12-22).\nreturn [==["+txt+"]==]\n")

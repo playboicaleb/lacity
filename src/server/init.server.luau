@@ -11,7 +11,7 @@ local order = {
 	"MapService",
 	"DataService",
 	"EconomyService",
-	"JobService",
+	-- "JobService", -- trabajo de taxi quitado (Caleb, 2026-12-27)
 	"VehicleService",
 	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
 	"SkyService", -- hora, clima y panel de pruebas del cielo
