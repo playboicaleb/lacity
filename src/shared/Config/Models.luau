@@ -31,11 +31,9 @@ local Models: { Entry } = {
 		kind = "materials",
 		overrides = {
 			Asphalt = "Asphalt 1",
-			Sand = "Sand 1",
 			-- texturas CC0 propias (default.project.json, "LaCity ..."): elegidas por Caleb 2026-12-12
 			Pavement = "LaCity Sidewalk Pavement",
 			Brick = "LaCity Brick",
-			Mud = "Mud 1",
 			Pebble = "LaCity Gravel",
 			Cobblestone = "LaCity Pavers Cobble",
 			WoodPlanks = "LaCity Boardwalk",
@@ -46,10 +44,18 @@ local Models: { Entry } = {
 	-- sparse_grass, Dry = ambientCG Ground102, re-subidas al grupo Iverion Studios. El terreno
 	-- solo las dibuja con el TexturePack que genera Studio, por eso van en un modelo guardado desde
 	-- Studio (Save to Roblox, creador: el grupo) y no en default.project.json. Va después del pack.
+	-- Terreno PROPIO (tools/terrain/procedural.py, 2026-12-27): arena de playa, orilla mojada, césped
+	-- de barrio, pradera y tierra, guardado desde Studio por el grupo (TexturePack incluido).
 	{
-		id = 122957744872877,
+		id = 89410574003701,
 		kind = "materials",
-		overrides = { Grass = "LaCity Grass", LeafyGrass = "LaCity Leafy", Ground = "LaCity Dry" },
+		overrides = {
+			Sand = "LaCity Beach",
+			Mud = "LaCity Wet Sand",
+			Grass = "LaCity Lawn",
+			LeafyGrass = "LaCity Meadow",
+			Ground = "LaCity Dirt",
+		},
 	},
 	-- 11 edificios completos con mallas y texturas PBR (City building kit)
 	{ id = 15823512019, kind = "shop,midrise,tower", path = "Folder", chance = 1 },

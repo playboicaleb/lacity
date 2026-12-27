@@ -608,7 +608,7 @@ end
 
 -- Texturas propias del terreno (arena de playa, mojada, césped, pradera, tierra): necesitan el
 -- paso de Studio (TexturePack). Hasta entonces false: sin franja mojada y con los colores viejos.
-local OWN_TERRAIN_TEXTURES = false
+local OWN_TERRAIN_TEXTURES = true
 
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
 	if h < 6 then
