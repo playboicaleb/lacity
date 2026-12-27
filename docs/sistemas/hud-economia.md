@@ -12,9 +12,15 @@
   los **entrables oscuros** (atributo `Entrable` de la Memoria). Arrastrar = mover, rueda/pellizco/
   botones = zoom, ◎ = centrar. **Tocar o clic = destino**: se pega a la calle más cercana y la ruta
   rosa va **solo por calles** (`Shared/Mapa/Grafo`, A* sobre el grafo de calles). Al llegar se quita.
-  Mando: stick mueve, R2/L2 zoom, A marca el centro, X quita destino, B cierra. Sin iconos de
+  Sin iconos de
   lugares todavía (Caleb). La cámara Seguir/Libre del coche pasó de M a **N**.
-  Publicado (PR 212). PENDIENTE (Caleb): se parece demasiado a GTA; darle un estilo más nuestro.
+  Publicado (PR 212). v2 (Caleb: «se parece demasiado a GTA», «se tiene que poder manejar con el
+  mapa abierto», «el fondo es muy invasivo»): estilo propio de La City (crema, playa dorada, colinas
+  salvia, calles con borde tostado, edificios melocotón, entrables vino, ruta naranja, placa
+  «LA CITY»); sin oscurecer ni desenfocar, mar transparente y ciudad al 60 %; no bloquea controles
+  (ScreenGui por debajo del HUD y de los controles táctiles) y sigue al jugador hasta que lo
+  arrastras (◎ vuelve a seguir). En mando solo Select (abrir) y cruceta abajo (zoom). Minimapa
+  redondo con aro naranja, jugador en el centro y «N» que gira por el aro.
 - Datos del mapa en `ReplicatedStorage` (el cliente no tiene todo el mapa por el streaming):
   `MiniMap` y `MiniMapCruces` (calles y cruces, de MapService), `MapaFondo` (rejilla de 32 studs:
   agua, arena, colina, ciudad; por tramos) y `MapaEdificios` (huella y si es entrable), de

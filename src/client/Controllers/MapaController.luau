@@ -1,9 +1,12 @@
 --!strict
 -- Mapa completo y GPS (Caleb, 2026-12-27). Se abre con M (Select en mando) o tocando el minimapa.
--- Diseño propio y limpio (sin recursos de otros juegos): agua azul, ciudad gris claro, colinas
--- verdes, playa arena, calles blancas, edificios azul grisáceo y los ENTRABLES en oscuro.
--- Fondo translúcido: se ve el juego desenfocado detrás. Tocar/clic en el mapa marca el destino y
--- el GPS calcula la ruta SOLO por calles (Shared/Mapa/Grafo). Sin iconos de lugares por ahora.
+-- Estilo propio de La City (v2, Caleb pidió que no se pareciera a GTA): paleta cálida de atardecer
+-- californiano, ciudad crema, playa dorada, colinas salvia, calles blancas con borde tostado,
+-- edificios melocotón y los ENTRABLES en vino oscuro; ruta naranja. Se puede MANEJAR con el mapa
+-- abierto: no bloquea los controles, no oscurece ni desenfoca, el agua es transparente (se ve el
+-- juego) y el mapa sigue al jugador hasta que lo arrastras (◎ vuelve a seguirlo).
+-- Tocar/clic en el mapa marca el destino y el GPS calcula la ruta SOLO por calles
+-- (Shared/Mapa/Grafo). Sin iconos de lugares por ahora.
 -- Datos: ReplicatedStorage.MiniMap / MiniMapCruces (MapService) y MapaFondo / MapaEdificios
 -- (MapaService). El minimapa del HUD usa fill() y la ruta de aquí.
 
@@ -12,7 +15,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
-local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage.Shared
 local Grafo = require(Shared.Mapa.Grafo)
@@ -24,16 +26,18 @@ local player = Players.LocalPlayer
 local MapaController = {}
 
 MapaController.COLORS = {
-	water = Color3.fromRGB(104, 178, 216),
-	L = Color3.fromRGB(226, 229, 234), -- ciudad
-	S = Color3.fromRGB(239, 227, 191), -- playa
-	G = Color3.fromRGB(174, 211, 165), -- colinas y praderas
+	water = Color3.fromRGB(46, 160, 186), -- mar turquesa (solo en el minimapa; en el mapa grande es transparente)
+	L = Color3.fromRGB(246, 238, 224), -- ciudad (crema)
+	S = Color3.fromRGB(250, 212, 146), -- playa (dorada)
+	G = Color3.fromRGB(166, 196, 140), -- colinas (salvia)
 	road = Color3.fromRGB(255, 255, 255),
-	building = Color3.fromRGB(160, 180, 209),
-	entrable = Color3.fromRGB(42, 55, 78),
-	route = Color3.fromRGB(255, 72, 170),
-	text = Color3.fromRGB(245, 245, 245),
-	panel = Color3.fromRGB(18, 20, 26),
+	casing = Color3.fromRGB(214, 190, 160), -- borde de las calles (tostado)
+	building = Color3.fromRGB(238, 184, 156), -- edificio (melocotón)
+	entrable = Color3.fromRGB(94, 40, 58), -- edificio con interior (vino oscuro)
+	route = Color3.fromRGB(255, 96, 36), -- ruta (naranja atardecer)
+	accent = Color3.fromRGB(255, 140, 66),
+	text = Color3.fromRGB(255, 248, 240),
+	panel = Color3.fromRGB(30, 20, 32),
 }
 local C = MapaController.COLORS
 
@@ -112,27 +116,32 @@ function MapaController.fill(parent: Instance, scale: number, gap: number, roadM
 		for _, s in g.spokes do
 			table.insert(all, s)
 		end
-		for _, s in all do
-			local ax, az, bx, bz = s[1], s[2], s[3], s[4]
-			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-			if len > 0.5 then
-				local w = math.max(minW, s[5])
-				local a = Vector3.new(ax * scale, gap, az * scale)
-				local b = Vector3.new(bx * scale, gap, bz * scale)
-				-- un poco más largo para tapar la junta con el tramo siguiente
-				slab(
-					parent,
-					CFrame.lookAt((a + b) / 2, b),
-					Vector3.new(w * scale, t, (len + w * 0.5) * scale),
-					C.road
-				)
+		-- dos pasadas: borde tostado (más ancho, debajo) y calzada blanca encima
+		for pass = 1, 2 do
+			local y = pass * gap
+			local extra = if pass == 1 then math.max(6, minW * 0.35) else 0
+			for _, s in all do
+				local ax, az, bx, bz = s[1], s[2], s[3], s[4]
+				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+				if len > 0.5 then
+					local w = math.max(minW, s[5]) + extra
+					local a = Vector3.new(ax * scale, y, az * scale)
+					local b = Vector3.new(bx * scale, y, bz * scale)
+					-- un poco más largo para tapar la junta con el tramo siguiente
+					slab(
+						parent,
+						CFrame.lookAt((a + b) / 2, b),
+						Vector3.new(w * scale, t, (len + w * 0.5) * scale),
+						if pass == 1 then C.casing else C.road
+					)
+				end
 			end
 		end
 		for _, j in g.cruces do
 			-- círculo del ancho de la calle que llega (redondea la junta; no un borrón del tamaño
 			-- de todo el cruce)
 			local d = math.max(minW, math.min(j[3] * 2, j[4] or j[3] * 2))
-			disc(parent, j[1] * scale, gap, j[2] * scale, d * scale, t, C.road)
+			disc(parent, j[1] * scale, 2 * gap, j[2] * scale, d * scale, t, C.road)
 		end
 	end
 	local buildings = value("MapaEdificios")
@@ -142,7 +151,7 @@ function MapaController.fill(parent: Instance, scale: number, gap: number, roadM
 			if x then
 				slab(
 					parent,
-					CFrame.new((tonumber(x) :: number) * scale, 2 * gap, (tonumber(z) :: number) * scale)
+					CFrame.new((tonumber(x) :: number) * scale, 3 * gap, (tonumber(z) :: number) * scale)
 						* CFrame.Angles(0, tonumber(yaw) :: number, 0),
 					Vector3.new((tonumber(w) :: number) * scale, t, (tonumber(d) :: number) * scale),
 					if e == "1" then C.entrable else C.building
@@ -159,7 +168,7 @@ function MapaController.drawRoute(parent: Instance, scale: number, gap: number, 
 	if not pts then
 		return
 	end
-	local y = 3 * gap
+	local y = 4 * gap
 	local t = gap / 2
 	for k = 2, #pts do
 		local a = Vector3.new(pts[k - 1][1] * scale, y, pts[k - 1][2] * scale)
@@ -294,7 +303,6 @@ local view: ViewportFrame
 local camera: Camera
 local world: Model
 local routeLayer: Model
-local blur: BlurEffect
 local meMarker: Frame
 local meArrow: TextLabel
 local pin: Frame
@@ -302,9 +310,9 @@ local info: TextLabel
 local clearButton: TextButton
 local scaleBar: Frame
 local scaleLabel: TextLabel
-local crosshair: Frame
 
 local isOpen = false
+local follow = true -- el mapa sigue al jugador hasta que lo arrastras
 local center = Vector2.zero -- centro de la vista (studs del mapa)
 local halfH = 1500 -- media altura visible (studs del mapa)
 local minHalf, maxHalf = 250, 6000
@@ -395,7 +403,7 @@ local function roundButton(parent: Instance, txt: string, size: Vector2): TextBu
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.fromOffset(size.X, size.Y)
 	b.BackgroundColor3 = C.panel
-	b.BackgroundTransparency = 0.25
+	b.BackgroundTransparency = 0.15
 	b.AutoButtonColor = true
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 15
@@ -403,15 +411,21 @@ local function roundButton(parent: Instance, txt: string, size: Vector2): TextBu
 	b.Text = txt
 	b.Parent = parent
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = b
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.accent
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.3
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = b
 	return b
 end
 
 local function swatch(parent: Instance, color: Color3, txt: string, round: boolean?)
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 20)
+	row.Size = UDim2.fromOffset(28 + #txt * 7, 20)
 	row.Parent = parent
 	local s = Instance.new("Frame")
 	s.Size = UDim2.fromOffset(14, 14)
@@ -453,22 +467,16 @@ local function buildGui()
 	gui.Name = "Mapa"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 50
+	-- por DEBAJO del HUD y de los controles táctiles: con el mapa abierto se sigue manejando
+	gui.DisplayOrder = -1
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
-	dim.BackgroundTransparency = 0.45
-	dim.BorderSizePixel = 0
-	dim.Parent = gui
 
 	view = Instance.new("ViewportFrame")
 	view.Name = "Vista"
 	view.Size = UDim2.fromScale(1, 1)
-	view.BackgroundColor3 = C.water
-	view.BackgroundTransparency = 0.45 -- el agua deja ver el juego detrás
+	view.BackgroundTransparency = 1 -- el mar es transparente: se ve el juego
+	view.ImageTransparency = 0.4 -- y la ciudad lo deja ver debajo (se maneja con el mapa abierto)
 	view.BorderSizePixel = 0
 	view.Ambient = Color3.new(1, 1, 1)
 	view.LightColor = Color3.new(0, 0, 0)
@@ -485,54 +493,49 @@ local function buildGui()
 	routeLayer.Name = "Ruta"
 	routeLayer.Parent = view
 
-	pin = marker(view, C.route, 16)
+	pin = marker(view, C.route, 18)
 	pin.Visible = false
-	meMarker = marker(view, Color3.fromRGB(30, 30, 36), 22)
+	meMarker = marker(view, C.panel, 24)
 	meArrow = Instance.new("TextLabel")
 	meArrow.BackgroundTransparency = 1
 	meArrow.Size = UDim2.fromScale(1, 1)
 	meArrow.Font = Enum.Font.GothamBlack
 	meArrow.Text = "▲"
 	meArrow.TextSize = 12
-	meArrow.TextColor3 = Color3.new(1, 1, 1)
+	meArrow.TextColor3 = C.accent
 	meArrow.ZIndex = 6
 	meArrow.Parent = meMarker
 
-	-- cruz central para el mando
-	crosshair = Instance.new("Frame")
-	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
-	crosshair.Position = UDim2.fromScale(0.5, 0.5)
-	crosshair.Size = UDim2.fromOffset(18, 18)
-	crosshair.BackgroundTransparency = 1
-	crosshair.Visible = false
-	crosshair.Parent = view
-	for _, s in { Vector2.new(18, 2), Vector2.new(2, 18) } do
-		local bar = Instance.new("Frame")
-		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.fromScale(0.5, 0.5)
-		bar.Size = UDim2.fromOffset(s.X, s.Y)
-		bar.BackgroundColor3 = Color3.new(1, 1, 1)
-		bar.BorderSizePixel = 0
-		bar.Parent = crosshair
-	end
-
-	-- arriba a la izquierda: título y destino
+	-- arriba a la izquierda: placa con el nombre de la ciudad y el destino
 	local top = Instance.new("Frame")
-	top.BackgroundTransparency = 1
-	top.Position = UDim2.fromOffset(24, 60)
-	top.Size = UDim2.fromOffset(320, 60)
+	top.Position = UDim2.fromOffset(20, 60)
+	top.Size = UDim2.fromOffset(250, 62)
+	top.BackgroundColor3 = C.panel
+	top.BackgroundTransparency = 0.15
+	top.Active = true
 	top.Parent = gui
-	local title = label(top, "MAPA", 24, true)
-	title.TextStrokeTransparency = 0.6
-	info = label(top, "Toca el mapa para marcar un destino", 13)
-	info.Position = UDim2.fromOffset(0, 30)
-	info.TextStrokeTransparency = 0.6
+	local tc = Instance.new("UICorner")
+	tc.CornerRadius = UDim.new(0, 16)
+	tc.Parent = top
+	local ts = Instance.new("UIStroke")
+	ts.Color = C.accent
+	ts.Thickness = 1.5
+	ts.Transparency = 0.3
+	ts.Parent = top
+	local title = label(top, "LA CITY", 24, true)
+	title.Font = Enum.Font.FredokaOne
+	title.TextColor3 = C.accent
+	title.Position = UDim2.fromOffset(14, 6)
+	title.Size = UDim2.new(1, -28, 0, 28)
+	info = label(top, "", 12)
+	info.Position = UDim2.fromOffset(14, 36)
+	info.Size = UDim2.new(1, -28, 0, 18)
 
-	-- arriba a la derecha: cerrar, zoom, centrar, quitar destino
+	-- a la derecha: cerrar, zoom, seguir, quitar destino
 	local tools = Instance.new("Frame")
 	tools.BackgroundTransparency = 1
 	tools.AnchorPoint = Vector2.new(1, 0)
-	tools.Position = UDim2.new(1, -20, 0, 60)
+	tools.Position = UDim2.new(1, -20, 0, 120)
 	tools.Size = UDim2.fromOffset(44, 260)
 	tools.Parent = gui
 	local list = Instance.new("UIListLayout")
@@ -561,11 +564,8 @@ local function buildGui()
 	me.LayoutOrder = 4
 	me.TextSize = 20
 	me.Activated:Connect(function()
-		local p = rootPosition()
-		if p then
-			center = Vector2.new(p.X, p.Z)
-			updateCamera()
-		end
+		follow = true
+		updateCamera()
 	end)
 	clearButton = roundButton(tools, "Quitar destino", Vector2.new(130, 36))
 	clearButton.LayoutOrder = 5
@@ -573,66 +573,51 @@ local function buildGui()
 	clearButton.Visible = false
 	clearButton.Activated:Connect(MapaController.clearWaypoint)
 
-	-- abajo a la izquierda: leyenda y escala
+	-- abajo en el centro: leyenda en una fila y escala (no tapa los controles de los lados)
 	local legend = Instance.new("Frame")
-	legend.AnchorPoint = Vector2.new(0, 1)
-	legend.Position = UDim2.new(0, 20, 1, -20)
-	legend.Size = UDim2.fromOffset(190, 128)
+	legend.AnchorPoint = Vector2.new(0.5, 1)
+	legend.Position = UDim2.new(0.5, 0, 1, -14)
+	legend.Size = UDim2.fromOffset(560, 34)
 	legend.BackgroundColor3 = C.panel
-	legend.BackgroundTransparency = 0.3
+	legend.BackgroundTransparency = 0.15
 	legend.Active = true -- tocar la leyenda no marca destino
 	legend.Parent = gui
 	local lc = Instance.new("UICorner")
-	lc.CornerRadius = UDim.new(0, 12)
+	lc.CornerRadius = UDim.new(1, 0)
 	lc.Parent = legend
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.PaddingTop = UDim.new(0, 7)
 	pad.Parent = legend
 	local ll = Instance.new("UIListLayout")
-	ll.Padding = UDim.new(0, 2)
+	ll.FillDirection = Enum.FillDirection.Horizontal
+	ll.Padding = UDim.new(0, 12)
 	ll.SortOrder = Enum.SortOrder.LayoutOrder
 	ll.Parent = legend
-	swatch(legend, Color3.fromRGB(30, 30, 36), "Tú", true)
-	swatch(legend, C.route, "Destino y ruta", true)
-	swatch(legend, C.entrable, "Edificio con interior")
+	swatch(legend, C.accent, "Tú", true)
+	swatch(legend, C.route, "Destino", true)
+	swatch(legend, C.entrable, "Con interior")
 	swatch(legend, C.building, "Edificio")
 	local sc = Instance.new("Frame")
 	sc.BackgroundTransparency = 1
-	sc.Size = UDim2.new(1, 0, 0, 22)
+	sc.Size = UDim2.fromOffset(150, 20)
 	sc.Parent = legend
 	scaleBar = Instance.new("Frame")
 	scaleBar.Position = UDim2.fromOffset(0, 9)
-	scaleBar.BackgroundColor3 = Color3.new(1, 1, 1)
+	scaleBar.BackgroundColor3 = C.accent
 	scaleBar.BorderSizePixel = 0
 	scaleBar.Size = UDim2.fromOffset(100, 3)
 	scaleBar.Parent = sc
 	scaleLabel = label(sc, "", 12)
 	scaleLabel.AnchorPoint = Vector2.new(1, 0)
-	scaleLabel.Position = UDim2.new(1, -12, 0, 0)
-	scaleLabel.Size = UDim2.fromOffset(60, 20)
+	scaleLabel.Position = UDim2.new(1, 0, 0, 0)
+	scaleLabel.Size = UDim2.fromOffset(46, 20)
 	scaleLabel.TextXAlignment = Enum.TextXAlignment.Right
-
-	-- abajo a la derecha: ayuda de controles
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	local help = label(
-		gui,
-		if touch
-			then "Toca: destino  ·  Arrastra: mover  ·  Pellizca: zoom"
-			else "Clic: destino  ·  Arrastra: mover  ·  Rueda: zoom  ·  M: cerrar",
-		12
-	)
-	help.AnchorPoint = Vector2.new(1, 1)
-	help.Position = UDim2.new(1, -20, 1, -16)
-	help.Size = UDim2.fromOffset(460, 18)
-	help.TextXAlignment = Enum.TextXAlignment.Right
-	help.TextStrokeTransparency = 0.6
-
-	blur = Instance.new("BlurEffect")
-	blur.Name = "MapaDesenfoque"
-	blur.Size = 14
-	blur.Enabled = false
-	blur.Parent = Lighting
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- en el móvil la leyenda va arriba, debajo de la placa, para no tapar los controles
+		legend.AnchorPoint = Vector2.new(0, 0)
+		legend.Position = UDim2.fromOffset(20, 130)
+	end
 end
 
 local function updateInfo()
@@ -674,11 +659,6 @@ local function updateMarkers()
 	end
 end
 
--- bloquea el movimiento del personaje mientras el mapa está abierto
-local function sink()
-	return Enum.ContextActionResult.Sink
-end
-
 function MapaController.isOpen(): boolean
 	return isOpen
 end
@@ -689,31 +669,10 @@ function MapaController.open()
 	end
 	isOpen = true
 	gui.Enabled = true
-	blur.Enabled = true
-	local p = rootPosition()
-	if p then
-		center = Vector2.new(p.X, p.Z)
-	end
-	world.Parent = view
+	follow = true -- los controles siguen funcionando: el mapa acompaña al jugador
 	updateCamera()
 	redrawRoute()
 	updateInfo()
-	ContextActionService:BindActionAtPriority(
-		"LaCityMapaQuieto",
-		sink,
-		false,
-		Enum.ContextActionPriority.High.Value,
-		Enum.PlayerActions.CharacterForward,
-		Enum.PlayerActions.CharacterBackward,
-		Enum.PlayerActions.CharacterLeft,
-		Enum.PlayerActions.CharacterRight,
-		Enum.PlayerActions.CharacterJump,
-		Enum.KeyCode.Thumbstick1,
-		Enum.KeyCode.ButtonA,
-		Enum.KeyCode.ButtonB,
-		Enum.KeyCode.ButtonR2,
-		Enum.KeyCode.ButtonL2
-	)
 end
 
 function MapaController.close()
@@ -722,8 +681,6 @@ function MapaController.close()
 	end
 	isOpen = false
 	gui.Enabled = false
-	blur.Enabled = false
-	ContextActionService:UnbindAction("LaCityMapaQuieto")
 end
 
 function MapaController.toggle()
@@ -741,8 +698,6 @@ local function bindInput()
 	local moved = false
 	local touches = 0
 	local pinchHalf = halfH
-	local stick = Vector2.zero
-	local triggers = { L = 0, R = 0 }
 
 	view.InputBegan:Connect(function(input)
 		local t = input.UserInputType
@@ -769,15 +724,6 @@ local function bindInput()
 				if input.Position.Z > 0 then 0.8 else 1.25,
 				Vector2.new(input.Position.X, input.Position.Y)
 			)
-		elseif t == Enum.UserInputType.Gamepad1 then
-			if input.KeyCode == Enum.KeyCode.Thumbstick1 then
-				stick = Vector2.new(input.Position.X, -input.Position.Y)
-				crosshair.Visible = true
-			elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
-				triggers.R = input.Position.Z
-			elseif input.KeyCode == Enum.KeyCode.ButtonL2 then
-				triggers.L = input.Position.Z
-			end
 		elseif (t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch) and dragStart then
 			if touches > 1 then
 				return
@@ -788,6 +734,7 @@ local function bindInput()
 				moved = true
 			end
 			if moved then
+				follow = false -- lo mueves tú: deja de seguir al jugador hasta pulsar ◎
 				center = dragCenter - delta * studsPerPixel()
 				updateCamera()
 			end
@@ -824,12 +771,9 @@ local function bindInput()
 		if not isOpen then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.ButtonA then
-			MapaController.setWaypoint(center.X, center.Y)
-		elseif input.KeyCode == Enum.KeyCode.ButtonB then
-			MapaController.close()
-		elseif input.KeyCode == Enum.KeyCode.ButtonX then
-			MapaController.clearWaypoint()
+		-- en mando los botones son para manejar: solo la cruceta abajo cambia el zoom
+		if input.KeyCode == Enum.KeyCode.DPadDown then
+			zoomAt(if halfH > 1500 then 0.25 else 2)
 		elseif
 			not processed
 			and (input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus)
@@ -849,22 +793,16 @@ local function bindInput()
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.M, Enum.KeyCode.ButtonSelect)
 
-	RunService.RenderStepped:Connect(function(dt)
+	RunService.RenderStepped:Connect(function()
 		if not isOpen then
 			return
 		end
-		local changed = false
-		if stick.Magnitude > 0.15 then
-			center += stick * halfH * 1.2 * dt
-			changed = true
-		end
-		local z = triggers.R - triggers.L
-		if math.abs(z) > 0.1 then
-			halfH = math.clamp(halfH * (1 - z * 1.5 * dt), minHalf, maxHalf)
-			changed = true
-		end
-		if changed then
-			updateCamera()
+		if follow then
+			local p = rootPosition()
+			if p and (Vector2.new(p.X, p.Z) - center).Magnitude > 0.5 then
+				center = Vector2.new(p.X, p.Z)
+				updateCamera()
+			end
 		end
 		updateMarkers()
 	end)
