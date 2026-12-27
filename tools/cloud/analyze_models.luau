@@ -9,7 +9,13 @@ require(services.MemoriaService).start()
 local ed
 for _ = 1, 120 do
 	ed = workspace:FindFirstChild("Edificios")
-	if ed and #ed:GetChildren() >= 6 then
+	local placed = 0
+	for _, m in (ed and ed:GetChildren() or {}) do
+		if m:GetAttribute("Memoria") then
+			placed += 1
+		end
+	end
+	if placed >= 5 then
 		break
 	end
 	task.wait(1)
