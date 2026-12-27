@@ -201,7 +201,12 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 			box("Bordillo", uu - 0.5, r0, uu + 0.5, r1, k * H, k * H + 3, CONCRETE)
 		end
 	end
-	-- antepechos en cada planta y en la azotea; en planta baja, boca de 20 studs hacia la calle
+	-- la boca va en la planta que queda a la altura de la calle (en cuesta, como los garajes reales
+	-- en ladera): así el acceso es casi llano aunque la calle vaya más alta que el solar
+	local street = world(u0 + 18, g.acceso[2])
+	local streetY = groundY(street.X, street.Z)
+	local mouthK = math.clamp(math.floor((streetY - base) / H + 0.5), 0, L - 1)
+	-- antepechos en cada planta y en la azotea, con una boca de 20 studs hacia la calle
 	local mouthU = u0 + 18
 	for k = 0, L do
 		local y = k * H
@@ -211,7 +216,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 			box("Antepecho", side[1], side[2], side[3], side[4], y, y + wall, CONCRETE)
 		end
 		for _, vv in { v0, v1 } do
-			local isMouth = k == 0 and ((g.boca > 0 and vv == v1) or (g.boca < 0 and vv == v0))
+			local isMouth = k == mouthK and ((g.boca > 0 and vv == v1) or (g.boca < 0 and vv == v0))
 			local va, vb = if vv == v0 then v0 else v1 - 1, if vv == v0 then v0 + 1 else v1
 			if isMouth then
 				box("Antepecho", u0, va, mouthU - 10, vb, y, y + 3.2, CONCRETE)
@@ -230,7 +235,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	for k = 0, L - 1 do
 		local y0, y1 = k * H + 3.2, (k + 1) * H - 1.2
 		for uu = u0 + 4, u1 - 4, 8 do
-			if not (k == 0 and math.abs(uu - mouthU) < 12) then
+			if not (k == mouthK and math.abs(uu - mouthU) < 12) then
 				for _, vv in { v0 - 0.8, v1 } do
 					box("Lama", uu, vv, uu + 1.2, vv + 0.8, y0, y1, CONCRETE, false)
 				end
@@ -265,8 +270,8 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		mouthV - 0.3,
 		mouthU + 5,
 		mouthV + 0.3,
-		H - 1,
-		H + 7,
+		(mouthK + 1) * H - 1,
+		(mouthK + 1) * H + 7,
 		Color3.fromRGB(20, 80, 200),
 		false
 	)
@@ -288,9 +293,9 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	end
 	local a0, a1 = g.acceso[1], g.acceso[2]
 	-- a0 = borde del garaje, a1 = borde de la calle: pieza inclinada entre las dos alturas
-	local pg = world(mouthU, a0) + Vector3.new(0, base - 0.5, 0)
+	local pg = world(mouthU, a0) + Vector3.new(0, base + mouthK * H - 0.5, 0)
 	local pc = world(mouthU, a1)
-	pc += Vector3.new(0, groundY(pc.X, pc.Z) - 0.3, 0)
+	pc += Vector3.new(0, streetY - 0.3, 0)
 	local drive = Instance.new("Part")
 	drive.Name = "Acceso"
 	drive.Anchored = true
@@ -301,6 +306,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	drive.Parent = model
 	n += 1
 	model:SetAttribute("Garaje", id)
+	model:SetAttribute("PlantaBoca", mouthK)
 	model.Parent = into
 	return n
 end

@@ -105,6 +105,21 @@ for _, m in ed:GetChildren() do
 	end
 end
 print("[Pad] garajes", garajes, "piezas", piezas)
+local slopes = {}
+for _, m in ed:GetChildren() do
+	local acc = m:GetAttribute("Garaje") and m:FindFirstChild("Acceso")
+	if acc then
+		table.insert(
+			slopes,
+			("%s:p%d/%.0f°"):format(
+				m:GetAttribute("Garaje"),
+				m:GetAttribute("PlantaBoca") or -1,
+				math.deg(math.asin(math.abs(acc.CFrame.LookVector.Y)))
+			)
+		)
+	end
+end
+print("[Pad] accesos", table.concat(slopes, " "))
 -- prueba de conducción: un rayo baja por cada rampa del primer garaje (¿hay suelo continuo?)
 local g1 = nil
 for _, m in ed:GetChildren() do
