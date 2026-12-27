@@ -873,9 +873,17 @@ def trocear(mm, col):
 # Marco u/v de la reforma (tools/reforma/trazado.py): u a lo largo de la costa, v tierra adentro,
 # en studs del juego. Bulevar costero en v=400 (100 de ancho), avenida de playa en v=1000.
 O_UV, U_UV, V_UV = (-1494.0, 0.0), (0.668, 0.744), (0.744, -0.668)
-# tramos libres de la franja (entre avenidas transversales y sin el club de u 50..850)
-TRAMOS = [(-2950, -2350), (-2250, -1300), (-1200, -550), (-450, 0), (900, 1450), (1550, 2450)]
-FILAS = [(600, 27), (850, 28)]  # (v del centro, semilla): primera fila frente al mar y segunda
+# tramos libres de la franja: a 110 studs o más del eje de cada avenida transversal (calzada de 80 +
+# acera y césped: si no, la huella pisa la acera, que va más baja, y el edificio queda colgando)
+TRAMOS = [(-3189, -2410), (-2190, -1360), (-1140, -610), (-390, 0), (900, 1390), (1610, 2450)]
+FILAS = [(590, 27), (875, 28)]  # (v del centro, semilla): primera fila frente al mar y segunda
+JITTER_V = 0.4  # cuánto se mueve cada edificio hacia dentro/fuera (x el sorteo de -10..20)
+# Calle de servicio entre las dos filas (Caleb, 2026-12-27: "no veo dónde estacionar"): de avenida
+# transversal a avenida transversal (u en el marco), con plazas en batería a los dos lados.
+AVENIDAS_U = [-3299, -2300, -1250, -500, 300, 1500, 3099]
+CLUB_U = (50, 850)  # el club corta la franja: ahí la calle de servicio acaba en fondo de saco
+CALLE_SERV = 30  # ancho (2 carriles de 11 + bordes)
+PLAZA = (12, 24)  # ancho x fondo de una plaza en studs (coches a 4,8 studs/m)
 
 
 def mundo(u, v):
@@ -914,7 +922,7 @@ def plan(out):
 				if u + ancho > b:
 					break
 				e = entrable(idx, semilla)
-				cu, cv = u + ancho / 2 - cx, v0 + rng.uniform(-10, 20)  # origen del modelo
+				cu, cv = u + ancho / 2 - cx, v0 + rng.uniform(-10, 20) * JITTER_V  # origen del modelo
 				pisos = round((alto - PB) / PLANTA) - (3 if arq is hotel_deco else 0)
 				giro = round(rng.uniform(-0.06, 0.06), 3)
 				ed = {
@@ -928,6 +936,8 @@ def plan(out):
 					"pisos": pisos,
 					"entrable": e,
 					"comprables": sorted({max(1, pisos // 2), pisos - 1}) if e else [],
+					# huella en el marco u/v (para aplanar el terreno debajo: nunca flotan)
+					"uv": [round(cu + cx - ancho / 2), round(cv + cy - fondo / 2), round(cu + cx + ancho / 2), round(cv + cy + fondo / 2)],
 				}
 				edificios.append(ed)
 				# palmeras a los lados del paso a la puerta
@@ -946,6 +956,37 @@ def plan(out):
 			for e in grupo:
 				e["entrable"] = e is mejor
 				e["comprables"] = sorted({max(1, e["pisos"] // 2), e["pisos"] - 1}) if e is mejor else []
+	# calle de servicio y aparcamiento en batería entre las dos filas
+	f1 = [e for e in edificios if e["id"].startswith(f"F{FILAS[0][1]}-")]
+	f2 = [e for e in edificios if e["id"].startswith(f"F{FILAS[1][1]}-")]
+	atras1, frente2 = max(e["uv"][3] for e in f1), min(e["uv"][1] for e in f2)
+	v_calle = round((atras1 + frente2) / 2)
+	print(f"fila 1 acaba en v={atras1}, fila 2 empieza en v={frente2}, calle en v={v_calle}, fila 2 acaba en v={max(e['uv'][3] for e in f2)}")
+	calles, plazas = [], []
+	tramos_calle = []
+	for a, b in zip(AVENIDAS_U, AVENIDAS_U[1:]):
+		if b <= CLUB_U[0] or a >= CLUB_U[1]:
+			tramos_calle.append((a, b))
+		else:  # fondo de saco a cada lado del club
+			if a < CLUB_U[0]:
+				tramos_calle.append((a, CLUB_U[0] - 20))
+			if b > CLUB_U[1]:
+				tramos_calle.append((CLUB_U[1] + 20, b))
+	ult = max(e["uv"][2] for e in edificios)
+	tramos_calle = [(a, min(b, ult + 30)) for a, b in tramos_calle if a < ult]
+	for a, b in tramos_calle:
+		calles.append({"k": "residential", "w": CALLE_SERV, "p": mundo(a, v_calle) + mundo(b, v_calle)})
+		u = a + 60
+		while u + PLAZA[0] < b - 60:
+			for lado in (-1, 1):
+				v0 = v_calle + lado * (CALLE_SERV / 2 + 1)
+				v1 = v0 + lado * PLAZA[1]
+				lo, hi = min(v0, v1), max(v0, v1)
+				libre = all(not (e["uv"][0] - 3 < u + PLAZA[0] and u < e["uv"][2] + 3 and e["uv"][1] - 3 < hi and lo < e["uv"][3] + 3) for e in edificios)
+				if libre:
+					plazas.append([round(u, 1), round(lo, 1), round(u + PLAZA[0], 1), round(hi, 1)])
+			u += PLAZA[0]
+	print(f"calle de servicio: {len(calles)} tramos, {len(plazas)} plazas")
 	# hilera de palmeras en la acera del bulevar (lado ciudad) y matas en las dunas (lado playa)
 	rng = random.Random(99)
 	for a, b in TRAMOS + [(50, 850)]:
@@ -959,7 +1000,7 @@ def plan(out):
 			marcas.append({"t": "palmera", "p": mundo(cu + rng.uniform(-14, 14), cv + rng.uniform(-10, 10)), "h": round(rng.uniform(30, 46)), "r": round(rng.uniform(0, 6.28), 2)})
 		for j in range(rng.randint(4, 8)):
 			marcas.append({"t": "arbusto", "p": mundo(cu + rng.uniform(-22, 22), cv + rng.uniform(-14, 14)), "s": round(rng.uniform(8, 18))})
-	datos = {"version": 1, "fuente": "tools/edificios/generar.py", "marco": {"o": O_UV, "u": U_UV, "v": V_UV}, "edificios": edificios, "marcas": marcas}
+	datos = {"version": 1, "fuente": "tools/edificios/generar.py", "marco": {"o": O_UV, "u": U_UV, "v": V_UV}, "edificios": edificios, "marcas": marcas, "calles": calles, "plazas": plazas}
 	txt = json.dumps(datos, separators=(",", ":"))
 	open(out, "w").write(
 		"-- Generado por tools/edificios/generar.py --plan. No editar a mano.\n"
