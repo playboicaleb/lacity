@@ -6,11 +6,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Core = require(Shared.Physics.Core)
 
 local Net = require(Shared.Net)
 local CarMenu = require(script.Parent.CarMenuController)
+local Mapa = require(script.Parent.MapaController)
 
 local player = Players.LocalPlayer
 
@@ -66,27 +68,36 @@ local function button(parent: Instance, name: string, caption: string): TextButt
 	return b
 end
 
--- Minimapa: un ViewportFrame con las calles en 3D vistas desde arriba. El ViewportFrame recorta
--- siempre a su caja (un CanvasGroup no lo hace en todos los móviles).
-local MAP_W, MAP_H = 150, 92
-local HEIGHT = 1400 -- altura de la cámara del minimapa (studs)
+-- Minimapa: un ViewportFrame con el mapa (suelo, calles, edificios) visto desde arriba; gira con
+-- la cámara. El ViewportFrame recorta siempre a su caja (un CanvasGroup no lo hace en todos los
+-- móviles). Tocarlo (o M) abre el mapa completo (MapaController). En PC es grande, como en los
+-- juegos de mundo abierto; en el móvil va arriba a la izquierda para no tapar el joystick.
+local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
+local HEIGHT = 1400 -- altura de la cámara (studs del mapa)
+local MINI_SCALE, MINI_GAP = 0.01, 0.001 -- el mapa va diminuto en el visor (ver MapaController)
+local MINI_FOV = 20
 
-local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
+local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, TextLabel)
 	local view = Instance.new("ViewportFrame")
 	view.Name = "MiniMap"
-	view.AnchorPoint = Vector2.new(0, 1)
-	view.Position = UDim2.new(0, 16, 1, -16)
+	if TOUCH then
+		view.AnchorPoint = Vector2.new(0, 0)
+		view.Position = UDim2.fromOffset(16, 60)
+	else
+		view.AnchorPoint = Vector2.new(0, 1)
+		view.Position = UDim2.new(0, 16, 1, -16)
+	end
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
-	view.BackgroundColor3 = Color3.fromRGB(120, 128, 134)
-	view.BackgroundTransparency = 0.25
+	view.BackgroundColor3 = Mapa.COLORS.water
+	view.BackgroundTransparency = 0.1
 	view.BorderSizePixel = 0
 	view.Ambient = Color3.new(1, 1, 1)
-	view.LightColor = Color3.new(1, 1, 1)
-	view.LightDirection = Vector3.new(0, -1, 0)
-	view.Visible = false
+	view.LightColor = Color3.new(0, 0, 0)
+	view.Active = true
 	view.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = view
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(235, 235, 235)
@@ -94,26 +105,31 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	stroke.Transparency = 0.4
 	stroke.Parent = view
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 20
+	camera.FieldOfView = MINI_FOV
 	camera.Parent = view
 	view.CurrentCamera = camera
 	-- el jugador: flecha blanca en un círculo oscuro, abajo en el centro
 	local me = Instance.new("Frame")
 	me.AnchorPoint = Vector2.new(0.5, 0.5)
 	me.Position = UDim2.new(0.5, 0, 0.72, 0)
-	me.Size = UDim2.fromOffset(14, 14)
+	me.Size = UDim2.fromOffset(16, 16)
 	me.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
 	me.ZIndex = 3
 	me.Parent = view
 	local meCorner = Instance.new("UICorner")
 	meCorner.CornerRadius = UDim.new(1, 0)
 	meCorner.Parent = me
+	local meStroke = Instance.new("UIStroke")
+	meStroke.Color = WHITE
+	meStroke.Thickness = 1.5
+	meStroke.Parent = me
 	local arrow = Instance.new("TextLabel")
+	arrow.Name = "Arrow"
 	arrow.BackgroundTransparency = 1
 	arrow.Size = UDim2.fromScale(1, 1)
 	arrow.Font = Enum.Font.GothamBlack
 	arrow.Text = "▲"
-	arrow.TextSize = 8
+	arrow.TextSize = 9
 	arrow.TextColor3 = WHITE
 	arrow.ZIndex = 4
 	arrow.Parent = me
@@ -123,57 +139,28 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel)
 	dist.Position = UDim2.fromOffset(8, 4)
 	dist.Size = UDim2.fromOffset(120, 16)
 	dist.Font = Enum.Font.GothamBold
-	dist.TextSize = 11
+	dist.TextSize = 12
 	dist.TextColor3 = WHITE
-	dist.TextStrokeTransparency = 0.5
+	dist.TextStrokeTransparency = 0.3
 	dist.TextXAlignment = Enum.TextXAlignment.Left
 	dist.ZIndex = 4
 	dist.Text = ""
 	dist.Parent = view
-	return view, camera, dist
-end
-
-local function flat(parent: Instance, a: Vector3, b: Vector3, width: number, color: Color3): Part
-	local len = (b - a).Magnitude
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.Material = Enum.Material.SmoothPlastic
-	part.Color = color
-	part.Size = Vector3.new(width, 0.2, len + width)
-	part.CFrame = CFrame.lookAt((a + b) / 2, b)
-	part.Parent = parent
-	return part
-end
-
-local function drawRoads(view: ViewportFrame)
-	local data = ReplicatedStorage:WaitForChild("MiniMap", 120)
-	if not data or not data:IsA("StringValue") then
-		return
-	end
-	local color = Color3.fromRGB(236, 236, 236)
-	local layer: Model? = nil
-	local function draw()
-		-- se redibuja si el servidor cambia de trazado (prueba de la reforma de calles)
-		if layer then
-			layer:Destroy()
-		end
-		local roads = Instance.new("Model")
-		roads.Name = "Roads"
-		for line in data.Value:gmatch("[^;]+") do
-			local x1, z1, x2, z2, w = line:match("(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),([%d.]+)")
-			if x1 then
-				local a = Vector3.new(tonumber(x1) :: number, 0, tonumber(z1) :: number)
-				local b = Vector3.new(tonumber(x2) :: number, 0, tonumber(z2) :: number)
-				if (b - a).Magnitude > 0.5 then
-					flat(roads, a, b, math.max(10, (tonumber(w) :: number) * 1.2), color)
-				end
-			end
-		end
-		roads.Parent = view
-		layer = roads
-	end
-	draw()
-	data:GetPropertyChangedSignal("Value"):Connect(draw)
+	-- "N" en la esquina, como recordatorio de que el mapa gira
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.AnchorPoint = Vector2.new(1, 1)
+	hint.Position = UDim2.new(1, -6, 1, -3)
+	hint.Size = UDim2.fromOffset(60, 14)
+	hint.Font = Enum.Font.GothamBold
+	hint.TextSize = 10
+	hint.TextColor3 = WHITE
+	hint.TextStrokeTransparency = 0.4
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	hint.ZIndex = 4
+	hint.Text = if TOUCH then "MAPA" else "M · MAPA"
+	hint.Parent = view
+	return view, camera, dist, arrow
 end
 
 function HudController.start()
@@ -244,19 +231,46 @@ function HudController.start()
 	status.Visible = false
 	status.Parent = gui
 
-	-- minimapa: solo dentro de un coche
-	local view, camera, dist = buildMiniMap(gui)
-	task.spawn(drawRoads, view)
-	local routeColor = Color3.fromRGB(255, 72, 170)
-	local route: Part? = nil
-	local pin = Instance.new("Part") -- destino del trabajo
+	-- minimapa (siempre a la vista; tocarlo abre el mapa completo)
+	local view, camera, dist, arrow = buildMiniMap(gui)
+	local world = Instance.new("Model")
+	world.Name = "Mundo"
+	world.Parent = view
+	local routeLayer = Instance.new("Model")
+	routeLayer.Name = "Ruta"
+	routeLayer.Parent = view
+	Mapa.onData(function()
+		Mapa.fill(world, MINI_SCALE, MINI_GAP, 10)
+	end)
+	local pin = Instance.new("Part") -- destino
 	pin.Anchored = true
+	pin.CanCollide = false
+	pin.CanQuery = false
 	pin.Shape = Enum.PartType.Cylinder
-	pin.Size = Vector3.new(1, 34, 34)
-	pin.CFrame = CFrame.Angles(0, 0, math.pi / 2)
-	pin.Color = routeColor
 	pin.Material = Enum.Material.SmoothPlastic
+	pin.Color = Mapa.COLORS.route
+	pin.Size = Vector3.new(MINI_GAP / 2, 40 * MINI_SCALE, 40 * MINI_SCALE)
+	Mapa.onRoute(function()
+		Mapa.drawRoute(routeLayer, MINI_SCALE, MINI_GAP, 16)
+		local _, _, wp = Mapa.getRoute()
+		if wp then
+			pin.CFrame = CFrame.new(wp.X * MINI_SCALE, 4 * MINI_GAP, wp.Y * MINI_SCALE)
+				* CFrame.Angles(0, 0, math.pi / 2)
+			pin.Parent = view
+		else
+			pin.Parent = nil
+		end
+	end)
+	view.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			Mapa.open()
+		end
+	end)
 
+	-- destino de un trabajo (el taxi está quitado, pero el aviso sigue sirviendo): va al GPS
 	local target: Vector3? = nil
 	local reward = 0
 	Net.get("JobUpdate").OnClientEvent:Connect(function(state)
@@ -264,15 +278,13 @@ function HudController.start()
 		reward = state.reward or 0
 		status.Visible = target ~= nil
 		if target then
-			pin.CFrame = CFrame.new(target.X, 1, target.Z) * CFrame.Angles(0, 0, math.pi / 2)
-			pin.Parent = view
+			Mapa.setWaypoint(target.X, target.Z)
 		else
-			pin.Parent = nil
-			dist.Text = ""
+			Mapa.clearWaypoint()
 		end
 	end)
 
-	Net.get("Notify").OnClientEvent:Connect(function(message: string)
+	local function notify(message: string)
 		status.Text = message
 		status.Visible = true
 		task.delay(3, function()
@@ -280,36 +292,34 @@ function HudController.start()
 				status.Visible = false
 			end
 		end)
+	end
+	Net.get("Notify").OnClientEvent:Connect(notify)
+	Mapa.onArrive(function()
+		if not target then
+			notify("Has llegado a tu destino")
+		end
 	end)
 
 	local lastArrive = 0
 	RunService.RenderStepped:Connect(function()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local inCar = humanoid ~= nil and humanoid.SeatPart ~= nil and humanoid.SeatPart:IsA("VehicleSeat")
-		view.Visible = inCar
-		if root and inCar then
+		view.Visible = not Mapa.isOpen()
+		if root and view.Visible then
 			local p = Vector3.new(root.Position.X, 0, root.Position.Z)
 			local look = workspace.CurrentCamera.CFrame.LookVector
 			local heading = Vector3.new(look.X, 0, look.Z)
 			heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.new(0, 0, -1)
 			-- el jugador queda abajo: el centro de la vista va un poco por delante
-			local center = p + heading * (HEIGHT * 0.075)
-			camera.CFrame = CFrame.lookAt(center + Vector3.new(0, HEIGHT, 0), center, heading)
-			if target then
-				-- ruta rosa en línea recta hasta el destino y la distancia, como en un GPS
-				local t = Vector3.new(target.X, 0, target.Z)
-				local len = math.max(1, (t - p).Magnitude)
-				route = route or flat(view, p, t, 14, routeColor)
-				local r = route :: Part
-				r.Size = Vector3.new(14, 0.3, len)
-				r.CFrame = CFrame.lookAt((p + t) / 2 + Vector3.new(0, 0.5, 0), t + Vector3.new(0, 0.5, 0))
-				dist.Text = ("%d m"):format(math.floor(Core.meters((t - p).Magnitude)))
-			elseif route then
-				route:Destroy()
-				route = nil
-			end
+			local center = (p + heading * (HEIGHT * 0.075)) * MINI_SCALE
+			camera.CFrame = CFrame.lookAt(center + Vector3.new(0, HEIGHT * MINI_SCALE, 0), center, heading)
+			-- la flecha apunta hacia donde mira el personaje respecto a la cámara
+			local f = root.CFrame.LookVector
+			local up = f.X * heading.X + f.Z * heading.Z
+			local right = -f.X * heading.Z + f.Z * heading.X
+			arrow.Rotation = math.deg(math.atan2(right, up))
+			local route, len, wp = Mapa.getRoute()
+			dist.Text = if wp and route then Mapa.formatDistance(len) else ""
 		end
 		if not target or not root then
 			return

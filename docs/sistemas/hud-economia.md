@@ -2,8 +2,24 @@
 
 - `HudController`: arriba a la derecha estrellas (atributo `Wanted` 0-5, ocultas si 0), banco
   (`Bank`, blanco) y efectivo (`Money`, verde); botones de admin (Generar coche).
-  Avisos abajo en el centro. Minimapa abajo a la izquierda solo en coche: ViewportFrame con cámara
-  cenital, calles de `ReplicatedStorage.MiniMap` (StringValue "x1,z1,x2,z2,ancho;" de MapService).
+  Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche): en PC abajo a la
+  izquierda y grande (270×156, como pidió Caleb); en móvil arriba a la izquierda (170×104) para no
+  tapar el joystick. ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
+  Tocarlo abre el mapa completo.
+- Mapa completo y GPS (`MapaController`, Caleb 2026-12-27): se abre con **M** (Select en mando) o
+  tocando el minimapa. Diseño propio y limpio: agua azul translúcida (se ve el juego desenfocado
+  detrás), ciudad gris claro, colinas verdes, playa arena, calles blancas, edificios azul grisáceo y
+  los **entrables oscuros** (atributo `Entrable` de la Memoria). Arrastrar = mover, rueda/pellizco/
+  botones = zoom, ◎ = centrar. **Tocar o clic = destino**: se pega a la calle más cercana y la ruta
+  rosa va **solo por calles** (`Shared/Mapa/Grafo`, A* sobre el grafo de calles). Al llegar se quita.
+  Mando: stick mueve, R2/L2 zoom, A marca el centro, X quita destino, B cierra. Sin iconos de
+  lugares todavía (Caleb). La cámara Seguir/Libre del coche pasó de M a **N**.
+- Datos del mapa en `ReplicatedStorage` (el cliente no tiene todo el mapa por el streaming):
+  `MiniMap` y `MiniMapCruces` (calles y cruces, de MapService), `MapaFondo` (rejilla de 32 studs:
+  agua, arena, colina, ciudad; por tramos) y `MapaEdificios` (huella y si es entrable), de
+  `MapaService`. Medido en servidor real: 749 nodos, 774 aristas, ~2.700 rectángulos de suelo,
+  ruta en < 1 ms. Las capas se dibujan diminutas en el visor (escala 0,003 / 0,01) para que la
+  profundidad no parpadee.
 - `DataService`: guardado con bloqueo de sesión. En Studio: activar acceso a API Services.
 - `EconomyService`: único sitio donde cambia el dinero. Precios en `Config/Economy.luau`.
 - `JobService`: trabajo de taxi, QUITADO del juego (Caleb, 2026-12-27): no arranca y no tiene botón; el código se queda.
