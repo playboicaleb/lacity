@@ -26,6 +26,8 @@ Lighting y Workspace (StreamingEnabled) se configuran en `default.project.json`.
   `Config/Models.luau` por InsertService, borra sus scripts y los ancla.
 - `DataService` (guardado con bloqueo), `EconomyService` (único sitio donde cambia el dinero),
   `JobService` (taxi), `VehicleService` + `CarSkins` (coches), `SkyService`, `VegetationService`.
+- `MemoriaService`: marcas invisibles (`workspace.Memoria`, etiqueta `Memoria`) de lo que irá en el mapa
+  y aún no está listo (edificios de la playa, palmeras, arbustos). Ver sistemas/edificios.md.
 - Edificios especiales llevan la etiqueta CollectionService "Special" y el atributo
   `Special` = bank/jewelry/gas/dealer/police/mansion (para robos y propiedades).
 
