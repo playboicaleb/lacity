@@ -11,7 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local MapaService = {}
 
-local CELL = 24 -- studs por celda del fondo
+local CELL = 32 -- studs por celda del fondo
 local MARGIN = 900 -- mar alrededor de la última calle
 
 local rayParams = RaycastParams.new()
@@ -27,7 +27,12 @@ local function classify(x: number, z: number): string
 	local m = hit.Material
 	if m == Enum.Material.Sand or m == Enum.Material.Mud then
 		return "S"
-	elseif m == Enum.Material.LeafyGrass or m == Enum.Material.Rock or hit.Position.Y > 90 then
+	elseif
+		m == Enum.Material.Rock
+		or hit.Position.Y > 90
+		or (m == Enum.Material.LeafyGrass and hit.Position.Y > 45)
+	then
+		-- colinas y praderas altas; las manchas de pradera de la ciudad salen como ciudad
 		return "G"
 	end
 	return "L"
@@ -48,7 +53,8 @@ function MapaService.buildGround(): string?
 	end
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 	for x1, z1, x2, z2 in roads.Value:gmatch("(-?[%d.]+),(-?[%d.]+),(-?[%d.]+),(-?[%d.]+)") do
-		local a, b, c, d = tonumber(x1) :: number, tonumber(z1) :: number, tonumber(x2) :: number, tonumber(z2) :: number
+		local a, b, c, d =
+			tonumber(x1) :: number, tonumber(z1) :: number, tonumber(x2) :: number, tonumber(z2) :: number
 		minX, maxX = math.min(minX, a, c), math.max(maxX, a, c)
 		minZ, maxZ = math.min(minZ, b, d), math.max(maxZ, b, d)
 	end
