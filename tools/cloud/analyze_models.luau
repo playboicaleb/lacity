@@ -1,66 +1,74 @@
--- Edificios de la playa (Caleb, 2026-12-27): construye el mapa, crea la Memoria y pone los 5 (v4: la piscina debe salir con z > 0, hacia el mar)
--- edificios subidos en sus marcas. Comprueba que encajan y qué trae cada malla.
+-- Mapa completo (Caleb, 2026-12-27): construye el mapa y comprueba los datos del mapa/GPS:
+-- grafo de calles (piezas conectadas, rutas), rejilla del suelo (rectángulos) y edificios.
+local RS = game:GetService("ReplicatedStorage")
 local services = game:GetService("ServerScriptService").Server.Services
+local t0 = os.clock()
 local okb, err = pcall(require(services.MapService).build)
-print("[Edif] mapa", okb, err)
+print("[Mapa] mapa", okb, err, ("%.1f s"):format(os.clock() - t0))
 task.wait()
 require(services.MemoriaService).start()
-local ed
-for _ = 1, 90 do
-	ed = workspace:FindFirstChild("Edificios")
-	if ed and #ed:GetChildren() >= 5 then
-		break
-	end
-	task.wait(1)
-end
-local mem = workspace:FindFirstChild("Memoria")
-for _, m in (ed and ed:GetChildren() or {}) do
-	local p = mem:FindFirstChild(m.Name)
-	local cf, size = m:GetBoundingBox()
-	print(
-		"[Edif]",
-		m.Name,
-		("centro a %.1f studs de la marca, tamaño %s vs marca %s, suelo %.1f"):format(
-			(cf.Position - p.Position).Magnitude,
-			tostring(size),
-			tostring(p.Size),
-			p.Position.Y - p.Size.Y / 2
-		)
-	)
-end
--- orientación: el ala de balcones de la torre de cristal está en +x del modelo
-local tc = ed and ed:FindFirstChild("F27-00")
-if tc then
-	local p = mem:FindFirstChild("F27-00")
-	for _, d in tc:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name:find("acento") or d.Name:find("piscina")) then
-			print("[Edif] eje", d.Name, tostring(p.CFrame:PointToObjectSpace(d.Position)))
-		end
-	end
-	local _, size = tc:GetBoundingBox()
-	local cf = tc:GetBoundingBox()
-	print("[Edif] base modelo", cf.Position.Y - size.Y / 2, "base marca", p.Position.Y - p.Size.Y / 2)
-end
-local one = ed and ed:FindFirstChild("F27-04")
-if one then
-	for _, d in one:GetDescendants() do
-		if d:IsA("MeshPart") then
-			local sa = d:FindFirstChildWhichIsA("SurfaceAppearance")
-			print(
-				"[Edif] pieza",
-				d.Name,
-				tostring(d.Color),
-				d.Material.Name,
-				"T",
-				d.Transparency,
-				"tex",
-				d.TextureID ~= "",
-				"SA",
-				sa ~= nil,
-				"col",
-				d.CanCollide,
-				d.CollisionFidelity.Name
-			)
+task.wait(3)
+local Mapa = require(services.MapaService)
+t0 = os.clock()
+Mapa.refresh()
+print("[Mapa] refresh", ("%.1f s"):format(os.clock() - t0))
+local Grafo = require(RS.Shared.Mapa.Grafo)
+local Fondo = require(RS.Shared.Mapa.Fondo)
+local roads, cruces = RS.MiniMap.Value, RS.MiniMapCruces.Value
+print("[Mapa] bytes calles", #roads, "cruces", #cruces, "fondo", #RS.MapaFondo.Value, "edif", #RS.MapaEdificios.Value)
+t0 = os.clock()
+local g = Grafo.build(roads, cruces)
+print("[Mapa] grafo", #g.x, "nodos", #g.edges, "aristas", #g.segs, "tramos", #g.cruces, "cruces", ("%.3f s"):format(os.clock() - t0))
+local comps = Grafo.components(g)
+print("[Mapa] piezas", #comps, "mayores", table.concat({ comps[1], comps[2] or 0, comps[3] or 0, comps[4] or 0, comps[5] or 0 }, ","))
+local deg1 = 0
+for i = 1, #g.x do
+	if #g.adj[i] == 1 then
+		deg1 += 1
+		if deg1 <= 12 then
+			print("[Mapa] suelto", math.floor(g.x[i]), math.floor(g.z[i]))
 		end
 	end
 end
+print("[Mapa] nodos sueltos", deg1)
+print("[Mapa] limites", g.minX, g.maxX, g.minZ, g.maxZ)
+local rng = Random.new(7)
+for _ = 1, 8 do
+	local a, b = rng:NextInteger(1, #g.x), rng:NextInteger(1, #g.x)
+	t0 = os.clock()
+	local pts, len = Grafo.route(g, g.x[a] + 30, g.z[a] + 20, g.x[b] - 15, g.z[b] + 40)
+	local straight = math.sqrt((g.x[a] - g.x[b]) ^ 2 + (g.z[a] - g.z[b]) ^ 2)
+	print("[Mapa] ruta", pts and #pts or "NIL", math.floor(len), "recta", math.floor(straight), ("%.1f ms"):format((os.clock() - t0) * 1000))
+end
+local f = Fondo.parse(RS.MapaFondo.Value, { W = true })
+local count = { L = 0, S = 0, G = 0 }
+for _, r in f.rects do
+	count[r.k] += 1
+end
+print("[Mapa] fondo", f.cols, "x", f.rows, "celda", f.cell, "rect L", count.L, "S", count.S, "G", count.G)
+-- dibujo en texto (1 letra = 4x4 celdas)
+local rows = {}
+for row in (RS.MapaFondo.Value:match("|(.*)$") .. ";"):gmatch("([^;]*);") do
+	local line = {}
+	for k, n in row:gmatch("(%a)(%d+)") do
+		table.insert(line, string.rep(k, tonumber(n)))
+	end
+	table.insert(rows, table.concat(line))
+end
+for r = 1, #rows, 6 do
+	local s = rows[r]
+	local o = {}
+	for c = 1, #s, 3 do
+		local ch = s:sub(c, c)
+		table.insert(o, if ch == "W" then " " elseif ch == "L" then "." else ch)
+	end
+	print("[M] " .. table.concat(o))
+end
+local ne, ent = 0, 0
+for e in RS.MapaEdificios.Value:gmatch("[^;]+") do
+	ne += 1
+	if e:sub(-1) == "1" then
+		ent += 1
+	end
+end
+print("[Mapa] edificios", ne, "entrables", ent, RS.MapaEdificios.Value:sub(1, 120))

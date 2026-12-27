@@ -2306,6 +2306,15 @@ function MapService.build()
 			value.Name = "MiniMap"
 			value.Value = table.concat(mini, ";")
 			value.Parent = storage
+			-- cruces y remates para el grafo del GPS (Shared/Mapa/Grafo): "x,z,radio;..."
+			local cruces = {}
+			for _, j in mesh.junctions do
+				table.insert(cruces, ("%d,%d,%d"):format(j.p[1], j.p[3], math.ceil(j.r)))
+			end
+			local jv = storage:FindFirstChild("MiniMapCruces") or Instance.new("StringValue")
+			jv.Name = "MiniMapCruces"
+			jv.Value = table.concat(cruces, ";")
+			jv.Parent = storage
 			stage("calles")
 			if zone.Name == "Westside" and not reforma then
 				local variant, color = asphaltLook(AsphaltConfig.Styles.parking)
