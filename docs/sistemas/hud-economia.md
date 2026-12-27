@@ -16,9 +16,9 @@
   lugares todavía (Caleb). La cámara Seguir/Libre del coche pasó de M a **N**.
   Publicado (PR 212). v2 (PR 214, Caleb): se maneja con el mapa abierto (no bloquea controles,
   ScreenGui por debajo del HUD y de los controles táctiles, sigue al jugador; ◎ vuelve a seguir),
-  sin oscurecer ni desenfocar, pero SÓLIDO. Colores de aurora boreal con el azul de base: de día
-  la paleta A (azul marino, calles azul hielo) y de noche la B (azul hielo, calles blancas), según
-  `Lighting.ClockTime`. Bordes con degradado de aurora que se mueve, placa «LA CITY». Minimapa
+  sin oscurecer ni desenfocar, pero SÓLIDO. Colores de aurora boreal con el azul de base: de noche
+  la paleta A (azul marino, calles azul hielo) y de día la B (azul hielo, calles blancas), según
+  `Lighting.ClockTime`. Bordes con degradado azul-verde que se mueve, placa «LA CITY». Minimapa
   RECTANGULAR (Caleb no lo quiere redondo) con el jugador en el centro y una «N» que recorre el
   borde. En mando solo Select (abrir) y cruceta abajo (zoom).
 - Datos del mapa en `ReplicatedStorage` (el cliente no tiene todo el mapa por el streaming):

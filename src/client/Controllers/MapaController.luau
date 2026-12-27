@@ -25,11 +25,11 @@ local player = Players.LocalPlayer
 
 local MapaController = {}
 
--- Colores de aurora boreal (Caleb, 2026-12-27): de día la opción A (noche boreal, azul marino) y de
--- noche la B (fiordo claro, azul hielo). La placa, los botones y el aro no cambian: azul muy
--- oscuro con un degradado de aurora (verde, turquesa, violeta) que se mueve despacio.
+-- Colores de aurora boreal (Caleb, 2026-12-27): de NOCHE la opción A (azul marino, calles azul
+-- hielo) y de DÍA la B (azul hielo, calles blancas). La placa, los botones y el aro no cambian:
+-- azul muy oscuro con un degradado de aurora (solo azul y verde, sin morado) que se mueve despacio.
 MapaController.PALETTES = {
-	dia = {
+	noche = {
 		water = Color3.fromRGB(10, 30, 72),
 		L = Color3.fromRGB(26, 44, 80),
 		S = Color3.fromRGB(44, 64, 104),
@@ -40,7 +40,7 @@ MapaController.PALETTES = {
 		entrable = Color3.fromRGB(8, 12, 28),
 		route = Color3.fromRGB(64, 255, 170),
 	},
-	noche = {
+	dia = {
 		water = Color3.fromRGB(22, 98, 168),
 		L = Color3.fromRGB(196, 218, 236),
 		S = Color3.fromRGB(226, 222, 206),
@@ -64,8 +64,7 @@ MapaController.theme = "dia"
 
 local AURORA = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(64, 255, 170)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(70, 200, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 110, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 130, 255)),
 })
 local gradients: { UIGradient } = {}
 -- Borde con el degradado de aurora (se mueve en start()).
