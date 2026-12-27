@@ -873,9 +873,9 @@ def trocear(mm, col):
 # Marco u/v de la reforma (tools/reforma/trazado.py): u a lo largo de la costa, v tierra adentro,
 # en studs del juego. Bulevar costero en v=400 (100 de ancho), avenida de playa en v=1000.
 O_UV, U_UV, V_UV = (-1494.0, 0.0), (0.668, 0.744), (0.744, -0.668)
-# tramos libres de la franja: a 75 studs o más del eje de cada avenida transversal (calzada de 80 +
+# tramos libres de la franja: a 110 studs o más del eje de cada avenida transversal (calzada de 80 +
 # acera y césped: si no, la huella pisa la acera, que va más baja, y el edificio queda colgando)
-TRAMOS = [(-3224, -2375), (-2225, -1325), (-1175, -575), (-425, 0), (900, 1425), (1575, 2450)]
+TRAMOS = [(-3189, -2410), (-2190, -1360), (-1140, -610), (-390, 0), (900, 1390), (1610, 2450)]
 FILAS = [(590, 27), (875, 28)]  # (v del centro, semilla): primera fila frente al mar y segunda
 JITTER_V = 0.4  # cuánto se mueve cada edificio hacia dentro/fuera (x el sorteo de -10..20)
 # Calle de servicio entre las dos filas (Caleb, 2026-12-27: "no veo dónde estacionar"): de avenida
