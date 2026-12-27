@@ -18,6 +18,10 @@ Asphalt.FRESH = "LaCity Asphalt Fresh"
 -- Texturas PROPIAS (tools/calles/texturas.py, hechas por código). Caleb (2026-12-27) eligió mezclar
 -- por zonas tres modelos: nuevo, gastado y costero (el de hormigón no: "demasiado liso"). El tono ya
 -- va en la textura, así que la pieza lleva color blanco.
+-- APAGADO (Caleb 2026-12-27: "regresa a las calles como estaban antes... eso va pero después").
+-- Para volver a ponerlo: ZONES = true y copiar tools/calles/variantes.json a MaterialService en
+-- default.project.json (las texturas ya están subidas al grupo).
+Asphalt.ZONES = false
 Asphalt.NUEVO = "LaCity Asfalto Nuevo"
 Asphalt.GASTADO = "LaCity Asfalto Gastado"
 Asphalt.COSTERO = "LaCity Asfalto Costero"

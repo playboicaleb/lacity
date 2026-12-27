@@ -1551,7 +1551,7 @@ local function buildStreets(
 	end
 	local styleOf: { [number]: string } = {}
 	local styleCount: { [string]: number } = {}
-	zoneFrame = if MapService.layout == "reforma" then streets.frame else nil
+	zoneFrame = if MapService.layout == "reforma" and AsphaltConfig.ZONES then streets.frame else nil
 	local function roadStyle(r: number?, x: number?, z: number?): string
 		if zoneFrame then
 			-- Caleb (2026-12-27): asfalto propio por zonas; autopista y ramales siempre nuevos
