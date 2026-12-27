@@ -108,7 +108,11 @@ function MapaController.fill(parent: Instance, scale: number, gap: number, roadM
 	local g = graph
 	if g then
 		local minW = roadMin or 10
-		for _, s in g.segs do
+		local all = table.clone(g.segs)
+		for _, s in g.spokes do
+			table.insert(all, s)
+		end
+		for _, s in all do
 			local ax, az, bx, bz = s[1], s[2], s[3], s[4]
 			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
 			if len > 0.5 then

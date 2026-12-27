@@ -14,6 +14,7 @@ export type Graph = {
 	edges: { { number } }, -- { nodoA, nodoB }
 	main: { { number } }, -- aristas de la red principal (las que usa el GPS)
 	segs: { { number } }, -- { x1, z1, x2, z2, ancho } para dibujar
+	spokes: { { number } }, -- del centro de cada cruce a la boca de cada calle, mismo formato
 	cruces: { { number } }, -- { x, z, radio, ancho de la calle más ancha }
 	minX: number,
 	maxX: number,
@@ -122,12 +123,17 @@ function Grafo.build(roads: string, cruces: string?): Graph
 	for i = 1, n do
 		cx[i], cz[i] = px[i], pz[i]
 	end
+	local spokes = {}
 	for k, j in js do
 		local id = n + k
 		cx[id], cz[id] = j[1], j[2]
 		j[4] = 0 -- ancho de la calle más ancha que llega (para dibujar el cruce)
-		near(j[1], j[2], j[3] * 1.2 + 6, function(i)
+		near(j[1], j[2], j[3] * 1.2 + 6, function(i, d)
 			j[4] = math.max(j[4], pw[i])
+			if d > 1 then
+				-- radio del cruce hasta la boca de la calle: rellena el cruce al dibujarlo
+				table.insert(spokes, { j[1], j[2], px[i], pz[i], pw[i] })
+			end
 			local a, b = find(parent, i), find(parent, id)
 			if a ~= b then
 				parent[a] = b
@@ -159,6 +165,7 @@ function Grafo.build(roads: string, cruces: string?): Graph
 		edges = {},
 		main = {},
 		segs = segs,
+		spokes = spokes,
 		cruces = js,
 		minX = minX,
 		maxX = maxX,
