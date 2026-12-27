@@ -437,14 +437,15 @@ end
 -- el terreno queda LLANO a la altura media de la huella, con un borde suave. Así cualquier edificio
 -- nuevo que entre en la Memoria se apoya entero en el suelo. rects = {u0, v0, u1, v1} en studs.
 local PAD_MARGIN, PAD_FADE = 8, 48
-local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame)
+local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame, margin: number?, fade: number?)
+	local padMargin, padFade = margin or PAD_MARGIN, fade or PAD_FADE
 	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
 	-- 1. altura objetivo de cada huella: media del terreno dentro
 	local targets = table.create(#rects, 0)
 	local cellsOf: { { number } } = {}
 	for n, r in rects do
 		-- caja en el mundo que contiene la huella con su borde (las esquinas del rectángulo u/v)
-		local m = PAD_MARGIN + PAD_FADE
+		local m = padMargin + padFade
 		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 		for _, c in
 			{ { r[1] - m, r[2] - m }, { r[3] + m, r[2] - m }, { r[1] - m, r[4] + m }, { r[3] + m, r[4] + m } }
@@ -477,13 +478,13 @@ local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame)
 			local i, k = (idx - 1) % nx, (idx - 1) // nx
 			local u, v = frameUV(frame, grid.originX + i * cell, grid.originZ + k * cell)
 			local out = math.max(
-				r[1] - PAD_MARGIN - u,
-				u - r[3] - PAD_MARGIN,
-				r[2] - PAD_MARGIN - v,
-				v - r[4] - PAD_MARGIN,
+				r[1] - padMargin - u,
+				u - r[3] - padMargin,
+				r[2] - padMargin - v,
+				v - r[4] - padMargin,
 				0
 			)
-			local t = math.clamp(1 - out / PAD_FADE, 0, 1)
+			local t = math.clamp(1 - out / padFade, 0, 1)
 			local w = t * t * (3 - 2 * t)
 			local b = best[idx]
 			if w > 0 and (not b or w > b[1]) then
@@ -2342,8 +2343,9 @@ function MapService.build()
 				if data.frame then
 					local rects = {}
 					for _, e in mem.edificios do
-						if e.uv then
-							table.insert(rects, e.uv)
+						-- pad = torre + su garaje (un solo nivel); si no hay, la huella de la torre
+						if e.pad or e.uv then
+							table.insert(rects, e.pad or e.uv)
 						end
 					end
 					padRects, padFrame = rects, data.frame
@@ -2406,6 +2408,11 @@ function MapService.build()
 					if zone.Name == "Westside" then T1 else nil
 				)
 				RoadMesh.flatten(grid, mesh :: RoadMesh.Mesh, SIDEWALK)
+				-- segunda pasada, solo dentro de cada huella (torre + garaje): los taludes de las
+				-- calles vecinas no pueden volver a inclinar el suelo bajo un edificio
+				if padRects and padFrame then
+					flattenPads(grid, padRects, padFrame, 12, 12)
+				end
 				local st = {}
 				for k, v in g.stats do
 					table.insert(st, ("%s=%.2f"):format(k, v))

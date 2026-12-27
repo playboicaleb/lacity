@@ -64,15 +64,17 @@ Para verlas en Studio: atributo `MemoriaVisible = true` en Workspace. Para relle
 `MemoriaService.marcas("palmera")` y poner el modelo en cada marca. Cualquier cosa nueva pendiente
 (farolas, bancos, coches aparcados...) se añade como otro `t` en el plan.
 
-## Suelo y aparcamiento (Caleb, 2026-12-27: "los edificios flotan", "¿dónde se estaciona?")
-- NORMA: ningún edificio flota. Cada edificio de la Memoria lleva su huella `uv` (marco u/v) y
-  `MapService.flattenPads` deja el terreno LLANO debajo (altura media de la huella, borde suave de
-  48 studs) antes de esculpir el terreno. Cualquier edificio nuevo que entre en el plan se apoya
-  solo. Además, `MemoriaService` pone un zócalo de hormigón hasta el punto más bajo si queda desnivel.
-- Calle de servicio entre las dos filas (v≈708, 30 de ancho, `calles` del plan), de avenida
-  transversal a avenida transversal (fondo de saco junto al club). MapService la mete en las calles
-  normales, así que sale con asfalto, aceras y en el minimapa. A los dos lados, ~690 plazas en batería
-  de 12 × 24 studs (`plazas`), losa de asfalto con raya, donde no pisan un edificio.
+## Suelo, garajes y calle de servicio (Caleb, 2026-12-27)
+- Terreno LLANO bajo cada huella (torre + garaje, `pad` en la Memoria): `MapService.flattenPads` tras
+  `smoothGround` (borde suave de 48) y otra vez tras `RoadMesh.flatten` solo dentro (margen 12): los
+  taludes de las calles no lo inclinan. Medido: desnivel medio 0,1 studs, máximo 0,7. Zócalo si > 0,2.
+- Calle de servicio de 48 studs entre las dos filas, SIN plazas (Caleb: "como una calle").
+- Garaje de 4 plantas (10 studs) + azotea junto a cada torre, 68 × 96 studs, hecho con piezas en
+  `MemoriaService.buildGarage` (se entra con el coche): 2 rampas en zigzag del 15 %, quitamiedos,
+  lamas de fachada, luces y cartel "P". La boca va en la planta que queda a la altura de la calle
+  (garaje en ladera): accesos de 0 a 7°, salvo 3 de la fila de atrás (11-16°, bajando).
+- Tamaño A (Caleb: "los siento muy pequeños"): base x1,5 (`HUELLA`) y plantas x1,2 (`ALTURA`) → 27
+  torres. Piscina solo en el entrable de cada grupo de 4 (`piscina`).
 
 ## Estado
 - 2026-12-27: prueba 1 (renders en Cycles) mandada a Caleb: `/mnt/project-files/edificios/prueba-1/`.
