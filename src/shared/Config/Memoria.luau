@@ -13,4 +13,13 @@ return {
 		arbusto = Color3.fromRGB(40, 140, 60),
 	} :: { [string]: Color3 },
 	TRANSPARENCIA_VISIBLE = 0.6,
+	-- Edificios ya listos (tools/edificios, subidos al grupo): id de la Memoria -> asset.
+	-- MemoriaService los pone en su marca. Los demás siguen como marca invisible.
+	EDIFICIOS = {
+		["F27-00"] = 96858027875640, -- torre de cristal (entrable)
+		["F27-01"] = 124089675914122, -- bloque de balcones en voladizo
+		["F27-02"] = 91430507622727, -- torre de balcones curvos
+		["F27-03"] = 131727418127512, -- hotel art déco
+		["F27-04"] = 80721233059629, -- torre blanca de balcones corridos
+	} :: { [string]: number },
 }

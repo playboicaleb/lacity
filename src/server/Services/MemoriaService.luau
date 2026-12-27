@@ -8,6 +8,7 @@
 -- Sin colisión ni rayos: no estorba al jugar. Workspace.MemoriaVisible = true las enseña.
 
 local CollectionService = game:GetService("CollectionService")
+local InsertService = game:GetService("InsertService")
 local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -129,6 +130,15 @@ local function build(data: any)
 	f.Parent = workspace
 	folder = f
 	applyVisible()
+	local listos = Instance.new("Folder")
+	listos.Name = "Edificios"
+	listos.Parent = workspace
+	for id, assetId in Config.EDIFICIOS do
+		local p = f:FindFirstChild(id)
+		if p and p:IsA("BasePart") then
+			fillBuilding(p, assetId, listos)
+		end
+	end
 	print(
 		("[Memoria] %d marcas (%d edificios pendientes, %d fuera por caer en la calle)"):format(
 			count,
@@ -158,6 +168,31 @@ function MemoriaService.start()
 			end
 		end
 	end)
+end
+
+-- Pone un edificio ya listo en su marca: el centro de su caja coincide con el de la marca.
+local function fillBuilding(p: BasePart, assetId: number, into: Folder): Model?
+	local ok, asset = pcall(InsertService.LoadAsset, InsertService, assetId)
+	if not ok then
+		warn(("[Memoria] %s: no carga %d (%s)"):format(p.Name, assetId, tostring(asset)))
+		return nil
+	end
+	local model = asset:FindFirstChildWhichIsA("Model") or asset
+	for _, d in model:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	local box = model:GetBoundingBox()
+	local offset = box:ToObjectSpace(model:GetPivot())
+	model.Name = p.Name
+	model:PivotTo(p.CFrame * offset)
+	model:SetAttribute("Memoria", p.Name)
+	model.Parent = into
+	p:SetAttribute("Relleno", true)
+	return model
 end
 
 -- Marcas de un tipo, para rellenarlas cuando el modelo esté listo.
