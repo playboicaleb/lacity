@@ -1,4 +1,4 @@
--- Mapa completo (Caleb, 2026-12-27): construye el mapa y comprueba los datos del mapa/GPS:
+-- Mapa completo (Caleb, 2026-12-27) v2: construye el mapa y comprueba los datos del mapa/GPS:
 -- grafo de calles (piezas conectadas, rutas), rejilla del suelo (rectángulos) y edificios.
 local RS = game:GetService("ReplicatedStorage")
 local services = game:GetService("ServerScriptService").Server.Services
