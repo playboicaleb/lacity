@@ -73,7 +73,8 @@ local function build()
 	local inset = if UserInputService.TouchEnabled then 60 else 8
 	local toggle = Instance.new("TextButton")
 	toggle.Size = UDim2.fromOffset(44, 44)
-	toggle.Position = UDim2.new(0, inset, 0.42, 52)
+	-- en la misma fila que ♫ y ☀ (debajo tapaba la velocidad en el iPhone, Caleb 2026-12-27)
+	toggle.Position = UDim2.new(0, inset + 52, 0.42, 0)
 	toggle.BackgroundColor3 = DARK
 	toggle.BackgroundTransparency = 0.2
 	toggle.Text = "🔧"
@@ -86,7 +87,7 @@ local function build()
 	local panel = Instance.new("ScrollingFrame")
 	panel.Visible = false
 	panel.Size = UDim2.new(0, 310, 0.8, 0)
-	panel.Position = UDim2.new(0, inset + 52, 0.1, 0)
+	panel.Position = UDim2.new(0, inset + 104, 0.1, 0)
 	panel.BackgroundColor3 = DARK
 	panel.BackgroundTransparency = 0.12
 	panel.BorderSizePixel = 0

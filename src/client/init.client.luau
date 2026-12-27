@@ -16,8 +16,8 @@ for _, name in
 		"GetUpController",
 		"SpeedController",
 		"SkyController",
-		"WaterLabController",
-		"StreetLabController",
+		-- Water Lab y botones de probar calles quitados de la pantalla (Caleb, 2026-12-27); el código queda
+		"TerrainTexturesController", -- arena/césped propios: precarga y redibuja (salían blancos en iPhone)
 		"StreetLightController",
 		"OceanController",
 		"TallerController", -- taller del juego (solo desarrolladores)
