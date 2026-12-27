@@ -23,3 +23,4 @@ Formato: fecha · decisión · motivo. Añade al final; si una se revoca, muéve
 - 2026-12-15 · Caleb: los datos importantes se registran como normas (AGENTS.md) para que ningún agente tenga que preguntarlos otra vez.
 
 - 2026-12-20 (Caleb): en el juego del grupo, es admin (SkyDev: paneles ☀, 🔧, laboratorios) todo el que tenga en el grupo el mismo rango que corocotiki19 o uno mayor (`SkyConfig.DeveloperRankOf`).
+- 2026-12-27 · Edificios de la playa hechos por Claude en Blender (Caleb lo pidió con fotos de referencia). Escala 3,5 studs/m, planta 12; 1 de cada 4 entrable (GTA 6 ≈ 28 %), con escalera/ascensor a todos los pisos y un par de habitaciones. Ver sistemas/edificios.md.

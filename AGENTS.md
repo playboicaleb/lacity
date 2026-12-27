@@ -36,6 +36,11 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 14. **Vehículos**: el id del vehículo es único y no cambia; LC01–LC08 son solo perfiles de chasis.
     Geometría, materiales, chasis, físicas, sonido y mod kit son módulos versionados en
     `Vehiculos.json`. Se gestionan con el administrador (coches.md) y su workflow; no a mano.
+15. **Edificios** (Caleb, 2026-12-27): escala 3,5 studs = 1 m, planta 12 studs, planta baja 16,
+    puerta 8,5 × 5. **1 de cada 4 edificios es entrable** (por grupos de 4 vecinos), con escalera y
+    ascensor a todas las plantas y solo un par de habitaciones. Los edificios serán COMPRABLES:
+    cada entrable reserva espacio para un par de pisos que se compran. Todos distintos. Ver
+    `docs/sistemas/edificios.md`.
 
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |
@@ -49,6 +54,7 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 | Cielo, luz, clima, materiales PBR de calle | `docs/sistemas/cielo-luz.md` |
 | Terreno, texturas, vegetación, viento | `docs/sistemas/terreno-vegetacion.md` |
 | Coches, menú de coches, buscar modelos | `docs/sistemas/coches.md` |
+| Edificios, escala de plantas, interiores | `docs/sistemas/edificios.md` |
 | HUD, minimapa, economía, trabajos | `docs/sistemas/hud-economia.md` |
 | Música/Spotify (gamepass, crédito, radio gratis) | `docs/sistemas/musica-spotify.md` |
 | Reparto Claude/Codex, modelos, gasto | `docs/agentes.md`, `docs/uso.md` |

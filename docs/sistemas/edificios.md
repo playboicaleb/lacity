@@ -1,0 +1,55 @@
+# Edificios (zona residencial de la playa)
+
+Hechos por Claude en Blender sin pantalla: `tools/edificios/generar.py` (`pip install bpy==5.3.1`).
+Caleb (2026-12-27) pidió edificios 3D con el realismo de sus fotos (torres de Miami / GTA 6 frente
+al mar), todos un poco distintos, para la franja entre el bulevar y la avenida de playa (600 studs,
+ver mapa-calles.md, "Reforma de calles").
+
+## NORMA de escala (Caleb, 2026-12-27)
+Todo se calibra para el avatar R15 estándar de 5,5 studs (AGENTS.md, regla 11).
+
+| Medida | Studs | Real aprox. |
+| --- | --- | --- |
+| Escala general | 3,5 studs = 1 m | |
+| Planta (suelo a suelo) | 12 | 3,4 m |
+| Planta baja (vestíbulo, locales) | 16 | 4,6 m |
+| Losa / forjado | 1,2 | |
+| Baranda de balcón | 3,6 | 1,05 m |
+| Puerta de portal | 8,5 alto × 5 ancho (doble = 10) | |
+| Peldaño | 1 alto × 1,6 huella (12 por planta, 2 tramos) | |
+| Escalera | 5 de ancho por tramo | |
+| Altura de un edificio | 16 + 12 × pisos (+ coronación) | |
+
+Rangos actuales: torres 16-38 pisos (210-470 studs), bloques medios 7-13 pisos (100-170 studs).
+
+## NORMA de interiores (Caleb, 2026-12-27)
+- **1 de cada 4 edificios es entrable** (25 %). Referencia: en GTA 6 un jugador contó 1.563 edificios
+  con interior de 5.588, un 28 % (TheGamer, TweakTown, nov. 2026).
+- Fórmula `entrable(indice, semilla)`: por grupos de 4 edificios vecinos, exactamente uno es entrable
+  y cuál lo decide la semilla. Así nunca hay 3 entrables juntos ni 7 cerrados seguidos.
+- Un edificio entrable NO tiene todas las habitaciones: vestíbulo con mostrador, escalera y ascensor
+  que suben a TODAS las plantas (rellano y forjado en cada una), un piso con un par de habitaciones
+  (salón + dormitorio) en 2 plantas (la del medio y la última) y azotea. En el resto de plantas las
+  puertas de los pisos están cerradas.
+- **Los edificios serán COMPRABLES en el juego** (Caleb, 2026-12-27): por eso cada entrable deja
+  espacio reservado para un par de interiores (pisos) que se compran. Cada hueco es un piso de 2
+  habitaciones (~16 × 19 studs cada una, a los dos lados del núcleo) en una planta, con puertas al rellano, marcado
+  en el generador como `comprable` (en Roblox: atributo `Comprable = true` + `Edificio`, `Planta`).
+  El amueblado de prueba se puede quitar sin tocar la estructura. La compra y su lógica van en el
+  servidor (regla 7), cuando se haga el sistema de propiedades.
+- Los no entrables: puerta cerrada y ventanas con "habitación" falsa detrás del cristal.
+
+## Variedad
+5 arquetipos sacados de las fotos de Caleb: `torre_onda` (balcones curvos que ondulan), `torre_bandas`
+(blanca de balcones corridos con retranqueos), `torre_cristal` (muro cortina azul con ala de balcones),
+`hotel_deco` (estuco art déco escalonado con aguja), `bloque_voladizos` (balcones alternos con vidrio).
+Cada edificio = arquetipo + semilla: cambian pisos, planta, balcones, bahías, paleta (5), coronación,
+piscina/setos y máquinas en la azotea.
+
+## Estado
+- 2026-12-27: prueba 1 (renders en Cycles) mandada a Caleb: `/mnt/project-files/edificios/prueba-1/`.
+- Pendiente: exportar a .glb para Roblox. Las ventanas son un shader por UV que glTF no exporta:
+  hay que hornearlas a textura (color/rugosidad/metal) o pasarlas a geometría. Cada malla ≤ 20k
+  triángulos (partir por tramos de plantas). Subir por Open Cloud (como `tools/import`) y probar en un
+  servidor real antes de pedir permiso para publicar. Colisiones: forjados, escalera y muros como
+  piezas simples aparte (la malla visual sin colisión).
