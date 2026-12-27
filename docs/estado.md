@@ -4,6 +4,7 @@ Actualizado: 2026-12-12 (base PR 56). Quien termine una tarea importante, actual
 Mantenlo corto: lo terminado se resume en una línea; el detalle va al doc del sistema.
 
 ## En curso (para cambiar de agente a mitad de tarea)
+- Correcciones 2026-12-27 (Caleb): fuera de la pantalla los botones Water Lab, «T1 · Probar calles» y «Ver calles antiguas (OSM)» (controladores sin arrancar en `init.client.luau`; el código queda). `TerrainTexturesController` precarga las texturas propias del terreno y vuelve a aplicar los overrides en el cliente (en iPhone a veces salían blancas hasta volver a entrar).
 - Calles realistas por zonas: PENDIENTE PARA DESPUÉS (Caleb 2026-12-27). Hecho y probado (PR 215) pero apagado: `Config/Asphalt.ZONES = false`, variantes guardadas en `tools/calles/variantes.json`. [Detalle](sistemas/mapa-calles.md#calles-por-zonas-con-texturas-propias-caleb-2026-12-27).
 - Mapa completo con M y GPS por calles: PUBLICADO (PR 212). v2 con estilo propio y manejable con el mapa abierto en la rama `claude/project-thread-fsmfbn`. [Detalle](sistemas/hud-economia.md).
 - Edificios de la playa (Claude, rama `claude/project-thread-fskbyo`): 5 arquetipos en Blender (`tools/edificios/generar.py`), norma de escala y de interiores (1 de 4). Prueba 1 mandada a Caleb en fotos. Falta: exportar a .glb con ventanas horneadas y probar en Roblox. [Detalle](sistemas/edificios.md).
