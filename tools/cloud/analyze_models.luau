@@ -1,4 +1,4 @@
--- Edificios de la playa (Caleb, 2026-12-27): construye el mapa, crea la Memoria y pone los 5 (v3)
+-- Edificios de la playa (Caleb, 2026-12-27): construye el mapa, crea la Memoria y pone los 5 (v4: la piscina debe salir con z > 0, hacia el mar)
 -- edificios subidos en sus marcas. Comprueba que encajan y qué trae cada malla.
 local services = game:GetService("ServerScriptService").Server.Services
 local okb, err = pcall(require(services.MapService).build)

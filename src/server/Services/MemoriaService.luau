@@ -85,7 +85,10 @@ local function fillBuilding(p: BasePart, assetId: number, into: Folder): Model?
 	local offset = box:ToObjectSpace(model:GetPivot())
 	model.Name = p.Name
 	-- misma planta que la marca y apoyado en su base (el modelo es algo más alto: barandas, azotea)
-	model:PivotTo(p.CFrame * CFrame.new(0, (size.Y - p.Size.Y) / 2, 0) * offset)
+	-- el importador de glTF de Roblox deja el modelo girado 180° (medido con la piscina, que va al mar)
+	model:PivotTo(
+		p.CFrame * CFrame.new(0, (size.Y - p.Size.Y) / 2, 0) * CFrame.Angles(0, math.pi, 0) * offset
+	)
 	model:SetAttribute("Memoria", p.Name)
 	model.Parent = into
 	p:SetAttribute("Relleno", true)

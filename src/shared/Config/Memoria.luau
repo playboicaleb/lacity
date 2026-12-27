@@ -16,10 +16,10 @@ return {
 	-- Edificios ya listos (tools/edificios, subidos al grupo): id de la Memoria -> asset.
 	-- MemoriaService los pone en su marca. Los demás siguen como marca invisible.
 	EDIFICIOS = {
-		["F27-00"] = 96858027875640, -- torre de cristal (entrable)
-		["F27-01"] = 124089675914122, -- bloque de balcones en voladizo
-		["F27-02"] = 91430507622727, -- torre de balcones curvos
-		["F27-03"] = 131727418127512, -- hotel art déco
-		["F27-04"] = 80721233059629, -- torre blanca de balcones corridos
+		["F27-00"] = 107622583284332, -- torre de cristal (entrable)
+		["F27-01"] = 131809321687072, -- bloque de balcones en voladizo
+		["F27-02"] = 90418007473682, -- torre de balcones curvos
+		["F27-03"] = 101120092759953, -- hotel art déco
+		["F27-04"] = 80580177763764, -- torre blanca de balcones corridos
 	} :: { [string]: number },
 }
