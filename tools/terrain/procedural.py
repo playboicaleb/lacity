@@ -146,6 +146,69 @@ def sand(rng):
     return to8(col), normal_map(h_tot, 0.9), to8(rough)
 
 
+# --- arena de playa (pisoteada, clara) y arena mojada de la orilla -------------------------------
+
+
+def _divots(rng, h, count, size, depth, rim):
+    """Hoyos de pisadas y removido: cuenco hundido con un reborde de arena alrededor (periódico)."""
+    R = int(size[1] * 1.6) + 2
+    yy, xx = np.mgrid[-R : R + 1, -R : R + 1]
+    for _ in range(count):
+        x, y = rng.integers(0, N, 2)
+        r = rng.uniform(*size)
+        e = rng.uniform(0.45, 0.9)
+        a = rng.uniform(0, np.pi)
+        u = (xx * np.cos(a) + yy * np.sin(a)) / r
+        v = (-xx * np.sin(a) + yy * np.cos(a)) / (r * e)
+        d2 = u * u + v * v
+        bowl = -np.clip(1 - d2, 0, 1) ** 1.5 * depth * rng.uniform(0.5, 1.2)
+        ring = np.exp(-((np.sqrt(d2) - 1.15) ** 2) / 0.06) * rim * rng.uniform(0.5, 1.2)
+        h[(yy + y) % N, (xx + x) % N] += bowl + ring
+
+
+def beach(rng, wet=False):
+    h = noise(rng, N, 2.2, lo=2, hi=40) * 1.2  # montículos suaves
+    if not wet:
+        _divots(rng, h, 420, (22, 50), 4.5, 1.8)  # pisadas grandes y removido
+        _divots(rng, h, 1600, (6, 14), 1.4, 0.6)  # marcas pequeñas
+        h = blur(h, 1.4)
+    else:
+        _divots(rng, h, 120, (12, 22), 1.0, 0.3)  # pocas pisadas, lisas
+        h = blur(h, 2.5) * 0.6
+    grain = noise(rng, N, 0.0, lo=1)
+    h_tot = h + grain * 0.3
+    if wet:
+        base, var = np.array([0.76, 0.70, 0.60]), np.array([0.70, 0.64, 0.54])
+    else:
+        base, var = np.array([0.93, 0.89, 0.81]), np.array([0.86, 0.80, 0.70])
+    tint = noise(rng, N, 2.0, lo=3, hi=40)
+    col = lerp(np.broadcast_to(base, (N, N, 3)), var, np.clip(0.5 + 0.35 * tint, 0, 1))
+    # Dentro de los hoyos la arena es algo más oscura (sombra y arena de debajo).
+    col *= (1 + np.clip(h, -3, 1) * 0.025)[..., None]
+    col *= (0.84 + 0.17 * shade(h_tot, strength=0.6))[..., None]
+    g = rng.uniform(0, 1, (N, N))
+    col = np.where((g > 0.993)[..., None], col * 0.6, col)  # granos oscuros
+    if not wet:  # trocitos de concha blancos y alguna ramita seca
+        img = Image.fromarray(to8(col))
+        dc = ImageDraw.Draw(img)
+        for _ in range(260):
+            x, y = rng.uniform(0, N, 2)
+            r = rng.uniform(1, 2.6)
+            c = tuple(int(v) for v in np.array([250, 246, 236]) * rng.uniform(0.85, 1.0))
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    dc.ellipse((x - r + ox, y - r * 0.7 + oy, x + r + ox, y + r * 0.7 + oy), fill=c)
+        for _ in range(40):
+            x, y = rng.uniform(0, N, 2)
+            ang, ln = rng.uniform(0, TAU), rng.uniform(5, 14)
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    dc.line((x + ox, y + oy, x + ox + np.cos(ang) * ln, y + oy + np.sin(ang) * ln), fill=(95, 75, 50), width=2)
+        col = np.asarray(img).astype(np.float32) / 255
+    rough = np.full((N, N), 0.35 if wet else 0.9) + 0.04 * grain
+    return to8(col), normal_map(h_tot, 0.9 if not wet else 0.6), to8(np.clip(rough, 0, 1))
+
+
 # --- césped (visto desde arriba: briznas de distintos verdes con algo de paja) -------------------
 
 GRASS = {
@@ -359,7 +422,7 @@ def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "out")
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 7
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [("sand", sand)]
+    jobs = [("sand", sand), ("beach", beach), ("beach_wet", lambda r: beach(r, wet=True))]
     jobs += [(f"grass_{k}", lambda r, k=k: grass(r, k)) for k in GRASS]
     jobs += [(f"dirt_{k}", lambda r, k=k: dirt(r, k)) for k in DIRT]
     only = sys.argv[3:]  # opcional: solo estos nombres
