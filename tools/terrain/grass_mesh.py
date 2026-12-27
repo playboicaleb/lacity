@@ -10,6 +10,8 @@ Genera mallas .obj (1 unidad = 1 stud, Y hacia arriba, base en Y=0) y un atlas d
 Cada brizna es una tira de triángulos estrecha y curvada con las dos caras (Roblox no
 garantiza DoubleSided en MeshParts subidas por Open Cloud). Unos 300-500 triángulos por mata.
 
+Además escribe LaCityMeadow.glb (parches de 4x4 studs para el juego) para subirlo con Open Cloud.
+
 Uso: python3 tools/terrain/grass_mesh.py <carpeta_salida> [semilla]
 """
 
@@ -97,7 +99,7 @@ def norm(v):
     return tuple(c / n for c in v)
 
 
-def blade(mesh, rng, x, z, height, width, lean, yaw, col_u, col_w, segs=4):
+def blade(mesh, rng, x, z, height, width, lean, yaw, col_u, col_w, segs=3):
     """Brizna curvada: se inclina en la dirección yaw y se curva más hacia la punta."""
     dx, dz = math.cos(yaw), math.sin(yaw)
     sx, sz = -dz, dx  # dirección del ancho
@@ -190,6 +192,80 @@ def flowers(rng, count=5, radius=1.2):
     return m
 
 
+def write_glb(path, meshes, atlas_png):
+    """Un .glb con un nodo (MeshPart en Roblox) por malla y el atlas incrustado como color base.
+
+    Roblox convierte cada nodo en una MeshPart con SurfaceAppearance (probado en el hilo de Poly Haven)."""
+    import json
+    import struct
+
+    bins, views, accessors, gl_meshes, nodes = bytearray(), [], [], [], []
+
+    def add(data, target=None):
+        while len(bins) % 4:
+            bins.append(0)
+        off = len(bins)
+        bins.extend(data)
+        v = {"buffer": 0, "byteOffset": off, "byteLength": len(data)}
+        if target:
+            v["target"] = target
+        views.append(v)
+        return len(views) - 1
+
+    for name, m in meshes.items():
+        pos = np.array(m.v, np.float32)
+        uv = np.array(m.vt, np.float32)
+        uv[:, 1] = 1 - uv[:, 1]  # glTF: v hacia abajo
+        nrm = np.array(m.vn, np.float32)
+        idx = np.array(m.f, np.uint32).reshape(-1)
+        acc = []
+        for arr, typ in ((pos, "VEC3"), (nrm, "VEC3"), (uv, "VEC2")):
+            a = {"bufferView": add(arr.tobytes(), 34962), "componentType": 5126, "count": len(arr), "type": typ}
+            if arr is pos:
+                a["min"], a["max"] = pos.min(0).tolist(), pos.max(0).tolist()
+            accessors.append(a)
+            acc.append(len(accessors) - 1)
+        accessors.append({"bufferView": add(idx.tobytes(), 34963), "componentType": 5125, "count": len(idx), "type": "SCALAR"})
+        gl_meshes.append(
+            {
+                "name": name,
+                "primitives": [
+                    {"attributes": {"POSITION": acc[0], "NORMAL": acc[1], "TEXCOORD_0": acc[2]}, "indices": len(accessors) - 1, "material": 0}
+                ],
+            }
+        )
+        nodes.append({"name": name, "mesh": len(gl_meshes) - 1, "translation": [len(nodes) * 8.0, 0, 0]})
+    img_view = add(Path(atlas_png).read_bytes())
+    gltf = {
+        "asset": {"version": "2.0", "generator": "LaCity grass_mesh.py"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": gl_meshes,
+        "materials": [
+            {
+                "name": "LaCityGrass",
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.85},
+                "doubleSided": True,
+            }
+        ],
+        "textures": [{"source": 0, "sampler": 0}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}],
+        "images": [{"bufferView": img_view, "mimeType": "image/png"}],
+        "accessors": accessors,
+        "bufferViews": views,
+        "buffers": [{"byteLength": len(bins)}],
+    }
+    js = json.dumps(gltf, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    while len(bins) % 4:
+        bins.append(0)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bins)))
+        fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        fh.write(struct.pack("<II", len(bins), 0x004E4942) + bytes(bins))
+
+
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "out")
     rng = np.random.default_rng(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
@@ -199,10 +275,16 @@ def main():
         "grass_tall": clump(rng, 34, 0.9, (1.5, 2.6), (0.10, 0.17), (0.25, 0.7), col_w),
         "grass_short": clump(rng, 26, 0.8, (0.7, 1.3), (0.09, 0.15), (0.2, 0.6), col_w),
         "flower_yellow": flowers(rng),
+        # Para el juego: parches de 4x4 studs (una muestra de la vegetación cubre su celda entera).
+        "MeadowTall": clump(rng, 80, 2.1, (1.4, 2.6), (0.10, 0.17), (0.25, 0.7), col_w),
+        "MeadowShort": clump(rng, 70, 2.1, (0.6, 1.3), (0.09, 0.15), (0.2, 0.6), col_w),
+        "MeadowFlowers": flowers(rng, count=6, radius=1.8),
     }
     for name, m in meshes.items():
         m.save(out / f"{name}.obj")
         print(name, m.tri_count(), "triángulos")
+    game = {k: meshes[k] for k in ("MeadowTall", "MeadowShort", "MeadowFlowers")}
+    write_glb(out / "LaCityMeadow.glb", game, out / "grass_atlas.png")
 
 
 if __name__ == "__main__":
