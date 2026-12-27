@@ -49,3 +49,13 @@ local MS = game:GetService("MaterialService")
 for _, m in { "Sand", "Mud", "Grass", "LeafyGrass", "Ground" } do
 	print("[Terreno] variante", m, MS:GetBaseMaterialOverride(Enum.Material[m]))
 end
+
+-- plantillas de la pradera que usa el cliente
+local okv, errv = pcall(require(services.VegetationService).start)
+print("[Hierba] VegetationService", okv, errv)
+task.wait(5)
+local veg = game:GetService("ReplicatedStorage"):FindFirstChild("Vegetation")
+for _, k in { "MeadowTall", "MeadowShort", "MeadowFlowers", "Rock" } do
+	local t = veg and veg:FindFirstChild(k, true)
+	print("[Hierba] plantilla", k, t ~= nil, t and t:GetAttribute("Height"), t and t:GetAttribute("Parts"))
+end

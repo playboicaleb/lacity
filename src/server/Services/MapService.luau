@@ -606,10 +606,14 @@ local function widenBeach(grid: Grid): { Vector3 }
 	return sand
 end
 
+-- Texturas propias del terreno (arena de playa, mojada, césped, pradera, tierra): necesitan el
+-- paso de Studio (TexturePack). Hasta entonces false: sin franja mojada y con los colores viejos.
+local OWN_TERRAIN_TEXTURES = false
+
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
 	if h < 6 then
 		-- franja de arena mojada junto al agua (Mud = "LaCity Wet Sand"), con borde irregular
-		if h < 0.55 + 0.3 * math.noise(x / 40, z / 40, 3.3) then
+		if OWN_TERRAIN_TEXTURES and h < 0.55 + 0.3 * math.noise(x / 40, z / 40, 3.3) then
 			return Enum.Material.Mud
 		end
 		return Enum.Material.Sand
