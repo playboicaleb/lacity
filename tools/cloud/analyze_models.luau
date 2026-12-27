@@ -1,4 +1,4 @@
--- Edificios sin flotar y aparcamiento (v3: rejilla de diagnóstico) (Caleb, 2026-12-27): construye el mapa con el terreno llano
+-- Edificios sin flotar y aparcamiento (v4: tramos lejos de las avenidas) (Caleb, 2026-12-27): construye el mapa con el terreno llano
 -- bajo cada huella y la calle de servicio, y mide el desnivel de las 61 huellas y los 5 edificios.
 local services = game:GetService("ServerScriptService").Server.Services
 local t0 = os.clock()
@@ -68,7 +68,7 @@ end
 local anyp = RaycastParams.new()
 anyp.FilterType = Enum.RaycastFilterType.Exclude
 anyp.FilterDescendantsInstances = { mem, ed }
-for _, id in { "F27-04", "F28-04", "F27-17" } do
+for _, id in { "F27-04", "F28-04" } do
 	local p = mem:FindFirstChild(id)
 	local base = p.Position.Y - p.Size.Y / 2
 	for b = -0.5, 0.51, 0.25 do
