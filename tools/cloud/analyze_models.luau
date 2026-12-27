@@ -1,62 +1,26 @@
--- Música / Spotify (2026-12-25): comprueba en un servidor real que LaCityMusica arranca,
--- que las emisoras salen de la radio, que el secreto existe y que el servidor de música responde.
--- Nunca imprime el valor del secreto.
-local RS = game:GetService("ReplicatedStorage")
-local Http = game:GetService("HttpService")
-task.wait(3)
-local carpeta = RS:FindFirstChild("LaCityMusica")
-print("[Música] carpeta en ReplicatedStorage:", carpeta ~= nil)
-print(
-	"[Música] remotos:",
-	carpeta and carpeta:FindFirstChild("Estado") ~= nil,
-	carpeta and carpeta:FindFirstChild("Accion") ~= nil
-)
-local cfg = carpeta and carpeta:FindFirstChild("Config")
-	or game:GetService("ServerScriptService").LaCityMusica.Compartido.Config
-local ok, Config = pcall(require, cfg)
-print("[Música] Config carga:", ok, if ok then "" else tostring(Config))
-if ok then
-	print("[Música] VentaAbierta:", Config.VentaAbierta)
-	for _, e in Config.Emisoras do
-		local nombres = {}
-		for _, c in e.Canciones do
-			table.insert(nombres, c.Titulo)
-		end
-		print("[Música] emisora", e.Nombre, #e.Canciones, table.concat(nombres, " | "))
+-- Reforma como mapa normal (Caleb, 2026-12-27): construye la ciudad SIN tocar MapService.layout
+-- (el valor por defecto) y comprueba que sale la reforma, sin errores, con aparición, paradas de
+-- taxi y minimapa.
+local services = game:GetService("ServerScriptService").Server.Services
+local CollectionService = game:GetService("CollectionService")
+require(services.LibraryService).load()
+local map = require(services.MapService)
+print("[Reforma] trazado por defecto:", map.layout)
+local t0 = os.clock()
+local ok, err = pcall(map.build)
+print("[Reforma] build", ok, err, ("%.1f s"):format(os.clock() - t0))
+task.wait()
+local city = workspace:FindFirstChild("City")
+local parts = 0
+for _, v in (city and city:GetDescendants() or {}) do
+	if v:IsA("BasePart") then
+		parts += 1
 	end
 end
-print("[Música] HttpEnabled:", Http.HttpEnabled)
-local okS, secreto = pcall(function()
-	return Http:GetSecret("LACITY_MUSICA")
-end)
-print("[Música] secreto LACITY_MUSICA existe:", okS, if okS then "" else tostring(secreto))
--- Sin clave el servidor debe rechazar (401/403): así se ve que responde.
-local okA, r = pcall(function()
-	return Http:RequestAsync({
-		Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/1/sonando",
-		Method = "GET",
-	})
-end)
-print("[Música] servidor sin clave:", okA, if okA then r.StatusCode else tostring(r))
-if okS then
-	local okB, r2 = pcall(function()
-		return Http:RequestAsync({
-			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/8994184117/sonando",
-			Method = "GET",
-			Headers = { ["x-lacity-clave"] = secreto },
-		})
-	end)
-	print("[Música] servidor con clave:", okB, if okB then `{r2.StatusCode} {r2.Body}` else tostring(r2))
-	local okC, r3 = pcall(function()
-		return Http:RequestAsync({
-			Url = "https://lacity-musica.demenciaemail.workers.dev/v1/jugadores/8994184117/biblioteca",
-			Method = "GET",
-			Headers = { ["x-lacity-clave"] = secreto },
-		})
-	end)
-	print(
-		"[Música] biblioteca:",
-		okC,
-		if okC then `{r3.StatusCode} {string.sub(r3.Body, 1, 300)}` else tostring(r3)
-	)
-end
+print("[Reforma] piezas", parts, "aeropuerto", city and city:FindFirstChild("Airport", true) ~= nil)
+local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+print("[Reforma] aparición", spawn and spawn.Name, spawn and tostring(spawn.Position))
+print("[Reforma] paradas de taxi", #CollectionService:GetTagged("TaxiStop"))
+local mini = game:GetService("ReplicatedStorage"):FindFirstChild("MiniMap")
+print("[Reforma] minimapa tramos", mini and #string.split(mini.Value, ";") or 0)
+print("[Reforma] MapBuilt", workspace:GetAttribute("MapBuilt"))

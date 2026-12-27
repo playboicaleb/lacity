@@ -21,7 +21,7 @@ function Controller.start()
 		button.Parent = gui
 		local corner = Instance.new("UICorner")
 		corner.Parent = button
-		-- segundo botón: reconstruir la ciudad con la reforma de calles (o volver)
+		-- segundo botón: comparar con las calles antiguas de OSM (la reforma es el mapa normal)
 		local reforma = button:Clone()
 		reforma.Position = UDim2.new(1, -12, 0.41, 48)
 		reforma.BackgroundColor3 = Color3.fromRGB(46, 30, 20)
@@ -31,8 +31,8 @@ function Controller.start()
 				then "T1 · Volver a actual"
 				else "T1 · Probar calles"
 			reforma.Text = if remote:GetAttribute("Layout") == "reforma"
-				then "Reforma · Volver a actual"
-				else "Reforma · Ver calles nuevas"
+				then "Ver calles antiguas (OSM)"
+				else "Volver a calles nuevas"
 			gui.Enabled = player:GetAttribute("SkyDev") == true
 		end
 		update()

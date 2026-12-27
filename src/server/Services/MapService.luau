@@ -51,10 +51,11 @@ local DROP_ROADS = { residential = true, tertiary = true }
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
--- Trazado de la ciudad: "actual" (OpenStreetMap) o "reforma" (prueba de Caleb, 2026-12-22:
--- calles nuevas del boceto v5e, manzanas vacías con bordillo, todo el asfalto gris y zona nueva
--- del aeropuerto al este). La reforma solo se activa con el botón dev de StreetLab.
-MapService.layout = "actual"
+-- Trazado de la ciudad: "reforma" (MAPA NORMAL desde 2026-12-27, decisión de Caleb: calles
+-- nuevas del boceto v5e, solo carreteras grandes con asfalto gris, manzanas de terreno y zona
+-- nueva del aeropuerto al este) o "actual" (calles de OpenStreetMap; solo con el botón dev de
+-- StreetLab para comparar).
+MapService.layout = "reforma"
 MapService.asphaltStats = nil :: any -- estilo y altura media por calle (para tools/cloud)
 
 type Grid = {
