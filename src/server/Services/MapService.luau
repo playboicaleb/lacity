@@ -436,7 +436,8 @@ end
 -- el terreno queda LLANO a la altura media de la huella, con un borde suave. Así cualquier edificio
 -- nuevo que entre en la Memoria se apoya entero en el suelo. rects = {u0, v0, u1, v1} en studs.
 local PAD_MARGIN, PAD_FADE = 8, 48
-local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame)
+local function flattenPads(grid: Grid, rects: { { number } }, frame: Frame, margin: number?, fade: number?)
+	local PAD_MARGIN, PAD_FADE = margin or PAD_MARGIN, fade or PAD_FADE
 	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
 	-- 1. altura objetivo de cada huella: media del terreno dentro
 	local targets = table.create(#rects, 0)
@@ -2329,6 +2330,11 @@ function MapService.build()
 					if zone.Name == "Westside" then T1 else nil
 				)
 				RoadMesh.flatten(grid, mesh :: RoadMesh.Mesh, SIDEWALK)
+				-- segunda pasada, solo dentro de cada huella (torre + garaje): los taludes de las
+				-- calles vecinas no pueden volver a inclinar el suelo bajo un edificio
+				if padRects and padFrame then
+					flattenPads(grid, padRects, padFrame, 3, 6)
+				end
 				local st = {}
 				for k, v in g.stats do
 					table.insert(st, ("%s=%.2f"):format(k, v))

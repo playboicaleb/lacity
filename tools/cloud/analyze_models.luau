@@ -1,4 +1,4 @@
--- Edificios sin flotar y aparcamiento (v5: 110 studs de las avenidas) (Caleb, 2026-12-27): construye el mapa con el terreno llano
+-- Torres de tamaño A con garaje (v6, 2026-12-27): desnivel bajo las huellas, garajes y rampas.
 -- bajo cada huella y la calle de servicio, y mide el desnivel de las 61 huellas y los 5 edificios.
 local services = game:GetService("ServerScriptService").Server.Services
 local t0 = os.clock()
@@ -24,7 +24,16 @@ for _, p in mem:GetChildren() do
 		n += 1
 		if d > 2 then
 			over2 += 1
-			print("[Pad] desnivel alto", p.Name, d)
+			local hs = {}
+			for _, k in { { 0, 0 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 }, { 0, 1.2 }, { 0, -1.2 } } do
+				local q = (p.CFrame * CFrame.new(p.Size.X * 0.45 * k[1], 0, p.Size.Z * 0.45 * k[2])).Position
+				local rp = RaycastParams.new()
+				rp.FilterType = Enum.RaycastFilterType.Include
+				rp.FilterDescendantsInstances = { workspace.Terrain }
+				local h = workspace:Raycast(Vector3.new(q.X, 1500, q.Z), Vector3.new(0, -3000, 0), rp)
+				table.insert(hs, h and ("%.1f"):format(h.Position.Y) or "x")
+			end
+			print("[Pad] desnivel alto", p.Name, d, "c,++,-+,+-,--,z+,z-:", table.concat(hs, " "))
 		end
 	end
 end
@@ -41,7 +50,7 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances = { workspace.Terrain }
 for _, m in ed:GetChildren() do
-	if m:IsA("Model") then
+	if m:IsA("Model") and not m:GetAttribute("Garaje") and mem:FindFirstChild(m.Name) then
 		local p = mem:FindFirstChild(m.Name)
 		local base = p.Position.Y - p.Size.Y / 2
 		local worst = 0
