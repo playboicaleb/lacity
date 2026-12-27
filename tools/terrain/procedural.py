@@ -148,8 +148,36 @@ def sand(rng):
 
 # --- césped (visto desde arriba: briznas de distintos verdes con algo de paja) -------------------
 
+GRASS = {
+    # Verde de parque, con manchas de paja.
+    "parque": dict(
+        green=[[0.20, 0.36, 0.10], [0.26, 0.44, 0.12], [0.33, 0.50, 0.16], [0.17, 0.30, 0.09]],
+        dry=[[0.55, 0.50, 0.26], [0.62, 0.56, 0.32], [0.45, 0.43, 0.22]],
+        p_dry=0.14, length=(6, 16), blades=26000, layers=6, flowers=0, clover=0,
+    ),
+    # Césped seco de California en verano: oliva y paja, tierra asomando.
+    "california": dict(
+        green=[[0.30, 0.36, 0.14], [0.36, 0.40, 0.17], [0.27, 0.31, 0.12]],
+        dry=[[0.66, 0.58, 0.34], [0.72, 0.64, 0.40], [0.56, 0.48, 0.27], [0.62, 0.52, 0.30]],
+        p_dry=0.55, length=(7, 18), blades=19000, layers=5, flowers=0, clover=0,
+    ),
+    # Césped cortado de jardín: corto, denso y uniforme.
+    "jardin": dict(
+        green=[[0.24, 0.44, 0.12], [0.29, 0.50, 0.15], [0.21, 0.40, 0.11], [0.33, 0.54, 0.18]],
+        dry=[[0.45, 0.50, 0.22]],
+        p_dry=0.05, length=(3, 7), blades=42000, layers=6, flowers=0, clover=0,
+    ),
+    # Pradera salvaje: hierba alta, tréboles y florecillas blancas y amarillas.
+    "salvaje": dict(
+        green=[[0.20, 0.34, 0.10], [0.28, 0.42, 0.13], [0.36, 0.46, 0.17], [0.16, 0.27, 0.08]],
+        dry=[[0.58, 0.52, 0.30], [0.50, 0.45, 0.25]],
+        p_dry=0.18, length=(9, 24), blades=20000, layers=6, flowers=900, clover=300,
+    ),
+}
 
-def grass(rng):
+
+def grass(rng, style="parque"):
+    cfg = GRASS[style]
     soil = noise(rng, N, 1.6, lo=1)
     base_h = blur(soil, 2) * 0.5
     soil_col = lerp(
@@ -159,27 +187,54 @@ def grass(rng):
     himg = Image.fromarray(np.clip(40 + base_h * 10, 0, 255).astype(np.uint8))
     patch = noise(rng, N, 2.0, lo=4, hi=24)  # manchas más secas / más verdes
     dry = noise(rng, N, 1.4, lo=6, hi=60)
-    palette_green = np.array([[0.20, 0.36, 0.10], [0.26, 0.44, 0.12], [0.33, 0.50, 0.16], [0.17, 0.30, 0.09]])
-    palette_dry = np.array([[0.55, 0.50, 0.26], [0.62, 0.56, 0.32], [0.45, 0.43, 0.22]])
-    for layer in range(6):  # capas: las de arriba más claras (les da el sol)
-        n_blades = 26000
+    green, dryp = np.array(cfg["green"]), np.array(cfg["dry"])
+    layers = cfg["layers"]
+    for layer in range(layers):  # capas: las de arriba más claras (les da el sol)
+        n_blades = cfg["blades"]
         xs = rng.uniform(0, N, n_blades)
         ys = rng.uniform(0, N, n_blades)
         ix, iy = xs.astype(int) % N, ys.astype(int) % N
         ang = rng.uniform(0, TAU, n_blades)
-        ln = rng.uniform(6, 16, n_blades) * (0.7 + 0.12 * layer)
-        items = []
-        light = 0.62 + 0.09 * layer
-        for i in range(n_blades):
-            p_dry = np.clip(0.14 + 0.10 * patch[iy[i], ix[i]] + 0.06 * dry[iy[i], ix[i]], 0, 0.5)
-            pal = palette_dry if rng.uniform() < p_dry else palette_green
-            c = pal[rng.integers(len(pal))] * light * rng.uniform(0.85, 1.15)
-            c = tuple(int(v) for v in np.clip(c * 255, 0, 255))
-            x1 = xs[i] + np.cos(ang[i]) * ln[i]
-            y1 = ys[i] + np.sin(ang[i]) * ln[i]
-            hv = int(70 + layer * 30 + rng.uniform(0, 20))
-            items.append((xs[i], ys[i], x1, y1, c, hv))
+        ln = rng.uniform(*cfg["length"], n_blades) * (0.7 + 0.6 * layer / layers)
+        light = 0.62 + 0.54 * layer / layers
+        p_dry = np.clip(cfg["p_dry"] + 0.10 * patch[iy, ix] + 0.06 * dry[iy, ix], 0, 0.9)
+        is_dry = rng.uniform(0, 1, n_blades) < p_dry
+        pick_g = green[rng.integers(len(green), size=n_blades)]
+        pick_d = dryp[rng.integers(len(dryp), size=n_blades)]
+        cols = np.where(is_dry[:, None], pick_d, pick_g) * light * rng.uniform(0.85, 1.15, (n_blades, 1))
+        cols = np.clip(cols * 255, 0, 255).astype(int)
+        x1 = xs + np.cos(ang) * ln
+        y1 = ys + np.sin(ang) * ln
+        hv = (70 + layer * 180 / layers + rng.uniform(0, 20, n_blades)).astype(int)
+        items = [(xs[i], ys[i], x1[i], y1[i], tuple(cols[i]), int(hv[i])) for i in range(n_blades)]
         strokes(img, himg, items, 2)
+        if layer == layers - 2 and cfg["clover"]:  # matas de trébol (hojitas redondas)
+            dc, dh = ImageDraw.Draw(img), ImageDraw.Draw(himg)
+            for _ in range(cfg["clover"]):
+                cx, cy = rng.uniform(0, N, 2)
+                for _k in range(rng.integers(4, 10)):
+                    lx, ly = cx + rng.normal(0, 9), cy + rng.normal(0, 9)
+                    g = rng.uniform(0.8, 1.1)
+                    c = (int(70 * g), int(125 * g), int(40 * g))
+                    for j in range(3):
+                        a = j * TAU / 3 + rng.uniform(0, 1)
+                        px, py = lx + np.cos(a) * 2.6, ly + np.sin(a) * 2.6
+                        for ox in (-N, 0, N):
+                            for oy in (-N, 0, N):
+                                box = (px - 2.6 + ox, py - 2.6 + oy, px + 2.6 + ox, py + 2.6 + oy)
+                                dc.ellipse(box, fill=c)
+                                dh.ellipse(box, fill=200)
+    if cfg["flowers"]:  # florecillas por encima de todo
+        dc, dh = ImageDraw.Draw(img), ImageDraw.Draw(himg)
+        for _ in range(cfg["flowers"]):
+            x, y = rng.uniform(0, N, 2)
+            c = (245, 240, 225) if rng.uniform() < 0.6 else (238, 200, 50)
+            r = rng.uniform(1.8, 3.2)
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    dc.ellipse((x - r + ox, y - r + oy, x + r + ox, y + r + oy), fill=c)
+                    dc.ellipse((x - 0.8 + ox, y - 0.8 + oy, x + 0.8 + ox, y + 0.8 + oy), fill=(225, 170, 40))
+                    dh.ellipse((x - r + ox, y - r + oy, x + r + ox, y + r + oy), fill=255)
     col = np.asarray(img).astype(np.float32) / 255
     h = np.asarray(himg.filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255 * 6
     col *= (0.80 + 0.22 * shade(h, strength=0.8))[..., None]
@@ -187,44 +242,97 @@ def grass(rng):
     return to8(col), normal_map(h, 1.3), to8(rough)
 
 
-# --- tierra seca con grietas y piedrecitas -------------------------------------------------------
+# --- tierra --------------------------------------------------------------------------------------
+
+DIRT = {
+    # Tierra seca agrietada con piedrecitas.
+    "agrietada": dict(base=[0.47, 0.37, 0.26], light=[0.60, 0.49, 0.35], cracks=38, pebbles=650, size=(1.5, 4.5),
+                      stone=[0.55, 0.50, 0.44], gravel=0, litter=0, clods=4.0),
+    # Tierra rojiza de las colinas de California, suelta, sin grietas.
+    "colina": dict(base=[0.55, 0.36, 0.24], light=[0.68, 0.48, 0.33], cracks=0, pebbles=420, size=(1.5, 5.0),
+                   stone=[0.62, 0.55, 0.48], gravel=0, litter=0, clods=5.0),
+    # Camino de tierra con grava: muchas piedrecitas claras.
+    "grava": dict(base=[0.52, 0.45, 0.36], light=[0.63, 0.56, 0.46], cracks=0, pebbles=300, size=(2.0, 6.0),
+                  stone=[0.60, 0.57, 0.52], gravel=5200, litter=0, clods=1.5),
+    # Tierra oscura de jardín con hojas secas y ramitas.
+    "bosque": dict(base=[0.24, 0.18, 0.12], light=[0.33, 0.25, 0.17], cracks=0, pebbles=160, size=(1.5, 4.0),
+                   stone=[0.45, 0.42, 0.38], gravel=0, litter=900, clods=3.0),
+}
 
 
-def dirt(rng):
-    w = (noise(rng, N, 2.4, lo=1, hi=16) * 0.015, noise(rng, N, 2.4, lo=1, hi=16) * 0.015)
-    edges = voronoi_edges(rng, 38, w)
-    cracks = np.clip(1 - edges / 0.035, 0, 1) ** 1.5  # 1 en la grieta, finas
-    cracks *= np.clip(0.3 + 0.8 * noise(rng, N, 2.2, lo=1, hi=8), 0, 1)  # grietas que se cortan
-    lump = noise(rng, N, 1.9, lo=3)
-    clods = blur(np.maximum(noise(rng, N, 0.6, lo=8), 1.4) - 1.4, 1.5)  # terrones
-    h = lump * 1.4 - cracks * 3.0 + clods * 4 + noise(rng, N, 0.2, lo=1) * 0.5
-    col = lerp(
-        np.broadcast_to(np.array([0.47, 0.37, 0.26]), (N, N, 3)),
-        [0.60, 0.49, 0.35],
-        np.clip(0.5 + 0.25 * noise(rng, N, 2.0, lo=3, hi=40), 0, 1),
-    )
-    col = lerp(col, [0.28, 0.21, 0.14], cracks * 0.7)
-    g = rng.uniform(0, 1, (N, N))
-    col = np.where((g > 0.985)[..., None], col * 0.6, col)
-    col *= (1 + 0.06 * noise(rng, N, 0.3, lo=1))[..., None]
-    # Piedrecitas con volumen (cúpulas de altura, color de roca variado)
-    hp = np.zeros((N, N))
-    cp = np.zeros((N, N, 3))
-    yy, xx = np.mgrid[-12:13, -12:13]
-    for _ in range(650):
+def _stones(rng, hp, cp, count, size, stone, big_chance=0.1):
+    """Piedras con volumen (cúpulas de altura) y color de roca variado."""
+    yy, xx = np.mgrid[-14:15, -14:15]
+    for _ in range(count):
         x, y = rng.integers(0, N, 2)
-        r = rng.uniform(1.5, 4.5) * (1 if rng.uniform() > 0.1 else 2.0)
+        r = rng.uniform(*size) * (1 if rng.uniform() > big_chance else 1.8)
+        r = min(r, 13)
         e = rng.uniform(0.6, 1.0)
         a = rng.uniform(0, np.pi)
         u = (xx * np.cos(a) + yy * np.sin(a)) / r
         v = (-xx * np.sin(a) + yy * np.cos(a)) / (r * e)
         d = np.clip(1 - (u * u + v * v), 0, 1)
         dome = np.sqrt(d) * r * 0.9
-        gcol = np.array([0.55, 0.50, 0.44]) * rng.uniform(0.7, 1.25)
+        gcol = np.array(stone) * rng.uniform(0.7, 1.25) * rng.uniform(0.94, 1.06, 3)
         iy, ix = (yy + y) % N, (xx + x) % N
         m = dome > hp[iy, ix]
         hp[iy[m], ix[m]] = dome[m]
         cp[iy[m], ix[m]] = gcol
+
+
+def dirt(rng, style="agrietada"):
+    cfg = DIRT[style]
+    lump = noise(rng, N, 1.9, lo=3)
+    clods = blur(np.maximum(noise(rng, N, 0.6, lo=8), 1.4) - 1.4, 1.5)  # terrones
+    h = lump * 1.4 + clods * cfg["clods"] + noise(rng, N, 0.2, lo=1) * 0.5
+    col = lerp(
+        np.broadcast_to(np.array(cfg["base"]), (N, N, 3)),
+        cfg["light"],
+        np.clip(0.5 + 0.25 * noise(rng, N, 2.0, lo=3, hi=40), 0, 1),
+    )
+    if cfg["cracks"]:
+        w = (noise(rng, N, 2.4, lo=1, hi=16) * 0.015, noise(rng, N, 2.4, lo=1, hi=16) * 0.015)
+        edges = voronoi_edges(rng, cfg["cracks"], w)
+        cracks = np.clip(1 - edges / 0.035, 0, 1) ** 1.5  # 1 en la grieta, finas
+        cracks *= np.clip(0.3 + 0.8 * noise(rng, N, 2.2, lo=1, hi=8), 0, 1)  # grietas que se cortan
+        h -= cracks * 3.0
+        col = lerp(col, np.array(cfg["base"]) * 0.6, cracks * 0.7)
+    g = rng.uniform(0, 1, (N, N))
+    col = np.where((g > 0.985)[..., None], col * 0.6, col)
+    col *= (1 + 0.06 * noise(rng, N, 0.3, lo=1))[..., None]
+    if cfg["litter"]:  # hojas secas (elipses planas) y ramitas
+        img = Image.fromarray(to8(col))
+        himg = Image.fromarray(np.clip(128 + h * 6, 0, 255).astype(np.uint8))
+        leaves = [(0.55, 0.38, 0.18), (0.48, 0.30, 0.14), (0.62, 0.48, 0.25), (0.36, 0.25, 0.12)]
+        for _ in range(cfg["litter"]):
+            x, y = rng.uniform(0, N, 2)
+            ln, wd, a = rng.uniform(5, 13), rng.uniform(2.5, 5), rng.uniform(0, np.pi)
+            c = tuple(int(v * 255 * rng.uniform(0.8, 1.15)) for v in leaves[rng.integers(4)])
+            leaf = Image.new("L", (32, 32), 0)
+            ImageDraw.Draw(leaf).ellipse((16 - ln, 16 - wd, 16 + ln, 16 + wd), fill=255)
+            leaf = leaf.rotate(np.degrees(a))
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    pos = (int(x - 16 + ox), int(y - 16 + oy))
+                    img.paste(c, pos, leaf)
+                    himg.paste(int(150 + rng.uniform(0, 60)), pos, leaf)
+        dc, dh = ImageDraw.Draw(img), ImageDraw.Draw(himg)
+        for _ in range(140):
+            x, y = rng.uniform(0, N, 2)
+            a, ln = rng.uniform(0, TAU), rng.uniform(10, 30)
+            items = (x, y, x + np.cos(a) * ln, y + np.sin(a) * ln)
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    q = (items[0] + ox, items[1] + oy, items[2] + ox, items[3] + oy)
+                    dc.line(q, fill=(70, 50, 32), width=2)
+                    dh.line(q, fill=220, width=2)
+        col = np.asarray(img).astype(np.float32) / 255
+        h = (np.asarray(himg).astype(np.float32) - 128) / 6
+    hp = np.zeros((N, N))
+    cp = np.zeros((N, N, 3))
+    if cfg["gravel"]:
+        _stones(rng, hp, cp, cfg["gravel"], (1.0, 2.6), cfg["stone"], big_chance=0.02)
+    _stones(rng, hp, cp, cfg["pebbles"], cfg["size"], cfg["stone"])
     stone = hp > 0
     col = np.where(stone[..., None], cp, col)
     h = h + hp
@@ -237,7 +345,13 @@ def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "out")
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 7
     out.mkdir(parents=True, exist_ok=True)
-    for name, fn in (("sand", sand), ("grass", grass), ("dirt", dirt)):
+    jobs = [("sand", sand)]
+    jobs += [(f"grass_{k}", lambda r, k=k: grass(r, k)) for k in GRASS]
+    jobs += [(f"dirt_{k}", lambda r, k=k: dirt(r, k)) for k in DIRT]
+    only = sys.argv[3:]  # opcional: solo estos nombres
+    for name, fn in jobs:
+        if only and name not in only:
+            continue
         c, n, r = fn(np.random.default_rng(seed))
         Image.fromarray(c).save(out / f"lacity_{name}_color.png")
         Image.fromarray(n).save(out / f"lacity_{name}_normal.png")
