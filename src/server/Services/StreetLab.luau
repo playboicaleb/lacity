@@ -15,8 +15,8 @@ function Lab.start()
 		active = false
 		remote:SetAttribute("Active", false)
 	end
-	-- Reforma de calles (Caleb, 2026-12-22): reconstruye TODA la ciudad con el trazado nuevo o
-	-- vuelve al actual. Tarda como la carga inicial; solo dev y en sesión individual.
+	-- Reforma de calles (mapa normal desde 2026-12-27): reconstruye TODA la ciudad con las
+	-- calles antiguas de OSM para comparar, o vuelve a la reforma. Tarda como la carga inicial; solo dev y en sesión individual.
 	local rebuilding = false
 	local function toggleLayout(player: Player)
 		if rebuilding then
@@ -29,7 +29,7 @@ function Lab.start()
 		local next = if map.layout == "reforma" then "actual" else "reforma"
 		remote:FireClient(
 			player,
-			if next == "reforma" then "Construyendo reforma…" else "Volviendo a actual…"
+			if next == "reforma" then "Volviendo a calles nuevas…" else "Construyendo calles antiguas…"
 		)
 		task.spawn(function()
 			map.layout = next

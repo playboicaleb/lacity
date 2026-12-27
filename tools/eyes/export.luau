@@ -3,9 +3,8 @@ local cfg = __CONFIG__
 local services = game.ServerScriptService.Server.Services
 require(services.LibraryService).load()
 local map = require(services.MapService)
-if cfg.layout == "reforma" then
-	map.layout = "reforma"
-end
+-- vacío = trazado OSM ("actual"), que es lo que lee el inspector de calles
+map.layout = if cfg.layout == "reforma" then "reforma" else "actual"
 map.build()
 if cfg.preview then
 	assert(map.prepareStreets())

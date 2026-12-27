@@ -212,11 +212,7 @@ function HudController.start()
 	local carButton = button(column, "CarButton", "Generar coche")
 	carButton.LayoutOrder = 5
 	carButton.Activated:Connect(CarMenu.toggle)
-	local taxi = button(column, "TaxiButton", "Trabajo: taxi")
-	taxi.LayoutOrder = 6
-	taxi.Activated:Connect(function()
-		Net.get("JobStart"):FireServer("Taxi")
-	end)
+	-- trabajo de taxi quitado (Caleb, 2026-12-27): JobService sigue en el código pero no arranca
 
 	local function refresh()
 		local m = player:GetAttribute("Money")
@@ -267,7 +263,6 @@ function HudController.start()
 		target = if state.active then state.target else nil
 		reward = state.reward or 0
 		status.Visible = target ~= nil
-		taxi.Visible = target == nil
 		if target then
 			pin.CFrame = CFrame.new(target.X, 1, target.Z) * CFrame.Angles(0, 0, math.pi / 2)
 			pin.Parent = view

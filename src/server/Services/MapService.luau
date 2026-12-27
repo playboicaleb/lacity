@@ -51,10 +51,11 @@ local DROP_ROADS = { residential = true, tertiary = true }
 
 local MapService = {}
 MapService.lastMesh = nil :: RoadMesh.Mesh?
--- Trazado de la ciudad: "actual" (OpenStreetMap) o "reforma" (prueba de Caleb, 2026-12-22:
--- calles nuevas del boceto v5e, manzanas vacías con bordillo, todo el asfalto gris y zona nueva
--- del aeropuerto al este). La reforma solo se activa con el botón dev de StreetLab.
-MapService.layout = "actual"
+-- Trazado de la ciudad: "reforma" (MAPA NORMAL desde 2026-12-27, decisión de Caleb: calles
+-- nuevas del boceto v5e, solo carreteras grandes con asfalto gris, manzanas de terreno y zona
+-- nueva del aeropuerto al este) o "actual" (calles de OpenStreetMap; solo con el botón dev de
+-- StreetLab para comparar).
+MapService.layout = "reforma"
 MapService.asphaltStats = nil :: any -- estilo y altura media por calle (para tools/cloud)
 
 type Grid = {
@@ -262,6 +263,173 @@ local function flattenAirport(grid: Grid, corners: { { number } }): number
 		end
 	end
 	return level
+end
+
+-- Reforma (Caleb, 2026-12-27): marco u/v del boceto (u a lo largo de la costa, v tierra adentro).
+type Frame = { o: { number }, u: { number }, v: { number } }
+local function frameUV(frame: Frame, x: number, z: number): (number, number)
+	local dx, dz = x - frame.o[1] * MAP_SCALE, z - frame.o[2] * MAP_SCALE
+	return dx * frame.u[1] + dz * frame.u[2], dx * frame.v[1] + dz * frame.v[2]
+end
+
+local function inPolygon(poly: { number }, x: number, z: number): boolean
+	local n = #poly // 2
+	local inside = false
+	local px, pz = poly[2 * n - 1], poly[2 * n]
+	for j = 1, n do
+		local qx, qz = poly[2 * j - 1], poly[2 * j]
+		if (qz > z) ~= (pz > z) and x < (px - qx) * (z - qz) / (pz - qz) + qx then
+			inside = not inside
+		end
+		px, pz = qx, qz
+	end
+	return inside
+end
+
+-- media móvil cuadrada (radio r celdas) en x y luego en z; con 3 pasadas se parece a una gaussiana
+local function boxBlur(src: { number }, nx: number, nz: number, r: number): { number }
+	local tmp = table.create(nx * nz)
+	local out = table.create(nx * nz)
+	local w = 2 * r + 1
+	for k = 0, nz - 1 do
+		local row = k * nx
+		local sum = 0
+		for i = -r, r do
+			sum += src[row + math.clamp(i, 0, nx - 1) + 1]
+		end
+		for i = 0, nx - 1 do
+			tmp[row + i + 1] = sum / w
+			sum += src[row + math.min(i + r + 1, nx - 1) + 1] - src[row + math.max(i - r, 0) + 1]
+		end
+	end
+	for i = 0, nx - 1 do
+		local sum = 0
+		for k = -r, r do
+			sum += tmp[math.clamp(k, 0, nz - 1) * nx + i + 1]
+		end
+		for k = 0, nz - 1 do
+			out[k * nx + i + 1] = sum / w
+			sum += tmp[math.min(k + r + 1, nz - 1) * nx + i + 1] - tmp[math.max(k - r, 0) * nx + i + 1]
+		end
+	end
+	return out
+end
+
+-- Rellena cauces de agua de OSM (el canal junto a la marina) con el relieve de alrededor.
+-- No toca la dársena que se queda ni la orilla del mar (v < 300 studs).
+local function fillChannels(grid: Grid, polys: { { number } }, keep: { { number } }, frame: Frame)
+	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
+	local mask: { [number]: boolean } = {}
+	for _, poly in polys do
+		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for j = 1, #poly, 2 do
+			minX, maxX = math.min(minX, poly[j]), math.max(maxX, poly[j])
+			minZ, maxZ = math.min(minZ, poly[j + 1]), math.max(maxZ, poly[j + 1])
+		end
+		local pad = 4 * cell -- orillas del cauce
+		local i0 = math.max(0, math.floor((minX - pad - grid.originX) / cell))
+		local i1 = math.min(nx - 1, math.ceil((maxX + pad - grid.originX) / cell))
+		local k0 = math.max(0, math.floor((minZ - pad - grid.originZ) / cell))
+		local k1 = math.min(nz - 1, math.ceil((maxZ + pad - grid.originZ) / cell))
+		local core: { [number]: boolean } = {}
+		for k = k0, k1 do
+			for i = i0, i1 do
+				if inPolygon(poly, grid.originX + i * cell, grid.originZ + k * cell) then
+					core[k * nx + i + 1] = true
+				end
+			end
+		end
+		for idx in core do
+			local i, k = (idx - 1) % nx, (idx - 1) // nx
+			for dk = -4, 4 do
+				for di = -4, 4 do
+					local i2, k2 = i + di, k + dk
+					if i2 >= 0 and i2 < nx and k2 >= 0 and k2 < nz and di * di + dk * dk <= 16 then
+						mask[k2 * nx + i2 + 1] = true
+					end
+				end
+			end
+		end
+	end
+	for idx in mask do
+		local i, k = (idx - 1) % nx, (idx - 1) // nx
+		local x, z = grid.originX + i * cell, grid.originZ + k * cell
+		local _, v = frameUV(frame, x, z)
+		local kept = v < 300
+		for _, poly in keep do
+			kept = kept or inPolygon(poly, x, z)
+		end
+		if kept then
+			mask[idx] = nil
+		end
+	end
+	-- cada celda del cauce toma la media del suelo de fuera del cauce en 12 celdas a la redonda
+	local R = 12
+	local new = {}
+	for idx in mask do
+		local i, k = (idx - 1) % nx, (idx - 1) // nx
+		local sum, n = 0, 0
+		for dk = -R, R, 2 do
+			for di = -R, R, 2 do
+				local i2, k2 = i + di, k + dk
+				if i2 >= 0 and i2 < nx and k2 >= 0 and k2 < nz then
+					local j = k2 * nx + i2 + 1
+					if not mask[j] and hs[j] >= 0 then
+						sum += hs[j]
+						n += 1
+					end
+				end
+			end
+		end
+		new[idx] = if n > 0 then sum / n else math.max(hs[idx], 3)
+	end
+	for idx, h in new do
+		hs[idx] = math.max(h, 3)
+	end
+end
+
+-- Zonas de edificios casi llanas (Caleb, 2026-12-27): el relieve se cambia por una versión muy
+-- suavizada, con la mitad de desnivel y un 15 % de las ondulaciones, y se funde con el original
+-- en 500 studs alrededor. El mar y la playa no se tocan.
+local function flattenZones(grid: Grid, rects: { { number } }, frame: Frame)
+	local nx, nz, cell, hs = grid.nx, grid.nz, grid.cell, grid.heights
+	local land = table.create(nx * nz)
+	for j = 1, nx * nz do
+		land[j] = math.max(hs[j], 2)
+	end
+	local b = land
+	for _ = 1, 3 do
+		b = boxBlur(b, nx, nz, 16)
+	end
+	local FADE, BASE, KEEP_RELIEF, KEEP_WAVES = 500, 8, 0.55, 0.15
+	for k = 0, nz - 1 do
+		for i = 0, nx - 1 do
+			local idx = k * nx + i + 1
+			local h = hs[idx]
+			if h < 0 then
+				continue
+			end
+			local u, v = frameUV(frame, grid.originX + i * cell, grid.originZ + k * cell)
+			local w = 0
+			for _, r in rects do
+				local out = math.max(
+					r[1] * MAP_SCALE - u,
+					u - r[3] * MAP_SCALE,
+					r[2] * MAP_SCALE - v,
+					v - r[4] * MAP_SCALE,
+					0
+				)
+				local t = math.clamp(1 - out / FADE, 0, 1)
+				w = math.max(w, t * t * (3 - 2 * t))
+			end
+			local s = math.clamp((v - 450) / 400, 0, 1) -- la playa queda como estaba
+			w *= s * s * (3 - 2 * s)
+			if w > 0 then
+				local target = BASE + (b[idx] - BASE) * KEEP_RELIEF + (h - b[idx]) * KEEP_WAVES
+				hs[idx] = h + (target - h) * w
+			end
+		end
+	end
 end
 
 -- Hunde el terreno dentro de los polígonos de agua interior (puertos deportivos, lagos).
@@ -1989,10 +2157,26 @@ function MapService.build()
 			streets.buildings = scaled.buildings
 			streets.pois = scaled.pois
 			streets.airport = data.airport
+			-- de las aguas de OSM solo queda la dársena de la marina (sin lago ni canal)
+			local water = scaleStreets({ water = data.water or {} }).water
+			streets.water = water
 			if grid then
 				grid = extendEast(grid, data.extendEast * MAP_SCALE)
 				if data.airport then
 					flattenAirport(grid :: Grid, data.airport)
+				end
+				if data.frame then
+					if data.fill then
+						fillChannels(
+							grid :: Grid,
+							scaleStreets({ water = data.fill }).water,
+							water,
+							data.frame
+						)
+					end
+					if data.flat then
+						flattenZones(grid :: Grid, data.flat, data.frame)
+					end
 				end
 			end
 		end

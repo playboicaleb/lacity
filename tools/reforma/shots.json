@@ -1,6 +1,8 @@
 [
- {"name": "reforma-autopista-aerea", "from": [1980, 330, -520], "to": [2240, 95, -60]},
- {"name": "reforma-bajo-autopista", "from": [1940, 108, -332], "to": [2207, 104, -34]},
- {"name": "reforma-glorieta", "from": [1880, 300, -440], "to": [1576, 75, -741]},
- {"name": "reforma-glorieta-calle", "from": [1330, 82, -980], "to": [1500, 76, -800]}
+ {"name": "reforma-t-avenida-playa", "from": [1600, 300, 2050], "to": [1955, 30, 2345]},
+ {"name": "reforma-canal-relleno", "from": [3050, 280, 2950], "to": [3430, 20, 3239]},
+ {"name": "reforma-sin-lago", "from": [1450, 260, 2400], "to": [1833, 20, 2657]},
+ {"name": "reforma-marina-aerea", "from": [2200, 900, 2000], "to": [2900, 10, 3100]},
+ {"name": "reforma-centro-aerea", "from": [-60, 450, -460], "to": [479, 90, 42]},
+ {"name": "reforma-centro-calle", "from": [300, 112, -120], "to": [700, 95, 200]}
 ]
