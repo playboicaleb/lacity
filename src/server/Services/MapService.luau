@@ -2218,6 +2218,9 @@ function MapService.build()
 			continue
 		end
 		local grid = loadGrid(zone)
+		-- huellas de los edificios de la Memoria: se aplanan tras suavizar el suelo de la ciudad
+		local padRects: { { number } }? = nil
+		local padFrame: Frame? = nil
 		local streetsModule = zone:FindFirstChild("Streets")
 		local streets = if streetsModule then scaleStreets(decodeJson(streetsModule)) else nil
 		local graded: RoadGraph.Graded? = nil
@@ -2258,14 +2261,14 @@ function MapService.build()
 			local memoriaModule = zone:FindFirstChild("Memoria")
 			if memoriaModule then
 				local mem = decodeJson(memoriaModule)
-				if grid and data.frame then
+				if data.frame then
 					local rects = {}
 					for _, e in mem.edificios do
 						if e.uv then
 							table.insert(rects, e.uv)
 						end
 					end
-					flattenPads(grid :: Grid, rects, data.frame)
+					padRects, padFrame = rects, data.frame
 				end
 				for _, c in mem.calles or {} do
 					table.insert(streets.roads, { k = c.k, w = c.w, p = c.p })
@@ -2305,6 +2308,11 @@ function MapService.build()
 			if streets then
 				-- la ciudad entera se asienta sobre un suelo nivelado y suave
 				RoadGraph.smoothGround(grid, streets)
+				-- después del suavizado (que si no lo deshace) y antes de la rasante: las calles
+				-- siguen el suelo ya llano bajo los edificios
+				if padRects and padFrame then
+					flattenPads(grid, padRects, padFrame)
+				end
 				densifyRoads(grid, streets)
 				local g = RoadGraph.grade(streets, function(x, z)
 					return heightAt(grid, x, z)

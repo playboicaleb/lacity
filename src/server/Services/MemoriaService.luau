@@ -120,8 +120,8 @@ local function buildParking(data: any, into: Folder)
 			marco.o[2] + u * marco.u[2] + v * marco.v[2]
 		)
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "Aparcamiento"
+	local parking = Instance.new("Folder")
+	parking.Name = "Aparcamiento"
 	for _, r in data.plazas or {} do
 		local c = world((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
 		local y = groundY(c.X, c.Z)
@@ -136,7 +136,7 @@ local function buildParking(data: any, into: Folder)
 		slab.CFrame = cf * CFrame.new(0, -0.2, 0)
 		slab.TopSurface = Enum.SurfaceType.Smooth
 		slab:SetAttribute("Aparcamiento", true)
-		slab.Parent = folder
+		slab.Parent = parking
 		local line = Instance.new("Part")
 		line.Name = "Raya"
 		line.Anchored = true
@@ -146,9 +146,9 @@ local function buildParking(data: any, into: Folder)
 		line.Color = Color3.fromRGB(235, 235, 230)
 		line.Size = Vector3.new(0.4, 0.05, d - 1)
 		line.CFrame = cf * CFrame.new(-w / 2 + 0.2, 0.13, 0)
-		line.Parent = folder
+		line.Parent = parking
 	end
-	folder.Parent = into
+	parking.Parent = into
 	return #(data.plazas or {})
 end
 
