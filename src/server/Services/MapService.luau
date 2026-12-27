@@ -606,8 +606,16 @@ local function widenBeach(grid: Grid): { Vector3 }
 	return sand
 end
 
+-- Texturas propias del terreno (arena de playa, mojada, césped, pradera, tierra): necesitan el
+-- paso de Studio (TexturePack). Hasta entonces false: sin franja mojada y con los colores viejos.
+local OWN_TERRAIN_TEXTURES = false
+
 local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enum.Material
 	if h < 6 then
+		-- franja de arena mojada junto al agua (Mud = "LaCity Wet Sand"), con borde irregular
+		if OWN_TERRAIN_TEXTURES and h < 0.55 + 0.3 * math.noise(x / 40, z / 40, 3.3) then
+			return Enum.Material.Mud
+		end
 		return Enum.Material.Sand
 	end
 	local dx = heightAt(grid, x + VOXEL, z) - heightAt(grid, x - VOXEL, z)
@@ -620,10 +628,12 @@ local function surfaceMaterial(grid: Grid, x: number, z: number, h: number): Enu
 	end
 	-- manchas grandes de tierra seca y de hierba más verde para que el césped no sea un color
 	-- liso hasta el horizonte (ruido fijo: el mapa sale igual en cada servidor)
+	-- Zonas (Caleb, 2026-12-27): Grass = césped de barrio, LeafyGrass = pradera con hierba 3D y
+	-- flores (colinas altas y manchas grandes), Ground = tierra rojiza de colina.
 	local n = math.noise(x / 220, z / 220, 0.37) + 0.45 * math.noise(x / 55, z / 55, 7.1)
-	if n > 0.32 then
+	if n > 0.38 then
 		return Enum.Material.Ground
-	elseif n < -0.3 then
+	elseif n < -0.18 or h > 120 + 30 * math.noise(x / 300, z / 300, 1.9) then
 		return Enum.Material.LeafyGrass
 	end
 	return Enum.Material.Grass
@@ -2397,11 +2407,19 @@ local function terrainLook()
 	terrain.WaterWaveSize = 0.08
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterColor = beach.color
-	-- el césped y la tierra usan texturas fotográficas (MaterialVariant "LaCity ..."): el color
-	-- del terreno las tiñe, así que va casi neutro, con un toque cálido de clima seco (California)
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(214, 208, 180))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(200, 204, 178))
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(222, 212, 192))
+	-- arena, césped y tierra usan texturas propias (tools/terrain/procedural.py) que ya traen su
+	-- color: el color del terreno las tiñe, así que va en blanco
+	for _, m in
+		{
+			Enum.Material.Grass,
+			Enum.Material.LeafyGrass,
+			Enum.Material.Ground,
+			Enum.Material.Sand,
+			Enum.Material.Mud,
+		}
+	do
+		terrain:SetMaterialColor(m, Color3.new(1, 1, 1))
+	end
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 70, 72))
 end
 

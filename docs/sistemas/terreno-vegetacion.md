@@ -9,6 +9,24 @@
   (no terreno) las subidas por Open Cloud sí funcionan.
 - `Terrain:SetMaterialSlot` funciona desde el servidor (ranuras 2-63).
 
+## Terreno propio (2026-12-27)
+Caleb pidió texturas y hierba hechas por Claude, sin la tienda.
+- `tools/terrain/procedural.py` genera mapas de 1024 que se repiten (color, normal OpenGL, rugosidad):
+  `beach` (pisoteada), `beach_wet`, `sand` (ondas de viento, para dunas), céspedes `barrio` y `pradera`
+  (más parque, california, jardin y salvaje) y tierras `colina` (más agrietada, grava y bosque).
+- `tools/terrain/grass_mesh.py` crea la hierba 3D (briznas curvas por las dos caras y flores amarillas)
+  y la guarda en `LaCityMeadow.glb` con parches de 4x4 studs. Roblox la importa como MeshParts con
+  TextureID (sin SurfaceAppearance). Modelo del grupo: 94661952361980.
+- `tools/terrain/own.sh` (terrain.yml con `only_own`) genera y sube todo. Los ids están en
+  `own.json` de `claude/terreno-datos` y en `own-variants.project.json`. Ojo: sin `only_*`, terrain.yml
+  vuelve a subir las texturas de ambientCG.
+- Zonas (`MapService.surfaceMaterial`): Sand = playa, Mud = orilla mojada (h < ~0,55), Grass = barrio,
+  LeafyGrass = pradera (manchas grandes y h > ~120), Ground = tierra. Resultado medido: 29 % barrio,
+  31 % pradera, 9 % tierra y 4 % de playa. El bioma `meadow` (Sampler) reparte MeadowTall/Short/Flowers.
+- Paso pendiente: abrir `/mnt/project-files/terreno/LaCityTerrenoPropio.rbxl` en Studio y volver a pegar
+  los mapas. Después, "Save to Roblox" desde el grupo y poner el id en `Config/Models.luau` con los overrides
+  Sand, Mud, Grass, LeafyGrass y Ground → "LaCity Beach/Wet Sand/Lawn/Meadow/Dirt".
+
 ## Vegetación (PR 34, 39)
 - `Config/Vegetation` (especies, biomas, calidades, `GRASS` = false ahora), `Vegetation/Scatter`
   (determinista), `Vegetation/Sampler` (rayo: bioma por material / pieza Verge / Plot),

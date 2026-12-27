@@ -106,15 +106,18 @@ function Sampler.new(): Sampler
 		if inst:IsA("Terrain") then
 			if m == Enum.Material.Water then
 				return nil
-			elseif m == Enum.Material.Sand then
+			elseif m == Enum.Material.Sand or m == Enum.Material.Mud then
 				return "beach"
 			elseif m == Enum.Material.Rock or m == Enum.Material.Basalt then
 				return "hills"
-			elseif m == Enum.Material.Ground or m == Enum.Material.Mud then
+			elseif m == Enum.Material.Ground then
 				return if hit.Normal.Y < Config.HillSlope or hit.Position.Y > Config.HillHeight
 					then "hills"
 					else "lot"
-			elseif m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
+			elseif m == Enum.Material.LeafyGrass then
+				-- pradera con hierba 3D propia; solo las laderas muy empinadas pasan a colina
+				return if hit.Normal.Y < Config.HillSlope then "hills" else "meadow"
+			elseif m == Enum.Material.Grass then
 				return if hit.Normal.Y < Config.HillSlope or hit.Position.Y > Config.HillHeight
 					then "hills"
 					else "park"
