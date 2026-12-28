@@ -14,8 +14,62 @@ local player = Players.LocalPlayer
 
 local VehicleController = {}
 
--- El control nativo suma el eje vertical del stick y los gatillos.
-local function pedals(): (number?, number)
+-- Gatillos de mando. En consola (PS4/PS5) GetGamepadState no siempre trae la presión de R2/L2
+-- en Position.Z: también se leen los eventos y si el botón está pulsado, y algunos mandos dan
+-- el gatillo de -1 (suelto) a 1 (a fondo).
+local signed = false
+local events: { [Enum.KeyCode]: number } = {}
+
+local function pressure(input: InputObject): number
+	local z = input.Position.Z
+	if z < -0.2 then
+		signed = true
+	end
+	if signed then
+		z = (z + 1) / 2
+	end
+	return math.clamp((z - 0.04) / 0.96, 0, 1)
+end
+
+local function onTrigger(input: InputObject)
+	local key = input.KeyCode
+	if key ~= Enum.KeyCode.ButtonR2 and key ~= Enum.KeyCode.ButtonL2 then
+		return
+	end
+	if
+		input.UserInputState == Enum.UserInputState.End
+		or input.UserInputState == Enum.UserInputState.Cancel
+	then
+		events[key] = 0
+		return
+	end
+	local value = pressure(input)
+	-- pulsado sin presión analógica: el gatillo cuenta como pisado a fondo
+	if value == 0 and input.UserInputState == Enum.UserInputState.Begin then
+		value = 1
+	end
+	events[key] = value
+end
+UserInputService.InputBegan:Connect(onTrigger)
+UserInputService.InputChanged:Connect(onTrigger)
+UserInputService.InputEnded:Connect(onTrigger)
+
+local function trigger(pad: Enum.UserInputType, state: { InputObject }, key: Enum.KeyCode): number
+	local value = events[key] or 0
+	for _, input in state do
+		if input.KeyCode == key then
+			value = math.max(value, pressure(input))
+		end
+	end
+	if value == 0 and UserInputService:IsGamepadButtonDown(pad, key) then
+		value = 1
+	end
+	return value
+end
+
+-- Con mando: R2 acelera y L2 frena según cuánto se pisan. Si los gatillos no llegan, vale lo que
+-- el control de Roblox ya puso en el asiento (stick o gatillos por su cuenta).
+local function pedals(seat: VehicleSeat): (number?, number)
 	local pad = UserInputService:GetLastInputType()
 	if not pad.Name:match("^Gamepad") or not UserInputService:GetGamepadConnected(pad) then
 		if
@@ -32,16 +86,12 @@ local function pedals(): (number?, number)
 	if GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
 		return 0, 0
 	end
-	local gas, brake = 0, 0
-	for _, key in UserInputService:GetGamepadState(pad) do
-		if key.KeyCode == Enum.KeyCode.ButtonR2 then
-			gas = key.Position.Z
-		elseif key.KeyCode == Enum.KeyCode.ButtonL2 then
-			brake = key.Position.Z
-		end
+	local state = UserInputService:GetGamepadState(pad)
+	local gas = trigger(pad, state, Enum.KeyCode.ButtonR2)
+	local brake = trigger(pad, state, Enum.KeyCode.ButtonL2)
+	if gas == 0 and brake == 0 then
+		return math.clamp(seat.ThrottleFloat, -1, 1), 0
 	end
-	gas = math.clamp((gas - 0.04) / 0.96, 0, 1)
-	brake = math.clamp((brake - 0.04) / 0.96, 0, 1)
 	-- La presión común frena el eje delantero sin anular el empuje trasero.
 	return gas - brake, math.min(gas, brake)
 end
@@ -73,7 +123,7 @@ local function drive(seat: VehicleSeat)
 			connection:Disconnect()
 			return
 		end
-		local pedal, overlap = pedals()
+		local pedal, overlap = pedals(seat)
 		local throttle, steer = pedal or seat.ThrottleFloat, seat.SteerFloat
 		if overlap == 0 and math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
 			stalled += math.min(dt, 0.1)
