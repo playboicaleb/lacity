@@ -2,7 +2,7 @@
 -- Pantalla de carga (Caleb, 2026-12-28): negro con una barrita pequeña abajo. Va en
 -- ReplicatedFirst para salir antes que nada y quita la pantalla de carga de Roblox.
 -- Textos: «Iverion Studios» aparece y se desvanece, después «Rob a Car». Todos los ven aunque
--- ya esté todo cargado (entonces dura lo mínimo); si falta cargar, «Rob a Car» se queda hasta
+-- ya esté todo cargado (entonces dura lo mínimo, unos 6 s); si falta cargar, «Rob a Car» se queda hasta
 -- que acabe. En los servidores de actividad (llegas con TeleportData.actividad) solo sale
 -- «Rob a Car». La barra avanza por etapas reales (juego, servidor, personaje, recursos) y todo
 -- se va con un fundido. Si algo tarda demasiado, se quita igual a los 30 s.
@@ -68,6 +68,19 @@ end
 local estudio = texto("Iverion Studios", Enum.Font.GothamMedium, 20)
 local titulo = texto("Rob a Car", Enum.Font.GothamBlack, 40)
 
+-- porcentaje pequeño centrado encima de la barra, entre corchetes (Caleb, 2026-12-28)
+local porcentaje = Instance.new("TextLabel")
+porcentaje.BackgroundTransparency = 1
+porcentaje.AnchorPoint = Vector2.new(0.5, 1)
+porcentaje.Position = UDim2.new(0.5, 0, 0, -6)
+porcentaje.Size = UDim2.fromOffset(80, 14)
+porcentaje.Font = Enum.Font.GothamMedium
+porcentaje.TextSize = 11
+porcentaje.TextColor3 = Color3.new(1, 1, 1)
+porcentaje.TextTransparency = 0.35
+porcentaje.Text = "[ 0% ]"
+porcentaje.Parent = riel
+
 gui.Parent = player:WaitForChild("PlayerGui")
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
@@ -82,6 +95,7 @@ task.spawn(function()
 		objetivo = math.min(objetivo + dt * 0.004, 0.97)
 		mostrado += (objetivo - mostrado) * math.min(1, dt * 4)
 		barra.Size = UDim2.fromScale(mostrado, 1)
+		porcentaje.Text = ("[ %d%% ]"):format(math.floor(mostrado * 100))
 	end
 end)
 
@@ -132,8 +146,8 @@ local td = TeleportService:GetLocalPlayerTeleportData()
 local esActividad = type(td) == "table" and td.actividad ~= nil
 if not esActividad then
 	task.wait(0.3)
-	fundido(estudio, 0, 0.7)
-	task.wait(1.1)
+	fundido(estudio, 0, 0.8)
+	task.wait(2.6) -- Iverion Studios más tiempo a la vista (Caleb, 2026-12-28)
 	fundido(estudio, 1, 0.6)
 	task.wait(0.25)
 end
@@ -147,6 +161,7 @@ objetivo = 1
 task.wait(0.35)
 terminado = true
 barra.Size = UDim2.fromScale(1, 1)
+porcentaje.Text = "[ 100% ]"
 task.wait(0.15)
 
 local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -154,5 +169,6 @@ TweenService:Create(fondo, info, { BackgroundTransparency = 1 }):Play()
 TweenService:Create(riel, info, { BackgroundTransparency = 1 }):Play()
 TweenService:Create(barra, info, { BackgroundTransparency = 1 }):Play()
 TweenService:Create(titulo, info, { TextTransparency = 1 }):Play()
+TweenService:Create(porcentaje, info, { TextTransparency = 1 }):Play()
 task.wait(0.65)
 gui:Destroy()
