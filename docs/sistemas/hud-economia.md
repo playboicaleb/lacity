@@ -53,7 +53,7 @@ Caleb, 2026-12-28. Maquetas en la carpeta del proyecto `ajustes/`.
 - Imágenes: `tools/misiones/*.jpg`; con el archivo `tools/misiones/subir` el workflow Misiones
   las sube y escribe los ids en el log. Siempre prueba el sistema en una versión guardada.
 - Pantalla de carga (`src/first`, ReplicatedFirst): negro, «Iverion Studios» se desvanece y luego
-  «Rob a Car» con barrita abajo; mínimo ~4 s aunque ya esté cargado. En servidores de actividad
+  «Rob a Car» con barrita abajo y el porcentaje a su derecha; mínimo ~6 s aunque ya esté cargado. En servidores de actividad
   solo «Rob a Car».
 
 ## Ágil
