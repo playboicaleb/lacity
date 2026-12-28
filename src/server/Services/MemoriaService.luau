@@ -173,7 +173,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	local H, L = g.alto, g.niveles
 	-- podio con torre encima (g.cubierto): las rampas llegan a la última planta de garaje y la
 	-- azotea queda entera para la torre; el garaje público sí deja aparcar en la azotea
-	local top = if g.cubierto then L - 1 else L
+	local lastFloor = if g.cubierto then L - 1 else L
 	local lamaColor = LAMAS[(#id % #LAMAS) + 1]
 	local aU0, aU1 = u1 - 2 * RAMP_W, u1 - RAMP_W -- rampa A
 	local bU0, bU1 = u1 - RAMP_W, u1 -- rampa B
@@ -187,7 +187,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		box("Rellano", aU0, v0, u1, r0, y - 1.2, y, color)
 		box("Rellano", aU0, r1, u1, v1, y - 1.2, y, color)
 		-- la rampa A llega a las plantas impares y la B a las pares: ahí queda el hueco
-		if k > top then
+		if k > lastFloor then
 			box("Forjado", aU0, r0, u1, r1, y - 1.2, y, color)
 		elseif k % 2 == 0 then
 			box("Forjado", aU0, r0, aU1, r1, y - 1.2, y, color)
@@ -196,7 +196,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		end
 	end
 	-- rampas: piezas inclinadas de rellano a rellano
-	for k = 0, top - 1 do
+	for k = 0, lastFloor - 1 do
 		local a, b = if k % 2 == 0 then aU0 else bU0, if k % 2 == 0 then aU1 else bU1
 		local lowV, highV = if k % 2 == 0 then r0 else r1, if k % 2 == 0 then r1 else r0
 		local lo = world((a + b) / 2, lowV) + Vector3.new(0, base + k * H - 0.4, 0)
@@ -212,7 +212,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		n += 1
 	end
 	-- quitamiedos a los lados de las rampas en cada planta (se entra solo por los rellanos)
-	for k = 0, top do
+	for k = 0, lastFloor do
 		for _, uu in { aU0, aU1 } do
 			box("Bordillo", uu - 0.5, r0, uu + 0.5, r1, k * H, k * H + 3, CONCRETE)
 		end

@@ -1165,6 +1165,7 @@ def plan(out):
 		orden, idx, puestos = [], 0, []
 		for a, b in TRAMOS:
 			u = a + rng.uniform(4, 14)
+			ini = len(puestos)
 			while True:
 				if len(orden) <= idx:
 					orden += list(arqs) if bajo else rng.sample(arqs, len(arqs))
@@ -1184,6 +1185,15 @@ def plan(out):
 				puestos.append({"idx": idx, "arq": arq, "alto": alto, "lote": lote})
 				idx += 1
 				u += lote_w + HUECO
+			# el sobrante del tramo se reparte entre los huecos (sin parcelas apiñadas a un lado)
+			tramo = puestos[ini:]
+			if tramo:
+				sobra = b - tramo[-1]["lote"][2]
+				for k, t in enumerate(tramo):
+					d = round(sobra * (k + 0.5) / len(tramo))
+					prueba = [t["lote"][0] + d, t["lote"][1], t["lote"][2] + d, t["lote"][3]]
+					if pisa_calle(prueba, calles_ref) == 0:
+						t["lote"] = prueba
 		return puestos
 
 	torres = colocar(27, ARQUETIPOS, FILA_MAR, 220, 50, False)
@@ -1238,7 +1248,7 @@ def plan(out):
 		cu = (u0 + u1) / 2 - cx
 		cv = frente_v - ymin
 		pb = PB_BAJO if bajo else PB
-		pisos = max(1, round((alto - pb) / PLANTA) + 1 - (3 if arq is hotel_deco else 0))
+		pisos = max(1, round((alto - pb) / PLANTA) - (3 if arq is hotel_deco else 0))  # plantas sobre la baja
 		e = t["entrable"]
 		ed = {
 			"id": ed_id,
