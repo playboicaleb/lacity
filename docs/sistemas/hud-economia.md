@@ -2,9 +2,9 @@
 
 - `HudController`: arriba a la derecha estrellas (atributo `Wanted` 0-5, ocultas si 0), banco
   (`Bank`, blanco) y efectivo (`Money`, verde); botones de admin (Generar coche).
-  Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche): en PC abajo a la
-  izquierda y grande (270×156, como pidió Caleb); en móvil arriba a la izquierda (170×104) para no
-  tapar el joystick. ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
+  Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche), SIEMPRE abajo a la
+  izquierda (Caleb 2026-12-28, también en móvil): 270×156 en PC y 170×104 en móvil, con la
+  velocidad encima. Sin «N» (Caleb la quitó). ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
   Tocarlo abre el mapa completo.
 - Mapa completo y GPS (`MapaController`, Caleb 2026-12-27): se abre con **M** (Select en mando) o
   tocando el minimapa. Diseño propio y limpio: agua azul translúcida (se ve el juego desenfocado
@@ -25,8 +25,10 @@
   `MiniMap` y `MiniMapCruces` (calles y cruces, de MapService), `MapaFondo` (rejilla de 32 studs:
   agua, arena, colina, ciudad; por tramos) y `MapaEdificios` (huella y si es entrable), de
   `MapaService`. Medido en servidor real: 749 nodos, 774 aristas, ~2.700 rectángulos de suelo,
-  ruta en < 1 ms. Las capas se dibujan diminutas en el visor (escala 0,003 / 0,01) para que la
-  profundidad no parpadee.
+  ruta en < 1 ms. Las capas se dibujan diminutas en el visor (escala 0,001 mapa / 0,003 minimapa)
+  y la cámara del visor NUNCA debe quedar lejos (≤ ~15 studs): a 32 studs el iPhone fundía las capas
+  y el suelo no salía (minimapa todo azul entre calles, 2026-12-28). El suelo se vuelve a medir a los
+  20, 65 y 155 s por si otro servicio aún escribía terreno.
 - `DataService`: guardado con bloqueo de sesión. En Studio: activar acceso a API Services.
 - `EconomyService`: único sitio donde cambia el dinero. Precios en `Config/Economy.luau`.
 - `JobService`: trabajo de taxi, QUITADO del juego (Caleb, 2026-12-27): no arranca y no tiene botón; el código se queda.
