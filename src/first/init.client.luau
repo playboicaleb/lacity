@@ -68,18 +68,17 @@ end
 local estudio = texto("Iverion Studios", Enum.Font.GothamMedium, 20)
 local titulo = texto("Rob a Car", Enum.Font.GothamBlack, 40)
 
--- porcentaje pequeño a la derecha de la barra, en la misma línea
+-- porcentaje pequeño centrado encima de la barra, entre corchetes (Caleb, 2026-12-28)
 local porcentaje = Instance.new("TextLabel")
 porcentaje.BackgroundTransparency = 1
-porcentaje.AnchorPoint = Vector2.new(0, 0.5)
-porcentaje.Position = UDim2.new(1, 10, 0.5, 0)
-porcentaje.Size = UDim2.fromOffset(40, 14)
+porcentaje.AnchorPoint = Vector2.new(0.5, 1)
+porcentaje.Position = UDim2.new(0.5, 0, 0, -6)
+porcentaje.Size = UDim2.fromOffset(80, 14)
 porcentaje.Font = Enum.Font.GothamMedium
 porcentaje.TextSize = 11
 porcentaje.TextColor3 = Color3.new(1, 1, 1)
 porcentaje.TextTransparency = 0.35
-porcentaje.TextXAlignment = Enum.TextXAlignment.Left
-porcentaje.Text = "0%"
+porcentaje.Text = "[ 0% ]"
 porcentaje.Parent = riel
 
 gui.Parent = player:WaitForChild("PlayerGui")
@@ -96,7 +95,7 @@ task.spawn(function()
 		objetivo = math.min(objetivo + dt * 0.004, 0.97)
 		mostrado += (objetivo - mostrado) * math.min(1, dt * 4)
 		barra.Size = UDim2.fromScale(mostrado, 1)
-		porcentaje.Text = ("%d%%"):format(math.floor(mostrado * 100))
+		porcentaje.Text = ("[ %d%% ]"):format(math.floor(mostrado * 100))
 	end
 end)
 
@@ -162,7 +161,7 @@ objetivo = 1
 task.wait(0.35)
 terminado = true
 barra.Size = UDim2.fromScale(1, 1)
-porcentaje.Text = "100%"
+porcentaje.Text = "[ 100% ]"
 task.wait(0.15)
 
 local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
