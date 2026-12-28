@@ -34,6 +34,27 @@
 - `JobService`: trabajo de taxi, QUITADO del juego (Caleb, 2026-12-27): no arranca y no tiene botón; el código se queda.
 - Siguiente: robos (edificios con etiqueta "Special"), policía NPC, propiedades. Ver `docs/estado.md`.
 
+## Ajustes y misiones
+Caleb, 2026-12-28. Maquetas en la carpeta del proyecto `ajustes/`.
+- `AjustesController`: botón redondo ⚙ a la derecha de la barra de Roblox (`GuiService.TopbarInset`,
+  negro al 17 % de transparencia, 44 de alto como los de Roblox). Mando: Y abre/cierra, B cierra.
+- Menú AJUSTES > Misiones: pestañas Historia (1-8), Golpes (máx. provisional 8), Creativo (hasta 32),
+  Guardadas (las de Creativo que guardas). Cada pestaña = carpetas (conjuntos) con imagen; dentro,
+  lista a la izquierda e imagen grande de la misión con premio y botón Iniciar / Repetir / Salir.
+- Catálogo en `Config/Misiones.luau` (conjuntos, `requiere`, premio, tipo online/actividad,
+  `repetible`, `pagaAlRepetir`, `imagen`). Lógica de cada misión en `src/server/Misiones/<modulo>`
+  con `iniciar(ctx)` (`ctx.objetivo`, `ctx.completar`, `ctx.salir`) que devuelve su limpieza.
+- `MisionService`: valida desbloqueos, paga dinero (EconomyService) y XP (atributo `XP`), guarda
+  veces completadas (`DataService` v2: `xp`, `misiones`, `guardadas`). Salir o irse = sin progreso.
+  Actividad: `ReserveServer` + `TeleportAsync` con `TeleportData.actividad`; ese servidor la arranca
+  sola y al acabar devuelve al mundo (no funciona en Studio).
+- The Guest · Prólogo es de PRUEBA: marca verde 120 studs delante; llegar la completa.
+- Imágenes: `tools/misiones/*.jpg`; con el archivo `tools/misiones/subir` el workflow Misiones
+  las sube y escribe los ids en el log. Siempre prueba el sistema en una versión guardada.
+- Pantalla de carga (`src/first`, ReplicatedFirst): negro, «Iverion Studios» se desvanece y luego
+  «Rob a Car» con barrita abajo; mínimo ~4 s aunque ya esté cargado. En servidores de actividad
+  solo «Rob a Car».
+
 ## Ágil
 Mantener Mayús o alternar con Correr. Ctrl alterna la órbita de hombro.
 En mando, pulsar L3 alterna correr y caminar. Si Roblox no detecta L3, usar ↑
