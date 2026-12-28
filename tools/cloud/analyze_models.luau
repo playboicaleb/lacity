@@ -20,3 +20,4 @@ task.wait(30)
 count("a los 42 s")
 task.wait(50)
 count("a los 92 s")
+-- revisión Polo Sport 2026-12-28
