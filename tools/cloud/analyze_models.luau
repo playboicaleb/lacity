@@ -1,43 +1,35 @@
--- Correcciones (Caleb, 2026-12-27): calles otra vez con el asfalto gris de antes (zonas guardadas). Construye el mapa y
--- cuenta calzada, pintura y aceras por MaterialVariant: todo debe salir como antes (LaCity Asphalt Fresh).
+-- Mapa (Caleb, 2026-12-28): el mapa solo dibuja edificios que existen (torres ya hechas y garajes).
+local RS = game:GetService("ReplicatedStorage")
 local services = game:GetService("ServerScriptService").Server.Services
-local MS = game:GetService("MaterialService")
-for _, n in
-	{
-		"LaCity Asfalto Nuevo",
-		"LaCity Asfalto Gastado",
-		"LaCity Asfalto Costero",
-		"LaCity Pintura Nueva",
-		"LaCity Pintura Gastada",
-		"LaCity Acera",
-		"LaCity Acera Gastada",
-	}
-do
-	local v = MS:FindFirstChild(n)
-	print("[Zonas] variante", n, v ~= nil)
-end
-local t0 = os.clock()
 local okb, err = pcall(require(services.MapService).build)
-print("[Zonas] mapa", okb, err, ("%.1f s"):format(os.clock() - t0))
+print("[Mapa] mapa", okb, err)
 task.wait()
-local count: { [string]: number } = {}
-local total = 0
-for _, p in workspace:GetDescendants() do
-	if
-		p:IsA("BasePart")
-		and (p.Name == "Road" or p.Name == "Paint" or p.Name == "Sidewalk" or p.Name == "Wear")
-	then
-		local k = p.Name .. " · " .. (if p.MaterialVariant ~= "" then p.MaterialVariant else p.Material.Name)
-		count[k] = (count[k] or 0) + 1
-		total += 1
+require(services.MemoriaService).start()
+for _ = 1, 120 do
+	local ed = workspace:FindFirstChild("Edificios")
+	if ed and #ed:GetChildren() >= 10 then
+		break
+	end
+	task.wait(1)
+end
+task.wait(5)
+local Mapa = require(services.MapaService)
+Mapa.refresh()
+local ed = workspace:FindFirstChild("Edificios")
+local garajes, torres = 0, 0
+for _, m in (ed and ed:GetChildren() or {}) do
+	if m:GetAttribute("Garaje") then
+		garajes += 1
+	elseif m:GetAttribute("Memoria") then
+		torres += 1
 	end
 end
-local keys = {}
-for k in count do
-	table.insert(keys, k)
+print("[Mapa] en el juego: torres", torres, "garajes", garajes)
+local n, ent = 0, 0
+for e in RS.MapaEdificios.Value:gmatch("[^;]+") do
+	n += 1
+	if e:sub(-1) == "1" then
+		ent += 1
+	end
 end
-table.sort(keys)
-for _, k in keys do
-	print("[Zonas]", k, count[k])
-end
-print("[Zonas] piezas de calle", total)
+print("[Mapa] en el mapa: huellas", n, "entrables", ent)
