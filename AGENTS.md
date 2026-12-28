@@ -36,13 +36,16 @@ cada dato vive en UN archivo de `docs/` y aquí solo hay punteros y reglas.
 14. **Vehículos**: el id del vehículo es único y no cambia; LC01–LC08 son solo perfiles de chasis.
     Geometría, materiales, chasis, físicas, sonido y mod kit son módulos versionados en
     `Vehiculos.json`. Se gestionan con el administrador (coches.md) y su workflow; no a mano.
-15. **Edificios** (Caleb, 2026-12-27): escala 3,5 studs = 1 m, planta 12 studs, planta baja 16,
-    puerta 8,5 × 5. **1 de cada 4 edificios es entrable** (por grupos de 4 vecinos), con escalera y
-    ascensor a todas las plantas y solo un par de habitaciones. Los edificios serán COMPRABLES:
-    cada entrable reserva espacio para un par de pisos que se compran. Se venden PISOS (no
-    edificios) por STOCK global que se repone en días fijos; interiores según la ubicación (playa,
-    vistas), nunca al azar. Todos distintos. Ver
-    `docs/sistemas/edificios.md`.
+15. **Edificios** (Caleb, 2026-12-27; escala cambiada el 2026-12-28): misma escala que los coches,
+    4,8 studs = 1 m, planta 15 studs, planta baja 22 (torres) o 18 (barrio), puerta 10,5 × 6. **1 de
+    cada 4 edificios es entrable** (por grupos de 4 vecinos), con escalera y ascensor a todas las
+    plantas y solo un par de habitaciones. Los edificios serán COMPRABLES: cada entrable reserva
+    espacio para un par de pisos que se compran. Se venden PISOS (no edificios) por STOCK global que
+    se repone en días fijos; interiores según la ubicación (playa, vistas), nunca al azar. Todos
+    distintos. En la zona de playa: torres solo en la primera fila (en su jardín), barrio bajo de 2-6
+    plantas detrás, y **1 de cada 4 con parking a la vista, nunca el entrable**. **La calle se
+    respeta siempre**: ninguna parcela ni edificio pisa calzada ni acera (lo comprueban el generador
+    y la prueba en servidor). Ver `docs/sistemas/edificios.md`.
 
 ## Qué leer según la tarea (no leas el resto)
 | Tarea | Archivos |
