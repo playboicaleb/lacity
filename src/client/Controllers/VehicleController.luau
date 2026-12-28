@@ -67,9 +67,8 @@ local function trigger(pad: Enum.UserInputType, state: { InputObject }, key: Enu
 	return value
 end
 
--- Con mando: R2 acelera y L2 frena según cuánto se pisan. Si los gatillos no llegan, vale lo que
--- el control de Roblox ya puso en el asiento (stick o gatillos por su cuenta).
-local function pedals(seat: VehicleSeat): (number?, number)
+-- Con mando: R2 acelera y L2 frena según cuánto se pisan; el stick solo gira (norma de Caleb).
+local function pedals(): (number?, number)
 	local pad = UserInputService:GetLastInputType()
 	if not pad.Name:match("^Gamepad") or not UserInputService:GetGamepadConnected(pad) then
 		if
@@ -89,9 +88,6 @@ local function pedals(seat: VehicleSeat): (number?, number)
 	local state = UserInputService:GetGamepadState(pad)
 	local gas = trigger(pad, state, Enum.KeyCode.ButtonR2)
 	local brake = trigger(pad, state, Enum.KeyCode.ButtonL2)
-	if gas == 0 and brake == 0 then
-		return math.clamp(seat.ThrottleFloat, -1, 1), 0
-	end
 	-- La presión común frena el eje delantero sin anular el empuje trasero.
 	return gas - brake, math.min(gas, brake)
 end
@@ -123,7 +119,7 @@ local function drive(seat: VehicleSeat)
 			connection:Disconnect()
 			return
 		end
-		local pedal, overlap = pedals(seat)
+		local pedal, overlap = pedals()
 		local throttle, steer = pedal or seat.ThrottleFloat, seat.SteerFloat
 		if overlap == 0 and math.abs(throttle) > 0.55 and chassis.AssemblyLinearVelocity.Magnitude < 2 then
 			stalled += math.min(dt, 0.1)
