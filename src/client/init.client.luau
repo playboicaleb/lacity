@@ -8,6 +8,7 @@ for _, name in
 	{
 		"MapaController", -- mapa completo y GPS (antes que el HUD: el minimapa lo usa)
 		"HudController",
+		"AjustesController", -- botón ⚙ junto a los de Roblox: ajustes y misiones
 		"VehicleController",
 		"RadioController",
 		"DrivingView",

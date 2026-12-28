@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 local Economy = require(game:GetService("ReplicatedStorage").Shared.Config.Economy)
 
 local STORE_NAME = "PlayerData_v1"
-local SCHEMA_VERSION = 1
+local SCHEMA_VERSION = 2
 local AUTOSAVE_SECONDS = 60
 local LOCK_STALE_SECONDS = 600 -- un bloqueo sin renovar en 10 min se considera abandonado
 local LOAD_ATTEMPTS = 5
@@ -19,6 +19,9 @@ export type PlayerData = {
 	version: number,
 	money: number,
 	ownedVehicles: { string },
+	xp: number, -- v2
+	misiones: { [string]: number }, -- v2: veces que completó cada misión (id -> veces)
+	guardadas: { string }, -- v2: misiones de Creativo que guardó
 }
 
 type StoredRecord = {
@@ -31,6 +34,9 @@ local function defaultData(): PlayerData
 		version = SCHEMA_VERSION,
 		money = Economy.StartingMoney,
 		ownedVehicles = {},
+		xp = 0,
+		misiones = {},
+		guardadas = {},
 	}
 end
 
@@ -40,7 +46,12 @@ local function migrate(data: any): PlayerData
 		return defaultData()
 	end
 	data.version = data.version or 1
-	-- if data.version < 2 then data.newField = ...; data.version = 2 end
+	if data.version < 2 then -- misiones y XP (2026-12-28)
+		data.xp = 0
+		data.misiones = {}
+		data.guardadas = {}
+		data.version = 2
+	end
 	return data
 end
 

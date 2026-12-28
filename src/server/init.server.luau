@@ -13,6 +13,7 @@ local order = {
 	"MapaService", -- suelo y edificios para el mapa completo y el minimapa
 	"DataService",
 	"EconomyService",
+	"MisionService", -- misiones: desbloqueos, premios (dinero y XP), actividades en otro servidor
 	-- "JobService", -- trabajo de taxi quitado (Caleb, 2026-12-27)
 	"VehicleService",
 	-- "RagdollService", -- quitado por ahora (Caleb, 2026-12-11)
