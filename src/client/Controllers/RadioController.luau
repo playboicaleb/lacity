@@ -100,6 +100,11 @@ function Radio.start()
 	radioButton.Text = "♫"
 	radioButton.TextSize = 24
 	radioButton.Visible = Input.TouchEnabled
+	local TouchHud = require(script.Parent.TouchHud)
+	if TouchHud.TOUCH then
+		-- a la derecha del minimapa, bajo la velocidad: abajo a la izquierda está el joystick
+		TouchHud.besideMiniMap(radioButton, 30)
+	end
 	local prev = button(panel, -126, 22, 44, 44)
 	local nextButton = button(panel, 126, 22, 44, 44)
 	local off = button(panel, 0, 114, 150, 44)

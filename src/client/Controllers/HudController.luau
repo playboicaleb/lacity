@@ -6,13 +6,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Core = require(Shared.Physics.Core)
 
 local Net = require(Shared.Net)
 local CarMenu = require(script.Parent.CarMenuController)
 local Mapa = require(script.Parent.MapaController)
+local TouchHud = require(script.Parent.TouchHud)
 
 local player = Players.LocalPlayer
 
@@ -73,7 +73,7 @@ end
 -- móviles). Tocarlo (o M) abre el mapa completo (MapaController). Estilo propio de La City:
 -- rectángulo redondeado con borde de aurora que se mueve, placa «LA CITY» y el jugador en el centro.
 -- Abajo a la izquierda (más grande en PC). Sin «N» (Caleb, 2026-12-28).
-local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local TOUCH = TouchHud.TOUCH
 local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
 local HEIGHT = 3200 -- altura de la cámara (studs del mapa): ~1.100 studs de alto a la vista
 -- El mapa va diminuto en el visor (ver MapaController). Con la cámara lejos (0,01 × 3200 = 32 studs)
@@ -89,6 +89,13 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	-- (es Active: sus toques no llegan al joystick, que sigue libre en el resto de la zona izquierda)
 	view.AnchorPoint = Vector2.new(0, 1)
 	view.Position = UDim2.new(0, 16, 1, -16)
+	if TOUCH then
+		-- en el celular abajo a la izquierda está el joystick: arriba, bajo la barra de Roblox
+		view.AnchorPoint = Vector2.zero
+		TouchHud.onTopChanged(function()
+			view.Position = UDim2.fromOffset(16, TouchHud.top())
+		end)
+	end
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
 	view.BackgroundColor3 = Mapa.COLORS.water
 	view.BackgroundTransparency = 0.05
