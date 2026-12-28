@@ -137,6 +137,18 @@ function MapaService.start()
 		end
 		task.wait(2) -- el terreno recién escrito tarda un poco en responder a los rayos
 		MapaService.refresh()
+		-- Caleb (2026-12-28) vio el minimapa todo azul en el juego: el suelo se medía mientras otros
+		-- servicios aún escribían terreno (llano bajo los edificios) y los rayos no daban con nada.
+		-- Se vuelve a medir más tarde (si no cambia, el valor no se manda otra vez).
+		task.spawn(function()
+			for _, delay in { 20, 45, 90 } do
+				task.wait(delay)
+				local ground = MapaService.buildGround()
+				if ground then
+					setValue("MapaFondo", ground)
+				end
+			end
+		end)
 		-- la Memoria crea sus marcas un poco después: los edificios se vuelven a mandar
 		local pending = false
 		local function later()

@@ -54,11 +54,11 @@ function SpeedController.start()
 	gui.ResetOnSpawn = false
 	gui.Parent = playerGui
 	local label = Instance.new("TextLabel")
-	-- encima del minimapa (abajo a la izquierda en PC; en el móvil el minimapa va arriba)
+	-- encima del minimapa (abajo a la izquierda)
 	local UIS = game:GetService("UserInputService")
 	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
 	label.AnchorPoint = Vector2.new(0, 1)
-	label.Position = UDim2.new(0, 16, 1, if touch then -114 else -180)
+	label.Position = UDim2.new(0, 16, 1, if touch then -128 else -180)
 	label.Size = UDim2.fromOffset(84, 22)
 	label.BackgroundTransparency = 0.35
 	label.BackgroundColor3 = Color3.fromRGB(20, 20, 30)

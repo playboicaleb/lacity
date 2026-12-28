@@ -71,9 +71,8 @@ end
 -- Minimapa: un ViewportFrame con el mapa (suelo, calles, edificios) visto desde arriba; gira con
 -- la cámara. El ViewportFrame recorta siempre a su caja (un CanvasGroup no lo hace en todos los
 -- móviles). Tocarlo (o M) abre el mapa completo (MapaController). Estilo propio de La City:
--- rectángulo redondeado con borde de aurora que se mueve, «N» que recorre el borde según hacia
--- dónde miras, placa «LA CITY» y el jugador en el centro. Grande en PC; en el móvil va arriba a la
--- izquierda para no tapar el joystick.
+-- rectángulo redondeado con borde de aurora que se mueve, placa «LA CITY» y el jugador en el centro.
+-- Abajo a la izquierda (más grande en PC). Sin «N» (Caleb, 2026-12-28).
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
 local HEIGHT = 3200 -- altura de la cámara (studs del mapa): ~1.100 studs de alto a la vista
@@ -83,13 +82,10 @@ local MINI_FOV = 20
 local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, TextLabel)
 	local view = Instance.new("ViewportFrame")
 	view.Name = "MiniMap"
-	if TOUCH then
-		view.AnchorPoint = Vector2.new(0, 0)
-		view.Position = UDim2.fromOffset(16, 70) -- separado de la barra de Roblox
-	else
-		view.AnchorPoint = Vector2.new(0, 1)
-		view.Position = UDim2.new(0, 16, 1, -16)
-	end
+	-- abajo a la izquierda en PC y en el móvil (Caleb, 2026-12-28). En el móvil tocarlo abre el mapa
+	-- (es Active: sus toques no llegan al joystick, que sigue libre en el resto de la zona izquierda)
+	view.AnchorPoint = Vector2.new(0, 1)
+	view.Position = UDim2.new(0, 16, 1, -16)
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
 	view.BackgroundColor3 = Mapa.COLORS.water
 	view.BackgroundTransparency = 0.05
@@ -164,21 +160,6 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	dist.ZIndex = 4
 	dist.Text = ""
 	dist.Parent = view
-	-- "N": una chapa en el aro que gira con el mapa (fuera del visor para que no se recorte)
-	local north = Instance.new("TextLabel")
-	north.Name = "North"
-	north.AnchorPoint = Vector2.new(0.5, 0.5)
-	north.Size = UDim2.fromOffset(18, 18)
-	north.BackgroundColor3 = Mapa.COLORS.accent
-	north.Font = Enum.Font.FredokaOne
-	north.TextSize = 12
-	north.TextColor3 = Mapa.COLORS.panel
-	north.Text = "N"
-	north.ZIndex = 5
-	north.Parent = view.Parent
-	local nc = Instance.new("UICorner")
-	nc.CornerRadius = UDim.new(1, 0)
-	nc.Parent = north
 	return view, camera, dist, arrow
 end
 
@@ -326,10 +307,6 @@ function HudController.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		view.Visible = not Mapa.isOpen()
-		local northBadge = gui:FindFirstChild("North") :: GuiObject?
-		if northBadge then
-			northBadge.Visible = view.Visible
-		end
 		if root and view.Visible then
 			local p = Vector3.new(root.Position.X, 0, root.Position.Z)
 			local look = workspace.CurrentCamera.CFrame.LookVector
@@ -342,20 +319,6 @@ function HudController.start()
 			local up = f.X * heading.X + f.Z * heading.Z
 			local right = -f.X * heading.Z + f.Z * heading.X
 			arrow.Rotation = math.deg(math.atan2(right, up))
-			-- la "N" va por el aro hacia donde queda el norte (-Z) en el mapa que gira
-			local north = gui:FindFirstChild("North") :: GuiObject?
-			if north then
-				local nu, nr = -heading.Z, -heading.X
-				-- del centro hacia el norte hasta tocar el borde del rectángulo
-				-- dentro del marco (antes se salía por arriba y quedaba bajo la barra de Roblox)
-				local half = view.AbsoluteSize / 2
-				local inner = half - Vector2.new(12, 12)
-				local k =
-					math.min(inner.X / math.max(1e-3, math.abs(nr)), inner.Y / math.max(1e-3, math.abs(nu)))
-				local c = view.AbsolutePosition + half
-				north.Position = UDim2.fromOffset(c.X + nr * k, c.Y - nu * k)
-				north.Visible = true
-			end
 			local route, len, wp = Mapa.getRoute()
 			dist.Text = if wp and route then Mapa.formatDistance(len) else ""
 		end
