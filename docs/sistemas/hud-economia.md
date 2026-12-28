@@ -2,9 +2,10 @@
 
 - `HudController`: arriba a la derecha estrellas (atributo `Wanted` 0-5, ocultas si 0), banco
   (`Bank`, blanco) y efectivo (`Money`, verde); botones de admin (Generar coche).
-  Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche), SIEMPRE abajo a la
-  izquierda (Caleb 2026-12-28, también en móvil): 270×156 en PC y 170×104 en móvil, con la
-  velocidad encima. Sin «N» (Caleb la quitó). ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
+  Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche). En PC y consola abajo a la
+  izquierda (270×156) con la velocidad encima. En el CELULAR arriba a la izquierda, bajo la barra de
+  Roblox (170×104), con la velocidad y el botón de música a su derecha (`TouchHud.luau`): abajo a la
+  izquierda tapaba el joystick y Caleb no podía manejar (2026-12-28). Sin «N» (Caleb la quitó). ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
   Tocarlo abre el mapa completo.
 - Mapa completo y GPS (`MapaController`, Caleb 2026-12-27): se abre con **M** (Select en mando) o
   tocando el minimapa. Diseño propio y limpio: agua azul translúcida (se ve el juego desenfocado
