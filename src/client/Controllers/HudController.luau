@@ -92,7 +92,7 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	if TOUCH then
 		-- en el celular a la izquierda, justo ENCIMA del joystick, que sigue abajo donde siempre
 		-- (Caleb, 2026-12-28)
-		view.Position = UDim2.new(0, 16, 1, -TouchHud.JOYSTICK_H)
+		view.Position = UDim2.new(0, TouchHud.JOYSTICK_X, 1, -TouchHud.JOYSTICK_H)
 	end
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
 	view.BackgroundColor3 = Mapa.COLORS.water

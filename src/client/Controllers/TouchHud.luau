@@ -1,7 +1,8 @@
 --!strict
 -- En el celular el joystick ocupa abajo a la izquierda (Caleb, 2026-12-28: el minimapa, la velocidad y
--- la música estaban a su altura y no dejaban manejar). Ahí el minimapa va a la izquierda, justo encima
--- del joystick (que sigue abajo), y la velocidad y el botón de música a su derecha. En PC y consola no cambia nada.
+-- la música estaban a su altura y no dejaban manejar). Ahí todo va en una columna alineada con el joystick
+-- (que sigue abajo donde siempre): encima del joystick el minimapa, encima del minimapa la velocidad,
+-- y el botón de música a la derecha del minimapa, alineado con su borde de abajo. En PC y consola no cambia nada.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +10,8 @@ local UserInputService = game:GetService("UserInputService")
 local TouchHud = {}
 
 TouchHud.TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-TouchHud.JOYSTICK_H = 150 -- alto que se deja libre abajo a la izquierda para el joystick
+TouchHud.JOYSTICK_H = 158 -- alto que se deja libre abajo a la izquierda para el joystick
+TouchHud.JOYSTICK_X = 24 -- borde izquierdo de la columna, alineado con el aro del joystick
 
 -- primera fila libre bajo la barra de Roblox (en una ScreenGui con IgnoreGuiInset)
 function TouchHud.top(): number
@@ -22,9 +24,10 @@ function TouchHud.onTopChanged(callback: () -> ())
 	callback()
 end
 
--- Coloca un elemento de otra ScreenGui a la derecha del minimapa, `dy` píxeles por debajo de su
--- borde de arriba. Las ScreenGui tienen márgenes distintos: se pasa por las posiciones absolutas.
-function TouchHud.besideMiniMap(object: GuiObject, dy: number)
+-- Coloca un elemento de otra ScreenGui junto al minimapa: "encima" (pegado a su borde de arriba,
+-- alineado a la izquierda) o "derecha" (a su derecha, alineado con su borde de abajo). Las ScreenGui
+-- tienen márgenes distintos: se pasa por las posiciones absolutas.
+function TouchHud.nextToMiniMap(object: GuiObject, where: "encima" | "derecha")
 	task.spawn(function()
 		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 		local hud = playerGui:WaitForChild("Hud", 60)
@@ -35,11 +38,14 @@ function TouchHud.besideMiniMap(object: GuiObject, dy: number)
 		end
 		local function place()
 			local origin = gui.AbsolutePosition
-			object.AnchorPoint = Vector2.zero
-			object.Position = UDim2.fromOffset(
-				map.AbsolutePosition.X + map.AbsoluteSize.X + 8 - origin.X,
-				map.AbsolutePosition.Y + dy - origin.Y
-			)
+			local mp, ms = map.AbsolutePosition, map.AbsoluteSize
+			if where == "encima" then
+				object.AnchorPoint = Vector2.new(0, 1)
+				object.Position = UDim2.fromOffset(mp.X - origin.X, mp.Y - 6 - origin.Y)
+			else
+				object.AnchorPoint = Vector2.new(0, 1)
+				object.Position = UDim2.fromOffset(mp.X + ms.X + 10 - origin.X, mp.Y + ms.Y - origin.Y)
+			end
 		end
 		map:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
 		map:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
