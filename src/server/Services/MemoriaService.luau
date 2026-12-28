@@ -13,6 +13,7 @@ local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config.Memoria)
+local LibraryService = require(script.Parent.LibraryService)
 
 local MemoriaService = {}
 
@@ -111,7 +112,16 @@ end
 -- edificios"). Piezas de verdad, con colisión: se entra con el coche por la boca de la calle de
 -- servicio y se sube por dos rampas en zigzag (A sube hacia v1 en las plantas pares, B hacia v0
 -- en las impares), hasta la azotea. g.uv = {u0, v0, u1, v1} en el marco u/v de la reforma.
-local RAMP_W, LANDING = 14, 14
+-- 2026-12-28 (Caleb: "ni caben los carros"): a la escala de los coches (4,8 studs/m). Rampas de 20
+-- (Urus: 9,6 de ancho), rellanos de 22 y plantas de 16 (14,5 libres; el Urus mide 7,9 de alto).
+local RAMP_W, LANDING, MOUTH = 20, 22, 28
+local LAMAS = {
+	Color3.fromRGB(206, 202, 192),
+	Color3.fromRGB(150, 112, 80),
+	Color3.fromRGB(60, 62, 66),
+	Color3.fromRGB(96, 128, 82),
+	Color3.fromRGB(226, 222, 214),
+}
 local CONCRETE = Color3.fromRGB(206, 202, 192)
 local CONCRETE_IN = Color3.fromRGB(120, 120, 122)
 
@@ -161,6 +171,10 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		return p
 	end
 	local H, L = g.alto, g.niveles
+	-- podio con torre encima (g.cubierto): las rampas llegan a la última planta de garaje y la
+	-- azotea queda entera para la torre; el garaje público sí deja aparcar en la azotea
+	local top = if g.cubierto then L - 1 else L
+	local lamaColor = LAMAS[(#id % #LAMAS) + 1]
 	local aU0, aU1 = u1 - 2 * RAMP_W, u1 - RAMP_W -- rampa A
 	local bU0, bU1 = u1 - RAMP_W, u1 -- rampa B
 	local r0, r1 = v0 + LANDING, v1 - LANDING
@@ -173,14 +187,16 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		box("Rellano", aU0, v0, u1, r0, y - 1.2, y, color)
 		box("Rellano", aU0, r1, u1, v1, y - 1.2, y, color)
 		-- la rampa A llega a las plantas impares y la B a las pares: ahí queda el hueco
-		if k % 2 == 0 then
+		if k > top then
+			box("Forjado", aU0, r0, u1, r1, y - 1.2, y, color)
+		elseif k % 2 == 0 then
 			box("Forjado", aU0, r0, aU1, r1, y - 1.2, y, color)
 		else
 			box("Forjado", bU0, r0, bU1, r1, y - 1.2, y, color)
 		end
 	end
 	-- rampas: piezas inclinadas de rellano a rellano
-	for k = 0, L - 1 do
+	for k = 0, top - 1 do
 		local a, b = if k % 2 == 0 then aU0 else bU0, if k % 2 == 0 then aU1 else bU1
 		local lowV, highV = if k % 2 == 0 then r0 else r1, if k % 2 == 0 then r1 else r0
 		local lo = world((a + b) / 2, lowV) + Vector3.new(0, base + k * H - 0.4, 0)
@@ -196,7 +212,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 		n += 1
 	end
 	-- quitamiedos a los lados de las rampas en cada planta (se entra solo por los rellanos)
-	for k = 0, L do
+	for k = 0, top do
 		for _, uu in { aU0, aU1 } do
 			box("Bordillo", uu - 0.5, r0, uu + 0.5, r1, k * H, k * H + 3, CONCRETE)
 		end
@@ -207,7 +223,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	local streetY = groundY(street.X, street.Z)
 	local mouthK = math.clamp(math.floor((streetY - base) / H + 0.5), 0, L - 1)
 	-- antepechos en cada planta y en la azotea, con una boca de 20 studs hacia la calle
-	local mouthU = u0 + 18
+	local mouthU = u0 + 6 + MOUTH / 2
 	for k = 0, L do
 		local y = k * H
 		local top = if k == L then 3.6 else 3.2
@@ -219,15 +235,15 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 			local isMouth = k == mouthK and ((g.boca > 0 and vv == v1) or (g.boca < 0 and vv == v0))
 			local va, vb = if vv == v0 then v0 else v1 - 1, if vv == v0 then v0 + 1 else v1
 			if isMouth then
-				box("Antepecho", u0, va, mouthU - 10, vb, y, y + 3.2, CONCRETE)
-				box("Antepecho", mouthU + 10, va, u1, vb, y, y + 3.2, CONCRETE)
+				box("Antepecho", u0, va, mouthU - MOUTH / 2, vb, y, y + 3.2, CONCRETE)
+				box("Antepecho", mouthU + MOUTH / 2, va, u1, vb, y, y + 3.2, CONCRETE)
 			else
 				box("Antepecho", u0, va, u1, vb, y, y + wall, CONCRETE)
 			end
 		end
 	end
 	-- pilares y lamas verticales de fachada (como los garajes de Miami Beach)
-	for _, uu in { u0 + 1, u0 + 34, aU0 - 3 } do
+	for _, uu in { u0 + 1, u0 + 6 + MOUTH + 10, aU0 - 3 } do
 		for vv = v0 + 1, v1 - 2, 32 do
 			box("Pilar", uu, vv, uu + 2, vv + 2, 0, L * H - 1.2, CONCRETE)
 		end
@@ -235,15 +251,15 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	for k = 0, L - 1 do
 		local y0, y1 = k * H + 3.2, (k + 1) * H - 1.2
 		for uu = u0 + 4, u1 - 4, 8 do
-			if not (k == mouthK and math.abs(uu - mouthU) < 12) then
+			if not (k == mouthK and math.abs(uu - mouthU) < MOUTH / 2 + 2) then
 				for _, vv in { v0 - 0.8, v1 } do
-					box("Lama", uu, vv, uu + 1.2, vv + 0.8, y0, y1, CONCRETE, false)
+					box("Lama", uu, vv, uu + 1.2, vv + 0.8, y0, y1, lamaColor, false)
 				end
 			end
 		end
 		for vv = v0 + 4, v1 - 4, 8 do
 			for _, uu in { u0 - 0.8, u1 } do
-				box("Lama", uu, vv, uu + 0.8, vv + 1.2, y0, y1, CONCRETE, false)
+				box("Lama", uu, vv, uu + 0.8, vv + 1.2, y0, y1, lamaColor, false)
 			end
 		end
 		-- luces del techo
@@ -301,7 +317,7 @@ local function buildGarage(id: string, g: any, marco: any, into: Folder): number
 	drive.Anchored = true
 	drive.Material = Enum.Material.Asphalt
 	drive.Color = Color3.fromRGB(58, 58, 60)
-	drive.Size = Vector3.new(20, 1.6, (pc - pg).Magnitude + 2)
+	drive.Size = Vector3.new(MOUTH, 1.6, (pc - pg).Magnitude + 2)
 	drive.CFrame = CFrame.lookAt((pg + pc) / 2, pc)
 	drive.Parent = model
 	n += 1
@@ -318,6 +334,9 @@ local function build(data: any)
 	local right = Vector3.new(marco.u[1], 0, marco.u[2]).Unit
 	local count = 0
 	for _, e in data.edificios do
+		if not e.p then
+			continue -- garaje público: solo piezas (abajo)
+		end
 		local x, z = e.p[1], e.p[2]
 		-- se apoya en el punto más alto de la huella (el edificio llevará zócalo hasta el más bajo)
 		local rot = CFrame.fromMatrix(Vector3.zero, right, Vector3.yAxis) * CFrame.Angles(0, e.giro, 0)
@@ -327,7 +346,8 @@ local function build(data: any)
 			local gy = groundY(x + q.X, z + q.Z)
 			lo, hi = math.min(lo, gy), math.max(hi, gy)
 		end
-		local y = hi
+		-- 1 de cada 4 torres va encima de su podio con garaje (Caleb, 2026-12-28)
+		local y = hi + (e.sobre or 0)
 		-- ejes del modelo: x a lo largo de la costa, +Z hacia el mar (Blender: -y), giro propio
 		local base = CFrame.fromMatrix(Vector3.new(x, y, z), right, Vector3.yAxis)
 			* CFrame.Angles(0, e.giro, 0)
@@ -345,11 +365,17 @@ local function build(data: any)
 		end
 		p:SetAttribute("Comprables", table.concat(plantas, ","))
 		p:SetAttribute("Origen", base)
-		p:SetAttribute("Desnivel", math.floor((hi - lo) * 10) / 10)
+		p:SetAttribute("Desnivel", if e.sobre then 0 else math.floor((hi - lo) * 10) / 10)
+		p:SetAttribute("Parking", e.parking or "")
 		p.Parent = f
 		count += 1
 	end
 	local skipped = 0
+	local props = Instance.new("Folder")
+	props.Name = "Jardines"
+	props.Parent = workspace
+	local propRng = Random.new(28)
+	local nProps = 0
 	for _, m in data.marcas do
 		local x, z = m.p[1], m.p[2]
 		if onRoad(x, z) then
@@ -358,13 +384,18 @@ local function build(data: any)
 		end
 		local y = groundY(x, z)
 		local p: Part
-		if m.t == "palmera" then
-			p = mark(
-				"palmera",
-				CFrame.new(x, y + m.h / 2, z) * CFrame.Angles(0, m.r, 0),
-				Vector3.new(2, m.h, 2)
-			)
+		if m.t == "palmera" or m.t == "arbol" then
+			p = mark(m.t, CFrame.new(x, y + m.h / 2, z) * CFrame.Angles(0, m.r, 0), Vector3.new(2, m.h, 2))
 			p:SetAttribute("Alto", m.h)
+			-- árboles y palmeras de las parcelas (jardín de las torres, entradas): se ponen ya
+			if m.lote then
+				local prop = LibraryService.prop(if m.t == "arbol" then "tree" else "palm", m.h, propRng)
+				if prop then
+					prop:PivotTo(CFrame.new(x, y, z) * CFrame.Angles(0, m.r, 0))
+					prop.Parent = props
+					nProps += 1
+				end
+			end
 		else
 			p = mark(m.t, CFrame.new(x, y + m.s / 4, z), Vector3.new(m.s, m.s / 2, m.s))
 			p:SetAttribute("Tam", m.s)
@@ -381,11 +412,18 @@ local function build(data: any)
 	local nGarajes, nPiezas = 0, 0
 	for _, e in data.edificios do
 		if e.garaje then
+			e.garaje.cubierto = e.sobre ~= nil
 			nPiezas += buildGarage(e.id, e.garaje, data.marco, listos)
 			nGarajes += 1
 		end
 	end
-	print(("[Memoria] %d garajes (%d piezas)"):format(nGarajes, nPiezas))
+	print(
+		("[Memoria] %d garajes (%d piezas), %d árboles y palmeras en las parcelas"):format(
+			nGarajes,
+			nPiezas,
+			nProps
+		)
+	)
 	for id, assetId in Config.EDIFICIOS do
 		local p = f:FindFirstChild(id)
 		if p and p:IsA("BasePart") then
