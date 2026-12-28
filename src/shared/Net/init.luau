@@ -18,6 +18,8 @@ local EVENT_NAMES = {
 	"CarRadio", -- cliente -> servidor: (station: number) emisora del coche; solo el conductor, 0 = apagada
 	"Taller", -- cliente -> servidor: (action: string, value: any) taller del juego (solo desarrolladores)
 	"SkyDev", -- cliente -> servidor: (action: string, value: any) panel de pruebas del cielo (solo desarrolladores)
+	"Mision", -- cliente -> servidor: (accion: "iniciar" | "salir" | "estado", id: string?)
+	"MisionEstado", -- servidor -> cliente: estado de misiones (completadas, XP, activa, objetivo)
 }
 
 local Net = {}

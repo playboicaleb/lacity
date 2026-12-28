@@ -1,0 +1,40 @@
+name: Misiones
+on:
+  push:
+    branches: ["claude/**", "codex/**"]
+    paths: ["tools/misiones/**", ".github/workflows/misiones.yml"]
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Juego de destino (juego.env)
+        run: grep -v '^#' juego.env >> "$GITHUB_ENV"
+      - name: Subir imágenes de misiones
+        if: ${{ hashFiles('tools/misiones/subir') != '' }}
+        working-directory: tools/misiones
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: bash subir.sh
+      - uses: CompeyDev/setup-rokit@v0.1.2
+      - name: Probar en una versión GUARDADA (no publicada)
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          rojo build -o build.rbxl
+          curl -sS -X POST "https://apis.roblox.com/universes/v1/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE/versions?versionType=Saved" \
+            -H "x-api-key: $KEY" -H "Content-Type: application/octet-stream" --data-binary @build.rbxl > saved.json
+          V=$(jq -r '.versionNumber' saved.json); echo "versión guardada $V"
+          BASE=https://apis.roblox.com/cloud/v2/universes/$ROBLOX_UNIVERSE/places/$ROBLOX_PLACE/versions/$V
+          R=$(jq -n --rawfile s tools/misiones/check.luau '{script:$s, timeout:"200s"}' | curl -s -X POST -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- $BASE/luau-execution-session-tasks)
+          P=$(echo "$R" | jq -r '.path')
+          for i in $(seq 1 50); do
+            sleep 5
+            S=$(curl -s -H "x-api-key: $KEY" https://apis.roblox.com/cloud/v2/$P)
+            ST=$(echo "$S" | jq -r '.state')
+            [ "$ST" = "COMPLETE" -o "$ST" = "FAILED" -o "$ST" = "CANCELLED" ] && break
+          done
+          echo "$S" | jq -c '{state, error}'
+          curl -s -H "x-api-key: $KEY" "https://apis.roblox.com/cloud/v2/$P/logs?maxPageSize=10000" | jq -r '.luauExecutionSessionTaskLogs[]?.messages[]?'
