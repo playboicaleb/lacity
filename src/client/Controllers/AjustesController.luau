@@ -102,7 +102,9 @@ local function crearBoton(onClick: () -> ()): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LaCityAjustesBoton"
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	-- TopbarInset viene en el espacio seguro de la interfaz de Roblox (en el iPhone empieza
+	-- después de la muesca): la ScreenGui usa ese mismo espacio o el botón cae sobre el micrófono
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.DisplayOrder = 30
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -145,7 +147,7 @@ local function crearBoton(onClick: () -> ()): ScreenGui
 		local h = if inset.Height > 0 then inset.Height else 58
 		local s = math.clamp(h - 14, 32, 44) -- barra nueva: 58 de alto y botones de 44
 		b.Size = UDim2.fromOffset(s, s)
-		b.Position = UDim2.fromOffset(inset.Min.X, math.max(0, inset.Min.Y + h - s - 2))
+		b.Position = UDim2.fromOffset(inset.Min.X + 12, math.max(0, inset.Min.Y + h - s - 2))
 	end
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(colocar)
 	colocar()
