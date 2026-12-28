@@ -54,7 +54,7 @@ function SpeedController.start()
 	gui.ResetOnSpawn = false
 	gui.Parent = playerGui
 	local label = Instance.new("TextLabel")
-	-- encima del minimapa (abajo a la izquierda; en el celular, encima del joystick)
+	-- encima del minimapa (abajo a la izquierda)
 	local UIS = game:GetService("UserInputService")
 	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
 	label.AnchorPoint = Vector2.new(0, 1)
@@ -67,12 +67,6 @@ function SpeedController.start()
 	label.TextSize = 14
 	label.Visible = false
 	label.Parent = gui
-	if touch then
-		-- en el celular, encima del minimapa (columna del joystick)
-		label.Size = UDim2.fromOffset(78, 22)
-		label.TextSize = 13
-		require(script.Parent.TouchHud).nextToMiniMap(label, "encima")
-	end
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = label

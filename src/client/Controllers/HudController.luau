@@ -6,13 +6,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Core = require(Shared.Physics.Core)
 
 local Net = require(Shared.Net)
 local CarMenu = require(script.Parent.CarMenuController)
 local Mapa = require(script.Parent.MapaController)
-local TouchHud = require(script.Parent.TouchHud)
 
 local player = Players.LocalPlayer
 
@@ -73,7 +73,7 @@ end
 -- móviles). Tocarlo (o M) abre el mapa completo (MapaController). Estilo propio de La City:
 -- rectángulo redondeado con borde de aurora que se mueve, placa «LA CITY» y el jugador en el centro.
 -- Abajo a la izquierda (más grande en PC). Sin «N» (Caleb, 2026-12-28).
-local TOUCH = TouchHud.TOUCH
+local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
 local HEIGHT = 3200 -- altura de la cámara (studs del mapa): ~1.100 studs de alto a la vista
 -- El mapa va diminuto en el visor (ver MapaController). Con la cámara lejos (0,01 × 3200 = 32 studs)
@@ -86,21 +86,18 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	local view = Instance.new("ViewportFrame")
 	view.Name = "MiniMap"
 	-- abajo a la izquierda en PC y en el móvil (Caleb, 2026-12-28). En el móvil tocarlo abre el mapa
-	-- (es Active: sus toques no llegan al joystick, que sigue libre en el resto de la zona izquierda)
+	-- (en PC es Active; en el celular no, para que el joystick funcione encima)
 	view.AnchorPoint = Vector2.new(0, 1)
 	view.Position = UDim2.new(0, 16, 1, -16)
-	if TOUCH then
-		-- en el celular a la izquierda, justo ENCIMA del joystick, que sigue abajo donde siempre
-		-- (Caleb, 2026-12-28)
-		view.Position = UDim2.new(0, TouchHud.JOYSTICK_X, 1, -TouchHud.JOYSTICK_H)
-	end
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
 	view.BackgroundColor3 = Mapa.COLORS.water
 	view.BackgroundTransparency = 0.05
 	view.BorderSizePixel = 0
 	view.Ambient = Color3.new(1, 1, 1)
 	view.LightColor = Color3.new(0, 0, 0)
-	view.Active = true
+	-- En el celular el minimapa queda donde siempre (abajo a la izquierda) pero NO se queda con los
+	-- toques: el joystick funciona encima de él (Caleb, 2026-12-28). El mapa se abre con la placa.
+	view.Active = not TOUCH
 	view.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 14)
@@ -271,14 +268,29 @@ function HudController.start()
 			pin.Parent = nil
 		end
 	end)
-	view.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
+	if TOUCH then
+		-- en el celular el mapa completo se abre tocando la placa «LA CITY» (el resto es del joystick)
+		local abrir = Instance.new("TextButton")
+		abrir.Text = ""
+		abrir.BackgroundTransparency = 1
+		abrir.AnchorPoint = Vector2.new(1, 1)
+		abrir.Position = UDim2.new(1, 0, 1, 0)
+		abrir.Size = UDim2.fromOffset(64, 30)
+		abrir.ZIndex = 5
+		abrir.Parent = view
+		abrir.Activated:Connect(function()
 			Mapa.open()
-		end
-	end)
+		end)
+	else
+		view.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				Mapa.open()
+			end
+		end)
+	end
 
 	-- destino de un trabajo (el taxi está quitado, pero el aviso sigue sirviendo): va al GPS
 	local target: Vector3? = nil
