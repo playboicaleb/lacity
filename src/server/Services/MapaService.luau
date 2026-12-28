@@ -86,7 +86,9 @@ function MapaService.buildGround(): string?
 	return ("%d,%d,%d,%d,%d|"):format(x0, z0, CELL, cols, rows) .. table.concat(out, ";")
 end
 
--- Huella de los edificios: marcas de la Memoria (atributo Entrable) y edificios especiales.
+-- Huella de los edificios QUE EXISTEN (Caleb, 2026-12-28: el minimapa marcaba edificios que aún no
+-- están): marcas de la Memoria ya rellenas (atributo Relleno; Entrable = oscuro), los garajes de las
+-- torres (workspace.Edificios, atributo Garaje) y los edificios especiales.
 function MapaService.buildBuildings(): string
 	local list = {}
 	local function add(cf: CFrame, size: Vector3, entrable: boolean)
@@ -98,8 +100,15 @@ function MapaService.buildBuildings(): string
 		)
 	end
 	for _, p in CollectionService:GetTagged("Memoria") do
-		if p:IsA("BasePart") and p:GetAttribute("Tipo") == "edificio" then
+		if p:IsA("BasePart") and p:GetAttribute("Tipo") == "edificio" and p:GetAttribute("Relleno") then
 			add(p.CFrame, p.Size, p:GetAttribute("Entrable") == true)
+		end
+	end
+	local built = workspace:FindFirstChild("Edificios")
+	for _, m in (if built then built:GetChildren() else {}) do
+		if m:IsA("Model") and m:GetAttribute("Garaje") then
+			local cf, size = m:GetBoundingBox()
+			add(cf, size, false)
 		end
 	end
 	for _, m in CollectionService:GetTagged("Special") do
@@ -141,6 +150,18 @@ function MapaService.start()
 			end)
 		end
 		CollectionService:GetInstanceAddedSignal("Memoria"):Connect(later)
+		-- los edificios y garajes se ponen después de las marcas
+		local function watchBuilt(folder: Instance)
+			if folder.Name == "Edificios" then
+				folder.ChildAdded:Connect(later)
+				later()
+			end
+		end
+		workspace.ChildAdded:Connect(watchBuilt)
+		local built = workspace:FindFirstChild("Edificios")
+		if built then
+			watchBuilt(built)
+		end
 		CollectionService:GetInstanceAddedSignal("Special"):Connect(later)
 		-- si el servidor cambia de trazado (botón de pruebas de calles), se rehace el suelo
 		local roads = ReplicatedStorage:FindFirstChild("MiniMap")

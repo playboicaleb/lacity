@@ -76,8 +76,8 @@ end
 -- izquierda para no tapar el joystick.
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
-local HEIGHT = 1400 -- altura de la cámara (studs del mapa)
-local MINI_SCALE, MINI_GAP = 0.01, 0.001 -- el mapa va diminuto en el visor (ver MapaController)
+local HEIGHT = 3200 -- altura de la cámara (studs del mapa): ~1.100 studs de alto a la vista
+local MINI_SCALE, MINI_GAP = 0.01, 0.002 -- el mapa va diminuto en el visor (ver MapaController)
 local MINI_FOV = 20
 
 local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, TextLabel)
@@ -85,7 +85,7 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	view.Name = "MiniMap"
 	if TOUCH then
 		view.AnchorPoint = Vector2.new(0, 0)
-		view.Position = UDim2.fromOffset(16, 60)
+		view.Position = UDim2.fromOffset(16, 70) -- separado de la barra de Roblox
 	else
 		view.AnchorPoint = Vector2.new(0, 1)
 		view.Position = UDim2.new(0, 16, 1, -16)
@@ -260,7 +260,7 @@ function HudController.start()
 	routeLayer.Parent = view
 	Mapa.onData(function()
 		view.BackgroundColor3 = Mapa.COLORS.water -- cambia con el día y la noche
-		Mapa.fill(world, MINI_SCALE, MINI_GAP, 10)
+		Mapa.fill(world, MINI_SCALE, MINI_GAP, 20)
 	end)
 	local pin = Instance.new("Part") -- destino
 	pin.Anchored = true
@@ -269,9 +269,9 @@ function HudController.start()
 	pin.Shape = Enum.PartType.Cylinder
 	pin.Material = Enum.Material.SmoothPlastic
 	pin.Color = Mapa.COLORS.route
-	pin.Size = Vector3.new(MINI_GAP / 2, 40 * MINI_SCALE, 40 * MINI_SCALE)
+	pin.Size = Vector3.new(MINI_GAP / 2, 70 * MINI_SCALE, 70 * MINI_SCALE)
 	Mapa.onRoute(function()
-		Mapa.drawRoute(routeLayer, MINI_SCALE, MINI_GAP, 16)
+		Mapa.drawRoute(routeLayer, MINI_SCALE, MINI_GAP, 30)
 		local _, _, wp = Mapa.getRoute()
 		if wp then
 			pin.CFrame = CFrame.new(wp.X * MINI_SCALE, 4 * MINI_GAP, wp.Y * MINI_SCALE)
@@ -347,9 +347,11 @@ function HudController.start()
 			if north then
 				local nu, nr = -heading.Z, -heading.X
 				-- del centro hacia el norte hasta tocar el borde del rectángulo
+				-- dentro del marco (antes se salía por arriba y quedaba bajo la barra de Roblox)
 				local half = view.AbsoluteSize / 2
+				local inner = half - Vector2.new(12, 12)
 				local k =
-					math.min(half.X / math.max(1e-3, math.abs(nr)), half.Y / math.max(1e-3, math.abs(nu)))
+					math.min(inner.X / math.max(1e-3, math.abs(nr)), inner.Y / math.max(1e-3, math.abs(nu)))
 				local c = view.AbsolutePosition + half
 				north.Position = UDim2.fromOffset(c.X + nr * k, c.Y - nu * k)
 				north.Visible = true
