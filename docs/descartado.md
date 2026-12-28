@@ -22,3 +22,4 @@
 - Cámara «Fija» del coche: se veía mal (Caleb, 2026-12-12).
 
 - Sprint automático al inclinar el joystick y botón B para correr. Caleb prefiere L3 y ↑ en mandos sin L3.
+- 2026-12-28 · Garaje suelto de 4 plantas junto a cada torre (PR 217) y calle de servicio sin líneas. Caleb: pequeños, todos iguales, no caben los coches y una zona residencial no se ve así. Sustituido por el barrio playero (sistemas/edificios.md). Torres sobre podio en toda la fila: descartado para la playa ("parece metrópolis"), queda para el centro.
