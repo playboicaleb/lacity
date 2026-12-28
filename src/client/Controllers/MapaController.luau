@@ -329,8 +329,10 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Pantalla del mapa completo
 
-local SCALE = 0.003 -- con todo el mapa a la vista la cámara queda a ~45 studs del visor
-local GAP = 0.004
+-- Con todo el mapa a la vista la cámara queda a ~15 studs del visor y a ~0,7 con el zoom máximo.
+-- No alejarla más: en el iPhone las capas (suelo, calles, edificios) se funden y el suelo no sale.
+local SCALE = 0.001
+local GAP = 0.003
 local FOV = 40
 local TAN = math.tan(math.rad(FOV / 2))
 

@@ -76,7 +76,10 @@ end
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local MAP_W, MAP_H = if TOUCH then 170 else 270, if TOUCH then 104 else 156
 local HEIGHT = 3200 -- altura de la cámara (studs del mapa): ~1.100 studs de alto a la vista
-local MINI_SCALE, MINI_GAP = 0.01, 0.002 -- el mapa va diminuto en el visor (ver MapaController)
+-- El mapa va diminuto en el visor (ver MapaController). Con la cámara lejos (0,01 × 3200 = 32 studs)
+-- el iPhone ya no distinguía las capas y el suelo desaparecía (Caleb 2026-12-28: todo azul entre
+-- calles): la precisión de profundidad cae con la distancia al cuadrado. Cámara a ~10 studs.
+local MINI_SCALE, MINI_GAP = 0.003, 0.002
 local MINI_FOV = 20
 
 local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, TextLabel)
