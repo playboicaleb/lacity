@@ -3,7 +3,7 @@
 - `HudController`: arriba a la derecha estrellas (atributo `Wanted` 0-5, ocultas si 0), banco
   (`Bank`, blanco) y efectivo (`Money`, verde); botones de admin (Generar coche).
   Avisos abajo en el centro. Minimapa SIEMPRE a la vista (a pie y en coche). En PC y consola abajo a la
-  izquierda (270×156) con la velocidad encima. En el CELULAR arriba a la izquierda, bajo la barra de
+  izquierda (270×156) con la velocidad encima. En el CELULAR a la izquierda, justo encima del joystick (150 libres abajo; Caleb 2026-12-28), sin tocar la barra de
   Roblox (170×104), con la velocidad y el botón de música a su derecha (`TouchHud.luau`): abajo a la
   izquierda tapaba el joystick y Caleb no podía manejar (2026-12-28). Sin «N» (Caleb la quitó). ViewportFrame que gira con la cámara, con el mismo dibujo que el mapa completo.
   Tocarlo abre el mapa completo.

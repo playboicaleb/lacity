@@ -90,11 +90,9 @@ local function buildMiniMap(gui: ScreenGui): (ViewportFrame, Camera, TextLabel, 
 	view.AnchorPoint = Vector2.new(0, 1)
 	view.Position = UDim2.new(0, 16, 1, -16)
 	if TOUCH then
-		-- en el celular abajo a la izquierda está el joystick: arriba, bajo la barra de Roblox
-		view.AnchorPoint = Vector2.zero
-		TouchHud.onTopChanged(function()
-			view.Position = UDim2.fromOffset(16, TouchHud.top())
-		end)
+		-- en el celular a la izquierda, justo ENCIMA del joystick, que sigue abajo donde siempre
+		-- (Caleb, 2026-12-28)
+		view.Position = UDim2.new(0, 16, 1, -TouchHud.JOYSTICK_H)
 	end
 	view.Size = UDim2.fromOffset(MAP_W, MAP_H)
 	view.BackgroundColor3 = Mapa.COLORS.water

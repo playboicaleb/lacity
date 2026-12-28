@@ -1,7 +1,7 @@
 --!strict
 -- En el celular el joystick ocupa abajo a la izquierda (Caleb, 2026-12-28: el minimapa, la velocidad y
--- la música estaban a su altura y no dejaban manejar). Ahí el minimapa va arriba a la izquierda, bajo
--- la barra de Roblox, y la velocidad y el botón de música a su derecha. En PC y consola no cambia nada.
+-- la música estaban a su altura y no dejaban manejar). Ahí el minimapa va a la izquierda, justo encima
+-- del joystick (que sigue abajo), y la velocidad y el botón de música a su derecha. En PC y consola no cambia nada.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local TouchHud = {}
 
 TouchHud.TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+TouchHud.JOYSTICK_H = 150 -- alto que se deja libre abajo a la izquierda para el joystick
 
 -- primera fila libre bajo la barra de Roblox (en una ScreenGui con IgnoreGuiInset)
 function TouchHud.top(): number
