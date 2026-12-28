@@ -43,7 +43,7 @@ export type Conjunto = {
 local Misiones = {}
 
 -- Imagen provisional (foto de las pruebas del mar) hasta que Caleb elija las de verdad
-local IMG_PROVISIONAL: string? = nil
+local IMG_PROVISIONAL = "rbxassetid://111193908464928"
 
 Misiones.MODOS = {
 	{ id = "historia", nombre = "Historia", maxJugadores = 8 },

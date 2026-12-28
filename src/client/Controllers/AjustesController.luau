@@ -22,7 +22,6 @@ local AjustesController = {}
 -- Colores del mapa (aurora azul/verde, sin morado)
 local PANEL = Color3.fromRGB(8, 14, 32)
 local CARD = Color3.fromRGB(22, 36, 66)
-local ROW = Color3.fromRGB(10, 17, 38)
 local ACCENT = Color3.fromRGB(64, 255, 170)
 local BLUE = Color3.fromRGB(40, 130, 255)
 local CYAN = Color3.fromRGB(40, 200, 255)
